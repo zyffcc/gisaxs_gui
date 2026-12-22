@@ -244,13 +244,13 @@ def test_a_value_the_curve_says_little_about_keeps_its_digits_and_says_what_to_d
         page.render_results()
         row = page._row_paths.index((0, "R"))
         assert page.parameters_table.item(row, 1).text() == "4.0 nm"
-        assert page.parameters_table.item(row, 2).text() == "± 1.1e+4 ⚠"
+        assert page.parameters_table.item(row, 2).text() == "+2.2e+4 / −3.0 ⚠"  # (lopsided: both sides)
         tip = page.parameters_table.item(row, 2).toolTip()
         assert tip.startswith("The curve says little about R") and "Next: fix it" in tip and "[1.0, 2.2e+4]" in tip
         assert solution_export.unconstrained_paths(solution) == {(0, "R")}
         page.session.solutions = [replace(solution, flags=())]
         page.render_results()
-        assert page.parameters_table.item(row, 2).text() == "± 1.1e+4"
+        assert page.parameters_table.item(row, 2).text() == "+2.2e+4 / −3.0"
     finally:
         page.dispose()
 

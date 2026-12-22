@@ -308,7 +308,7 @@ def test_frames_summed_one_by_one_give_what_the_list_gave() -> None:
     np.testing.assert_array_equal(valid, expected_valid)
     np.testing.assert_array_equal(summed[valid], expected[expected_valid])
     assert np.isnan(summed[~valid]).all() and summed.dtype == np.float32
-    with pytest.raises(ValueError, match="Cannot sum a 3×3 frame with 6×8 frames"):
+    with pytest.raises(ValueError, match="Cannot sum a 3×3 frame with 8×6 frames"):
         total.add(np.zeros((3, 3)), np.ones((3, 3), dtype=bool))
     with pytest.raises(ValueError, match="No frames to sum"):
         FrameSum().result()

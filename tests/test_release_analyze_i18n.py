@@ -267,7 +267,7 @@ def test_a_refused_mask_says_why_in_chinese(tmp_path: Path, chinese) -> None:
         other = save_tiff(tmp_path / "mask_other_detector.tif", np.ones((120, 100), dtype=np.float32))
         assert page.load_masks(other) is False
         assert page.status_text() == (
-            f"未载入掩膜：掩膜 mask_other_detector.tif 的大小是 120×100；这一帧是 {SHAPE[0]}×{SHAPE[1]}。")
+            f"未载入掩膜：掩膜 mask_other_detector.tif 的大小是 100×120；这一帧是 {SHAPE[1]}×{SHAPE[0]}。")
         (tmp_path / "notes.json").write_text("{}", encoding="utf-8")
         assert page.load_masks(tmp_path / "notes.json") is False
         assert page.status_text() == "notes.json 不是 GIMaP 掩膜文件（里面没有掩膜列表）。"

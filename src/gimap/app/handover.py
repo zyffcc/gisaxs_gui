@@ -61,7 +61,8 @@ class HandoverMixin:
     def _send_curve_to_fitting(self, path, side: str = "both_abs") -> None:
         """Load an Analyze curve into Fitting and show it ready to fit; say where its file is."""
         self._fitting_runtime().navigate("fitting")
-        if not self.fitting_workspace.open_curve(path, side):
+        substrate = getattr(getattr(self, "guided", None), "fit_substrate", lambda: None)()  # (this frame's run)
+        if not self.fitting_workspace.open_curve(path, side, substrate=substrate):
             raise RuntimeError(self.fitting_workspace.fit_page.status_label.text())
         path = Path(path)
         dismiss_toasts(self.ui)  # the page's own “Opened …”: this one says the same and where the file is

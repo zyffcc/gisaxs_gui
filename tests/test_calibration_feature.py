@@ -370,7 +370,7 @@ def test_applying_a_calibration_records_a_canonical_instrument_profile(tmp_path:
 
     view_model.apply_result()
 
-    profile = profiles.find("Detector 1679×1475")
+    profile = profiles.find("Detector 1475×1679")
     assert view_model.last_profile == profile
     assert profile.detector_name == "Detector"
     assert profile.detector_shape == (1679, 1475)
@@ -395,14 +395,14 @@ def test_recalibration_updates_the_profile_and_keeps_its_incidence(tmp_path: Pat
     view_model.result = _result(tmp_path / "source.cbf")
     view_model.result.metadata["image_shape"] = [1679, 1475]
     view_model.apply_result()
-    first = profiles.find("Detector 1679×1475")
+    first = profiles.find("Detector 1475×1679")
     profiles.save(replace(first, geometry=first.geometry.with_incidence(0.4).with_sample_roll(-1.2)))
 
     moved = replace(view_model.result.selected_candidate, center_x_px=130.0, distance_mm=2000.0)
     view_model.result = replace(view_model.result, selected_candidate=moved)
     view_model.apply_result()
 
-    updated = profiles.find("Detector 1679×1475")
+    updated = profiles.find("Detector 1475×1679")
     assert len(profiles.load_all()) == 1
     assert updated.geometry.beam_center_x_px == 130.5
     assert updated.geometry.distance_m == pytest.approx(2.0)
@@ -441,7 +441,7 @@ def test_overwriting_a_saved_profile_asks_only_for_a_significant_change(tmp_path
 
     moved = replace(view_model.result.selected_candidate, center_x_px=150.0)
     view_model.result = replace(view_model.result, selected_candidate=moved)
-    assert view_model.significantly_changed_profile() == profiles.find("Detector 1679×1475")
+    assert view_model.significantly_changed_profile() == profiles.find("Detector 1475×1679")
 
     farther = replace(moved, center_x_px=123.5, distance_mm=1456.7 * 1.1)
     view_model.result = replace(view_model.result, selected_candidate=farther)
@@ -466,7 +466,7 @@ def test_the_detector_chosen_for_the_pixel_size_names_the_profile_when_the_file_
     assert "detector_name" not in CalibrationRequest(image, 12.0).algorithm_options()
     result = CalibrationEngine().calibrate(image, **request.algorithm_options())
     rows, columns = data.shape
-    assert result.detector_name == "Eiger2 4M" and profile_name_for(result) == f"Eiger2 4M {rows}×{columns}"
+    assert result.detector_name == "Eiger2 4M" and profile_name_for(result) == f"Eiger2 4M {columns}×{rows}"
     named = DetectorImage(data, np.zeros(data.shape, dtype=bool), path, pixel_size_x_m=75e-6, pixel_size_y_m=75e-6,
                           detector_name="PILATUS3 1M")
     assert CalibrationEngine().calibrate(named, **request.algorithm_options()).detector_name == "PILATUS3 1M"

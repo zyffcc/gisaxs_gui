@@ -177,7 +177,7 @@ def test_the_line_of_a_loaded_image_follows_the_language(language, chinese) -> N
             "en": "Image loaded. Enter the energy or wavelength to calibrate.",
             "zh": "已载入图像。请输入能量或波长再标定。",
         }[language]
-        assert dialog.preview_info_label.text() == "Pilatus1M.edf  ·  1043×981 px"  # the file and its size
+        assert dialog.preview_info_label.text() == "Pilatus1M.edf  ·  981×1043 px"  # the file and its size
         assert dialog.pixel_label.text() == {
             "en": "172.000 × 172.000 µm (from frame size; check)",
             "zh": "172.000 × 172.000 µm（根据图像尺寸推定，请核对）",

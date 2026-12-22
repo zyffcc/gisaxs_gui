@@ -84,9 +84,9 @@ its own (another value, a bound, an interval over most of the range) is said ins
 
 def run_open_flags(shape, level) -> frozenset:
     """The q_z·R flags with which the automatic analysis calls a radius not determined: ``qzR_fail`` always,
-    ``qzR_cov`` unless the shape was given and the fit is at level 3, where the run states the error such radii have
-    (the Results card's rule, ``gisaxs_choice.radius_error``; Physics and Methods 8.5)."""
-    return frozenset({"qzR_fail"} | (set() if shape and level == 3 else {"qzR_cov"}))
+    ``qzR_cov`` unless the run states the error such radii have (``fit_names.stated_radius_error``: the shape given,
+    level 3; the Results card's rule, Physics and Methods 8.5)."""
+    return frozenset({"qzR_fail"} | (set() if fit_names.stated_radius_error(shape, level) else {"qzR_cov"}))
 SEARCHED = ("{name} not determined (this fit {value}{unit}; a second search of the same model that fits about as well "
             "gives {other}{unit})")
 SEARCHED_BETTER = ("{name} not determined (this fit {value}{unit}; a second search of the same model that fits better "
@@ -137,7 +137,7 @@ def _fitted(data, q_min):
 
 
 def _value(component, index, key, best, row, by_bic: bool, edges, spread, unordered, searched=None,
-           sizeless=(), opened=None) -> list:
+           sizeless=(), opened=None, stated=None) -> list:
     info = parameter_info(component, key)
     unit, path = _unit(info), (index, key)
     if path in unordered:
@@ -151,8 +151,11 @@ def _value(component, index, key, best, row, by_bic: bool, edges, spread, unorde
         return [Phrase(AT_END, {"name": info.label, "end": Phrase(end), "value": _g(best, 3), "unit": unit})]
     if path in spread:
         return [Phrase(SPREAD_OUT, {"name": info.label})]
-    if path in (opened or {}):  # (after the reasons of its own, which say more)
+    if path in (opened or {}):  # (after the reasons of its own, which say more; before a stated error, which it voids)
         return [Phrase(OPEN_RADIUS[opened[path]], {"name": info.label, "value": _g(best, 3), "unit": unit})]
+    if path in (stated or {}) and fit_names.error_holds(best, row[2], row[3], stated[path]):  # (else its interval)
+        return [Phrase(fit_names.STATED_RADIUS, {"name": info.label, "value": fit_names.two_digits(best), "unit": unit,
+                                                 "percent": f"{100 * stated[path]:.0f}"})]
     if path in sizeless:
         return [Phrase(SIZELESS, {"name": info.label, "value": _g(best, 3), "unit": unit})]
     low, high, error = row[2], row[3], row[6] if len(row) > 6 else None
@@ -187,7 +190,7 @@ def _view(solution):
                            diagnostics=getattr(solution, "diagnostics", None) or {})
 
 
-def _population_values(solution, index, by_bic: bool, open_flags=frozenset()) -> list:
+def _population_values(solution, index, by_bic: bool, open_flags=frozenset(), stated_error=None) -> list:
     solution = _view(solution)
     model = solution.model
     component = model.components[index]
@@ -195,13 +198,14 @@ def _population_values(solution, index, by_bic: bool, open_flags=frozenset()) ->
     edges, spread, searched = at_bound_paths(solution), unconstrained_paths(solution), second_search_paths(solution)
     sizeless, opened = sizeless_paths(solution, open_flags), open_radius_paths(solution, open_flags)
     unordered = set(disordered_distances(model, None, ended=tuple(edges)))
+    stated = dict.fromkeys(open_radius_paths(solution, {"qzR_cov"}), stated_error) if stated_error else {}
     out = []
     for key in component.keys():
         parameter, path = component.params[key], (index, key)
         if key in NOT_SAID or not parameter.free or parameter.tie or path not in reported:
             continue
         out += _value(component, index, key, float(parameter.value), reported[path], by_bic, edges, spread,
-                      unordered, searched, sizeless, opened)
+                      unordered, searched, sizeless, opened, stated)
     return out
 
 
@@ -282,23 +286,26 @@ def _weights(values) -> Listing:
     return Listing(tuple(_percent(value) for value in values))
 
 
-def results_sentences(solution, data, *, solutions=(), sigma_estimated: bool = False, open_flags=frozenset()) -> list:
+def results_sentences(solution, data, *, solutions=(), sigma_estimated: bool = False, open_flags=frozenset(),
+                      stated_error=None) -> list:
     """The sentences of the Results paragraph: each population's values, χ²ᵣ, what the fit says of the curve and the
     other models and solutions that keep a share of the weight. ``open_flags``: the kinds of flag after which the
-    caller calls a radius not determined (``solution_export.open_radius_paths``)."""
+    caller calls a radius not determined (``solution_export.open_radius_paths``); ``stated_error``: the relative error
+    the caller states for a radius flagged ``qzR_cov`` (``fit_names.stated_radius_error``), said with it while its
+    68 % interval is narrower."""
     model = solution.model
     by_bic = "bic" in {str(flag).split(":", 1)[0] for flag in getattr(solution, "flags", ()) or ()}
     _count, q_min = _points(solution, data)
     quality = {"chi2": _g(float(solution.chi2), 3), "points": int(_fitted(data, q_min).q.size), "free": _free(model)}
     if len(model.components) == 1:
-        values = _population_values(solution, 0, by_bic, open_flags)
+        values = _population_values(solution, 0, by_bic, open_flags, stated_error)
         sentences = [Phrase(RESULTS_ONE, {"values": _listed(values), **quality})] if values else \
             [Phrase(RESULTS_QUALITY, quality)]
     else:
         sentences = [Phrase(RESULTS_POPULATION, {"n": index + 1, "family": Phrase(FAMILY_WORDS.get(c.family, c.family)),
                                                  "values": _listed(values)})
                      for index, c in enumerate(model.components)
-                     if (values := _population_values(solution, index, by_bic, open_flags))]
+                     if (values := _population_values(solution, index, by_bic, open_flags, stated_error))]
         sentences.append(Phrase(RESULTS_QUALITY, quality))
     verdict, percent = _verdict(solution, data, sigma_estimated)
     if verdict == "poor":
@@ -343,18 +350,18 @@ def _usable(solution, data) -> bool:
 
 def predict_methods_text(solution, data, *, solutions: Sequence = (), shape: str = "", sigma_estimated: bool = False,
                          curve=None, side: str = "mean", excluded=(), translate: Callable[[str], str] = str,
-                         open_flags=frozenset()) -> str:
+                         open_flags=frozenset(), stated_error=None) -> str:
     """The Methods paragraph and, after a blank line, the Results paragraph of ``solution`` (q of ``data`` in nm⁻¹);
     then, on a line apart, what to check before quoting (``CHECK_FIRST``) when the fit misses the curve or another
     model or solution keeps a comparable weight. ``""`` for a solution without a finite χ²ᵣ or points.
-    ``open_flags``: as ``results_sentences`` (Run Automatic Analysis gives its own)."""
+    ``open_flags``, ``stated_error``: as ``results_sentences`` (Run Automatic Analysis gives its own)."""
     if solution is None or not _usable(solution, data):
         return ""
     solutions = tuple(solutions) or (solution,)
     methods = methods_sentences(solution, data, shape=shape, sigma_estimated=sigma_estimated, solutions=solutions,
                                 curve=curve, side=side, excluded=excluded)
     results = results_sentences(solution, data, solutions=solutions, sigma_estimated=sigma_estimated,
-                                open_flags=open_flags)
+                                open_flags=open_flags, stated_error=stated_error)
     text = _joined(methods, translate) + "\n\n" + _joined(results, translate)
     cautions = _cautions(solution, data, solutions, sigma_estimated)
     if cautions:  # (each caution a sentence of its own, joined as the paragraphs join theirs)
@@ -366,7 +373,7 @@ def predict_methods_text(solution, data, *, solutions: Sequence = (), shape: str
 TEMPLATES = (PROPOSED, PROPOSED_SHAPE, PROPOSED_GIVEN, REFINED, OBJECTIVE_ESTIMATED, SAMPLED, SAMPLED_ALONE,
              INTERVALS, INTERVALS_FEW, BY_BIC, BY_BIC_ALONE, NOT_MODEL, INTERVAL_VALUE, SPREAD_OUT, DIAMETER_INTERVAL,
              RIVALS, MODES, NOT_FIRST, CHOOSE, COMPARE, FREE_REFLECTION, WITH_MODEL_ERROR, SEARCHED, SEARCHED_BETTER,
-             SECOND_SEARCH, SIZELESS, *OPEN_RADIUS.values())
+             SECOND_SEARCH, SIZELESS, *OPEN_RADIUS.values(), fit_names.STATED_RADIUS)
 """Every template of this module that needs its translation (the others are ``fit_methods``')."""
 
 __all__ = ["COMPARABLE", "RIVAL_SHARE", "TEMPLATES", "methods_sentences", "predict_methods_text", "run_open_flags",

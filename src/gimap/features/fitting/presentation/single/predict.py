@@ -11,6 +11,7 @@ words: ``predict_texts``, the names and sentences of ``shared/fit_names``).
 from __future__ import annotations
 
 import logging
+from typing import Mapping, Optional
 
 from PyQt5.QtCore import QSignalBlocker
 
@@ -18,8 +19,8 @@ from src.gimap.app.presentation.i18n import tr, trf
 from src.gimap.app.presentation.theme import set_role
 
 from ...application.single_predict import PARTICLES, network_available, predict_request, predicted
-from ...application.substrate_level import (cut_geometry_of, prediction_model, recorded_cut_geometry, same_geometry,
-                                             with_cut_geometry)
+from ...application.substrate_level import (Substrate, cut_geometry_of, prediction_model, recorded_cut_geometry,
+                                             same_geometry, with_cut_geometry)
 from ..predict_substrate import ON_SUBSTRATE, PredictSubstrateDialog
 from .predict_progress import PredictProgressMixin, as_solutions, preview_grid
 from .predict_texts import solution_lines
@@ -32,6 +33,12 @@ CUT_IN_MODEL = "Cut: αi {alpha_i}°, αf {alpha_f}°, λ {wavelength} nm"
 TWO_PATHS = "two paths, reflection fitted"
 TOOK_GEOMETRY = "Cut geometry from {name}, as Analyze recorded it: αi {alpha_i}°, αf {alpha_f}°, λ {wavelength} nm."
 KEPT_SUBSTRATE = "Substrate {substrate} kept from Model: Predict uses the four-term DWBA."
+TOOK_SUBSTRATE = ("Substrate {substrate} from Analyze's automatic analysis of this frame, which fitted the cut on it: "
+                  "Predict uses the four-term DWBA. Change it in Model ▸ Cut geometry and substrate….")
+OTHER_SUBSTRATE = ("Analyze's automatic analysis fitted this frame on {analyzed}; Model keeps {substrate}, as you set "
+                   "it. Change it in Model ▸ Cut geometry and substrate… to compare with Analyze.")
+SUBSTRATE_REMOVED = ("Substrate {substrate}, taken from Analyze with the curve before, is removed: this curve brings "
+                     "none.")
 TRANSMISSION_CUT = ("Measured in transmission: no substrate or angles apply. Remove those in Model with Cut geometry "
                     "and substrate.")
 GEOMETRY_REMOVED = "{name} has no recorded cut geometry: the αi, αf and λ taken from the previous cut were removed."
@@ -95,24 +102,49 @@ class PredictPageMixin(PredictProgressMixin):
             self.set_model(prediction_model(model, dialog.cut()), label=("an edit in Model", {}))
         dialog.deleteLater()
 
-    def follow_cut_geometry(self, observation, name: str) -> None:
+    def follow_cut_geometry(self, observation, name: str, substrate: Optional[Mapping] = None) -> None:
         """Model takes the cut geometry Analyze recorded with a curve it opens (αi, αf, λ: Predict's level 3, or 4
         with a substrate in Model). For a curve without one, a geometry taken from an earlier curve that nobody
-        changed since goes back to what Model held before it; a geometry the person entered stays."""
+        changed since goes back to what Model held before it; a geometry the person entered stays.
+
+        ``substrate``: the substrate (``Substrate.to_dict``, layers included) Analyze's automatic analysis fitted
+        this frame on (Send to Fitting). Model takes it with the angles unless it holds a substrate of the person's
+        own; a substrate taken so for an earlier curve is replaced, or removed for a curve that brings none."""
+        model = self.session.model
         recorded = recorded_cut_geometry(observation)
-        held, current = self._geometry_taken, cut_geometry_of(self.session.model)
+        held, current = self._geometry_taken, cut_geometry_of(model)
         taken_still = bool(held) and same_geometry(current, held.get("taken"))
+        own_taken = (held or {}).get("substrate")
+        substrate_still = bool(own_taken) and model.substrate is not None and model.substrate.to_dict() == own_taken
+        theirs = None if substrate_still else model.substrate  # (the person's, or none)
+        try:
+            incoming = Substrate.from_dict(substrate) if recorded is not None else None
+        except (KeyError, TypeError, ValueError):
+            incoming = None
         if recorded is not None:
             before = held["before"] if taken_still else current
-            self.session.model = with_cut_geometry(self.session.model, recorded)
-            self._keep_geometry({"taken": recorded, "before": before})
+            final = theirs if theirs is not None else incoming
+            self.session.model = prediction_model(model, {
+                "grazing": dict(recorded), "substrate": None if final is None else final.to_dict()})
+            taken = {"substrate": incoming.to_dict()} if final is not None and final is incoming else {}
+            self._keep_geometry({"taken": recorded, "before": before, **taken})
             self._log(trf(TOOK_GEOMETRY, name=name, **_shown(recorded)))
-            if self.session.model.substrate is not None:
-                self._log(trf(KEPT_SUBSTRATE, substrate=tr(self.session.model.substrate.label)))
+            if theirs is not None:
+                self._log(trf(KEPT_SUBSTRATE, substrate=tr(theirs.label)))
+                if incoming is not None and incoming != theirs:
+                    self._log(trf(OTHER_SUBSTRATE, analyzed=tr(incoming.label), substrate=tr(theirs.label)))
+            elif incoming is not None:
+                self._log(trf(TOOK_SUBSTRATE, substrate=tr(incoming.label)))
+            elif substrate_still:
+                self._log(trf(SUBSTRATE_REMOVED, substrate=tr(model.substrate.label)))
         elif held:
             if taken_still:
                 self.session.model = with_cut_geometry(self.session.model, held["before"])
                 self._log(trf(GEOMETRY_REMOVED, name=name))
+            if substrate_still:
+                self.session.model = prediction_model(self.session.model, {
+                    "grazing": cut_geometry_of(self.session.model), "substrate": None})
+                self._log(trf(SUBSTRATE_REMOVED, substrate=tr(model.substrate.label)))
             self._keep_geometry(None)
 
     def _keep_geometry(self, held) -> None:

@@ -43,6 +43,16 @@ PREDICT_SUBSTRATE_ZH = {
         "切线几何取自 {name}（分析页的记录）：αi {alpha_i}°，αf {alpha_f}°，λ {wavelength} nm。",
     "Substrate {substrate} kept from Model: Predict uses the four-term DWBA.":
         "沿用模型中的基底 {substrate}：预测参数使用四项 DWBA。",
+    "Substrate {substrate} from Analyze's automatic analysis of this frame, which fitted the cut on it: Predict uses "
+    "the four-term DWBA. Change it in Model ▸ Cut geometry and substrate….":
+        "基底 {substrate} 来自分析页对此帧的自动分析，该分析在此基底上拟合了切线：预测参数使用四项 DWBA。"
+        "可在 模型 ▸ 切线几何与基底… 中更改。",
+    "Substrate {substrate}, taken from Analyze with the curve before, is removed: this curve brings none.":
+        "随上一条曲线从分析页接过的基底 {substrate} 已移除：这条曲线没有带来基底。",
+    "Analyze's automatic analysis fitted this frame on {analyzed}; Model keeps {substrate}, as you set it. Change it "
+    "in Model ▸ Cut geometry and substrate… to compare with Analyze.":
+        "分析页的自动分析在 {analyzed} 上拟合了此帧；模型按你的设置保留 {substrate}。"
+        "如需与分析页比较，可在 模型 ▸ 切线几何与基底… 中更改。",
     "{name} has no recorded cut geometry: the αi, αf and λ taken from the previous cut were removed.":
         "{name} 没有记录切线几何：已移除从上一条切线取来的 αi、αf 和 λ。",
     "Both angles are zero. The effective interface model uses qz = 0.":

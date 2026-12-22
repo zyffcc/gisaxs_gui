@@ -85,10 +85,27 @@ NEXT_RISE = ("A shorter sample–detector distance reaches the maximum; in a ser
 
 CRITICAL_VALUE = ("αc = {critical}° (apparent), electron density {rho} e⁻/Å³: the brightest Yoneda band, of the film "
                   "or the substrate")
-SUBSTRATE_DENSITIES = ("Si {si}, SiO₂ {sio2}, glass {glass} e⁻/Å³ at this energy: a band clearly below the "
-                       "substrate's is the film's")
-"""Said after the electron density of one band: the substrates of the material table at the frame's λ, so that the
-band can be told the film's or the substrate's."""
+SUBSTRATE_DENSITIES = "Si {si}, SiO₂ {sio2}, glass {glass} e⁻/Å³ at this energy"
+"""Said after the electron density of one band: the substrates of the material table at the frame's λ, and then
+which of them it matches (``BAND_READINGS``)."""
+BAND_READINGS = {
+    "substrate": "the band matches Si, SiO₂ or glass (2σ): the substrate makes it",
+    "layer": ("below Si, SiO₂ and glass (2σ): a less dense layer on the substrate makes it (a film, or particles with "
+              "voids between them), or a polymer substrate such as Kapton; δ = {delta} at this energy"),
+    "open": ("the density is too uncertain (2σ more than 10 % of it) to tell a layer on the substrate from the "
+             "substrate"),
+    "denser": ("above Si, SiO₂ and glass (2σ): a denser substrate (sapphire, a metal) makes it, or αi or the beam "
+               "centre is off"),
+}
+"""Which layer makes the band, from its electron density against Si, SiO₂ and glass within twice its error;
+``layer`` gives δ = αc²/2 of that layer (a porous film's own δ, which the table's bulk densities do not give); ``open``:
+between them, but too uncertain to say the substrate (``OPEN_SHARE``)."""
+OPEN_SHARE = 0.10
+"""A band whose 2σ is more than this share of its density, and that lies neither below nor above the three
+substrates, is not called the substrate's: a polymer or porous layer is only some tens of percent less dense."""
+NEXT_LAYER = ("For a film, enter this δ in Fitting: Cut geometry and substrate… ▸ Top layer ▸ Layer material ▸ Typed "
+              "δ, β.")
+NEXT_DENSER = "If the substrate is Si or glass, check αi and the beam centre (Geometry)."
 CRITICAL_TIP = ("The Yoneda band lies where the exit angle equals the critical angle of the layer that makes it: "
                 "αc = √(2δ), ρe = π sin²αc / (r_e λ²). Absorption moves the maximum slightly below αc, the angular "
                 "resolution slightly above. "
@@ -379,14 +396,38 @@ def _yoneda(analysis, estimate) -> tuple[Row, dict]:
                        ) if measured["set"] else (CRITICAL_TIP, {"incidence": incidence})
     if other is None or other <= 0:
         compared = _substrate_densities(wavelength)
+        if not compared:
+            return Row("yoneda", YONEDA, OK, CRITICAL_VALUE, values, tip, tip_values), record
+        if not (math.isfinite(density_error) and density_error > 0):  # (no error: no reading within 2σ)
+            return Row("yoneda", YONEDA, OK, CRITICAL_VALUE, values, tip, tip_values,
+                       notes=((SUBSTRATE_DENSITIES, compared),)), record
+        reading = _band_reading(density, density_error, compared)
+        record["band_reading"] = reading
+        delta = math.sin(math.radians(angle)) ** 2 / 2  # δ = αc²/2, its error twice αc's relative one
+        said = {"delta": _n(delta, delta * 2.0 * error / angle)} if reading == "layer" else {}
+        if reading == "layer":
+            record.update(layer_delta=delta, layer_delta_error=delta * 2.0 * error / angle)
         return Row("yoneda", YONEDA, OK, CRITICAL_VALUE, values, tip, tip_values,
-                   notes=((SUBSTRATE_DENSITIES, compared),) if compared else ()), record
+                   next={"layer": NEXT_LAYER, "denser": NEXT_DENSER}.get(reading, ""),
+                   notes=((SUBSTRATE_DENSITIES, compared), (BAND_READINGS[reading], said))), record
     other = float(other)
     other_density = math.pi * math.sin(math.radians(other)) ** 2 / (ELECTRON_RADIUS_A * wavelength * wavelength)
     other_error = other_density * 2.0 * error / other
     record.update(second_band_electron_density_e_per_A3=other_density, second_band_electron_density_error=other_error)
     values.update(other=_n(other, error), rho_other=_n(other_density, other_error))
     return Row("yoneda", YONEDA, OK, CRITICAL_TWO, values, tip, tip_values), record
+
+
+def _band_reading(density: float, error: float, compared: dict) -> str:
+    """``BAND_READINGS`` key of a band of electron density ``density`` ± ``error`` against the substrates of
+    ``compared`` (``_substrate_densities``): below every one, above every one, or neither, within 2σ."""
+    known = [float(value) for value in compared.values()]
+    margin = 2.0 * error
+    if density + margin < min(known):
+        return "layer"
+    if density - margin > max(known):
+        return "denser"
+    return "open" if margin > OPEN_SHARE * density else "substrate"
 
 
 def _substrate_densities(wavelength_angstrom: float) -> dict:

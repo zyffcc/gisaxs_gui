@@ -967,6 +967,22 @@ the end of this version before you update.
 
 ### Analyze
 
+- **Send to Fitting carries the substrate** that the automatic analysis fitted the frame on into Model, with the
+  cut's angles; a substrate already in Model stays.
+- **The particle shape is offered after every GISAXS fit**, beside the substrate, so that both can be given together.
+- **Running again on the same frame gives the χ²ᵣ of the run before** beside the new one (with a substrate or a shape
+  given, for instance), as the fit's notes ask; it had been lost when the new run cleared the earlier results.
+- **The progress bar moves during the fit of a GISAXS cut**, by its stages and the composition under way, instead of
+  holding one place for the minutes the fit takes.
+- **A stopped run says whether it stopped before a step or during one.** A fit that Stop cuts short between its
+  rounds reads *during: …*, not *before: …*, which had read as if it had never begun.
+- **Frame sizes are given as width × height everywhere** (a Pilatus 1M is 981×1043 px), as detector data sheets give
+  them; the Data step had given rows × columns. The geometry dialog gives the size and converts a y counted from the
+  bottom edge.
+- **The Yoneda band says which layer makes it.** Analyze ▸ Results compares the band's electron density with Si, SiO₂
+  and glass within 2σ: below all three it names a layer on the substrate and gives that layer's δ (with its error)
+  for Fitting's **Top layer ▸ Typed δ, β**, which a porous film needs; above all three it asks to check αi and the
+  beam centre.
 - **Clear says what it forgets.** Its tooltip names the sample settings it resets with the file list (αi, ψ, the
   film's critical angle, the background frame, the normalisation) and how to remove one file.
 - **A beam centre moved by the automatic analysis** is listed for checking in the Geometry step only when it moved by
@@ -2609,6 +2625,13 @@ the end of this version before you update.
   the Methods paragraph) and in the automatic analysis (the Results card, Needs attention), rather than one of the two
   with a narrow interval that holds only for the minimum found (which one depends on the network's random draws). On synthetic two-population cuts it flagged 5 of the 8 wrong answers; the search adds
   roughly 10–60 % to such a run (Physics and Methods 9.13).
+- **A lopsided interval gives both sides.** After Predict parameters, a value far from the middle of its 68 % interval
+  (the interval includes the least-squares value, so it can be one end) shows *+1.03 / −0.00* in the ± column instead
+  of half the interval's width, which read as an error the same on both sides.
+- **A radius given with the error such radii have is given so everywhere.** With the particle shape given at level 3,
+  a radius whose 68 % interval is not calibrated at its q_z·R reads *within about 23 %* in Fit details and in the
+  report's Methods paragraph, posterior table and *fit intervals*, as on the Results card, instead of a ± or an
+  interval from the fit (a wider 68 % interval is given instead, as on the card).
 - **A value the curve does not determine reads *not determined* everywhere.** The automatic analysis's report
   (*fit intervals*, the posterior table, the solutions table and summaries), the Results step's solutions table, its
   tooltips and Fit details now follow the Results card: a value at a bound, spread over its range or placed elsewhere

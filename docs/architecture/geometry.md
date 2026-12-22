@@ -126,7 +126,7 @@ Analyze 只在 设置 ▸ Analyze ▸ “Use the beam centre written in the file
 - 存储：用户数据目录中的 `instrument_profiles.json`（`%APPDATA%\GIMaP`，或 `GIMAP_HOME`；
   旧的 `config/instrument_profiles.json` 首次启动时导入一次；独立的旧 dialog 上下文只在内存中保存）。每个配置 = 名称 + 规范 `DetectorGeometry` + 探测器名 + 帧尺寸。
 - 标定写入：应用标定结果时，`RecordInstrumentProfile` 以 “探测器名 行×列”（如
-  `PILATUS 2M 1679×1475`）创建或更新配置；中心按 numpy 下标 +0.5 换到规范坐标，距离 mm → m。
+  `PILATUS 2M 1475×1679`，宽 × 高，`shared/geometry/conventions.size_text`）创建或更新配置；中心按 numpy 下标 +0.5 换到规范坐标，距离 mm → m。
   标定是透射几何，不知道 αi：更新已有配置时保留它原来的 αi，新配置为 0。探测器倾斜
   （`detector_rotation_deg`）不在 `DetectorGeometry` 中建模，超过 0.05° 时记在 `source` 里
   （`calibration/domain/instrument_profile.py`）。标定引擎只精修中心与距离，`CalibrationCandidate` 的倾斜总是默认的 0，

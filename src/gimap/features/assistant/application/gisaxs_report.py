@@ -15,7 +15,7 @@ from .gisaxs_choice import (
     RISE_REASON, SAME_MODEL_RATIO, SPREAD_RELATIVE, SPREAD_WEIGHT,
     bounds_text, chance, chosen, component_estimate, component_number, composition_modes, model_probability,
     probability, second_search_values, sizeless_distances, sizes,
-    undecided_values, undetermined_values, flagged_values, weight_text,
+    undecided_values, undetermined_values, flagged_values, weight_text, stated_radii, stated_text,
 )
 from .report_table import batch_table, table_row
 from .report_language import ENGLISH, heading
@@ -308,7 +308,11 @@ def _posterior_rows(solution, fit=None):
     sizeless = {f"D_{index + 1}": index for index in sizeless_distances(solution, solutions, fit)}
     undetermined = {f"{key}_{index + 1}" for key, index in undetermined_values(solution, solutions, fit)}
     own = {f"{key}_{index + 1}" for key, index in flagged_values(solution)}  # (its own reason first, as Methods)
+    stated = {f"R_{index + 1}": (index, error) for index, error in stated_radii(solution, solutions, fit).items()}
     for name, row in medians.items():
+        if name in stated:  # the error such radii have, as the card says it (the interval is not calibrated here)
+            lines.append(f"| {name} | {stated_text(solution, *stated[name])} | — | — |")
+            continue
         if name in elsewhere:  # (its narrow interval holds for this minimum only: both values, as in Needs attention)
             lines.append(f"| {name} | " + SEARCHED_ROW.format(value=format_number(refined.get(name), digits=3),
                                                              other=format_number(elsewhere[name], digits=3))

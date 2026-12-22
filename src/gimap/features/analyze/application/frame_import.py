@@ -5,6 +5,7 @@ that frames of another detector (another frame size) are refused before they are
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
+from src.gimap.shared.geometry.conventions import size_text
 
 OTHER_DETECTOR = ("These frames are {shape} ({detector}); the frames listed are {listed}. Frames of another detector "
                   "are not added to this list: choose Replace, or Analyze ▸ Clear first.")
@@ -27,8 +28,8 @@ def other_detector(sources, listed_shape, listed_detector: Optional[str] = None)
     shape, listed = tuple(int(v) for v in first.shape[:2]), tuple(int(v) for v in listed_shape[:2])
     if shape == listed:
         return None
-    return OTHER_DETECTOR.format(shape=f"{shape[0]}×{shape[1]}", detector=first.detector or "detector not named",
-                                 listed=f"{listed[0]}×{listed[1]}" + (f" ({listed_detector})" if listed_detector else ""))
+    return OTHER_DETECTOR.format(shape=size_text(shape), detector=first.detector or "detector not named",
+                                 listed=size_text(listed) + (f" ({listed_detector})" if listed_detector else ""))
 
 
 def prepare_frame_import(frames, paths, *, progress=lambda *args: None, cancelled=lambda: False, probe: bool = False):

@@ -38,6 +38,9 @@ PARTICLE_SHAPE_ZH = {
     "The maxima of the cut were taken for Bragg reflections of an ordered structure, so no particle model was fitted. "
     "If they come from particles after all, choose the shape and run again.":
         "切线的各极大被判为有序结构的 Bragg 反射，因此没有拟合颗粒模型。如果它们其实来自颗粒，请选择形状后再运行一次。",
+    "The fit chose the particles from the network's suggestions. If you know their shape (from TEM, SEM or how they "
+    "were made), choose it and run again: one population of that shape is fitted.":
+        "拟合从网络的建议中选出了颗粒。如果你知道它们的形状（来自 TEM、SEM 或制备方法），请选择形状后再运行一次：将拟合一群该形状的颗粒。",
     "spheres, as given: one population, with or without a paracrystal": "按给出的形状为球：一群颗粒，带或不带次晶",
     "upright cylinders, as given: one population, with or without a paracrystal":
         "按给出的形状为竖直圆柱：一群颗粒，带或不带次晶",
@@ -70,6 +73,8 @@ PARTICLE_SHAPE_ZH = {
     "said in the population's row; the intervals are statistical and narrower than the error here":
         "写在该颗粒群的一行中；区间只含统计误差，在这里比实际误差窄",
     "within about {percent} % (9 in 10 fits of simulated cuts like this)": "误差约在 {percent} % 以内（同类模拟切线的拟合 10 次中有 9 次在此范围内）",
+    "{value} {unit}, within about {percent} % (9 in 10 fits of simulated cuts like this)":
+        "{value} {unit}，误差约在 {percent} % 以内（同类模拟切线的拟合 10 次中有 9 次在此范围内）",
     "68 % interval {span} nm": "68 % 区间 {span} nm",
     "68 % interval unavailable": "没有 68 % 区间",
     "At this q_z·R, on simulated cuts on Si fitted with the right shape, 9 of 10 radii lay within about {percent} % of "

@@ -27,6 +27,7 @@ from src.gimap.app.presentation.task_runner import WORKER_STACK_BYTES
 
 from ..workers import ImageLoaderWorker
 from .frame_choice import frames_text
+from src.gimap.shared.geometry.conventions import size_text
 
 LOGGER = logging.getLogger(__name__)
 # What a file reader raises when the content is not what the suffix promises (a cut-off CBF gives
@@ -178,7 +179,7 @@ class ImageLoadingMixin:
         frames = frames_text(image)
         self.preview_info_label.setText(
             f"{self.view_model.source_name(image.source_path)}  ·  "
-            f"{image.data.shape[0]}×{image.data.shape[1]} px" + (f"  ·  {frames}" if frames else "")  # rows × columns
+            f"{size_text(image.data.shape)} px" + (f"  ·  {frames}" if frames else "")  # width × height
         )
 
     def _prefill_estimated_distance(self, image: DetectorImage) -> None:

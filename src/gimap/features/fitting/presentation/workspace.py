@@ -134,11 +134,12 @@ class FittingWorkspace(CurveImportMixin, JointFitMixin):
         """Show Single analysis."""
         self.show_context("single")
 
-    def open_curve(self, path, side: str = "mean") -> bool:
-        """A curve from Analyze (``side`` as Analyze names the halves) on the Single analysis page."""
+    def open_curve(self, path, side: str = "mean", substrate=None) -> bool:
+        """A curve from Analyze (``side`` as Analyze names the halves) on the Single analysis page; ``substrate``:
+        the one Analyze's automatic analysis fitted its frame on, for Model (``follow_cut_geometry``)."""
         self._note_closed = None  # handed over anew: what it is is said again
         self.show_context("single")
-        return self.fit_page.open_curve(path, side)
+        return self.fit_page.open_curve(path, side, substrate=substrate)
 
     def open_series(self, folder, pattern: str = "*_fit_input.dat") -> bool:
         """A folder of curves (Analyze ▸ Send Series to Fitting) on the In-situ series page."""

@@ -17,6 +17,7 @@ from src.gimap.shared.geometry.conventions import (
 from .manual_refinement import geometry_change_is_significant
 from .models import CalibrationCandidate, CalibrationResult
 from .standard_selection import standard_display_name
+from src.gimap.shared.geometry.conventions import size_text
 
 POINT_OF_NORMAL_INCIDENCE = ("Distance is pyFAI's: from the sample to the point of normal incidence on the detector "
                              "(D cos rot1 cos rot2); GIMaP's distance D, along the direct beam, is {distance} mm")
@@ -53,10 +54,10 @@ def calibrated_geometry(result: CalibrationResult, *, incidence_deg: float = 0.0
 
 
 def profile_name_for(result: CalibrationResult) -> str:
-    """Default profile name: detector name and frame size, e.g. ``PILATUS 2M 1679×1475``."""
+    """Default profile name: detector name and frame size (width × height), e.g. ``PILATUS 2M 1475×1679``."""
     name = " ".join(str(result.detector_name or "").split()) or "Detector"
     shape = calibrated_shape(result)
-    return f"{name} {shape[0]}×{shape[1]}" if shape else name
+    return f"{name} {size_text(shape)}" if shape else name
 
 
 def calibration_source(result: CalibrationResult) -> str:

@@ -119,7 +119,7 @@ def test_tilt_and_poni_are_each_others_inverse() -> None:
 
 def test_a_poni_of_another_detector_is_said_and_one_without_wavelength_needs_one() -> None:
     poni = read_poni(format_poni(DetectorGeometry(172e-6, 172e-6, 1.0, 10, 10, 1.0), shape=(1043, 981)))
-    assert poni_problem(poni, (2048, 2048)) == "The .poni file is for 1043×981 frames; this frame is 2048×2048."
+    assert poni_problem(poni, (2048, 2048)) == "The .poni file is for 981×1043 frames; this frame is 2048×2048."
     assert poni_problem(poni, (1043, 981), (75e-6, 75e-6)).startswith("The .poni file has 172 µm pixels")
     assert poni_problem(poni, (1043, 981), (172e-6, None)) is None
     no_wavelength = read_poni("Distance: 0.1\nPoni1: 0.01\nPoni2: 0.02\nDetector: Pilatus1M\n")
@@ -340,7 +340,7 @@ def test_batch_export_says_where_each_folder_gets_its_geometry(tmp_path: Path) -
 def test_frames_of_another_detector_are_not_added_to_the_list() -> None:
     sources = [ImportSource(Path("g/f1.tif"), 1, (1043, 981), None), ImportSource(Path("g/f2.tif"), 1)]
     text = other_detector(sources, (2048, 2048), "Perkin")
-    assert text.startswith("These frames are 1043×981 (detector not named); the frames listed are 2048×2048 (Perkin)")
+    assert text.startswith("These frames are 981×1043 (detector not named); the frames listed are 2048×2048 (Perkin)")
     assert other_detector(sources, (1043, 981)) is None and other_detector(sources, None) is None
 
 

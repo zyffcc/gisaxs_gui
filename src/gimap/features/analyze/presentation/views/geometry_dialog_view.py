@@ -20,6 +20,10 @@ from .known_peak_view import build_known_peak_section
 PROFILE_NAME_WIDTH = 260
 """Room to read a detector profile name and its frame size."""
 PIXEL_NOTE = "Beam centre in pixels of the image as shown: x from the left, y from the top; first pixel's centre 0.5."
+PIXEL_NOTE_SIZED = ("Beam centre in pixels of the image as shown ({width}×{height}): x from the left, y from the top; "
+                    "first pixel's centre 0.5. A y counted from the bottom edge is {height} − y here.")
+"""``PIXEL_NOTE`` with the frame's size (width × height), so that a centre measured from the bottom left can be
+converted."""
 """Seen at once: a centre typed in the other convention would be half a pixel off (the whole rule: the fields' tooltip)."""
 CENTER_TIP = "Beam centre = direct beam in pixels, pixel j spanning [j, j+1] (the centre of the first pixel is 0.5)."
 APPLY_TIP = "Use this centre for this session and redraw the curves"
@@ -157,5 +161,5 @@ class GeometryDialogView:
         layout.addWidget(buttons)
 
 
-__all__ = ["APPLY_TIP", "CENTER_TIP", "ENERGY_TIP", "EXPORT_PONI_TIP", "GeometryDialogView", "LOAD_PONI_TIP", "PIXEL_NOTE",
-           "PROFILE_NAME_WIDTH", "ROTATION_TIP", "SAVE_TIP"]
+__all__ = ["APPLY_TIP", "CENTER_TIP", "PIXEL_NOTE_SIZED", "ENERGY_TIP", "EXPORT_PONI_TIP", "GeometryDialogView",
+           "LOAD_PONI_TIP", "PIXEL_NOTE", "PROFILE_NAME_WIDTH", "ROTATION_TIP", "SAVE_TIP"]

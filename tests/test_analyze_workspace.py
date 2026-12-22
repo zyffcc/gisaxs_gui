@@ -118,7 +118,7 @@ def test_without_profile_the_frame_loads_and_reports_the_missing_geometry() -> N
     analysis = analyze(AnalysisRequest(CBF))
 
     assert analysis.reduction is None and analysis.geometry is None
-    assert "No instrument profile for PILATUS 2M (1679×1475)" in analysis.messages[0]
+    assert "No instrument profile for PILATUS 2M (1475×1679)" in analysis.messages[0]
 
 
 def test_fitting_settings_convert_to_the_canonical_frame() -> None:
@@ -252,12 +252,12 @@ def test_missing_profile_offers_the_previous_fitting_geometry(monkeypatch) -> No
     page.use_fitting_button.click()
     assert page.tasks.wait(60)
 
-    profile = profiles.find("PILATUS 2M 1679×1475")
+    profile = profiles.find("PILATUS 2M 1475×1679")
     assert profile is not None and profile.detector_shape == (1679, 1475)
     assert profile.geometry.beam_center_y_px == pytest.approx(1679 - 370.75 - 0.5)
     assert page.banner.isHidden()
     assert page._plot_keys["top"] == ["horizontal"] and page.top_plot.curve_count() >= 1
-    assert page.profile_combo.findText("PILATUS 2M 1679×1475") >= 0
+    assert page.profile_combo.findText("PILATUS 2M 1475×1679") >= 0
     page.close()
 
 

@@ -511,7 +511,7 @@ class UncertaintyMixin(ProfileExportMixin):
         if result is not None and path in undetermined(result):
             return (plus or "–") + " ⚠", tr(UNDETERMINED_TIP)
         if result is not None and path in result.at_bounds:
-            label = plus + " ⚠" if plus.startswith("±") else "⚠ " + tr("at a bound")
+            label = plus + " ⚠" if plus.startswith(("±", "+")) else "⚠ " + tr("at a bound")
             return label, self.zero_term_text(path, result.model) or why or tr("At a bound of the fit range.")
         return plus, why
 

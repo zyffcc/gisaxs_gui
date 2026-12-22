@@ -67,7 +67,7 @@ def test_a_mask_image_of_another_size_is_refused_when_it_is_loaded(tmp_path: Pat
         assert page.status_level() == "error"
         rows, columns = SHAPE
         assert page.status_text() == (
-            f"Mask not loaded: The mask mask_other_detector.tif is 120×100; the frame is {rows}×{columns}.")
+            f"Mask not loaded: The mask mask_other_detector.tif is 100×120; the frame is {columns}×{rows}.")
         _done(page)
         assert page.view_model.state.analysis is before  # nothing was analysed again, the curves are this frame's
         assert page.step_rail.state("data") == "ok"

@@ -564,6 +564,8 @@ class GuidedInputsMixin:
         self._reports.pop(self._shown_path, None)
         self._snapshots.pop(self._shown_path, None)
         self._expired = True
+        if self.report is not None:  # the next run on this frame compares its χ²ᵣ with this one (remember_fit_before),
+            self._replaced = None if changed else self.report  # unless Analyze's inputs (the cut, the mask) changed
         self.report = self.start_report = None
         self.results.hide()
         self.progress_panel.dismiss()

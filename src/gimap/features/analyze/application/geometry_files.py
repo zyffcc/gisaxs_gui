@@ -29,6 +29,7 @@ from typing import Optional
 from src.gimap.shared.geometry import DetectorGeometry, InstrumentProfile
 from src.gimap.shared.geometry.poni import UNVERIFIED_RINGS, PoniFile, format_poni, read_poni
 from src.gimap.shared.file_digest import captured_file
+from src.gimap.shared.geometry.conventions import size_text
 
 PIXEL_TOLERANCE = 0.01
 """A ``.poni`` whose pixel size differs from the frame header's by more than this share is for another detector."""
@@ -62,7 +63,7 @@ def geometry_references(resolution):
 
 
 def _shape_text(shape) -> str:
-    return f"{int(shape[0])}×{int(shape[1])}"
+    return size_text(shape)
 
 
 def read_poni_file(path, *, frame_shape=None) -> PoniFile:

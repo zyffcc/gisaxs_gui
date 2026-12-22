@@ -27,6 +27,7 @@ from ..application import (
 )
 from ..application.absolute_scale import CalibrateStandard
 from ..application.detector_response import effective_response
+from src.gimap.shared.geometry.conventions import size_text
 
 SECTION = "analyze"
 HEADER_CENTER_KEY = "use_header_beam_center"
@@ -285,7 +286,7 @@ class GeometryModelMixin:
         if analysis is None:
             return "Detector"
         detector = " ".join(str(analysis.detector_name or "").split()) or "Detector"
-        return f"{detector} {analysis.shape[0]}×{analysis.shape[1]}"
+        return f"{detector} {size_text(analysis.shape)}"
 
     def fitting_geometry(self) -> Optional[DetectorGeometry]:
         """The former Cut & Fitting geometry in the canonical frame of this frame, if stored."""

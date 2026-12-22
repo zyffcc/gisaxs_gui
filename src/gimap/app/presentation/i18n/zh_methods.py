@@ -491,6 +491,8 @@ METHODS_ZH = {
     "{other}{unit})": "{name} 未确定（本次拟合为 {value}{unit}；对同一模型的第二次搜索拟合得更好，给出 {other}{unit}）",
     "{name} not determined (this fit {value}{unit}; the radius of these particles is not determined)":
         "{name} 未确定（本次拟合为 {value}{unit}；这些颗粒的半径未确定）",
+    "{name} = {value}{unit} (within about {percent} %: 9 in 10 fits of simulated cuts like this)":
+        "{name} = {value}{unit}（误差约在 {percent} % 以内：同类模拟切线的拟合 10 次中有 9 次在此范围内）",
     "{name} not determined (this fit {value}{unit}; the model does not describe this q_z·R)":
         "{name} 未确定（本次拟合为 {value}{unit}；该模型无法描述此 q_z·R）",
     "{name} not determined (this fit {value}{unit}; its interval is not calibrated at this q_z·R)":

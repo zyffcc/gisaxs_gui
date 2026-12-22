@@ -48,6 +48,7 @@ from ..texts import detector_text
 from ...application.geometry_checks import header_conflicts
 from .workspace import show_card
 from .exposure import exposure_warning
+from src.gimap.shared.geometry.conventions import size_text
 
 OPEN_HINT = "Open or drop detector frames (CBF, NeXus/HDF5, TIFF, EDF) or a folder."
 """The Data step's sentence while nothing is open: the one place the empty page says what to do (how files that
@@ -119,12 +120,13 @@ class DataStepMixin:
         multi-frame file. The card says only what the detail does not."""
         self._show_sum_tools(analysis)
         rows, columns = analysis.shape
-        size = f"{rows}×{columns}"
+        size = size_text(analysis.shape)
         detector = detector_text(analysis)
         layout = self.view_model.describe(analysis.path)
         name = source_name(analysis.path, layout)
         frames, shown, total = self.frames_now(analysis), analysis.frame_index + 1, analysis.frame_total
-        shape = "" if detector and size in detector else f"{size} px"  # “Detector 2048×2048”: the size once
+        named = detector and (size in detector or f"{rows}×{columns}" in detector)  # (a profile named before 0.2.0)
+        shape = "" if named else f"{size} px"  # “Detector 2048×2048”: the size once
         detail = [part for part in (detector, shape) if part]  # a name and a size: the same in every language
         if frames > 1:
             detail.append(trf("frame {i} of {n}, sum of {total} frames", i=shown, n=frames, total=total)

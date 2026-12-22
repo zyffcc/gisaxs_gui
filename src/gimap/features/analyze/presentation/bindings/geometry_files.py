@@ -27,6 +27,7 @@ from ...application import poni_problem, poni_profile, read_poni_file, write_pon
 from ...application.geometry_files import LOADED_SOURCE
 from ..geometry_dialog import SOURCE_PONI
 from ..texts import message_text
+from src.gimap.shared.geometry.conventions import size_text
 
 PONI_FILTER = "pyFAI geometry (*.poni)"
 LOADED = "Geometry from {name} saved as instrument profile “{profile}” and used for this detector."
@@ -195,7 +196,7 @@ class GeometryFilesMixin:
         state = self.view_model.state
         state.forced_shapes = tuple(dict.fromkeys((*state.forced_shapes, shape)))
         self._status(trf("Profile “{name}” is used for {shape} frames too, as you asked.", name=resolution.refused_profile,
-                         shape=f"{shape[0]}×{shape[1]}"), "warning")
+                         shape=size_text(shape)), "warning")
         self.run_analysis()
 
 

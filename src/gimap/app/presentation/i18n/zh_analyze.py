@@ -238,6 +238,7 @@ ANALYZE_ZH = {
     '; this step {slow})': '；这一步{slow}）',
     'this step {slow}': '这一步{slow}',
     'Stopped after {steps} steps, before: {next}. What was found so far is below — keep it, save it as a report, or discard it.': '已在 {steps} 步后停止，未开始：{next}。已得到的结果在下方 —— 可以保留、保存为报告，或丢弃。',
+    'Stopped after {steps} steps, during: {next}. What was found so far is below — keep it, save it as a report, or discard it.': '已在 {steps} 步后停止，中断于：{next}。已得到的结果在下方 —— 可以保留、保存为报告，或丢弃。',
     '{steps} steps in {time}; the results are below.': '{steps} 步，用时 {time}；结果在下方。',
     'Stopping after the current step …': '当前步骤完成后停止 …',
     'End the automatic analysis before its next step; what it found so far is kept': '在下一步开始前结束自动分析；已得到的结果会保留',

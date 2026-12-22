@@ -14,7 +14,7 @@ def test_a_fit_without_a_substrate_offers_one_and_a_given_one_keeps_its_field(qt
     form = AnswerForm(lambda: "")
     try:
         form.show_questions([], substrate_level=1)  # the angles not known: a substrate would not help
-        assert "substrate" not in form.fields and form.isHidden()
+        assert "substrate" not in form.fields and set(form.fields) == {"particle_shape"}  # (the shape: at any level)
         form.show_questions([], substrate_level=3)
         field = form.fields["substrate"]
         assert isinstance(field, QComboBox) and not form.isHidden()

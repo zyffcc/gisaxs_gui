@@ -383,7 +383,7 @@ def test_the_frame_says_when_the_session_centre_was_left_out(tmp_path: Path) -> 
     analysis = analyze(request)
     assert analysis.resolution.center_source == "profile"
     assert analysis.messages[0] == (
-        "The beam centre you set for 1043×981 frames is not used for this 120×400 frame (profile centre used).")
+        "The beam centre you set for 981×1043 frames is not used for this 400×120 frame (profile centre used).")
     assert analysis.detected_kind == "gisaxs"
     kept = analyze(AnalysisRequest(tmp_path / "a.cbf", mode="gisaxs", beam_center=(150.0, 60.0), beam_center_shape=SHAPE),
                    loaded=analysis)
@@ -438,7 +438,7 @@ def test_a_centre_set_on_one_detector_is_not_applied_to_another() -> None:
     assert (analysis.geometry.beam_center_x_px, analysis.geometry.beam_center_y_px) == pytest.approx((545.5, 1826.9), abs=0.1)
     assert analysis.resolution.center_source != "session"
     assert page.status_level() == "warning"
-    assert "1043×981" in page.status_text() and "2048×2048" in page.status_text()
+    assert "981×1043" in page.status_text() and "2048×2048" in page.status_text()  # (width × height)
     assert page.center_button.property("centerSource") == "profile"
 
     page.file_list.setCurrentRow(0)

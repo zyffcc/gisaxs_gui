@@ -22,10 +22,21 @@ from src.gimap.app.presentation.theme import theme_manager
 from ..application.peak_status import search_problem
 from ..application.pipeline_progress import FRAMES, GEOMETRY
 from ..application import PHASES, SLOW, fit_best_text, fit_stage_text, phase_of, step_text
+from ..application.pipeline_progress import FIT_STAGES
+
+BAR_STEPS = 100
+"""The bar's steps per phase: a long step (the fit of a GISAXS cut) moves it within its phase by its stages."""
+FIT_ORDER = tuple(FIT_STAGES)
+"""The stages of the fit of a cut in the order they run (some may be passed over: the bar only moves forward)."""
 
 INTERRUPTIBLE = ("calibrate_geometry", "fit_horizontal_cut")
 """Steps that ask for Stop while they run (``ToolCatalog.cancelled``): they end at their next round."""
 STOPPING_WITHIN = "Stopping “{step}” at its next round ({time} so far) …"
+STOPPED_BEFORE = ("Stopped after {steps} steps, before: {next}. What was found so far is below — keep it, save it as a "
+                  "report, or discard it.")
+STOPPED_DURING = ("Stopped after {steps} steps, during: {next}. What was found so far is below — keep it, save it as a "
+                  "report, or discard it.")
+"""The line of a stopped run: before a step began, or during one that Stop cut short (a fit, between its rounds)."""
 
 
 def _seconds(value: float) -> str:
@@ -126,7 +137,7 @@ class GuidedProgressPanel(QFrame):
         self._stopping, self._steps, self._ended = False, 0, None
         self.title_label.setText(tr("Automatic analysis — running"))
         self.now_label.setText(tr(message))
-        self.bar.setRange(0, len(self._expected))
+        self.bar.setRange(0, len(self._expected) * BAR_STEPS)
         self.bar.setValue(0)
         self.stop_button.setEnabled(True)
         self.stop_button.setText(tr("Stop"))
@@ -159,8 +170,8 @@ class GuidedProgressPanel(QFrame):
             if phase is not None:
                 self._phase_seconds[phase] = self._phase_seconds.get(phase, 0.0) + float(event.get("seconds") or 0.0)
             self._current = None
-        self.bar.setRange(0, len(self._expected))
-        self.bar.setValue(len(self._done_phases))
+        self.bar.setRange(0, len(self._expected) * BAR_STEPS)
+        self.bar.setValue(max(self.bar.value(), len(self._done_phases) * BAR_STEPS))  # (never back within a run)
         self._render_phases()
 
     def fit_progress(self, info: dict) -> None:
@@ -169,6 +180,12 @@ class GuidedProgressPanel(QFrame):
         if self._current is None or not isinstance(info, dict):
             return
         self._fit.update({key: value for key, value in info.items() if key in ("stage", "done", "total", "best", "chi2")})
+        stage = str(info.get("stage") or "")
+        if stage in FIT_ORDER:  # within the phase, by the stage and its composition or solution (forward only)
+            total = max(int(info.get("total") or 0), 1)
+            part = (FIT_ORDER.index(stage) + min(int(info.get("done") or 0), total) / total) / len(FIT_ORDER)
+            base = len(self._done_phases) * BAR_STEPS
+            self.bar.setValue(max(self.bar.value(), min(base + int(part * BAR_STEPS), base + BAR_STEPS - 1)))
         self._show_now()
 
     def stopping(self) -> None:
@@ -209,10 +226,8 @@ class GuidedProgressPanel(QFrame):
             self.now_label.setText(failed)
         elif report is not None and report.get("stopped"):
             self.title_label.setText(tr("Automatic analysis — stopped"))
-            self.now_label.setText(tr(
-                "Stopped after {steps} steps, before: {next}. What was found so far is below — keep it, "
-                "save it as a report, or discard it."
-            ).format(steps=self._steps, next=step_text(str(report["stopped"]), None, tr)))
+            template = STOPPED_DURING if report.get("stopped_during") else STOPPED_BEFORE  # (cut short, or not begun)
+            self.now_label.setText(trf(template, steps=self._steps, next=step_text(str(report["stopped"]), None, tr)))
         else:
             if report and search_problem(report):
                 self.title_label.setText(tr("Automatic analysis — incomplete"))

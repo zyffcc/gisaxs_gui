@@ -156,6 +156,7 @@ def create_curve_fit(*, predict_settings=None):
 
     import numpy as np
 
+    from src.gimap.shared import fit_names
     from src.gimap.shared.signed_cut import PreparedCut, fit_halves, merge_points, prepare_cut
 
     from .application.predict_methods import predict_methods_text, run_open_flags
@@ -263,6 +264,7 @@ def create_curve_fit(*, predict_settings=None):
             else None  # (a cut through the beam: which halves were fitted is said)
         opened = run_open_flags(shape, level)
         return predict_methods_text(found[0], data, solutions=found, shape=shape or "", open_flags=opened,
+                                    stated_error=fit_names.stated_radius_error(shape, level),
                                     sigma_estimated=item.get("sigma_level") is not None, curve=signed,
                                     side=cut.halves_used or "mean")
 

@@ -23,6 +23,7 @@ def test_a_stop_ends_the_run_before_the_next_step_and_keeps_the_report(tmp_path:
     ).run()
     tools = [step["tool"] for step in report["steps"]]
     assert report["stopped"] and report["stopped"] not in tools and not report["ok"]
+    assert "stopped_during" not in report  # (the next step had not begun)
     assert tools[-1] == "calibrate_geometry" and "find_peaks" not in tools
     assert report["tables"]["calibrations"]  # what was found (the fitted geometry) is kept in the report
     assert any(item["what"] == "stopped" for item in report["decisions"])
@@ -59,7 +60,9 @@ def test_the_panel_follows_the_run_and_offers_to_keep_or_discard(tmp_path: Path)
     assert "at its next round" in panel.now_label.text()
     panel.step({"state": "done", "tool": "calibrate_geometry", "seconds": 30.0})
     panel.finish({"stopped": "set_frame", "steps": []})
-    assert "Stopped after 2 steps" in panel.now_label.text() and not panel.after_row.isHidden()
+    assert "Stopped after 2 steps, before: " in panel.now_label.text() and not panel.after_row.isHidden()
+    panel.finish({"stopped": "calibrate_geometry", "stopped_during": True, "steps": []})  # cut short, not unbegun
+    assert "Stopped after 2 steps, during: Fitting the geometry" in panel.now_label.text()
     discarded = []
     panel.discardRequested.connect(lambda: discarded.append(1))
     panel.discard_button.click()
@@ -83,9 +86,10 @@ def test_a_step_cut_short_by_stop_ends_the_run_as_stopped_not_failed(tmp_path: P
     catalog.execute = cut_short
     report = StandardPipeline(
         catalog, PipelineOptions(energy_kev=12.4, notes="P03 GIWAXS, alpha_i = 0.2 deg"), stop=stop).run()
-    assert report["stopped"] == "calibrate_geometry" and not report["failed"]
+    assert report["stopped"] == "calibrate_geometry" and not report["failed"] and report["stopped_during"]
     assert "calibrate_geometry" not in [step["tool"] for step in report["steps"]]
-    assert any(item["what"] == "stopped" for item in report["decisions"])
+    assert any(item["what"] == "stopped" and item["decision"] == "during calibrate_geometry"
+               for item in report["decisions"])  # (it had begun: during, not before)
 
 
 def test_the_panel_says_what_the_fit_of_a_cut_is_doing() -> None:

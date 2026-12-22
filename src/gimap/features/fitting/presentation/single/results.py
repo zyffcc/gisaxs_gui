@@ -52,7 +52,7 @@ OTHER_MODEL = ("The substrate or the angles in Model changed after the search (a
 from . import predict_texts
 from .session import path_name
 from .solution_texts import (
-    LOOSE_TIP, PLUS_HEADER_TIP, numbered_labels, precise_data_text, predict_uncertainty, refined_text,
+    LOOSE_TIP, PLUS_HEADER_TIP, numbered_labels, precise_data_text, predict_uncertainty, refined_text, sides_cell,
 )
 from ...application.models import InSituSourceFrame
 from ...application.curve_sources import source_stem
@@ -675,6 +675,10 @@ class FitResultsMixin:
             if predicted is not None and parameter.free:
                 error, why = predict_uncertainty(predicted, reported.get(path), posterior.get(path, {}))
             value, plus = value_cells(path[1], parameter.value, error, parameter.free)
+            if predicted is not None and parameter.free and plus.startswith("±"):  # a lopsided interval: both sides
+                sides = sides_cell(parameter.value, reported.get(path), posterior.get(path, {}))
+                if sides is not None:  # (the reason or source of the interval stays in the tooltip, below the sides)
+                    plus, why = sides[0], "\n".join(part for part in (sides[1], why) if part)
             if why and not plus:
                 plus = "–"
             if result is not None and parameter.free and not plus:  # a free value the fit gives no error for
@@ -706,7 +710,7 @@ class FitResultsMixin:
                 plus, why = "⚠", trf(NO_ORDER, name=self._path_name(path)) + ("\n" + why if why else "")
                 hidden = True  # (its median and interval would read as a measured precision)
             if path in ended and parameter.free and path not in unordered:  # Predict: the value ended on a bound
-                plus = plus + " ⚠" if plus.startswith("±") else "⚠ " + tr("at a bound")
+                plus = plus + " ⚠" if plus.startswith(("±", "+")) else "⚠ " + tr("at a bound")
                 bound = self.zero_term_text(path, self.session.model) or trf(AT_BOUND_CELL, name=self._path_name(path))
                 why = bound + ("\n" + why if why else "")
             elif path in loose and parameter.free and plus and path not in unordered and path not in searched:

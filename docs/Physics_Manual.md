@@ -1112,7 +1112,7 @@ valid(p) = finite(I_p) ∧ ¬mask_reader(p) ∧ (I_p ≥ 0 unless the stored typ
 - On a floating-point frame (dark- or background-subtracted), negative values are data and are kept.
 - **Module gaps stored as 0.** Some files (ALS 7.3.3 EDF frames, some converted TIFFs) store the gaps between the
   modules of a Pilatus as 0, which reads like a measured zero. For an integer CBF, EDF or TIFF frame of a Pilatus size
-  (300K 619 × 487, 300K-W 195 × 1475, 1M 1043 × 981, 2M 1679 × 1475, 6M 2527 × 2463 pixels, rows × columns, also
+  (300K 487 × 619, 300K-W 1475 × 195, 1M 981 × 1043, 2M 1475 × 1679, 6M 2463 × 2527 pixels, width × height, also
   turned by 90°), the gaps follow from the layout: modules of 195 × 487 pixels, 17 rows between two rows of
   modules, 7 columns between two modules of a row. A gap band (whole rows, or whole columns) that holds no value
   above 0 is a gap of the file; its zeros are added to the reader's mask, and the record gives their number
@@ -3805,7 +3805,9 @@ Further rules of the report (`gisaxs_choice.py`):
   `tools/benchmarks/posterior_dwba_pairs.json` (`si_tp_new`: level 3, the true composition given), 9 of 10 sphere
   radii lay within 17 %, 21 % and 23 % of the truth at q₊R 1.7–2.3, 2.3–3.5 and above (median errors 4.0 %, 6.7 %
   and 7.0 %), while their 68 % intervals held the truth in 36 %, 48 % and 53 %. A 68 % interval wider than ±23 % of
-  the radius is the larger error, and the row gives it instead (*68 % interval 3.0–10.4 nm*). The flag's sentence is a
+  the radius is the larger error, and the row gives it instead (*68 % interval 3.0–10.4 nm*). Fit details and the
+  report give such a radius the same way: the Methods paragraph *R = 5.6 nm (within about 23 %: 9 in 10 fits of
+  simulated cuts like this)*, the posterior table and *fit intervals* without its interval or median. The flag's sentence is a
   *fit caveat* under *Decisions*; a radius that is *not determined* is also a point to check under *Needs attention*
   (**values**), which asks for the particle shape (below level 3, with the shape given, for a fit at level 3 in
   Fitting). A radius flagged `qzR_fail` is *not determined* too. The report says these radii, and the D of their
@@ -4018,6 +4020,14 @@ band lies below the bound above, and the row asks to drag the cut down to it. Ot
 likely cause. The horizontal cut stays at that row until the centre is corrected or the band is moved by
 hand. Absorption moves the maximum of the band slightly below α_c and the angular resolution
 slightly above, so α_c is called apparent. Example (invented): α_Y = 0.180° at λ = 1 Å gives ρ_e = 1.10 e⁻/Å³.
+The row compares ρ_e with Si, SiO₂ and plate glass at the frame's energy (section 2.3) within 2σ: below all three, a
+layer on the substrate makes the band (a film, or particles with voids between them), and the row gives that layer's
+δ = sin²α_c / 2 with twice the relative error of α_c, the δ a porous or less dense film needs in Fitting (**Top layer
+▸ Typed δ, β**) where the table's bulk densities do not hold (a polymer substrate such as Kapton lies there too);
+between them, the substrate makes it, unless 2σ exceeds 10 % of ρ_e, when the row says the density is too uncertain to
+tell a layer from the substrate (a polymer or porous layer is only some tens of percent less dense); above all three, a
+denser substrate (sapphire, a metal), or α_i or the beam centre is off. Without an error of α_c the row gives no
+reading.
 With a second band (section 6.7) the row gives its exit angle too, and with α_i measured on the frame its α_c and ρ_e
 by (8.9), with the same σ_α: a film and its substrate.
 

@@ -360,8 +360,57 @@ def legend(populations: int = 1) -> str:
     return "; ".join(f"{key}: {name}" for key, name in pairs)
 
 
+GIVEN_SHAPE_RADIUS_ERROR = 0.23
+"""Level 3, a sphere radius above q₊R = 1.7 (flag ``qzR_cov``) of a fit whose composition was given: on the 200 DWBA
+cuts on Si of ``tools/benchmarks/posterior_dwba_pairs.json`` (``si_tp_new``, the true composition given) 9 of 10 such
+radii lay within 17 %, 21 % and 23 % of the truth at q₊R 1.7–2.3, 2.3–3.5 and above, while their 68 % intervals held
+it in 36 %, 48 % and 53 % (Physics and Methods 8.5). The largest of the three is said with the radius."""
+STATED_RADIUS = "{name} = {value}{unit} (within about {percent} %: 9 in 10 fits of simulated cuts like this)"
+"""A radius said with ``GIVEN_SHAPE_RADIUS_ERROR`` (two digits; the report's Methods paragraph and its tables)."""
+
+
+def stated_radius_error(shape, level) -> Optional[float]:
+    """The relative error Run Automatic Analysis states for a radius flagged ``qzR_cov``: ``GIVEN_SHAPE_RADIUS_ERROR``
+    when the shape was given and the fit is at level 3; else None (the radius is then not determined: with the
+    network's choice of compositions other fits often place it elsewhere)."""
+    return GIVEN_SHAPE_RADIUS_ERROR if shape and level == 3 else None
+
+
+def error_holds(value, low, high, error) -> bool:
+    """Whether the 68 % interval ``low``–``high`` of a radius lies within ± ``error`` (relative) of ``value``: when it
+    does not, the interval is the larger error and is said instead (no interval: the stated error holds; no positive
+    finite value: there is nothing to state it of)."""
+    try:
+        value = float(value)
+    except (TypeError, ValueError):
+        return False
+    if not (math.isfinite(value) and value > 0):
+        return False
+    try:
+        low, high = float(low), float(high)
+    except (TypeError, ValueError):
+        return True
+    if not (math.isfinite(low) and math.isfinite(high)):
+        return True
+    return max(value - low, high - value) <= error * value
+
+
+def two_digits(value) -> str:
+    """Two significant digits without an exponent (5.3, 25, 110): a radius said with ``GIVEN_SHAPE_RADIUS_ERROR``."""
+    try:
+        value = float(value)
+    except (TypeError, ValueError):
+        return format_number(value)
+    if not math.isfinite(value) or value == 0:
+        return format_number(value)
+    places = 1 - math.floor(math.log10(abs(value)))
+    return f"{round(value, places):.{max(places, 0)}f}"
+
+
 __all__ = [
+    "GIVEN_SHAPE_RADIUS_ERROR", "STATED_RADIUS",
     "BELOW_WINDOW", "CHI2_DEFINITION", "EDGE", "MORE", "NAMES", "ONLY_ONE", "POINTS", "RELATIVE", "SENTENCES", "UNUSABLE",
     "at_edge", "clean_flags", "display_name", "flag_names", "grouped", "interval_half_width", "interval_values", "interval_text", "legend", "of_population",
-    "points_text", "sentence", "sentences", "sizes_text", "split_flags", "split_name", "unit_of",
+    "points_text", "sentence", "sentences", "sizes_text", "split_flags", "split_name", "unit_of", "error_holds",
+    "stated_radius_error", "two_digits",
 ]

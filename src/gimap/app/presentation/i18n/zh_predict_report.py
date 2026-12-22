@@ -9,6 +9,9 @@ PREDICT_REPORT_ZH = {
     "± half the width of the reported 68 % interval [{low}, {high}] from the network proposals.":
         "± 为网络候选样本给出的 68 % 区间 [{low}, {high}] 宽度的一半。",
     "Sampled central 68 % interval [{low}, {high}].": "抽样得到的中央 68 % 区间 [{low}, {high}]。",
+    "The least-squares value is far from the middle of its 68 % interval [{low}, {high}]: + and − give the interval's "
+    "two sides from it (half its width would read as an error the same on both sides).":
+        "最小二乘值远离其 68 % 区间 [{low}, {high}] 的中点：+ 和 − 给出区间两侧到它的距离（只给区间宽度的一半，会被读成两侧相同的误差）。",
     "Export each solution's probability or BIC weight, χ²ᵣ, flags, least-squares values, posterior quantiles and fitted curves.":
         "导出各解的概率或 BIC 权重、χ²ᵣ、标记、最小二乘值、后验分位数和拟合曲线。",
     "Measured q_z for level-1 flags (nm⁻¹)": "用于第一级提示的实测 q_z（nm⁻¹）",
@@ -18,7 +21,9 @@ PREDICT_REPORT_ZH = {
     "± half the width of the 68 % posterior interval [{low}, {high}], extended to include the least-squares value.":
         "± 为 68 % 后验区间 [{low}, {high}] 宽度的一半，区间已扩展至包含最小二乘值。",
     "After Refine or Search, ± gives the least-squares error. For Predict parameters, "
-    "± gives half the width of the reported 68 % interval.": "精修或搜索后，± 为最小二乘误差。预测参数后，± 为所报告的 68 % 区间宽度的一半。",
+    "± gives half the width of the reported 68 % interval, or + / − its two sides when the value is far from its "
+    "middle.": "精修或搜索后，± 为最小二乘误差。预测参数后，± 为所报告的 68 % 区间宽度的一半；数值远离区间中点时，"
+    "改用 + / − 给出区间两侧。",
     "{name} not determined ({value} {unit} here, {other} {unit} in a second search)":
         "{name} 未确定（此处 {value} {unit}，第二次搜索 {other} {unit}）",
     "{name} not determined ({value} {unit} here; the radius of these particles is not determined)":

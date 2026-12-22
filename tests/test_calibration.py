@@ -361,7 +361,7 @@ class CalibrationTests(unittest.TestCase):
             self.assertAlmostEqual(settings.get("detector", "beam_center_x"), 123.5)
             self.assertAlmostEqual(settings.get("detector", "beam_center_y"), 234.5)
             self.assertAlmostEqual(settings.get("beam", "wavelength"), result.wavelength_angstrom / 10.0)
-            profile = reopened.instrument_profiles.find("D 1679×1475")
+            profile = reopened.instrument_profiles.find("D 1475×1679")
             self.assertIsNotNone(profile)
             self.assertAlmostEqual(profile.geometry.beam_center_x_px, 124.0)
 

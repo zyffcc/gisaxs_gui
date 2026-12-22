@@ -20,6 +20,7 @@ from src.gimap.shared.geometry.detector_tilt import DetectorTilt
 
 from .models import CENTER_HEADER, CENTER_PROFILE, CENTER_SESSION, GeometryResolution
 from .ports import InstrumentProfileStore
+from src.gimap.shared.geometry.conventions import size_text
 
 CENTER_NOT_USED = (
     "The beam centre you set for {set_shape} frames is not used for this {shape} frame (profile centre used)."
@@ -50,9 +51,8 @@ def header_beam_center(
 
 
 def shape_text(shape) -> str:
-    """``1043×981``: rows × columns of a frame."""
-    rows, columns = (int(value) for value in shape)
-    return f"{rows}×{columns}"
+    """``981×1043``: width × height of a frame (``size_text``)."""
+    return size_text(shape)
 
 
 class SaveInstrumentProfile:

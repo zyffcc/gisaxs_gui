@@ -20,7 +20,7 @@ from src.gimap.app.presentation.theme import set_role
 
 from ..application import DetectorGeometry, header_beam_center
 from .known_peak_controls import KnownPeakControls
-from .views.geometry_dialog_view import GeometryDialogView, PROFILE_NAME_WIDTH  # noqa: F401  (re-exported)
+from .views.geometry_dialog_view import GeometryDialogView, PIXEL_NOTE_SIZED, PROFILE_NAME_WIDTH  # noqa: F401
 
 HC_KEV_ANGSTROM = 12.398419843320026
 SOURCE_HEADER, SOURCE_PONI, SOURCE_PROFILE, SOURCE_USER, SOURCE_NONE = "header", "poni", "profile", "user", ""
@@ -96,6 +96,7 @@ def geometry_defaults(metadata: dict, shape: tuple[int, int]) -> dict:
         "geometry_sources": {"distance": HEADER if distance else PLACEHOLDER,
                              "centre": HEADER if center is not None else PLACEHOLDER},
         "incidence_deg": 0.0,
+        "shape": (int(rows), int(columns)),
         "sample_roll_deg": 0.0,
         "rot1_deg": 0.0,
         "rot2_deg": 0.0,
@@ -131,6 +132,8 @@ class GeometryDialog(QDialog, GeometryDialogView, KnownPeakControls):
         self.setup_geometry_ui(
             name, defaults, allow_delete=allow_delete, center_step_px=center_step_px,
         )
+        self._shape = defaults.get("shape")
+        self._show_pixel_note()
         self._exact_wavelength = defaults.get("wavelength_angstrom") or 0.
         self._exact_roll = defaults.get("sample_roll_deg", 0.0)
         self.roll_measurement = defaults.get("sample_roll_measurement")
@@ -253,7 +256,14 @@ class GeometryDialog(QDialog, GeometryDialogView, KnownPeakControls):
         super().showEvent(event)
         self._fit_notes()
 
+    def _show_pixel_note(self) -> None:
+        """The pixel convention, with the frame's width × height when known (a y from the bottom: height − y)."""
+        if self._shape:
+            rows, columns = self._shape
+            self.pixel_note.setText(trf(PIXEL_NOTE_SIZED, width=columns, height=rows))
+
     def refresh_language(self) -> None:
+        self._show_pixel_note()
         self._show_wavelength_source()
         self._show_geometry_source()
 

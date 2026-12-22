@@ -119,13 +119,13 @@ def test_the_geometry_summary_says_nothing_of_a_detector_the_file_does_not_name(
                                resolution=SimpleNamespace(profile=profile, how="matched"))
     owner = SimpleNamespace(state=SimpleNamespace(analysis=analysis))
     english = AnalyzeViewModel.geometry_summary(owner)
-    assert english.startswith("1043×981 · D = 1730.0 mm · pixel 172 µm") and "Detector" not in english
+    assert english.startswith("981×1043 · D = 1730.0 mm · pixel 172 µm") and "Detector" not in english
     assert english.endswith("GISAXS · profile “GALAXI Pilatus 1M” (matched)")
     assert AnalyzeViewModel.geometry_summary(owner, tr).endswith("GISAXS · 配置 “GALAXI Pilatus 1M”（自动匹配）")
     analysis.resolution.how = "missing"
     assert not AnalyzeViewModel.geometry_summary(owner).endswith(" · ")  # nothing to say: no empty part
     analysis.geometry, analysis.detector_name = None, "PILATUS 2M"
-    assert AnalyzeViewModel.geometry_summary(owner, tr) == "PILATUS 2M 1043×981 · 没有几何"
+    assert AnalyzeViewModel.geometry_summary(owner, tr) == "PILATUS 2M 981×1043 · 没有几何"
 
 
 # -- the page: composed in the interface language, again after a switch ---------------------------------------
@@ -146,7 +146,7 @@ def test_the_data_step_and_the_command_bar_follow_the_language(english, monkeypa
     # The card says only what the step's detail does not (2026-11 small-text review): the size, one frame, one
     # file are said elsewhere; the command bar names the file, the detail the detector and the size.
     assert card == "Pixel size 172 µm"
-    assert detail == "GALAXI Pilatus 1M · 1043×981 px"  # the profile it matched names the detector
+    assert detail == "GALAXI Pilatus 1M · 981×1043 px"  # the profile it matched names the detector
     assert page.file_meta.text() == "" and page.file_chip.full_text() == "galaxi_data.tif"
     assert page.step_intro["data"].isHidden() and page.step_intro["geometry"].isHidden()  # no line repeats the rail
     english_texts = (card, page.step_rail.detail("geometry"), page.summary_label.text(), page.fit_button.toolTip(),

@@ -53,6 +53,8 @@ from .gisaxs_choice import (
     poor_fit,
     rivals,
     sizes,
+    stated_radii,
+    stated_text,
     undetermined_values,
     weight_text,
     zero_terms,
@@ -214,24 +216,35 @@ def _solution_text(solution: dict, solutions=(), fit: Optional[dict] = None) -> 
 
 
 def _interval_text(solution: dict, solutions=(), fit: Optional[dict] = None) -> str:
+    """``_interval_parts`` joined."""
+    return ", ".join(text for text, _bracketed in _interval_parts(solution, solutions, fit))
+
+
+def _interval_parts(solution: dict, solutions=(), fit: Optional[dict] = None) -> list[tuple[str, bool]]:
     """The refined R, h and D of every component with their 68 % intervals, named as everywhere else
     (``R (1) 3.06 [3.02, 3.23] nm, D (1) 49.4 [37.8, 65.0] nm``; one population: ``R 9.44 [9.12, 9.68] nm``; "" when
     the fit gave no interval). A value the curve does not determine is left out — one a second search places
     elsewhere, a radius ``undetermined_radii`` names and the D of those particles: Needs attention and the answer card
-    say them, not determined first."""
+    say them, not determined first. A radius of ``stated_radii`` is said with the error the run states, not its
+    interval (``(text, False)``; an interval is ``(text, True)``)."""
     many = len(solution.get("components") or ()) > 1
     elsewhere = undetermined_values(solution, list(solutions or ()) or [solution], fit)
+    stated = stated_radii(solution, list(solutions or ()) or [solution], fit)
     parts = []
     for number, component in enumerate(solution.get("components") or ()):
         for key in INTERVAL_KEYS:
             if (key, number) in elsewhere:
                 continue
+            if key == "R" and number in stated:  # the error such radii have, as the card says it
+                parts.append((f"{fit_names.display_name(f'R_{number + 1}', many)} "
+                              + stated_text(solution, number, stated[number]), False))
+                continue
             found = interval(solution, key, number) if component.get(key) is not None else None
             if found is not None:
                 best = component_estimate(solution, key, number)  # an interval always holds its refined value (rounding apart)
-                parts.append(f"{fit_names.display_name(f'{key}_{number + 1}', many)} "
-                             + fit_names.interval_text(best, min(found[0], best), max(found[1], best), "nm"))
-    return ", ".join(parts)
+                parts.append((f"{fit_names.display_name(f'{key}_{number + 1}', many)} "
+                              + fit_names.interval_text(best, min(found[0], best), max(found[1], best), "nm"), True))
+    return parts
 
 
 SYMMETRY_FAR = (
@@ -433,9 +446,12 @@ class GisaxsProcedureMixin:
         if any(component.get("type") == "vertical_cylinder" and "h" not in component
                for component in best.get("components") or ()):  # what the person most likely asks next
             self._decide("height", HEIGHT_NOT_SEEN, HEIGHT_NOT_SEEN_WHY)
-        ranges = _interval_text(best, solutions, fit)
-        if ranges:  # the refined values with their intervals; from the errors when the sampling did not converge
-            self._decide("fit intervals", (INTERVALS_BIC if by_errors else INTERVALS).format(values=ranges),
+        parts = _interval_parts(best, solutions, fit)
+        if parts:  # the refined values with their intervals; from the errors when the sampling did not converge
+            ranges = ", ".join(text for text, _bracketed in parts)
+            template = ((INTERVALS_BIC if by_errors else INTERVALS) if any(bracketed for _text, bracketed in parts)
+                        else "{values}")  # (a stated error alone: no brackets to explain)
+            self._decide("fit intervals", template.format(values=ranges),
                          "reported by the fit" if by_errors else INTERVALS_WHY)
         for template, values in fit_names.diagnostic_lines(best.get("diagnostics") or {}, best.get("ess")):
             self._decide("fit", template.format(**values), "reported by the fit")

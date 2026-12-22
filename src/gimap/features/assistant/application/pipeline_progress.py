@@ -109,7 +109,12 @@ SLOW = {
 
 
 class PipelineStopped(Exception):
-    """A stop was requested; raised before the next tool call starts."""
+    """A stop was requested; raised before the next tool call starts, or after a step that Stop cut short
+    (``during``: a fit asks between its rounds)."""
+
+    def __init__(self, step: str = "", during: bool = False):
+        super().__init__(step)
+        self.during = during
 
 
 class FrameChanged(RuntimeError):

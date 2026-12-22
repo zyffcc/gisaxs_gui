@@ -220,7 +220,9 @@ class _Run:
     geometry_source: str = ""
     strongest_ring_index: Optional[int] = None
     stopped: Optional[str] = None
-    """The step that was not started because a stop was requested (``None``: ran to the end)."""
+    """The step that was not started because a stop was requested, or that Stop cut short (``stopped_during``);
+    ``None``: ran to the end."""
+    stopped_during: bool = False
     failed: Optional[str] = None
     """Why the run failed (the frame changed, the peak search broke); ``None`` otherwise."""
 
@@ -282,7 +284,7 @@ class StandardPipeline(GeometryStepsMixin, GisaxsProcedureMixin, LayerStepsMixin
         started = time.monotonic()
         outcome = self.catalog.execute(ToolCall(f"p{index}", name, arguments))
         if outcome.is_error and self.stop is not None and self.stop.is_set():
-            raise PipelineStopped(name)  # Stop cut the step short (a fit asks between its rounds): not a failure
+            raise PipelineStopped(name, during=True)  # Stop cut the step short (a fit asks between its rounds)
         self._run.steps.append({"tool": name, "arguments": arguments, "summary": outcome.summary, "error": outcome.is_error})
         if self.events is not None:
             self.events({
@@ -352,7 +354,9 @@ class StandardPipeline(GeometryStepsMixin, GisaxsProcedureMixin, LayerStepsMixin
             return self._procedure_run()
         except PipelineStopped as stopped:
             self._run.stopped = str(stopped) or "the next step"
-            self._decide("stopped", f"before {self._run.stopped}", "the person pressed Stop; the results so far are kept")
+            self._run.stopped_during = bool(getattr(stopped, "during", False))
+            self._decide("stopped", f"{'during' if self._run.stopped_during else 'before'} {self._run.stopped}",
+                         "the person pressed Stop; the results so far are kept")
             return self._report()
         except FrameChanged as changed:
             self._run.ok, self._run.failed = False, str(changed)
@@ -684,6 +688,7 @@ class StandardPipeline(GeometryStepsMixin, GisaxsProcedureMixin, LayerStepsMixin
         return self._phase_rows({
             "ok": run.ok,
             "stopped": run.stopped,
+            **({"stopped_during": True} if run.stopped and run.stopped_during else {}),
             "failed": run.failed,
             "procedure": "geometry" if self.options.stop_after_geometry else self._procedure,
             "gisaxs": self._gisaxs_report(),

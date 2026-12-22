@@ -59,6 +59,8 @@ spread)."""
 MAY_BE_BIASED = "may be biased at q_z = 0"
 WITHIN = "within about {percent} % (9 in 10 fits of simulated cuts like this)"
 """A radius whose 68 % interval is too narrow at its q_z·R, of a fit with the shape given: the error such radii have."""
+VALUE_WITHIN = "{value} {unit}, within about {percent} % (9 in 10 fits of simulated cuts like this)"
+"""Such a radius with its value (Fit details): one template, not the value joined to ``WITHIN``."""
 SPAN = "68 % interval {span} nm"
 """Such a radius whose 68 % interval is wider than that error: the interval is the larger error, and it is said."""
 UNDETERMINED_FLAGS = UNDETERMINED_RADIUS_FLAGS
@@ -68,12 +70,8 @@ TENTATIVE_MANY = "{n} models fit comparably well: treat R as tentative"
 
 
 def _two_digits(value: float) -> str:
-    """Two significant digits, without an exponent (5.3, 25, 110)."""
-    if not math.isfinite(value) or value == 0:
-        return format_number(value)
-    places = 1 - math.floor(math.log10(abs(value)))
-    rounded = round(value, places)
-    return f"{rounded:.{max(places, 0)}f}"
+    """Two significant digits, without an exponent (5.3, 25, 110): ``fit_names.two_digits``, as the report says it."""
+    return fit_names.two_digits(value)
 
 
 def _span(low: float, high: float) -> str:
@@ -286,5 +284,5 @@ def tentative_text(fit: dict, solution: dict) -> str:
 
 __all__ = ["COMPETING", "FAMILY_NAMES", "FIRST", "FIRST_OPEN", "MAY_BE_BIASED", "NEXT", "NEXT_OPEN",
            "NOT_DETERMINED", "NOT_USED", "OPEN_DETAIL", "OTHER_FITS", "TENTATIVE_MANY", "left_aside", "SHARE", "SPAN",
-           "TENTATIVE_TWO", "UNDETERMINED_FLAGS", "WEIGHT", "WITHIN", "population_facts", "population_text",
-           "share_percent", "span_text", "tentative_text"]
+           "TENTATIVE_TWO", "UNDETERMINED_FLAGS", "VALUE_WITHIN", "WEIGHT", "WITHIN", "population_facts",
+           "population_text", "share_percent", "span_text", "tentative_text"]

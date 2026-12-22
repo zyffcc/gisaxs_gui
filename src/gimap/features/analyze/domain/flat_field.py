@@ -21,6 +21,7 @@ from dataclasses import dataclass
 from typing import Optional
 
 import numpy as np
+from src.gimap.shared.geometry.conventions import size_text
 
 FLOOR = 0.05
 """Pixels whose normalised flat field is at or below this (dead, shadowed, a gap) are left out."""
@@ -87,7 +88,7 @@ def check_flat_shape(flat: FlatField, shape: tuple[int, int], name: str = "") ->
     rows, columns = int(shape[0]), int(shape[1])
     if flat.shape != (rows, columns):
         raise ValueError(FLAT_SHAPE.format(
-            name=name, flat_shape=f"{flat.shape[0]}×{flat.shape[1]}", shape=f"{rows}×{columns}"))
+            name=name, flat_shape=size_text(flat.shape), shape=size_text((rows, columns))))
 
 
 def apply_flat_field(

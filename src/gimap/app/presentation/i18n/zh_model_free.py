@@ -191,9 +191,20 @@ MODEL_FREE_ZH = {
         "无：水平切线在 qy = 0 以外既没有侧峰，也没有斜率变化",
     "αc = {critical}° (apparent), electron density {rho} e⁻/Å³: the brightest Yoneda band, of the film or the "
     "substrate":
-        "αc = {critical}°（表观值），电子密度 {rho} e⁻/Å³：最亮的 Yoneda 带，来自薄膜或衬底",
-    "Si {si}, SiO₂ {sio2}, glass {glass} e⁻/Å³ at this energy: a band clearly below the substrate's is the film's":
-        "此能量下 Si 为 {si}、SiO₂ 为 {sio2}、玻璃为 {glass} e⁻/Å³：明显低于衬底的带来自薄膜",
+        "αc = {critical}°（表观值），电子密度 {rho} e⁻/Å³：最亮的 Yoneda 带，来自薄膜或基底",
+    "Si {si}, SiO₂ {sio2}, glass {glass} e⁻/Å³ at this energy": "此能量下 Si 为 {si}、SiO₂ 为 {sio2}、玻璃为 {glass} e⁻/Å³",
+    "the band matches Si, SiO₂ or glass (2σ): the substrate makes it": "这条带与 Si、SiO₂ 或玻璃相符（2σ）：它来自基底",
+    "below Si, SiO₂ and glass (2σ): a less dense layer on the substrate makes it (a film, or particles with voids "
+    "between them), or a polymer substrate such as Kapton; δ = {delta} at this energy":
+        "低于 Si、SiO₂ 和玻璃（2σ）：它来自基底上一层较疏松的层（薄膜，或颗粒及其间的空隙），或来自 Kapton 这类聚合物基底；"
+        "此能量下 δ = {delta}",
+    "the density is too uncertain (2σ more than 10 % of it) to tell a layer on the substrate from the substrate":
+        "密度的不确定度太大（2σ 超过其 10 %），无法区分基底上的一层和基底本身",
+    "above Si, SiO₂ and glass (2σ): a denser substrate (sapphire, a metal) makes it, or αi or the beam centre is off":
+        "高于 Si、SiO₂ 和玻璃（2σ）：它来自更致密的基底（蓝宝石、金属），或者 αi 或光束中心有偏差",
+    "For a film, enter this δ in Fitting: Cut geometry and substrate… ▸ Top layer ▸ Layer material ▸ Typed δ, β.":
+        "若是薄膜，可在拟合工作区输入这个 δ：切线几何与基底… ▸ 表层薄膜 ▸ 膜层材料 ▸ 输入 δ、β。",
+    "If the substrate is Si or glass, check αi and the beam centre (Geometry).": "如果基底是 Si 或玻璃，请检查几何中的 αi 和光束中心。",
     "The Yoneda band lies where the exit angle equals the critical angle of the layer that makes it: αc = √(2δ), "
     "ρe = π sin²αc / (r_e λ²). Absorption moves the maximum slightly below αc, the angular resolution slightly "
     "above. αi = {incidence}° was measured on the frame from the specular reflection or the sample horizon.":

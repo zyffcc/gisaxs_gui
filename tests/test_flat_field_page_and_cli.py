@@ -66,7 +66,7 @@ def test_the_corrections_take_a_flat_field_and_say_what_it_did(tmp_path: Path) -
         np.save(small, np.ones((10, 12)))
         assert page.load_flat_field(small) is False
         assert page.status_text() == (
-            f"Flat field not loaded: The flat field small.npy is 10×12; the frame is {SHAPE[0]}×{SHAPE[1]}.")
+            f"Flat field not loaded: The flat field small.npy is 12×10; the frame is {SHAPE[1]}×{SHAPE[0]}.")
         assert page.view_model.state.corrections.flat_field_path is None
         flat = tmp_path / "flat.npy"
         np.save(flat, _flat_with_dead_block(SHAPE, 2, 3))

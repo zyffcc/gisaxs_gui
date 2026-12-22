@@ -28,11 +28,8 @@ from src.gimap.shared.numbers import format_number
 
 ASK_PROBABILITY = 0.2
 """Minimum weight for a competing composition."""
-GIVEN_SHAPE_RADIUS_ERROR = 0.23
-"""Level 3, a sphere radius above q₊R = 1.7 (flag ``qzR_cov``) of a fit whose composition was given: on the 200 DWBA
-cuts on Si of ``tools/benchmarks/posterior_dwba_pairs.json`` (``si_tp_new``, the true composition given) 9 of 10 such
-radii lay within 17 %, 21 % and 23 % of the truth at q₊R 1.7–2.3, 2.3–3.5 and above, while their 68 % intervals held
-it in 36 %, 48 % and 53 % (Physics and Methods 8.5). The largest of the three is said with the radius."""
+GIVEN_SHAPE_RADIUS_ERROR = fit_names.GIVEN_SHAPE_RADIUS_ERROR
+"""(``fit_names.GIVEN_SHAPE_RADIUS_ERROR``: Run Automatic Analysis's Methods paragraph states it too.)"""
 NEGLIGIBLE_SHARE = 0.01
 """A population with less of the intensity in a solution scatters too little to fix its R, h or D: its values are not
 results, and other solutions placing them elsewhere is no finding."""
@@ -319,7 +316,7 @@ def radius_error(fit: Optional[dict]) -> Optional[float]:
     ``GIVEN_SHAPE_RADIUS_ERROR`` when the person gave the shape and the fit is at level 3, else None (such a radius
     is then not determined: with the network's choice of compositions, other fits often place it elsewhere)."""
     fit = fit or {}
-    return GIVEN_SHAPE_RADIUS_ERROR if fit.get("shape") and fit.get("substrate_level") == 3 else None
+    return fit_names.stated_radius_error(fit.get("shape"), fit.get("substrate_level"))
 
 
 def open_radii(solution: dict, fit: Optional[dict]) -> list[str]:
@@ -628,6 +625,41 @@ def undetermined_values(solution: Optional[dict], solutions=(), fit: Optional[di
             | {("D", index) for index in sizeless_distances(solution, solutions, fit)})
 
 
+STATED_VALUE = "{value} nm (within about {percent} %: 9 in 10 fits of simulated cuts like this)"
+"""A radius of ``stated_radii`` in report.md (its tables, *fit intervals*): two digits and the stated error, as the
+answer card and the Methods paragraph say it (its 68 % interval is not calibrated at this q_z·R)."""
+
+
+def stated_text(solution: dict, index: int, error: float) -> str:
+    """``STATED_VALUE`` of a component's R."""
+    return STATED_VALUE.format(value=fit_names.two_digits(component_estimate(solution, "R", index)),
+                               percent=f"{100 * error:.0f}")
+
+
+def stated_radii(solution: Optional[dict], solutions=(), fit: Optional[dict] = None) -> dict[int, float]:
+    """{component index from 0: relative error} of the radii said with the error the run states
+    (``radius_error``, the shape given at level 3), as the answer card says them: flagged ``qzR_cov``, determined
+    otherwise (``undetermined_values``), and with a 68 % interval within that error (a wider one is said instead)."""
+    error = radius_error(fit)
+    if error is None:
+        return {}
+    solution = solution or {}
+    components = list(solution.get("components") or ())
+    order = sorted((i for i, c in enumerate(components) if c.get("R") is not None),
+                   key=lambda i: float(components[i]["R"]))
+    flagged = set()
+    for flag in solution.get("flags") or ():
+        kind, names = fit_names.flag_names(flag)
+        for name in names if kind == "qzR_cov" else ():
+            key, slot = fit_names.split_name(name)
+            if key == "R" and slot is not None and 0 < slot <= len(order):
+                flagged.add(order[slot - 1])
+    open_values = undetermined_values(solution, solutions, fit)
+    return {index: error for index in sorted(flagged) if ("R", index) not in open_values
+            and fit_names.error_holds(component_estimate(solution, "R", index),
+                                      *(interval(solution, "R", index) or (None, None)), error)}
+
+
 def _bounds(found, level):
     if not found:
         return None
@@ -684,6 +716,7 @@ def interface_caveat(solution: Optional[dict], cut: Optional[dict]) -> str:
 __all__ = ["ASK_PROBABILITY", "AT_LOWER", "AT_UPPER", "BOUND_NAMES", "INTERVAL_KEYS", "LENGTH_SCALE", "RISE_REASON",
     "LINEAR_TERMS", "GIVEN_SHAPE_RADIUS_ERROR", "NEGLIGIBLE_SHARE", "ORDERED_NO_FIT", "POOR_CHI2", "PRECISE_SHARE",
     "SPREAD_RELATIVE", "SPREAD_WEIGHT", "negligible", "open_radii", "radius_error", "SAME_MODEL_DELTA_BIC",
+    "STATED_VALUE", "stated_radii", "stated_text",
     "second_search_values", "sizeless_distances", "undetermined_radii", "undetermined_values", "flagged_values",
     "OPEN_FLAGS",
     "UNDETERMINED_RADIUS_FLAGS",

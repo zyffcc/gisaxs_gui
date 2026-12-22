@@ -65,6 +65,7 @@ from .technique import BY_NAME, GRAZING_INSTEAD, TechniqueGuess
 from .symmetry_center import refine_center_by_symmetry
 from .ports import CurveWriter, FrameSource, InstrumentProfileStore
 from .reduction_inputs import correction_references, frame_references
+from src.gimap.shared.geometry.conventions import size_text
 
 
 def log_monitor_value(request: AnalysisRequest):
@@ -366,7 +367,7 @@ class AnalyzeFrame(FramePreprocessingMixin):
         if geometry is None:
             detector = common["detector_name"] or "this detector"
             messages.extend(() if resolution.held_profile else (  # (the held calibration's line says what to do)
-                f"No instrument profile for {detector} ({shape[0]}×{shape[1]}). "
+                f"No instrument profile for {detector} ({size_text(shape)}). "
                 "Calibrate once or enter the geometry to get q curves.",
             ))
             return FrameAnalysis(
@@ -380,8 +381,8 @@ class AnalyzeFrame(FramePreprocessingMixin):
         profile_shape = resolution.profile.detector_shape if resolution.profile else None
         if profile_shape is not None and tuple(profile_shape) != shape:
             messages.append(
-                f"Profile “{resolution.profile.name}” is for {profile_shape[0]}×{profile_shape[1]} "
-                f"frames; this frame is {shape[0]}×{shape[1]}."
+                f"Profile “{resolution.profile.name}” is for {size_text(profile_shape)} "
+                f"frames; this frame is {size_text(shape)}."
             )
         if technique_note and kind == TRANSMISSION and request.mode == AUTO:
             messages += [technique_note] + ([] if technique_note == BY_NAME else [GRAZING_INSTEAD])  # a calibrant: no

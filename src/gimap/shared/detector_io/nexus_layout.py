@@ -93,6 +93,7 @@ from .nexus_modules import (
     scan_stem,
     still_written,
 )
+from src.gimap.shared.geometry.conventions import size_text
 
 P03_LAMBDA, AS_STORED = "p03_lambda", "as_stored"
 
@@ -266,7 +267,7 @@ def _inspect(path: Path, dataset: Optional[str] = None) -> _Entry:
                 "module_set", members[0], members, chosen.path, (), min(counts), chosen.frame_shape, counts,
                 alternatives,
                 f"{len(members)} files named alike up to the module number, each with its own module position "
-                f"(translation) and a {chosen.frame_shape[0]}×{chosen.frame_shape[1]} module",
+                f"(translation) and a {size_text(chosen.frame_shape)} module",
                 tuple(warnings), complete, P03_LAMBDA, _signature_of(members, entry), (min(counts),), chosen.dtype,
                 chosen.detector_group, chosen.entry, pending)
             entry.layout = layout

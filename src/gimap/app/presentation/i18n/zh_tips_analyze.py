@@ -66,6 +66,10 @@ TIPS_ANALYZE_ZH = {
     # -- Geometry… -------------------------------------------------------------------------------------------------
     "Beam centre in pixels of the image as shown: x from the left, y from the top; first pixel's centre 0.5.":
         "光束中心按所显示图像的像素：x 从左、y 从上算起；第一个像素的中心是 0.5。",
+    "Beam centre in pixels of the image as shown ({width}×{height}): x from the left, y from the top; first pixel's "
+    "centre 0.5. A y counted from the bottom edge is {height} − y here.":
+        "光束中心按所显示图像（{width}×{height}）的像素：x 从左、y 从上算起；第一个像素的中心是 0.5。"
+        "从下边缘算起的 y 在这里换算为 {height} − y。",
     "Beam centre = direct beam in pixels, pixel j spanning [j, j+1] (the centre of the first pixel is 0.5).":
         "光束中心 = 直射束的像素位置，第 j 个像素覆盖 [j, j+1]（第一个像素的中心是 0.5）。",
     "Use this centre for this session and redraw the curves": "在本次会话中使用这个中心并重画曲线",

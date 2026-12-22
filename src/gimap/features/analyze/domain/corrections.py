@@ -17,6 +17,7 @@ from src.gimap.shared.geometry.detector_response import DetectorResponse
 
 from .flat_field import FLOOR
 from .normalisation import Normalisation
+from src.gimap.shared.geometry.conventions import size_text
 
 MAX_GAP_GUARD_PX = 20
 
@@ -197,8 +198,7 @@ def sum_frames(frames: Sequence[tuple[np.ndarray, np.ndarray]]) -> tuple[np.ndar
         data = np.asarray(data)
         if data.shape != first.shape:
             raise ValueError(
-                f"Cannot sum a {data.shape[0]}×{data.shape[1]} frame with "
-                f"{first.shape[0]}×{first.shape[1]} frames."
+                f"Cannot sum a {size_text(data.shape)} frame with {size_text(first.shape)} frames."
             )
         valid &= np.asarray(frame_valid, dtype=bool)
         total += np.where(frame_valid, data, 0.0)
@@ -239,8 +239,8 @@ def subtract_background(
     background = np.asarray(background)
     if background.shape != data.shape:
         raise ValueError(
-            f"The {what} frame is {background.shape[0]}×{background.shape[1]}, "
-            f"the frame is {data.shape[0]}×{data.shape[1]}."
+            f"The {what} frame is {size_text(background.shape)}, "
+            f"the frame is {size_text(data.shape)}."
         )
     corrected = np.asarray(data, dtype=np.float32) - np.float32(scale) * np.asarray(
         background, dtype=np.float32

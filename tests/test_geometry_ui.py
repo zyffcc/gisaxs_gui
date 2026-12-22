@@ -272,7 +272,7 @@ def test_frames_of_another_detector_are_refused_when_added(tmp_path: Path, monke
         assert page.import_paths([str(second)])
         _done(page)
         assert len(page.view_model.state.files) == 1  # refused: a list never mixes two detectors
-        assert toasts and toasts[-1].startswith("These frames are 64×80")
+        assert toasts and toasts[-1].startswith("These frames are 80×64")
         monkeypatch.setattr(type(page), "ask_replace_or_add", lambda self, paths: "replace")
         assert page.import_paths([str(second)])
         _done(page)

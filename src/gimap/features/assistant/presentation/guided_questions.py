@@ -53,6 +53,9 @@ SHAPE_KEPT = ("The cut was fitted with one population of this shape. Choose anot
               "the fit choose the composition.")
 SHAPE_OFFER = ("The maxima of the cut were taken for Bragg reflections of an ordered structure, so no particle model "
                "was fitted. If they come from particles after all, choose the shape and run again.")
+SHAPE_FREE = ("The fit chose the particles from the network's suggestions. If you know their shape (from TEM, SEM or "
+              "how they were made), choose it and run again: one population of that shape is fitted.")
+"""The shape offered after any GISAXS fit that was not given one, so that it can be given with a substrate."""
 SUBSTRATE_OFFER = ("The fit did not know the substrate, so it left the strength of the reflection at the surface free "
                    "(third level). Choose the substrate and run again: the four-term DWBA then computes the "
                    "reflections at the surface from it (fourth level).")
@@ -196,15 +199,16 @@ class AnswerForm(QFrame):
     def show_questions(self, attention, shape: str = "", substrate_level=None, ordered: bool = False) -> None:
         """One field per value the run asks for (``answerable``), filled with the answer given before. ``shape``: the
         particle shape the run's fit was given, whose field stays so that it can be changed or withdrawn; ``ordered``:
-        the run named an ordered structure and fitted no particles, and the shape is offered.
+        the run named an ordered structure and fitted no particles, and the shape is offered; after any other GISAXS
+        fit (``substrate_level`` given) the shape is offered too (``SHAPE_FREE``).
         ``substrate_level``: the level of a GISAXS fit; at the third (both angles, no substrate) the substrate is
         offered, and a substrate given here keeps its field at the fourth."""
         self.remember()
         self.clear()
         self._attention = list(attention or ())
-        if (shape or ordered) and not any(item.get("option") == "particle_shape" for item in self._attention):
-            self._attention.append({"item": "particle shape", "option": "particle_shape", "hint": "",
-                                    "why": SHAPE_KEPT if shape else SHAPE_OFFER})
+        why = SHAPE_KEPT if shape else SHAPE_OFFER if ordered else SHAPE_FREE if substrate_level is not None else ""
+        if why and not any(item.get("option") == "particle_shape" for item in self._attention):
+            self._attention.append({"item": "particle shape", "option": "particle_shape", "hint": "", "why": why})
         if not any(item.get("option") == "substrate" for item in self._attention) and (
                 substrate_level == 3 or (substrate_level == 4 and self.answers.get("substrate"))):
             self._attention.append({"item": "substrate", "option": "substrate", "hint": "",

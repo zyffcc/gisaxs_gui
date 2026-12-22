@@ -56,6 +56,7 @@ from .flat_field import FlatFieldMixin
 from .indexing import phase_from_cif
 from .reduction_inputs import image_stamp
 from .reference_frames import dark_scale, detector_counts
+from src.gimap.shared.geometry.conventions import size_text
 
 
 def floating(metadata: Optional[Mapping[str, Any]]) -> bool:
@@ -128,8 +129,7 @@ class FrameSum:
             return
         if data.shape != self._total.shape:
             raise ValueError(
-                f"Cannot sum a {data.shape[0]}×{data.shape[1]} frame with "
-                f"{self._total.shape[0]}×{self._total.shape[1]} frames."
+                f"Cannot sum a {size_text(data.shape)} frame with {size_text(self._total.shape)} frames."
             )
         self._valid &= valid
         # Test before adding. 2**53 + 1 already rounds back to 2**53 in float64.
@@ -248,8 +248,8 @@ class FramePreprocessingMixin(FlatFieldMixin):
         mask = cache[1]
         if mask.shape != tuple(frame_shape):
             raise ValueError(
-                f"The mask {Path(path).name} is {mask.shape[0]}×{mask.shape[1]}; the frame is "
-                f"{frame_shape[0]}×{frame_shape[1]}." + (" Clear it (Mask & corrections ▸ Clear Masks) or load the "
+                f"The mask {Path(path).name} is {size_text(mask.shape)}; the frame is "
+                f"{size_text(frame_shape)}." + (" Clear it (Mask & corrections ▸ Clear Masks) or load the "
                                                          "mask of this detector." if kept else "")
             )
         return mask

@@ -144,6 +144,8 @@ class GuidedAnalysis(GuidedInputsMixin, GuidedFoldersMixin, GuidedFramesMixin, Q
         self._stop_event: Optional[threading.Event] = None
         self.report: Optional[dict] = None
         self.start_report: Optional[dict] = None
+        self._replaced: Optional[dict] = None
+        """The results a new run expired as it began: its χ²ᵣ is said beside the next one's on the same frame."""
         self.results_record: Optional[RunResults] = None
         self._saying: Callable[[], str] = lambda: tr(IDLE_TEXT) if IDLE_TEXT else ""
         """What the line under Run says, composed again after a switch of the interface language (``_say``)."""
@@ -401,7 +403,7 @@ class GuidedAnalysis(GuidedInputsMixin, GuidedFoldersMixin, GuidedFramesMixin, Q
         """Forget the results of a stopped run (the Results tab is empty again)."""
         if self.report is not None:
             self._reports.pop(frame_key(self.report.get("frame")), None)
-        self.report = None
+        self.report = self._replaced = None
         self._frames_elsewhere = False
         self.results.hide()
         self.progress_panel.dismiss()
@@ -469,6 +471,16 @@ class GuidedAnalysis(GuidedInputsMixin, GuidedFoldersMixin, GuidedFramesMixin, Q
         """The line under Run: what the run found and where to look (questions only when there are fields below)."""
         return run_status(report, sum(option not in OPTIONAL_OPTIONS for option in self.question_fields))
 
+    def fit_substrate(self) -> Optional[dict]:
+        """The substrate the GISAXS fit of the run on the frame shown was made on, as the fit recorded it (material
+        or δ and β, and a top layer: Send to Fitting gives it to Model); ``None`` without such a run, or while other
+        frames are shown."""
+        if self.report is None or self._other_frames() is not None:
+            return None
+        fit = (self.report.get("gisaxs") or {}).get("fit") or {}
+        substrate = fit.get("substrate")
+        return dict(substrate) if isinstance(substrate, dict) and substrate.get("material") else None
+
     def _keep(self, report: dict, start_report: Optional[dict]) -> None:
         key = frame_key(report.get("frame"))
         if key is None:
@@ -485,7 +497,8 @@ class GuidedAnalysis(GuidedInputsMixin, GuidedFoldersMixin, GuidedFramesMixin, Q
         self._done()
         try:
             self._expired = False
-            remember_fit_before(report, self.report)
+            remember_fit_before(report, self.report or self._replaced)  # (expired as the run began)
+            self._replaced = None
             self.report = report
             self._keep(report, self.start_report)
             if self._shown_path is None:

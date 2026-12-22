@@ -14,6 +14,7 @@ from typing import Optional
 
 from src.gimap.app.presentation.i18n import tr, trf
 from src.gimap.shared import fit_names
+from src.gimap.shared.numbers import format_number
 
 from ...application.fit_quality import PRECISE_DATA, precise_data
 
@@ -39,7 +40,8 @@ LOOSE_TIP = ("The curve says little about {name}: its 68 % interval spans most o
              "again.")
 NO_INTERVAL = "No interval: Predict parameters solves the scales and the background for every sample."
 PLUS_HEADER_TIP = ("After Refine or Search, ± gives the least-squares error. For Predict parameters, "
-                   "± gives half the width of the reported 68 % interval.")
+                   "± gives half the width of the reported 68 % interval, or + / − its two sides when the value is far "
+                   "from its middle.")
 METHODS = {"local": "Refine", "global": "Search the ranges", "predict": "Predict parameters"}
 
 
@@ -122,6 +124,35 @@ def predict_uncertainty(solution, values, sampled) -> tuple[Optional[float], str
     return half, trf(tip, low=lo_text, high=hi_text)
 
 
+SIDES_TIP = ("The least-squares value is far from the middle of its 68 % interval [{low}, {high}]: + and − give the "
+             "interval's two sides from it (half its width would read as an error the same on both sides).")
+LOPSIDED = 0.5
+"""An interval whose shorter side from the value is less than this fraction of its longer side is said by its two
+sides (``sides_cell``)."""
+
+
+def sides_cell(value, values, sampled) -> Optional[tuple[str, str]]:
+    """``(“+1.03 / −0.00”, tooltip)`` for a Predict parameter whose least-squares ``value`` lies far from the middle of
+    its 68 % interval (``LOPSIDED``; the interval is extended to include the value, which can then be one end of it);
+    None when ± half the width says it."""
+    low, high = (sampled.get("low68"), sampled.get("high68")) if values is None else values[2:4]
+    try:
+        value, low, high = float(value), float(low), float(high)
+    except (TypeError, ValueError):
+        return None
+    if not (math.isfinite(value) and math.isfinite(low) and math.isfinite(high)):
+        return None
+    low, high = min(low, value), max(high, value)  # (a sampled interval that leaves the value out: extended to it)
+    below, above = value - low, high - value
+    longer = max(below, above)
+    if longer <= 0 or min(below, above) >= LOPSIDED * longer:
+        return None
+    half = (high - low) / 2  # (the precision of the value beside it, ``value_cells``)
+    text = f"+{format_number(above, half, value_only=True)} / −{format_number(below, half, value_only=True)}"
+    _, lo_text, hi_text = fit_names.interval_values(None, low, high)
+    return text, trf(SIDES_TIP, low=lo_text, high=hi_text)
+
+
 def step_text(label) -> str:
     """The name of a step of Undo (``Snapshot.label``) in the interface language."""
     if not label:
@@ -137,6 +168,7 @@ def precise_data_text(result) -> str:
 
 
 __all__ = ["EDITED", "INCOMPLETE", "LOOSE_TIP", "METHODS", "NO_INTERVAL", "PLUS_HEADER_TIP", "PLUS_TIP", "PLUS_TIP_BIC",
-           "REFINED_ENTRY", "REFINED_FROM", "SELECTOR", "SHORT_FLAGS", "numbered_labels", "precise_data_text", "predict_uncertainty",
+           "REFINED_ENTRY", "REFINED_FROM", "SELECTOR", "SHORT_FLAGS", "SIDES_TIP", "sides_cell",
+           "numbered_labels", "precise_data_text", "predict_uncertainty",
            "refined_entry", "refined_text", "selector_text", "short_flags", "step_text"]
 

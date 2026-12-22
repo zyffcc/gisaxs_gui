@@ -303,7 +303,8 @@ class FitPage(CurveDropMixin, SplitterMemoryMixin, QWidget, FitPageView, FitRunM
         columns, unit = chosen
         return self.open_curve(InSituSourceFrame(Path(path), columns=columns).token, unit=unit, chosen=True)
 
-    def open_curve(self, path, side: Optional[str] = None, *, unit: Optional[str] = None, chosen=False) -> bool:
+    def open_curve(self, path, side: Optional[str] = None, *, unit: Optional[str] = None, chosen=False,
+                   substrate=None) -> bool:
         """Load a curve file (Analyze's cuts: q in Å⁻¹, signed); ``side`` as Analyze names it. Its q is read in the
         unit its header states, else in ``unit`` (the one it was saved with) or the setting (``curve_unit.py``)."""
         path = Path(path)
@@ -328,7 +329,7 @@ class FitPage(CurveDropMixin, SplitterMemoryMixin, QWidget, FitPageView, FitRunM
             return True
         if manual or chosen:
             self.view_model.accept_loaded_curve(name, loaded)
-        return self._show_loaded_curve(curve, loaded, source, side, unit)
+        return self._show_loaded_curve(curve, loaded, source, side, unit, substrate)
 
     def show_imported_curve(self, source, loaded):
         from dataclasses import replace
@@ -348,7 +349,7 @@ class FitPage(CurveDropMixin, SplitterMemoryMixin, QWidget, FitPageView, FitRunM
                                  rows_left_out=getattr(loaded, "rows_left_out", 0), columns=made.get("columns"),
                                  verified_sha256=verified_sha256)
 
-    def _show_loaded_curve(self, curve, loaded, source, side, unit) -> bool:
+    def _show_loaded_curve(self, curve, loaded, source, side, unit, substrate=None) -> bool:
         self._clear_open_notice()
         self.cancel_unit_review()
         path, name = curve.path, curve.name
@@ -359,7 +360,7 @@ class FitPage(CurveDropMixin, SplitterMemoryMixin, QWidget, FitPageView, FitRunM
         self._project_digest = None
         self.reset_cut_flags()  # even the same path can hold a new cut
         self._cut_record = (curve, dict(getattr(loaded, "observation", None) or {}))
-        self.follow_cut_geometry(getattr(loaded, "observation", None), name)  # αi, αf, λ of a cut from Analyze
+        self.follow_cut_geometry(getattr(loaded, "observation", None), name, substrate)  # αi, αf, λ (and substrate)
         if side is not None and curve.signed:  # a curve with one side has no halves to choose from
             self.session.side = ANALYZE_SIDES.get(side, side if side in dict(SIDES) else "mean")
         tail_note = self.tail_for_background(getattr(loaded, "observation", None))  # (tail_ranges.py)

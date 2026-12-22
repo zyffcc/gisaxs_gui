@@ -200,7 +200,7 @@ def test_a_flat_field_of_another_shape_is_refused_not_resampled(tmp_path: Path) 
     np.save(tmp_path / "small.npy", np.ones((10, 12)))
     path = _save_int(tmp_path / "film_001.tif", np.full(GISAXS_SHAPE, 50))
     analyze = _analyze(InstrumentProfile("synthetic", GISAXS_GEOMETRY, None, GISAXS_SHAPE))
-    message = f"The flat field small.npy is 10×12; the frame is {GISAXS_SHAPE[0]}×{GISAXS_SHAPE[1]}."
+    message = f"The flat field small.npy is 12×10; the frame is {GISAXS_SHAPE[1]}×{GISAXS_SHAPE[0]}."  # (W×H)
     with pytest.raises(ValueError) as refused:
         analyze(AnalysisRequest(path=path, mode="gisaxs", profile_name="synthetic",
                                 corrections=Corrections(flat_field_path=str(tmp_path / "small.npy"))))

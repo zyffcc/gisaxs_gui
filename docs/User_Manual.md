@@ -191,7 +191,7 @@ distance 53.6 nm (BornAgain's example *experiment_at_galaxi*).
 (this also forgets the answers given there, the αi typed for the previous sample and the intensity corrections).
 Open the GISAXS example
 (**Help ▸ Example Data ▸ GISAXS — Ag Nanoparticles (GALAXI)…**, section 1.1), or choose
-`galaxi_data.tif` with **File ▸ Open Data…** (`Ctrl+O`). Analyze shows `1043×981 px` (rows × columns).
+`galaxi_data.tif` with **File ▸ Open Data…** (`Ctrl+O`). Analyze shows `981×1043 px` (width × height).
 **Mask & corrections** leaves out `1.4 %` of the pixels: the gaps between the Pilatus modules and bad
 pixels.
 
@@ -1110,7 +1110,7 @@ way (*Opened with frames · …*, *Chosen · …*, *Found automatically · …*;
 *Beside frame · …*; a saved profile picked for the frame's detector reads *Saved profile · …* with *Picked from the
 saved profiles by detector: check it is this experiment's*, except for a profile you saved in this session). A
 profile that Geometry Calibration saved reads
-*Saved profile · Pilatus 1M 1043×981 · calibrated in GIMaP with silver behenate (AgBH) on 2026-12-21*, with the standard and the day of the
+*Saved profile · Pilatus 1M 981×1043 · calibrated in GIMaP with silver behenate (AgBH) on 2026-12-21*, with the standard and the day of the
 calibration. Only a calibration of the automatic search is reported as found by the search;
 a calibration opened with the frames is used without a search.
 
@@ -1253,7 +1253,8 @@ units: typing one sets the other), **Detector tilt rot1**, **Detector tilt rot2*
 rot3** (pyFAI's rotations in degrees; 0 is a detector perpendicular to the beam), **Beam centre x** / **y**
 (section 4.4), **Centre step**, **Profile αi**, and **Load .poni…** / **Export .poni…**. The note under the
 fields says the convention of the beam centre: pixels of the image as shown, x from its left edge and y from its top
-edge. A beamline that gives y from the bottom edge needs it turned over: y = (image height in pixels) − y.
+edge. A beamline that gives y from the bottom edge needs it turned over: y = (image height in pixels) − y. The note
+gives the frame's size as width × height and the subtraction with this frame's height (*… is 1043 − y here*).
 
 - **Profile αi** is the angle stored with the instrument. **This frame αi** shows the angle used
   for the current curves. Enter an angle for this measurement in the command bar. Editing a
@@ -1459,7 +1460,7 @@ Start page (*Calibrate the detector*).
    ![Checking a manual geometry before export](manual_images/en/calibration_manual.png)
 9. Click **Apply** to save the geometry as the instrument profile of the detector, named after the detector the
    file names (or else the one chosen in **Detector model**, or else the detector of that frame size) and the frame size in rows × columns, as Analyze
-   shows it (*Pilatus 1M 1043×981*). One note says what
+   shows it (*Pilatus 1M 981×1043*). One note says what
    was applied and which profile Analyze will use. When the result moves the beam centre of a saved
    profile by more than 10 px or its distance by more than 5 %, the window asks before it overwrites
    that profile. Until the result shown is applied, the Close button reads **Close Without Applying**: Analyze
@@ -1677,7 +1678,7 @@ the frame's files: the JSON record lists it with its SHA-256, and a watched fold
 **Frames listed already.** When you open or drop files or a folder while frames are listed, GIMaP asks
 whether to **Replace** them or **Add to List**. Frames added must come from the same detector: when the
 first new frame has another size than the frame shown, nothing is added and the status line says why
-(*These frames are 1043×981 …; the frames listed are 2048×2048 …*). A list can still hold frames of the
+(*These frames are 981×1043 …; the frames listed are 2048×2048 …*). A list can still hold frames of the
 same size taken with different set-ups: keep different calibrations or manually entered angles in
 separate batches.
 
@@ -2373,7 +2374,7 @@ the file, αi and the columns and rows of the two cuts.
 |---|---|---|
 | **Thickness or height d⊥** | From evenly spaced fringes along the vertical cut, as a film with correlated interfaces or a layer of objects of one height gives them. One value with the film's critical angle (**Mask & corrections ▸ Corrections ▸ Refraction in the film, αc**), with the αc it was read at and how much it falls for an αc 0.01° higher (the ± leaves out the error of αc); without it a range between αc = 0 and the exit angle of the Yoneda band (or the largest critical angle of common films at the wavelength), whose **Next:** line opens the αc setting | No fringes: the row reads *none*, a result (the cut shows no layer of one thickness), not a missing value; fewer than three, or unevenly spaced (objects of several heights: fit the vertical cut with **Analyze ▸ Send Both Cuts to Fitting**); too few points above twice the critical angle (move or widen the vertical cut) |
 | **In-plane length 2π/q*** | The strongest side maximum of the horizontal cut, read as Run Automatic Analysis reads it: a length scale, not necessarily the distance between particles. A resolved peak has the ± of its position; a broad peak (the correlation peak of particles usually is one) and a shoulder (the slope of the falling cut flattens, no peak) are marked ≈, without ±; an ordered film names its structure | No side maximum or change of slope away from qy = 0 (the bend of a central peak is none). **Next:** Send to Fitting fits particles and the distance between them. When the cut rises to the end of the measured range, a peak the detector cuts off: a bound, *2π/q\* is at most … nm* (scattering near the edge of the detector rises too: the image shows which). **Next:** a shorter sample–detector distance, or the frames in which the peak has moved inside |
-| **Yoneda band** | Its exit angle. With αi measured on the frame from the specular reflection or the sample horizon (**Geometry ▸ Measure from frame**), or set and agreeing with that measurement (the tooltip gives both), the critical angle αc (apparent) and the electron density of the layer that makes the band, with those of Si, SiO₂ and glass at the beam's energy beside it: a band clearly below the substrate's is the film's | No band between the horizon and αf = 1.5° (also when the brightest row lies at the end of that range or at the top of the frame: the intensity still rises there), or the brightest row at or below the horizon or above the critical angle of any material (0.44° per Å of wavelength; check the beam centre, whose y counts from the top edge of the image, and αi); no αi |
+| **Yoneda band** | Its exit angle. With αi measured on the frame from the specular reflection or the sample horizon (**Geometry ▸ Measure from frame**), or set and agreeing with that measurement (the tooltip gives both), the critical angle αc (apparent) and the electron density of the layer that makes the band, with those of Si, SiO₂ and glass at the beam's energy beside it and which it matches within 2σ: below all three, a less dense layer on the substrate (or a polymer substrate such as Kapton) makes it, and the row gives the layer's δ for **Top layer ▸ Typed δ, β** in Fitting; between them, the substrate, unless 2σ exceeds 10 % of the density (then too uncertain to tell); above all three, a denser substrate, or check αi and the beam centre | No band between the horizon and αf = 1.5° (also when the brightest row lies at the end of that range or at the top of the frame: the intensity still rises there), or the brightest row at or below the horizon or above the critical angle of any material (0.44° per Å of wavelength; check the beam centre, whose y counts from the top edge of the image, and αi); no αi |
 
 **Plots** shows the vertical cut against αf with its maxima and minima, the fringes' k′z against their order with the
 straight line through them, and the horizontal cut with q*. **Save…** writes the rows as `<stem>_model_free.csv` with
@@ -2882,7 +2883,8 @@ optional field **Substrate (GISAXS)** (*Si*, *SiO₂*, *Glass (plate)*, *Au*, *K
 Again with These Answers** to fit at the fourth level; the row **Fit quality χ²ᵣ** then gives the χ²ᵣ of the run
 before on this frame beside the new one (*the run before on this frame: 1.195 (no substrate)*), to compare the two
 fits. The field keeps your answer for the next runs of the session;
-**Choose…** fits without a substrate again. You can also enter `substrate = Si` on a separate line in the session
+**Choose…** fits without a substrate again. After any GISAXS fit that was not given a shape, the optional field
+**Particle shape (GISAXS)** is offered as well, so that a substrate and a shape you know can be given together. You can also enter `substrate = Si` on a separate line in the session
 notes, or use `--substrate Si` on the command line; *Decisions* say where the substrate came from (*as given*, *from
 the notes*, *from the file's header*). `--substrate` sets the reflecting substrate of the fit. If you also use the Yoneda band to measure
 αi, give the material that makes the band with `--yoneda-material` (section 4.1); the two materials can differ for
@@ -2957,7 +2959,9 @@ other fits of such a cut often place it elsewhere. With the particle shape given
 digits with *within about 23 % (9 in 10 fits of simulated cuts like this)*: on simulated cuts on Si fitted with the right
 composition, 9 of 10 such radii lay within 23 % of the truth, while their 68 % intervals held it about half the time
 (*Physics and Methods* 8.5). When the fit's own 68 % interval is wider than that, the row gives the interval instead
-(*5.6 nm · 68 % interval 3.0–10.4 nm*). The flag is a *fit caveat* under *Decisions*; a radius that reads *not
+(*5.6 nm · 68 % interval 3.0–10.4 nm*). **Fit details** and the report say such a radius the same way: the Methods
+paragraph, the posterior table and *fit intervals* give *5.6 nm (within about 23 %: 9 in 10 fits of simulated cuts like
+this)*, without its interval or median. The flag is a *fit caveat* under *Decisions*; a radius that reads *not
 determined* is also a point to check, whose next step is to give the particle shape and run again. At levels 3 and 4, an upright cylinder with q_z·R above 2 is flagged `cyl_sphere`, a
 possible sphere of similar radius, also when its height is unknown. A radius R or distance D that the curve
 determines gives its 68 % interval beside it (*18 nm · 68 % interval 17–19 nm*); without one, its row carries **!**
@@ -3074,7 +3078,8 @@ time, and ticks off the phases. During the model fit of a GISAXS cut, which take
 says what the fit is doing — the network suggesting particle models, fitting them, the 68 % intervals of the
 solutions — with the composition or solution under way, and the leading model so far. **Stop** (in the panel and the command bar) ends the run before
 its next step. The geometry fit and the model fit of a GISAXS cut end at their next round, within
-seconds; other steps are short and finish first. The panel says which. What was found is kept:
+seconds; other steps are short and finish first. The panel says which, and afterwards whether the run stopped
+before a step or during one (*during: Fitting the geometry to the rings of the standard*). What was found is kept:
 **Save Report…** or **Discard**. A particle shape or substrate you gave keeps its field after a stop before the fit,
 and running again uses it.
 
@@ -3663,7 +3668,7 @@ a frame fails. Stopping keeps the frames completed.
 
 - Top: **Frames** (**Every** n-th listed frame), **Settings** (a summary, with **Load Settings…** /
   **Save Settings…**; it names the geometry, with the calibration file an instrument profile was read from, as
-  *profile “Detector 1043×981” · from lab_geometry.poni*; for GISAXS and GIWAXS it gives αi and, when nobody typed
+  *profile “Detector 981×1043” · from lab_geometry.poni*; for GISAXS and GIWAXS it gives αi and, when nobody typed
   it, where it came from: the instrument profile, the file, or measured on the frame), **Cuts** (the cut every frame gets, with the box **Find the cut again in every
   frame**, section 5.6), **Speed**.
 - Middle, four groups:
@@ -4834,7 +4839,9 @@ The results, from the top:
   background and the low-q term. This changes only the display.
 - The values, each ± its 1σ error (the covariance at the solution, scaled by χ²ᵣ). With a Predict parameters
   solution in Model and no fit since, ± is half the width of the solution's 68 % posterior interval (the tooltip
-  gives the interval; the column header reads **± 68 %**, after a fit **± 1σ**). After Predict parameters the notes
+  gives the interval; the column header reads **± 68 %**, after a fit **± 1σ**). When the least-squares value lies
+  far from the middle of that interval (the interval includes it, so it can be one end), the cell gives the two sides
+  instead (*+1.03 / −0.00*). After Predict parameters the notes
   also say which radius to report, as after a fit. The scales and the background then show **–**:
   Predict solves them for every sample, so they have no interval. A value the curve says little about (its 68 %
   interval spans most of its allowed range) has ⚠ beside its ±; the tooltip gives the interval and the next step: fix
@@ -4966,7 +4973,11 @@ simulated cuts ([README](../tools/benchmarks/README.md)).
      probabilities decide.
 2. A cut sent from Analyze brings its incidence angle, exit angle and wavelength into Model when it opens. The line
    under **Particles** names them and the level they give (*Cut from Analyze: αi 0.463°, αf 0.1755°, λ 0.134 nm ·
-   two paths, reflection fitted*), and the Run Log records them. A curve opened afterwards without such a record
+   two paths, reflection fitted*), and the Run Log records them. When Analyze's automatic analysis fitted this frame
+   on a substrate (Si given as an answer, in the notes or the file's header), Model takes that substrate too and the
+   line reads *four-term DWBA on Si* (with its top layer, if the run had one). A substrate taken this way goes with
+   the curve: the next curve sent replaces it with its own or removes it. A substrate you set in Model stays, and the
+   Run Log names both. A curve opened afterwards without such a record
    returns these values to what Model held before, unless you entered them yourself. When Model's angles or
    wavelength differ from those recorded with the open curve (an edit, a model loaded afterwards), the line says so
    in colour and gives the recorded values. To enter or change the
