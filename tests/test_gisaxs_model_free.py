@@ -619,3 +619,36 @@ def test_a_beam_centre_counted_from_the_bottom_gives_no_yoneda_band_above_any_cr
     assert band.values["limit"] == "0.59" and band.values["angle"].startswith("1.36")
     assert wrong.yoneda["too_high"] and not wrong.yoneda["found"] and "critical_angle_deg" not in wrong.yoneda
     assert "y counts from the top edge" in band.tip
+    # The usual cause: the brightest row is the row of the specular spot the frame's αi measurement found.
+    from src.gimap.features.analyze.application.gisaxs_model_free import NEXT_DRAG, SPOT_AGREES_VALUE, SPOT_VALUE
+    estimate = wrong.yoneda["row"]
+    spot = {"specular": {"deg": 0.6, "error_deg": 0.02, "position_px": [597.0, estimate + 1.0]}}  # (αi 0.463 in use)
+    geometry = DetectorGeometry(172e-6, 172e-6, 1.730, 597.1, 323.4, 1.34, 0.463)
+    reduction = reduce_gisaxs(data, valid_pixels(data), geometry)
+    for position, expected in ((estimate + 1.0, SPOT_VALUE), (estimate + 40.0, ABOVE_VALUE)):
+        analysis = SimpleNamespace(reduction=reduction, path="galaxi_data.tif", frame_index=0, geometry=geometry,
+                                   incidence_preview=False,
+                                   incidence_measurement={"specular": {**spot["specular"],
+                                                                       "position_px": [597.0, position]}})
+        row = gisaxs_model_free_report(analysis).rows[2]
+        assert row.value == expected and row.mark == CHECK and row.next == NEXT_CENTRE
+    assert row.values.get("limit") == "0.59"
+    analysis.incidence_measurement["specular"]["position_px"] = [597.0, estimate + 1.0]
+    row = gisaxs_model_free_report(analysis).rows[2]
+    assert row.values["measured"] == "0.600 ± 0.020" and row.values["incidence"] == "0.463"
+    # The spot agrees with the αi in use (within 3σ): the reflected beam outshines the band; neither αi nor the centre
+    # is said to be off, and the next step is to drag the band down.
+    analysis.incidence_measurement["specular"].update(deg=0.4673, error_deg=0.0268)
+    row = gisaxs_model_free_report(analysis).rows[2]
+    assert row.value == SPOT_AGREES_VALUE and row.next == NEXT_DRAG and row.mark == CHECK
+    assert row.values["measured"] == "0.467 ± 0.027" and row.values["limit"] == "0.59" and "off" not in row.value
+    # Run Automatic Analysis is told the same (its point then does not ask to check the centre).
+    from src.gimap.features.analyze.application.gisaxs_model_free import reflected_beam_row
+    from src.gimap.features.analyze.presentation.automation_gisaxs import gisaxs_cut_status
+    band = reduction.markers.get("yoneda")
+    assert reflected_beam_row(analysis, band) and not reflected_beam_row(analysis, None)
+    status = gisaxs_cut_status(reduction, "mean", None, geometry.wavelength_angstrom,
+                               reflected_beam_row(analysis, band))
+    assert status["yoneda_reflected_beam"] is True and status["yoneda_above_any"] is not None
+    analysis.incidence_measurement["specular"].update(deg=0.6, error_deg=0.02)
+    assert not reflected_beam_row(analysis, band)

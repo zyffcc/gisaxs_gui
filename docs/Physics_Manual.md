@@ -4008,7 +4008,11 @@ still rises there, and the row says that none lies inside and gives no α_c or �
 solid (5.4 e⁻/Å³), gives 0.40° per Å by (8.9), and the bound keeps a tenth to spare. Such a row comes from a beam centre
 or α_i that is off, most often a centre whose y was counted from the bottom edge of the image, or from a Bragg or
 form-factor maximum brighter than the band; the row says so and gives no α_c or ρ_e, and Run Automatic Analysis lists
-the beam centre to check. The horizontal cut stays at that row until the centre is corrected or the band is moved by
+the beam centre to check. When that row is the row of the specular spot found on the frame (within two rows, or the
+spot's own error if larger), the row says so and gives the α_i the spot implies against the α_i in use. When the two
+agree within 3σ, the reflected beam outshines the band at this α_i and neither α_i nor the centre is called off: the
+band lies below the bound above, and the row asks to drag the cut down to it. Otherwise α_i or the centre is the
+likely cause. The horizontal cut stays at that row until the centre is corrected or the band is moved by
 hand. Absorption moves the maximum of the band slightly below α_c and the angular resolution
 slightly above, so α_c is called apparent. Example (invented): α_Y = 0.180° at λ = 1 Å gives ρ_e = 1.10 e⁻/Å³.
 With a second band (section 6.7) the row gives its exit angle too, and with α_i measured on the frame its α_c and ρ_e

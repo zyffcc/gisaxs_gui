@@ -37,6 +37,7 @@ from ...application import (
     AUTO,
     TECHNIQUE_NAMES,
     batch_geometry_lines,
+    FIT_MODEL,
     FIT_NUMBERS,
     FIT_PEAKS,
     FIT_ORIENTATION,
@@ -51,6 +52,7 @@ from ...application import (
     fit_halves,
     fit_input_curve,
     frame_stem,
+    model_fit_seconds,
     model_name,
     module_files,
     parts_missing,
@@ -378,9 +380,11 @@ class BatchExportMixin(SettingsImportMixin):
             rsm = analysis.reduction.reciprocal_space_map
             cells = int(rsm.image.size) if rsm is not None else 0
         pixels = self._batch_pixels()
-        return batch_cost(choices, frames=frames, frame_pixels=pixels, curve_points=points, fit_points=fit_points,
+        timed = getattr(self, "_model_fit_seconds", None)  # (model → seconds of its last fit in a batch: batch_run)
+        cost = batch_cost(choices, frames=frames, frame_pixels=pixels, curve_points=points, fit_points=fit_points,
                           map_cells=cells or pixels // 4, cake_cells=CAKE_CELLS,
-                          at_once=self._batch_frames_at_once(choices.speed, frames))
+                          at_once=self._batch_frames_at_once(choices.speed, frames), fit_seconds=timed)
+        return (*cost, model_fit_seconds(choices.fit_model, timed)) if choices.fit == FIT_MODEL else cost
 
     def batch_from_folder(self) -> None:
         """Choose a folder of raw frames; Batch Export opens once its first frame is analysed."""
@@ -530,7 +534,12 @@ class BatchExportMixin(SettingsImportMixin):
         else:
             parts.append(tr("no geometry"))
         if state.sample_roll_deg is not None:
-            parts.append(f"ψ {applied_angle(state.sample_roll_deg, state.sample_roll_measurement)}°")
+            roll = f"{applied_angle(state.sample_roll_deg, state.sample_roll_measurement)}"
+            measured = state.sample_roll_measurement or {}
+            if measured.get("origin") == "automatic" and measured.get("path"):  # (``with_scoped_roll``: its frame)
+                parts.append(trf("ψ {roll}° on {name} only", roll=roll, name=Path(str(measured["path"])).name))
+            else:
+                parts.append(f"ψ {roll}°")
         if not by_folder and state.incidence_deg is not None:
             parts.append(f"αi {state.incidence_deg:g}°")
         elif not by_folder and analysis is not None and analysis.geometry is not None and analysis.kind in (GISAXS, GIWAXS):

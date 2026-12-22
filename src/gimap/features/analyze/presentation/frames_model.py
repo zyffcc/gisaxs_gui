@@ -47,11 +47,13 @@ PIN_KEY = "pin_series_cuts"
 CUT_ROWS = "horizontal cut: rows {low}–{high} for every frame"
 CUT_ROWS_YONEDA = "horizontal cut: rows {low}–{high}, at the brightest diffuse row (Yoneda band) of this frame, for every frame"
 CUT_ROWS_HORIZON = "horizontal cut: rows {low}–{high}, just above the sample horizon (no Yoneda band found), for every frame"
+CUT_ROWS_BRIGHTEST = ("horizontal cut: rows {low}–{high}, at the brightest diffuse row of this frame (above any "
+                      "critical angle: not a Yoneda band; check αi and the beam centre), for every frame")
 CUT_EACH = "horizontal cut: found again in each frame"
 RING_Q = "I(χ) ring: q {low}–{high} Å⁻¹ for every frame"
 RING_EACH = "I(χ) ring: the strongest ring of each frame"
 CUT_BY_YOU = "cuts as set by you, the same for every frame"
-CUT_TEXTS = (CUT_ROWS, CUT_ROWS_YONEDA, CUT_ROWS_HORIZON, CUT_EACH, RING_Q, RING_EACH, CUT_BY_YOU)
+CUT_TEXTS = (CUT_ROWS, CUT_ROWS_YONEDA, CUT_ROWS_HORIZON, CUT_ROWS_BRIGHTEST, CUT_EACH, RING_Q, RING_EACH, CUT_BY_YOU)
 """The sentences of ``series_cut_text`` (rows: the pixel rows the band covers, both ends included, as the Cuts
 step counts them; ``series_cut`` keeps the edges of the band)."""
 BY_USER, BY_AUTOMATIC = "user", "automatic"
@@ -531,6 +533,8 @@ class FramesModelMixin(ImportSelectionMixin):
             rows = band_rows((curve.region or {}).get("rows") if curve is not None else None, cuts["horizontal_rows"])
             source = (reduction.markers or {}).get("horizontal_source")
             template = {"yoneda": CUT_ROWS_YONEDA, "horizon": CUT_ROWS_HORIZON}.get(source, CUT_ROWS)
+            if source == "yoneda" and getattr((reduction.markers or {}).get("yoneda"), "too_high", False):
+                template = CUT_ROWS_BRIGHTEST
             return template, {"low": f"{rows[0]}", "high": f"{rows[1]}"}
         window = cuts["chi_q_window"]
         if window is None:

@@ -338,8 +338,8 @@ def test_the_geometry_step_says_when_the_centre_in_use_is_not_the_profile_s(tmp_
     model.set_beam_center(profile_x - 5.0, profile_y, by_run=True)
     assert model.state.center_by_run
     model.accept(model.analyze(model.request()))
-    assert WorkspaceMixin._centre_moved_note(page) == (
-        f"Centre moved this session: x {profile_x:.1f} → {profile_x - 5:.1f}, y {profile_y:.1f} → {profile_y:.1f} px")
+    assert WorkspaceMixin._centre_moved_note(page) == (  # (only the axis that moved: the step's line fits)
+        f"Centre x {profile_x:.1f} → {profile_x - 5:.1f} px (this session)")
     model.set_beam_center(profile_x + 0.01, profile_y)
     assert not model.state.center_by_run  # (set by the person)
     model.accept(model.analyze(model.request()))

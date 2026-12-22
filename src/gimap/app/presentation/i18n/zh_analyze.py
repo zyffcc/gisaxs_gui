@@ -413,6 +413,7 @@ ANALYZE_ZH = {
     'Frame {i} of {total}: {name}': '第 {i} 帧，共 {total} 帧：{name}',
     'Frames {first}–{last} of {total} ({n} at once): {name} …': '第 {first}–{last} 帧，共 {total} 帧（同时 {n} 帧）：{name} …',
     'Writing …': '正在写入 …',
+    'Fitting frame {i} of {total}: {name} ({elapsed}) …': '正在拟合第 {i} 帧，共 {total} 帧：{name}（{elapsed}）…',
     '{done} of {total} done': '已完成 {done} / {total}',
     '{n} failed': '{n} 帧失败',
     '{s} s per frame': '每帧 {s} s',

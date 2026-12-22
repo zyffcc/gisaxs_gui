@@ -25,6 +25,7 @@ GEOMETRY_ZH = {
     "profile": "仪器配置",
     "header": "文件头",
     "Calibration and αi by folder": "按文件夹核对标定与 αi",
+    "ψ {roll}° on {name} only": "ψ {roll}°（只用于 {name}）",
     "Check the profile for each frame": "请逐帧核对仪器配置",
     "Incidence αi (°) for each folder": "每个文件夹的入射角 αi (°)",
     "Use frame headers or profiles instead (0° if missing)": "改用各帧的文件头或仪器配置（缺失时为 0°）",

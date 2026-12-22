@@ -58,7 +58,8 @@ class MatplotlibFigureWriter:
 
         return write_gallery(Path(path), panels, **parts)
 
-    def write_panels(self, panels, path: Path, *, x_label: str = "frame", title: str = "") -> Path:
+    def write_panels(self, panels, path: Path, *, x_label: str = "frame", title: str = "",
+                     x_names: Optional[Sequence[tuple[float, str]]] = None) -> Path:
         """Stacked panels sharing x: ``panels`` = ``[(y_label, [(name, x, y[, error[, (low, high)[, weak]]]), …][,
         options]), …]`` (a fit trend); ``weak`` marks the points of a peak that does not stand out (area < 3 σ): drawn
         hollow, without a bar, not joined, named in the legend; ``options`` ``{"min_span": f}`` keeps the y axis at
@@ -72,7 +73,9 @@ class MatplotlibFigureWriter:
         ``(low, high)`` as a shaded band behind them (a systematic range), the
         values are written in full on the axis (no offset in a corner that hides which q a peak is at), and x has
         whole-number ticks for frame numbers, round steps (1, 2, 2.5, 5 × 10ⁿ) for a time or a logged value.
-        Panels that all hold the one same series (a single peak) have no legend: its name is the title."""
+        Panels that all hold the one same series (a single peak) have no legend: its name is the title.
+        ``x_names``: ``(x, name)`` of a few frames (samples): the names stand under the ticks, so that a trend of
+        three samples says which is which."""
         drawn, options = [], []
         for y_label, curves, *rest in panels:
             curves = [curve for curve in curves if np.isfinite(np.asarray(curve[2], dtype=float)).any()]
@@ -136,6 +139,12 @@ class MatplotlibFigureWriter:
                 axes.legend(fontsize=6, frameon=False)
         frames = not x_label or x_label.lower().startswith("frame")  # (a time or a logged value: round steps)
         axes_list[-1].xaxis.set_major_locator(MaxNLocator(integer=frames, steps=[1, 2, 2.5, 5, 10]))
+        if x_names:
+            positions, labels = zip(*((float(x), str(name)) for x, name in x_names))
+            axes_list[-1].set_xticks(positions)
+            long = max(len(label) for label in labels) > 8 or len(labels) > 4
+            axes_list[-1].set_xticklabels(labels, rotation=30 if long else 0, ha="right" if long else "center",
+                                          fontsize=6)
         axes_list[-1].set_xlabel(x_label)
         names = {str(curves[0][0]) for _label, curves in drawn if len(curves) == 1}
         if not title and len(names) == 1 and all(len(curves) == 1 for _label, curves in drawn):

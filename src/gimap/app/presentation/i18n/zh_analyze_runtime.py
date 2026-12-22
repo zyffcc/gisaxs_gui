@@ -30,6 +30,10 @@ ANALYZE_RUNTIME_ZH = {
     "The specular reflection is masked: an ellipse of {width} × {height} pixels in the user mask (Mask step).":
         "镜面反射已被遮住：用户掩膜中一个 {width} × {height} 像素的椭圆（掩膜步骤）。",
     "Cut crosses the specular reflection": "切线穿过镜面反射",
+    "Cut at the brightest row: not a Yoneda band": "切线在最亮的一行：不是 Yoneda 带",
+    "brightest row αf {alpha}° (no Yoneda band)": "最亮行 αf {alpha}°（不是 Yoneda 带）",
+    "at the brightest diffuse row (αf = {alpha}°, above any critical angle: not a Yoneda band)":
+        "在最亮的漫散射行（αf = {alpha}°，高于任何材料的临界角：不是 Yoneda 带）",
     "{why}; the specular reflection lies in this frame's cut (αi = {alpha}°)": "{why}；这一帧的切线中有镜面反射（αi = {alpha}°）",
     "Input type": "输入类型",
     "Input min": "输入最小值",
@@ -262,6 +266,8 @@ ANALYZE_RUNTIME_ZH = {
         "本次会话的光束中心为 ({x}, {y}) px；光束中心 ▸ 保存到配置 可以长期保留。",
     "Could not refine the beam centre: {error}": "无法细化光束中心：{error}",
     "Centre moved this session: x {x0} → {x1}, y {y0} → {y1} px": "本次会话中光束中心已移动：x {x0} → {x1}，y {y0} → {y1} px",
+    "Centre x {x0} → {x1} px (this session)": "光束中心 x {x0} → {x1} px（本次会话）",
+    "Centre y {y0} → {y1} px (this session)": "光束中心 y {y0} → {y1} px（本次会话）",
     "Too few structured measured pixels pair up to locate a symmetry axis.": "成对且有结构的实测像素太少，无法定位对称轴。",
     "The horizontal cut is not sufficiently mirror-symmetric to locate a centre.": "水平切线的左右对称性不足，无法定位中心。",
     "The horizontal cut has several similarly supported symmetry axes.": "水平切线存在多个可信程度相近的对称轴。",

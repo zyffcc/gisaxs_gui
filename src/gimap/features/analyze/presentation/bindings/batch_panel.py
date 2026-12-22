@@ -140,6 +140,10 @@ class BatchPanelMixin:
             now_text = tr("Frames {first}–{last} of {total} ({n} at once): {name} …").format(
                 first=running[0] + 1, last=running[-1] + 1, total=total, n=min(len(running), self._batch_at_once),
                 name=self._frame_name(self._batch_inflight[running[0]][0]))
+        elif getattr(self, "_batch_fitting", None) is not None:  # the frames are reduced; a fit runs
+            index, name, started = self._batch_fitting
+            now_text = trf("Fitting frame {i} of {total}: {name} ({elapsed}) …", i=index + 1, total=total, name=name,
+                           elapsed=_clock(now - started))
         else:
             now_text = tr("Writing …")
         panel.now_label.setText(now_text)

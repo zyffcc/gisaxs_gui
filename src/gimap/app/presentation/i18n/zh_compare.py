@@ -208,6 +208,7 @@ COMPARE_ZH = {
     "Save Change Plot": "保存变化图",
     "Save Paths Plot": "保存路径图",
     "Save End States Plot": "保存终态图",
+    "Save Curves Plot": "保存曲线图",
     "Save Table of Every Frame": "保存每一帧的表",
     "Add a series: the comparison appears here.": "添加一个序列：比较结果会显示在这里。",
     "One main change only: no second direction": "只有一个主要变化：没有第二个方向",

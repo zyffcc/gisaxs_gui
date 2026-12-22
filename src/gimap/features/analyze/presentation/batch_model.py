@@ -214,6 +214,10 @@ def _trend_panels(table: FitTable, kind: str, setup=None) -> list:
     return [panel for panel in panels if panel[1]]
 
 
+NAMED_FRAMES = 12
+"""A trend of at most this many frames on the frame axis names each frame under its tick (samples of one frame each)."""
+
+
 def _latest_model(rows) -> str:
     """The most probable solution of a frame in a few words (the panel's latest fit)."""
     best = rows[0]
@@ -685,9 +689,13 @@ class BatchModelMixin:
             panels = _trend_panels(run.fit_table, choices.fit, run.window_setup)
             if panels and self.figures is not None:
                 try:
+                    table = run.fit_table
+                    few = not table.x_label() and 0 < len(table.rows) <= NAMED_FRAMES  # (samples: names, not places)
                     written.append(self.figures.write_panels(
                         panels, destination / names["fit_plot"],
-                        x_label=run.fit_table.x_label() or "frame (its place among the listed frames)"))
+                        x_label=table.x_label() or ("frame" if few else "frame (its place among the listed frames)"),
+                        **({"x_names": list(zip(table.frame_numbers(), (row.get("frame", "") for row in table.rows)))}
+                           if few else {})))
                     run.fit_panels = [panel[0] for panel in panels]  # the README names the panels drawn
                 except (ValueError, OSError):
                     pass  # no frame gave a value: the README says that the plot is missing

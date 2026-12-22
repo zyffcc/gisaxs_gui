@@ -18,6 +18,7 @@ it, ``shared.version.SOFTWARE``; the README says it too), ``started``, ``finishe
 
 from __future__ import annotations
 
+import math
 import time
 from collections import Counter
 from dataclasses import asdict, dataclass, field
@@ -61,6 +62,54 @@ SHARES_PANEL = "share of crystallites"
 ORIENTATION_PLOT_SHARES = ("the fitted values against the frame number; the shares of crystallites (parallel, "
                            "perpendicular, random) have points only in the frames that two directions describe")
 
+FRAME_GEOMETRY = {
+    "Sample roll": ("sample_roll_deg", 1.0, 3, "°"),
+    "Incidence angle": ("incidence_deg", 1.0, 4, "°"),
+    "Beam centre x": ("beam_center_x_px", 1.0, 1, " px"),
+    "Beam centre y": ("beam_center_y_px", 1.0, 1, " px"),
+    "Distance": ("distance_m", 1000.0, 1, " mm"),
+    "Wavelength": ("wavelength_angstrom", 1.0, 5, " A"),
+}
+"""The geometry of each frame the README compares with the first frame's (``differing_geometry_lines``): label →
+(record field, scale, decimals, unit)."""
+
+
+def _finite(value) -> Optional[float]:
+    """``value`` as a finite number, else ``None`` (not set: missing, NaN or not a number)."""
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return None
+    return number if math.isfinite(number) else None
+
+
+def differing_geometry_lines(frame_geometry: Sequence[tuple], where: str = "its record") -> list[str]:
+    """One line for each quantity of ``FRAME_GEOMETRY`` not the same in every frame (at the digits shown): a roll
+    measured on one sample by the automatic analysis, a centre or αi of another frame. Up to three values with
+    their frames; more, as a range."""
+    lines = []
+    for label, (_field, scale, digits, unit) in FRAME_GEOMETRY.items():
+        groups: dict[str, list[str]] = {}
+        for frame, values in frame_geometry:
+            value = _finite(values.get(label))
+            text = "not set" if value is None else f"{value * scale:.{digits}f}".rstrip("0").rstrip(".")
+            groups.setdefault(text.replace("-0", "0") if text in ("-0", "-0.") else text, []).append(frame)
+        if len(groups) < 2:
+            continue
+        if len(groups) > 3:
+            numbers = [float(text) for text in groups if text != "not set"]
+            span = f"{min(numbers):g}–{max(numbers):g}{unit}" + (", not set in some" if "not set" in groups else "")
+            lines.append(f"{label}: {span}, not the same in every frame (each frame's is in {where}).")
+            continue
+        parts = []
+        for text, frames in sorted(groups.items(), key=lambda item: len(item[1])):
+            value = text if text == "not set" else f"{text}{unit}"
+            named = ", ".join(frames[:3]) + (f" and {len(frames) - 3} more" if len(frames) > 3 else "")
+            parts.append(f"{value} in {named}")
+        lines.append(f"{label}: " + "; ".join(parts) + ".")
+    return lines
+
+
 @dataclass
 class BatchRun:
     """One batch: what to write, where, and what the frames done so far gave."""
@@ -79,6 +128,9 @@ class BatchRun:
     folder_sources: dict = field(default_factory=dict)
     frame_conditions: list = field(default_factory=list)
     first_metadata: Optional[dict] = None
+    frame_geometry: list = field(default_factory=list)
+    """``(frame, {quantity: value})`` of every frame done (``FRAME_GEOMETRY``): the README says where the frames
+    differ from the first one, whose Methods paragraph it gives."""
     detector_clipping: list[dict] = field(default_factory=list)
     converted_frames: list[dict] = field(default_factory=list)
     frame_normalisations: list[dict] = field(default_factory=list)
@@ -155,6 +207,9 @@ class BatchRun:
         self.failures.append(f"{frame} ({why})")
 
     def record_frame_statistics(self, frame: str, metadata: dict) -> None:
+        geometry = metadata.get("geometry") or {}
+        self.frame_geometry.append((frame, {key: _finite(geometry.get(field_name))  # (NaN: not set)
+                                            for key, (field_name, _scale, _digits, _unit) in FRAME_GEOMETRY.items()}))
         if "converted_frame" in metadata:
             self.converted_frames.append({"frame": frame, **metadata["converted_frame"]})
         if "detector_colour_clipping" in metadata:
@@ -455,9 +510,16 @@ def readme_text(choices: BatchChoices, *, batch: str, frame: str, frames: int, c
     if run is not None:
         lines += geometry_lines(run, choices.per_frame) + cut_lines(run, names["record"]) + sum_lines(run)
         methods = methods_text(run.first_metadata or {})
-        if methods:  # one paragraph for the batch: the frames share the settings, not their exposures
-            lines += ["", f"Methods (from the record of the first of the {frames} frames; each frame's own is in its "
-                          f"record):", methods, ""]
+        where = "its _analysis.json" if choices.per_frame else f'"frame_geometry" of {names["record"]}'
+        differ = differing_geometry_lines(run.frame_geometry, where)
+        if methods:  # one paragraph, the first frame's: where the frames differ, the lines after it say so
+            heading = (f"Methods (from the record of the first of the {frames} frames"
+                       + (f", {run.first_frame}" if run.first_frame else "")
+                       + ("; the geometry below is not the same in every frame" if differ else "")
+                       + ("; each frame's settings are in its _analysis.json" if choices.per_frame else "") + "):")
+            lines += ["", heading, methods] + (["", "Not the same in every frame:"] + differ if differ else []) + [""]
+        elif differ:
+            lines += ["", "Not the same in every frame:"] + differ + [""]
         if run.window_setup is not None and choices.fit == FIT_WINDOW:  # how the window was fitted in every frame
             window = batch_window_text(run.window_first_fit, run.fit_frames, start=choices.fit_start,
                                        time_step_s=run.time_step_s)
@@ -513,6 +575,10 @@ def batch_record(run: BatchRun, files: Sequence[Path]) -> dict[str, Any]:
         "series_cut_text": run.series_cut_text,
         "settings_of_first_frame": run.first_metadata or {},
     }
+    if differing_geometry_lines(run.frame_geometry):  # (each frame's geometry, where the frames differ)
+        record["frame_geometry"] = [{"frame": frame,
+                                     **{FRAME_GEOMETRY[label][0]: value for label, value in values.items()}}
+                                    for frame, values in run.frame_geometry]
     if run.converted_frames:
         record["converted_frames"] = run.converted_frames
     if run.suffixes:

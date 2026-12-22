@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import csv
 import json
+import re
 import threading
 import time
 
@@ -196,8 +197,11 @@ def test_predict_shows_its_stages_and_stop_keeps_the_solutions_finished(tmp_path
         jobs = _StagedJobs(lambda payload: [_row(payload, 6.0, 1.0)])
         _running(page, jobs)
         line = page.fit_progress_text.text()
-        assert line.startswith("Step 3 of 3 · Sampling the posterior: solution 2 of 3 · 1:05 elapsed"), line
-        assert "about 0:30 left in this step" in line and page.fit_progress.maximum() == 100
+        # (the clock runs on from the 65 s reported: a slow machine reads it a second or two later)
+        match = re.match(r"Step 3 of 3 · Sampling the posterior: solution 2 of 3 · 1:(\d\d) elapsed · "
+                         r"about 0:(\d\d) left in this step", line)
+        assert match and 5 <= int(match[1]) <= 10 and int(match[1]) + int(match[2]) == 35, line  # (1:05 + 0:30)
+        assert page.fit_progress.maximum() == 100
         page.stop_fit()
         assert page.fit_progress_text.text() == "Stopping … the solutions finished so far are kept."
         _wait(page)

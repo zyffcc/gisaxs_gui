@@ -990,6 +990,12 @@ the end of this version before you update.
   and the profile's.
 - **Measure from frame says when it applies ψ.** A sample roll beyond three standard errors is applied to every
   frame, as before; the line under the button and the status bar now say so and how to set it back.
+- **A ψ that Run Automatic Analysis measured is said to apply to its frame only.** Under **Sample roll ψ**, the line
+  reads *Applied to this frame, where Run Automatic Analysis measured it; the other frames keep the profile's ψ*; on
+  another frame it says where ψ was measured and that this frame keeps the profile's. Typing ψ or **Measure from
+  frame** uses it for every frame. The Batch Export dialog names the frame (*ψ 0.42° on scan_0042.cbf only*).
+- **The Geometry step names only the axis of the beam centre that moved** (*Centre x 798.0 → 793.0 px (this
+  session)*), so the line fits in the step list.
 - **Series fits: the same poor-fit rule as a single fit.** A frame is flagged as a poor fit also when its residuals
   stay on one side along stretches of the curve (χ²ᵣ below 10), as Single analysis says for the same curve; the saved
   table adds the posterior median and 68 % interval that the trend draws next to the least-squares value and error.
@@ -1042,6 +1048,10 @@ the end of this version before you update.
   lies above the critical angle of any material (0.44° per Å of wavelength), most often because the beam centre's y
   was counted from the bottom edge of the image, the numbers without a model say *not a Yoneda band* and give no αc,
   and Run Automatic Analysis lists the beam centre to check. **Enter Geometry…** says that y counts from the top edge.
+  The Cuts step, the Cuts card and the Batch Export dialog say the same (*Cut at the brightest row: not a Yoneda
+  band*) instead of ✓. When that row is the row of the specular spot found on the frame, the numbers without a model
+  say so and give the αi the spot implies against the αi in use; when the two agree, they say that the reflected beam
+  outshines the band at this αi and ask to drag the yellow band down to it, without calling αi or the centre off.
 - **A predicted value at a bound of its range is marked in Fitting.** After Predict parameters, the parameter table
   marks such a value with ⚠ beside its ±, and a D whose disorder σnn/D stopped at its upper bound reads *not
   determined*, with the fitted value in brackets.
@@ -2501,6 +2511,15 @@ the end of this version before you update.
 
 ### Batch Export and Send Series to Fitting
 
+- **Model fits are counted at their real length.** With **Particle model of the horizontal cut**, the estimate before
+  the start counts about 3 min per frame when the network chooses the composition and about 1 min for one model, or
+  what the last fit of that model took in a batch of this session, and says which. While a frame is fitted, the panel
+  reads *Fitting frame 2 of 3: … (1:05) …* instead of *Writing …*.
+- **The README says which settings differ between frames.** When the sample roll, αi, beam centre, distance or
+  wavelength is not the same in every frame, the Methods heading says so and a *Not the same in every frame* line
+  lists the values with the frames they belong to; the batch record adds `frame_geometry`.
+- **A trend of a few frames names them.** With at most 12 frames on the frame axis, the trend plot writes each
+  frame's name under its tick.
 - **One geometry, named once.** The Settings line names the calibration file an instrument profile was read from
   (*profile “…” · from lab_geometry.poni*), and the README points to per-frame `_analysis.json` files only when they
   were written.
@@ -2831,6 +2850,12 @@ the end of this version before you update.
   differ. **Offset Curves** draws the curves apart (× 10 each), keeping the measured values in copied and saved data.
   The series entries of **Add** are named *Series from Analyze*, *Series from a Folder…*, *Series from Curve Files…*
   and *Series from a Results Database…* (User Manual 7.2; Physics and Methods 11.10).
+- **Compare's exports give the range compared.** The `#` lines of the tables and the Save All README state the q
+  range compared (and the range asked for); a table of samples says it holds samples and leaves out the start and end
+  lines. With samples only, the plot is saved as `compare_curves.png` (**Save Curves Plot**). The y axis of the
+  curves gives the intensity unit when every curve file states the same one.
+- **Plot legends stand where the curves are not.** A curve plot puts its legend in the corner with the fewest points
+  (also in saved figures); a legend you drag stays where you put it.
 - **Compare says whether a series changed suddenly.** Results names the two frames of a sudden step and its share of
   the change (*A changed suddenly between frames 25 and 26: 85 % of its overall change*), or says *no sudden step*;
   a step counts only when it stands out from the noise, from the series' other steps and from its overall change.

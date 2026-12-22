@@ -274,6 +274,29 @@ MODEL_FREE_ZH = {
     ("not a Yoneda band: the brightest row is at αf = {angle}°, above the critical angle of any material "
      "({limit}° at most at this wavelength); αi or the beam centre is likely off"):
         "不是 Yoneda 带：最亮的一行在 αf = {angle}°，高于任何材料的临界角（这个波长下至多 {limit}°）；αi 或光束中心很可能有偏差",
+    ("not a Yoneda band: the brightest row (αf = {angle}°) is the row of the specular spot found on the frame, which "
+     "gives αi = {measured}° against the {incidence}° in use; αi or the beam centre is likely off"):
+        "不是 Yoneda 带：最亮的一行（αf = {angle}°）正是帧上找到的镜面反射斑所在的行，由它得到 αi = {measured}°，"
+        "而正在使用的是 {incidence}°；αi 或光束中心很可能有偏差",
+    ("The reflected beam spreads along its row on the detector; where that row is the brightest beside the specular "
+     "rod, the automatic cut follows it. The spot lies 2αi above the beam centre: with αi as set, the beam centre's y "
+     "is off (it counts from the top edge of the image as shown); with the centre right, αi is the frame's. No "
+     "critical angle or electron density is read from it."):
+        "反射光束在探测器上沿它所在的行展开；这一行若是镜面反射杆旁最亮的一行，自动切线就会落在它上面。反射斑位于光束中心"
+        "上方 2αi 处：若 αi 设得对，光束中心的 y 有偏差（y 从所显示图像的上边缘算起）；若光束中心对，αi 应取帧上测得的值。"
+        "不从这一行读取临界角或电子密度。",
+    ("not a Yoneda band: the brightest row (αf = {angle}°) is the row of the reflected beam (the specular spot found "
+     "on the frame gives αi = {measured}°, consistent with the {incidence}° in use); at this αi it outshines the band, "
+     "which lies below αf = {limit}°"):
+        "不是 Yoneda 带：最亮的一行（αf = {angle}°）是反射光束所在的行（帧上找到的镜面反射斑给出 αi = {measured}°，"
+        "与正在使用的 {incidence}° 相符）；在这个 αi 下它比 Yoneda 带更亮，Yoneda 带在 αf = {limit}° 以下",
+    ("The reflected beam spreads along its row on the detector; at an αi above the critical angles of the sample that "
+     "row is brighter than the Yoneda band, and the automatic cut follows it. The spot agrees with αi and the beam "
+     "centre, so neither needs changing. No critical angle or electron density is read from it."):
+        "反射光束在探测器上沿它所在的行展开；αi 高于样品的临界角时，这一行比 Yoneda 带更亮，自动切线就会落在它上面。"
+        "反射斑与 αi 和光束中心相符，两者都不需要改。不从这一行读取临界角或电子密度。",
+    "To cut at the band, drag the yellow band on the image down to a bright diffuse row below that angle.":
+        "要在 Yoneda 带处切线，把图像上的黄色带向下拖到这个角度以下一条明亮的漫散射行。",
     ("A Yoneda band lies at the critical angle of the film or the substrate, never above that of osmium, the "
      "densest solid (0.40° per Å of wavelength; the limit adds a tenth). A brightest row higher up comes from "
      "a beam centre or αi that "

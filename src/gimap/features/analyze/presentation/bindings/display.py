@@ -100,6 +100,10 @@ def _horizontal_where(reduction, *, short: bool, incidence=None) -> str:
     yoneda, source = markers.get("yoneda"), markers.get("horizontal_source")
     if source == "yoneda" and yoneda is not None and incidence is not None and not incidence > 0:
         return tr("Yoneda band" if short else "at the Yoneda band (αf needs αi)")
+    if source == "yoneda" and yoneda is not None and getattr(yoneda, "too_high", False):  # above any critical angle
+        template = ("brightest row αf {alpha}° (no Yoneda band)" if short else
+                    "at the brightest diffuse row (αf = {alpha}°, above any critical angle: not a Yoneda band)")
+        return tr(template).format(alpha=f"{yoneda.alpha_f_deg:.3f}")
     if source == "yoneda" and yoneda is not None:
         template = "Yoneda αf {alpha}°" if short else "at the Yoneda band (αf = {alpha}°)"
         return tr(template).format(alpha=f"{yoneda.alpha_f_deg:.3f}")

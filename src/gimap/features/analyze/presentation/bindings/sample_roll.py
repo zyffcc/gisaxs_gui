@@ -1,5 +1,7 @@
 """Apply a sample roll to Analyze and measure it from the current observed pixels."""
 
+from pathlib import Path
+
 from PyQt5.QtCore import QSignalBlocker
 
 from src.gimap.app.presentation.i18n import tr, trf
@@ -16,6 +18,12 @@ ROLL_APPLIED = ("Applied: every frame is now cut and converted with this ψ (rig
 ROLL_APPLIED_STATUS = ("ψ = {roll}° measured on this frame and applied to every frame; right-click ψ ▸ Use profile "
                        "roll sets it back.")
 """Measure from frame applies a ψ beyond 3σ of 0° (as the automatic analysis does): said, since every cut moves."""
+ROLL_APPLIED_FRAME = ("Applied to this frame, where Run Automatic Analysis measured it; the other frames keep the "
+                      "profile's ψ. Type ψ (or press Measure from frame) to use it for every frame.")
+ROLL_ELSEWHERE = ("ψ = {roll}° was measured on {name} by Run Automatic Analysis and is used there only; this frame "
+                  "keeps the profile's ψ.")
+"""A ψ the automatic analysis measured belongs to its frame (``AnalysisRequest.with_scoped_roll``): another sample
+may sit otherwise on its holder. Typed or measured with the button, ψ is used for every frame."""
 
 
 def _estimate_text(estimate):
@@ -41,7 +49,7 @@ def _measurement_text(measured, kind):
         elif not measured.get("significant"):
             lines.append(tr("Within 3σ of 0°: not applied. Enter ψ to use it."))
         else:
-            lines.append(tr(ROLL_APPLIED))
+            lines.append(tr(ROLL_APPLIED_FRAME if measured.get("origin") == "automatic" else ROLL_APPLIED))
     elif method == "unsupported fibre tilt":
         lines.append(tr(FIBRE_TILT))
     elif method == "disagreement":
@@ -160,6 +168,13 @@ class SampleRollMixin:
         self.measure_roll_button.setText(tr("Cancel measurement" if self._roll_pending else "Measure from frame"))
         self.measure_roll_button.setEnabled(bool(analysis and analysis.geometry and kind in ("gisaxs", "giwaxs")))
         text = tr("Measuring ψ and αi…") if self._roll_pending else _measurement_text(measured, kind)
+        elsewhere = model.state.sample_roll_measurement or {}
+        if (not self._roll_pending and request is not None and elsewhere.get("origin") == "automatic"
+                and elsewhere.get("significant") and request.sample_roll_measurement is None
+                and model.state.sample_roll_deg is not None):  # (measured on another frame: not used on this one)
+            note = trf(ROLL_ELSEWHERE, roll=format_number(model.state.sample_roll_deg, elsewhere.get("error_deg")),
+                       name=Path(str(elsewhere.get("path") or "")).name)
+            text = f"{text}\n{note}" if text else note
         self.roll_estimate_label.setText(text)
         self.roll_estimate_label.setVisible(bool(text))
         incidence = incidence_text(analysis.incidence_measurement if analysis and not self._roll_pending else None, kind)

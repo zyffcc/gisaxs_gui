@@ -7,6 +7,7 @@ from .use_cases import (
     DIFFERENCE_NOTE,
     ERRORS,
     METHOD,
+    compared_range_text,
     PROGRESS_EVERY,
     TOO_FEW_READ,
     UNREAD_FILE,
@@ -20,7 +21,8 @@ from .use_cases import (
 )
 
 __all__ = [
-    "CURVE_SUFFIXES", "DIFFERENCE_NOTE", "END_FRAMES", "ERRORS", "METHOD", "PROGRESS_EVERY", "TOO_FEW_READ", "UNREAD_FILE",
+    "CURVE_SUFFIXES", "DIFFERENCE_NOTE", "compared_range_text", "END_FRAMES", "ERRORS", "METHOD", "PROGRESS_EVERY",
+    "TOO_FEW_READ", "UNREAD_FILE",
     "CompareService", "CompareSettings", "Comparison", "CurveKind", "CurveReader", "FolderContent", "FolderReader",
     "Progress", "SeriesData", "SeriesResult", "SeveralKinds", "TableWriter", "curve_files", "natural_key",
 ]

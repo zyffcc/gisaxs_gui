@@ -39,6 +39,9 @@ FILLED_COLOR = "#22d3ee"
 
 
 SPECULAR_STEP = "Cut crosses the specular reflection"
+ABOVE_ANY_STEP = "Cut at the brightest row: not a Yoneda band"
+"""The brightest diffuse row lies above the critical angle of any material (domain ``YonedaEstimate.too_high``): the
+cut is where the automatic placement put it, and αi or the beam centre is likely off (Results says so)."""
 CUT_SOURCES = {"yoneda": "Yoneda cut", "manual": "Cut set by hand", "horizon": "Cut above the horizon",
                "series": "Series cut (held for every frame)"}
 """The Cuts step's detail: where the horizontal GISAXS cut is (``markers["horizontal_source"]``; ``series``: a frame
@@ -71,6 +74,8 @@ GUARD_OFF = "· gap guard off (0 px, kept between sessions): pixels next to modu
 GUARD_OTHER = "· gap guard {px} px (kept between sessions; usually {default} px)"
 """The gap guard, said when it is not the usual one (it is kept between sessions) or the frame is combined."""
 CENTRE_MOVED = "Centre moved this session: x {x0} → {x1}, y {y0} → {y1} px"
+CENTRE_MOVED_X = "Centre x {x0} → {x1} px (this session)"
+CENTRE_MOVED_Y = "Centre y {y0} → {y1} px (this session)"
 """The beam centre in use is not the profile's (moved by hand, by Refine x by Symmetry or by Run Automatic Analysis):
 every frame of this shape is reduced with it until Save to Profile or Back to Profile Centre."""
 GAPS_FILLED_BY = "· frames taken with the detector moved fill the gaps: Analyze ▸ Combine Detector Positions…"
@@ -384,10 +389,11 @@ class WorkspaceMixin:
         before, after = state.get("profile_center"), state.get("center")
         if not state.get("overridden") or before is None or after is None:
             return ""
-        if not max(abs(after[0] - before[0]), abs(after[1] - before[1])) > 0.05:  # (NaN: not said)
+        moved = [abs(after[axis] - before[axis]) > 0.05 for axis in (0, 1)]  # (NaN: not said; only what moved)
+        if not any(moved):
             return ""
-        return trf(CENTRE_MOVED, x0=f"{before[0]:.1f}", x1=f"{after[0]:.1f}", y0=f"{before[1]:.1f}",
-                   y1=f"{after[1]:.1f}")
+        template = CENTRE_MOVED if all(moved) else CENTRE_MOVED_X if moved[0] else CENTRE_MOVED_Y
+        return trf(template, x0=f"{before[0]:.1f}", x1=f"{after[0]:.1f}", y0=f"{before[1]:.1f}", y1=f"{after[1]:.1f}")
 
     def _show_mask_state(self, analysis: FrameAnalysis) -> None:
         valid = np.asarray(analysis.valid, dtype=bool)
@@ -483,8 +489,11 @@ class WorkspaceMixin:
             source = markers.get("horizontal_source")
             self.cuts_info_label.setText("\n".join(cut_lines(analysis)))
             self._show_yoneda_bands(analysis)  # a film and its substrate: two bands, and Cut at the other
+            yoneda = markers.get("yoneda")
             if self._show_specular_cut(analysis):  # the reflected beam lies in the horizontal cut
                 self.set_step_state("cuts", "warn", tr(SPECULAR_STEP))
+            elif source == "yoneda" and getattr(yoneda, "too_high", False):
+                self.set_step_state("cuts", "warn", tr(ABOVE_ANY_STEP))
             else:
                 self.set_step_state("cuts", "ok", tr(CUT_SOURCES.get(source, "Cut {source}")).format(source=source))
         elif analysis.kind == TRANSMISSION:

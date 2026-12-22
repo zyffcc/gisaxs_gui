@@ -1333,14 +1333,20 @@ def test_a_brightest_row_above_any_critical_angle_is_a_point_to_check_not_the_ba
     assert decided[0][1].endswith(": no Yoneda band") and decided[0][2] != YONEDA_WHY
     item, why, option, hint = attention[0]
     assert item == "Yoneda band" and "above the critical angle of any material (0.59° at most" in why
-    assert hint == ABOVE_ANY_HINT and "y counts from the top edge" in hint
+    assert hint == ABOVE_ANY_HINT.format(limit="0.59") and "y counts from the top edge" in hint
+    assert hint.endswith("between the horizon and αf = 0.59°.")  # (where a band can lie with this geometry)
     apply_language("zh")
     try:
         assert words(why).startswith("镜面反射杆旁最亮的一行在 αf = 1.364°") and "0.59" in words(why)
-        assert "y 从所显示图像的上边缘算起" in words(hint)
+        assert "y 从所显示图像的上边缘算起" in words(hint) and "αf = 0.59° 之间" in words(hint)
         assert words(decided[0][1]).endswith("：不是 Yoneda 带")
     finally:
         apply_language(DEFAULT_LANGUAGE)
+    decided.clear(), attention.clear()  # the reflected beam at the αi in use: αi and the centre are not called off
+    GisaxsProcedureMixin._horizontal_cut(stand_in, {**cuts, "yoneda_reflected_beam": True})
+    hint = attention[0][3]
+    assert hint.startswith("The brightest row is the reflected beam") and "Check the beam centre" not in hint
+    assert hint.endswith("between the horizon and αf = 0.59°.")
     decided.clear(), attention.clear()  # a second bright row does not make it a film and its substrate
     GisaxsProcedureMixin._horizontal_cut(stand_in, {**cuts, "yoneda_second_band_alpha_f_deg": 0.9})
     assert decided[0][1].endswith(": no Yoneda band") and attention[0][0] == "Yoneda band"

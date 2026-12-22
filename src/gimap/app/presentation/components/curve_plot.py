@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import weakref
 from typing import Callable, Optional, Sequence
 
 import numpy as np
@@ -30,6 +31,11 @@ from .segmented import SegmentedControl
 
 ERRORS_TITLE = "Error bars (1σ)"
 """The Marks kind of the ±σ bars of curves drawn with ``errors``."""
+LEGEND_CORNERS = (((1, 0), (-10, 10)), ((0, 0), (10, 10)), ((0, 1), (10, -10)), ((1, 1), (-10, -10)))
+"""Where the legend may stand (``(anchor, offset)`` in pyqtgraph's terms), in this order of preference: top right, top
+left, bottom left, bottom right."""
+LEGEND_BOX = (0.4, 0.3)
+"""Share of the plot's width and height a corner is judged on: the points of the curves inside it."""
 
 
 class CurvePlot(QWidget):
@@ -115,6 +121,19 @@ class CurvePlot(QWidget):
             self.plot.getAxis(side).enableAutoSIPrefix(False)
             self.plot.getAxis(side).logTickValues = readable_log_ticks
         self.legend = self.plot.addLegend(offset=(-10, 10))
+        self._legend_moved = False  # dragged by the person: it stays where they put it
+        self.auto_legend = True
+        """The legend goes to the corner with the fewest points at each draw (``_place_legend``); ``False``: the
+        owner places it (a plot whose curves always leave one corner free, or that chooses the corner itself)."""
+        dragged, owner = self.legend.mouseDragEvent, weakref.ref(self)  # (no cycle plot → legend → plot)
+
+        def legend_dragged(event, dragged=dragged, owner=owner) -> None:
+            dragged(event)
+            plot = owner()
+            if plot is not None and event.isAccepted():
+                plot._legend_moved = True
+
+        self.legend.mouseDragEvent = legend_dragged
         self.plot.setMenuEnabled(False)  # pyqtgraph's English menu: ours (``PlotMenu``) is translated
         self.plot_widget.scene().sigMouseClicked.connect(self._mouse_clicked)
         self.plot.setLogMode(x=bool(log_x), y=log_y)
@@ -488,7 +507,38 @@ class CurvePlot(QWidget):
             box.setRange(xRange=ranges[0], yRange=ranges[1], padding=0)
             for axis, enabled in enumerate(automatic):
                 box.enableAutoRange(axis, enabled)
+        self._place_legend()
         self._overlays()
+
+    def _place_legend(self) -> None:
+        """The legend in the corner of the view with the fewest points of the curves (``LEGEND_CORNERS``): a legend
+        over the curves hides them, also in a saved figure. Not once the person moved it."""
+        if self._legend_moved or not self.auto_legend or not self.legend.items:
+            return
+        (x0, x1), (y0, y1) = self.plot.getViewBox().viewRange()
+        if not (x1 > x0 and y1 > y0):
+            return
+        xs, ys = [], []
+        for _name, x, y in self._curves:
+            x, y = np.asarray(x, dtype=np.float64), np.asarray(y, dtype=np.float64)
+            if self.log_x_check.isChecked():
+                x = np.log10(np.where(x > 0, x, np.nan))
+            if self.log_check.isChecked():
+                y = np.log10(np.where(y > 0, y, np.nan))
+            if x.shape == y.shape:
+                xs.append((x - x0) / (x1 - x0))
+                ys.append((y - y0) / (y1 - y0))  # (0 at the bottom)
+        if not xs:
+            return
+        x, y = np.concatenate(xs), np.concatenate(ys)
+        shown = np.isfinite(x) & np.isfinite(y) & (x >= 0) & (x <= 1) & (y >= 0) & (y <= 1)
+        x, y = x[shown], y[shown]
+        width, height = LEGEND_BOX
+        counts = [np.count_nonzero(((x >= 1 - width) if right else (x <= width))
+                                   & ((y <= height) if bottom else (y >= 1 - height)))
+                  for (right, bottom), _offset in LEGEND_CORNERS]
+        anchor, offset = LEGEND_CORNERS[int(np.argmin(counts))]
+        self.legend.anchor(itemPos=anchor, parentPos=anchor, offset=offset)
 
     def _draw_bars(self, curves, signed: bool) -> None:
         """±σ bars of the curves given with ``errors``, for the halves shown (in log10 on a log axis), tracked as the

@@ -64,7 +64,12 @@ LISTED = ", "
 """Between the kinds named in a row (Chinese: 、)."""
 CURVES_SHOWN = 3
 """The summary names at most this many curves (then “+ n more”)."""
-Cost = Callable[[BatchChoices, int], tuple[int, int, float]]
+Cost = Callable[[BatchChoices, int], tuple]
+"""``(bytes per frame, bytes in all, seconds[, (seconds of one model fit, timed in this session)])``."""
+FIT_TIMED = "about {time} (a model fit took {fit} in this session)"
+FIT_ASSUMED = ("about {time}, with about {fit} per model fit (longer on a slower computer; the time left is said once "
+               "the first frame is fitted)")
+FIT_ASSUMED_ONE = "about {time}, with about {fit} for the model fit (longer on a slower computer)"
 
 
 def size_text(size: float) -> str:
@@ -246,8 +251,12 @@ class BatchFolderMixin:
             parts.append(trf("a fit takes: {halves}", halves=halves_text(choices.fit_halves)))
         lines = [" · ".join(parts)]
         if self._cost is not None:
-            per_frame, total, seconds = self._cost(choices, self.frame_count())
-            cost = [trf("about {time}", time=duration_text(seconds))]
+            said = self._cost(choices, self.frame_count())
+            per_frame, total, seconds = said[:3]
+            fit = said[3] if len(said) > 3 else None
+            cost = [trf("about {time}", time=duration_text(seconds)) if fit is None else
+                    trf(FIT_TIMED if fit[1] else FIT_ASSUMED if self.frame_count() > 1 else FIT_ASSUMED_ONE,
+                        time=duration_text(seconds), fit=duration_text(fit[0]))]
             if per_frame > 0:
                 cost.insert(0, trf("about {size} per frame, {total} in all", size=size_text(per_frame), total=size_text(total)))
             elif total > 0:  # the tables of every frame alone

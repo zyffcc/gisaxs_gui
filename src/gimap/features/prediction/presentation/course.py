@@ -24,6 +24,7 @@ class CourseMixin:
         self._places: list[tuple[float, int]] = []
         """(x, number) of the states drawn."""
         self.course_plot.legend.anchor(itemPos=(0, 0), parentPos=(0, 0), offset=(10, 10))
+        self.course_plot.auto_legend = False
         self.course_plot.positionClicked.connect(self._course_clicked)
         self.course_plot.set_empty_text(tr("The course of the value chosen above appears here."))
 

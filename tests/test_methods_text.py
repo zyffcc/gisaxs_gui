@@ -406,10 +406,34 @@ def test_the_batch_readme_and_the_automatic_report_carry_the_paragraph(tmp_path,
     from src.gimap.features.assistant.application.pipeline_report import pipeline_markdown
 
     run = BatchRun(BatchChoices(), tmp_path, "run")
-    run.first_metadata = GIWAXS
-    readme = readme_text(BatchChoices(), batch="run", frame="f", frames=12, curves=[], run=run)
-    assert ("Methods (from the record of the first of the 12 frames; each frame's own is in its record):\n"
-            + GIWAXS_TEXT) in readme
+    run.first_metadata, run.first_frame = GIWAXS, "film_0001"
+    per_frame = BatchChoices(per_frame=True)  # (a _analysis.json beside each frame's curves)
+    readme = readme_text(per_frame, batch="run", frame="f", frames=12, curves=[], run=run)
+    assert ("Methods (from the record of the first of the 12 frames, film_0001; each frame's settings are in its "
+            "_analysis.json):\n" + GIWAXS_TEXT) in readme
+    assert "Methods (from the record of the first of the 12 frames, film_0001):\n" in readme_text(
+        BatchChoices(), batch="run", frame="f", frames=12, curves=[], run=run)
+    assert "Not the same in every frame" not in readme
+    # A ψ the automatic analysis measured on one sample is used on that frame only: the README says so.
+    for name, roll in (("film_0001", -0.4171), ("film_0002", 0.0), ("film_0003", 0.0)):
+        run.record_frame_statistics(name, {**GIWAXS, "frame_index": 0, "output_intensity_unit": "counts",
+                                           "geometry": {**GIWAXS["geometry"], "sample_roll_deg": roll}})
+    readme = readme_text(per_frame, batch="run", frame="f", frames=3, curves=[], run=run)
+    assert "film_0001; the geometry below is not the same in every frame; each frame's settings" in readme
+    assert "Not the same in every frame:\nSample roll: -0.417° in film_0001; 0° in film_0002, film_0003." in readme
+    from src.gimap.features.analyze.application.batch_report import batch_record
+    assert [row["sample_roll_deg"] for row in batch_record(run, [])["frame_geometry"]] == [-0.4171, 0.0, 0.0]
+    # A value that is missing or not a number is "not set"; with more than three values, the range says that too.
+    from src.gimap.features.analyze.application.batch_report import differing_geometry_lines
+    angles = [("a", {"Incidence angle": 0.1}), ("b", {"Incidence angle": float("nan")})]
+    assert differing_geometry_lines(angles) == ["Incidence angle: 0.1° in a; not set in b."]
+    angles += [("c", {"Incidence angle": 0.2}), ("d", {"Incidence angle": 0.3})]
+    assert differing_geometry_lines(angles, "x.json") == [
+        "Incidence angle: 0.1–0.3°, not set in some, not the same in every frame (each frame's is in x.json)."]
+    unnamed = BatchRun(BatchChoices(), tmp_path, "run")
+    unnamed.first_metadata = GIWAXS
+    assert "Methods (from the record of the first of the 2 frames):\n" in readme_text(
+        BatchChoices(), batch="run", frame="f", frames=2, curves=[], run=unnamed)
     report = {"frame": "film_0007.cbf", "ok": True, "procedure": "geometry", "analysis_record": GIWAXS,
               "decisions": [], "steps": []}
     markdown = pipeline_markdown(report)

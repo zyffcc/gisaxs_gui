@@ -34,4 +34,10 @@ SAMPLE_ROLL_ZH = {
         "已采用：现在每一帧都按这个 ψ 切线和换算（右键 ψ ▸ 使用配置中的滚转角 可以恢复）。",
     "ψ = {roll}° measured on this frame and applied to every frame; right-click ψ ▸ Use profile roll sets it back.":
         "在这一帧上测得 ψ = {roll}°，已用于每一帧；右键 ψ ▸ 使用配置中的滚转角 可以恢复。",
+    "Applied to this frame, where Run Automatic Analysis measured it; the other frames keep the profile's ψ. Type ψ (or "
+    "press Measure from frame) to use it for every frame.":
+        "已用于这一帧（运行自动分析在这一帧上测得）；其他帧仍用配置中的 ψ。输入 ψ（或点“从当前帧测量”）即可用于每一帧。",
+    "ψ = {roll}° was measured on {name} by Run Automatic Analysis and is used there only; this frame keeps the "
+    "profile's ψ.":
+        "ψ = {roll}° 是运行自动分析在 {name} 上测得的，只用于那一帧；这一帧仍用配置中的 ψ。",
 }

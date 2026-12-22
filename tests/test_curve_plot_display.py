@@ -138,3 +138,20 @@ def test_svg_export_retains_component_dash_and_width(plot, tmp_path):
     assert 'stroke-width="1.25"' in svg
     assert "stroke-dasharray=" in svg
     assert plot._items[1].opts["pen"].style() == Qt.DashLine
+
+
+def test_the_legend_stands_in_the_corner_with_the_fewest_points_until_it_is_moved(plot):
+    plot.log_check.setChecked(True)
+    q = np.linspace(-0.2, -0.03, 300)  # the negative half of a cut: the curves rise to the right, into the top right
+    plot.set_curves([("a", q, 50 + 2000 * (q + 0.2) ** 3), ("b", q, 60 + 2500 * (q + 0.2) ** 3)])
+    _settle(plot)
+    width = plot.legend.parentItem().boundingRect().width()
+    assert plot.legend.pos().x() < width / 2  # top left
+    plot.set_curves([("a", -q, 1 / q ** 2), ("b", -q, 2 / q ** 2)])  # falling curves: the top right is empty
+    _settle(plot)
+    assert plot.legend.pos().x() > width / 2
+    plot._legend_moved = True  # (dragged by the person: it stays)
+    before = plot.legend.pos()
+    plot.set_curves([("a", q, 50 + 2000 * (q + 0.2) ** 3), ("b", q, 60 + 2500 * (q + 0.2) ** 3)])
+    _settle(plot)
+    assert plot.legend.pos() == before

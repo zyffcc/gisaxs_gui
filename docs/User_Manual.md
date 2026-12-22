@@ -1012,7 +1012,11 @@ in particular, before you read ψ as a misalignment of the sample.
 The angle you enter or accept is saved with the Analyze set-up. **Run Automatic Analysis** uses a roll
 entered in Analyze or on the command line, zero included, or a nonzero roll from the instrument
 profile or `.poni` in use. Otherwise it measures ψ on the selected frame or frame sum and applies it
-when |ψ| reaches three standard errors. The analysis JSON records ψ and the estimates. **Export .poni…**
+when |ψ| reaches three standard errors, to that frame only: another sample may sit otherwise on its holder. The line
+under **Measure from frame** says *Applied to this frame, where Run Automatic Analysis measured it; the other frames
+keep the profile's ψ …*, another frame says on which frame ψ was measured, and **Batch Export** names that frame
+(*ψ -0.42° on film_A.cbf only*). To use it for every frame, type ψ or press **Measure from frame**. The analysis JSON
+records ψ and the estimates. **Export .poni…**
 writes them as GIMaP comments beside the standard pyFAI detector geometry. On the command line,
 `--sample-roll-deg 0` reduces with zero roll. If you know independently that the fibre axis is the
 surface normal, `--assume-fibre-normal` lets the ring symmetry give ψ; the report records this
@@ -1527,8 +1531,8 @@ You can also drag the cyan cross on the image. A centre set in any of these ways
 session and for every frame of the same detector size (rows × columns); frames of another size go
 back to their profile's centre (or the header centre, when the setting above is on), and a note says
 so. Settings files and projects keep it too. **Save to Profile** keeps it for good. While the centre in use is not
-the profile's, the Geometry step in the step list gives both positions (*Centre moved this session: x 798.0 → 793.0,
-y 1308.0 → 1308.0 px*), so that curves exported before and after the change are not mixed up; when **Run Automatic
+the profile's, the Geometry step in the step list gives both positions (*Centre x 798.0 → 793.0 px (this
+session)*; both axes when both moved), so that curves exported before and after the change are not mixed up; when **Run Automatic
 Analysis** moved it (to the symmetry axis of a GISAXS cut, for example), the step also shows **!**.
 
 **Geometry…** and **Enter Coordinates…** open small windows that stay open while you work, so you
@@ -3637,7 +3641,10 @@ a frame fails. Stopping keeps the frames completed.
 
 **Before it starts**, the **Summary** says how many frames, which curves and halves, and about
 how big and how long the export will be (the cut is said by the Cuts row; what each file is, by `README.txt` in the
-folder). While the frame on screen is read again without the sum of the
+folder). With **Particle model of the horizontal cut**, the fits take most of the time, one frame after the other: the
+estimate counts about 3 min per frame when the network chooses the composition and about 1 min for one model, or
+what the last fit of that model took in a batch of this session, and says which. While a frame is fitted, the
+panel reads *Fitting frame 2 of 3: … (1:05) …*. While the frame on screen is read again without the sum of the
 automatic analysis, the Cuts row says so and Export waits. A folder that cannot be written is said at
 once, with Export off. When the folder holds an earlier export of the same data (or curves for Fitting),
 Export asks **Replace**, **Keep Both in a New Subfolder** or **Cancel**. The question names what Replace
@@ -3651,7 +3658,10 @@ onto the first frame's x, without crossing a gap or extrapolating. The table hea
 folder always gets `README.txt` (what each file is, the curve names, the units, the geometry of the first frame
 with αi and where it came from, the cut, the sum, the frames that failed, and the Methods paragraph of the first
 frame, section 5.8) and `<name>_batch.json` (the choices, the frames, every failed frame with its reason,
-every file written, the cut of every frame, and the first frame's full settings).
+every file written, the cut of every frame, and the first frame's full settings). Where the frames differ in sample
+roll, αi, beam centre, distance or wavelength (a ψ that **Run Automatic Analysis** measured is used only on its
+frame), the README says so under the Methods paragraph, *Not the same in every frame: Sample roll: -0.417° in
+film_A; 0° in film_B, film_C.*, and the batch record lists each frame's values under `frame_geometry`.
 For converted frames the batch record gives each file's stored and written data type (a floating-point TIFF
 keeps negative and fractional values, an integer TIFF the negative gap codes) and, for a sum, its inputs and
 total exposure.
@@ -5623,7 +5633,9 @@ own.*
   a note instead of empty axes.
 - **End states** — the mean intensity curve of each series over its end frames, on the original intensity scale
   even when the table compares only the shape, and over the compared q range (**Whole Range** shows the whole
-  shared grid). The title gives the number of frames used. Hovering shows the pointer coordinates.
+  shared grid). The title gives the number of frames used; the y axis gives the intensity unit when every curve file
+  states the same one (curves Analyze wrote state it). The legend stands in the corner with the fewest points and
+  stays where you drag it. Hovering shows the pointer coordinates.
 
 ![End states over the selected q range](manual_images/en/compare_range.png)
 
@@ -5642,14 +5654,16 @@ positions.*
   the differences at the end and at the start and `stage_details` — for every boundary between stages the x where the
   curve grew and fell most (`grows_most`, `falls_most`: `x` on the record's `x_label`, `percent` relative to the rest
   of the curve) and the same as a sentence. The tables also give the frames used for each start and end state; the
-  frame table gives each frame's time (`time_s`) and the record where it came from (`time_from`).
+  frame table gives each frame's time (`time_s`) and the record where it came from (`time_from`). Their `#` lines
+  state the compared range (*Compared range: qy (Å⁻¹) from -0.1999 to -0.03054 (asked: -0.2 to -0.03).*), on which
+  the differences depend; for samples of one curve each they leave out the lines about start and end states.
   The dialog offers the last export folder and suggests a new name when a file of that name exists.
 - **Change Plot…**, **Paths Plot…**, **End States Plot…** (**Curves Plot…** for samples) save the figures (PNG,
   TIFF, SVG or PDF, one column wide, section 3.4), always in the light colours; the end plot shows the compared range.
 - **Save All…** writes everything into a new folder `compare/` (`compare_2/` … when one exists) inside the folder you
   choose: both tables with their records, the change plot along main changes 1 and 2, the paths and end-state plots
-  (PNG) and `README.txt`, which says what each file is and gives the method. For samples only: the table of every
-  sample with its record, the curves plot and `README.txt`.
+  (PNG) and `README.txt`, which says what each file is, the compared range and the method. For samples only: the
+  table of every sample with its record, the curves plot (`compare_curves.png`) and `README.txt`.
 - The tables on the page can be copied (`Ctrl+C`, or right-click), with their column names.
 - A project keeps the settings and the series: curve files by path, embedded arrays in
   `<project>.<generation>.compare.npz` (section 3.8). Finish or cancel pending imports before saving the project.

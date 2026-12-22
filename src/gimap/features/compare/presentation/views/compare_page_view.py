@@ -504,6 +504,7 @@ class ComparePageView:
         self.change_plot.log_check.hide()  # a component can be negative
         self.change_plot.set_labels("frame", "main change 1")
         self.change_plot.legend.setOffset((-10, -10))  # bottom right: every curve rises to the top right
+        self.change_plot.auto_legend = False
         self.change_plot.setToolTip(CHANGE_TIP)
         self.x_axis_combo = QComboBox(panel)
         self.x_axis_combo.setObjectName("compareXAxis")
@@ -532,7 +533,7 @@ class ComparePageView:
         self.paths_plot.set_empty_text(PATHS_EMPTY)  # shown when every series has one main change only
         self.end_plot = CurvePlot("End states", panel, log_y=True)
         self.end_plot.setObjectName("compareEndPlot")
-        self.end_plot.set_labels("q (Å⁻¹)", "Original intensity")
+        self.end_plot.set_labels("q (Å⁻¹)", "Intensity")
         self.end_plot.set_empty_text("No intensity to show. Check the range or switch off the log scale.")
         self.offset_check = QCheckBox("Offset Curves", self.end_plot)
         self.offset_check.setObjectName("compareOffset")

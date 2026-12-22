@@ -408,6 +408,7 @@ class FitSeriesStagesMixin:
         curves = [(label, x, y) for label, x, y, _color, _marker, _bounds in entries]
         legend = len(groups) > 1 or posterior or pair or marks is not None
         offset = self._legend_corner(curves, pair=pair) if legend else (-10, 10)
+        self.trend_plot.auto_legend = False  # (the corner chosen here, off the stages' points)
         if offset[1] == 0:
             self.trend_plot.legend.anchor((1, 0.5), (1, 0.5), offset=offset)
         else:

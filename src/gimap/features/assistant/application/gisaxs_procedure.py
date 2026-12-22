@@ -167,7 +167,12 @@ ABOVE_ANY_CUT = "at the brightest row beside the specular rod, αf = {alpha}° (
 ABOVE_ANY = ("The brightest row beside the specular rod is at αf = {alpha}°, above the critical angle of any material "
              "({limit}° at most at this wavelength): it is no Yoneda band, so the horizontal cut is not at the band.")
 ABOVE_ANY_HINT = ("Check the beam centre in Analyze ▸ Geometry (y counts from the top edge of the image as shown) and "
-                  "αi; or drag the yellow band on the image to the Yoneda row.")
+                  "αi. To cut at the band yourself, drag the yellow band on the image to a bright diffuse row between "
+                  "the horizon and αf = {limit}°.")
+REFLECTED_HINT = ("The brightest row is the reflected beam: the specular spot found on the frame agrees with αi and "
+                  "the beam centre, and at this αi it outshines the band. To cut at the band, drag the yellow band on "
+                  "the image down to a bright diffuse row between the horizon and αf = {limit}°.")
+"""``ABOVE_ANY_HINT`` when the brightest row is the reflected beam at the αi in use (``yoneda_reflected_beam``)."""
 YONEDA_WHY = "the diffuse maximum just above the sample horizon, where the in-plane structure is strongest"
 TWO_BANDS_CUT = "at the brighter of two Yoneda bands, αf = {alpha}° ({where}); the other at αf = {other}°"
 TWO_BANDS_WHY = ("two layers of different electron density, such as a film and its substrate, or, below the brighter "
@@ -289,7 +294,8 @@ class GisaxsProcedureMixin:
             alpha = f"{cuts.get('yoneda_alpha_f_deg'):.3f}"
             self._decide("horizontal cut", ABOVE_ANY_CUT.format(alpha=alpha, where=where), "")
             self._attention("Yoneda band", ABOVE_ANY.format(alpha=alpha, limit=f"{cuts['yoneda_above_any']:.2g}"),
-                            None, ABOVE_ANY_HINT)
+                            None, (REFLECTED_HINT if cuts.get("yoneda_reflected_beam") else ABOVE_ANY_HINT).format(
+                                limit=f"{cuts['yoneda_above_any']:.2g}"))
         elif source == "yoneda" and other is not None:  # a film and its substrate: the brighter band is cut
             self._decide(
                 "horizontal cut", TWO_BANDS_CUT.format(alpha=f"{cuts.get('yoneda_alpha_f_deg'):.3f}", where=where,
@@ -544,6 +550,7 @@ class GisaxsProcedureMixin:
 
 __all__ = ["AT_BOUND", "AT_ZERO", "GisaxsProcedureMixin", "MODEL_SPREAD", "POOR_FIT", "POOR_FIT_HINT",
     "PRECISE_FIT", "PRECISE_WHY", "SYSTEMATIC_MISFIT", "SYSTEMATIC_SIZE", "PROBABLE", "TWO_BANDS_CUT",
-    "TWO_BANDS_WHY", "YONEDA_CUT", "YONEDA_WHY", "ABOVE_ANY", "ABOVE_ANY_CUT", "ABOVE_ANY_HINT", "SYMMETRY_FAILED",
+    "TWO_BANDS_WHY", "YONEDA_CUT", "YONEDA_WHY", "ABOVE_ANY", "ABOVE_ANY_CUT", "ABOVE_ANY_HINT", "REFLECTED_HINT",
+    "SYMMETRY_FAILED",
     "SYMMETRY_FAILED_HINT", "SYMMETRY_FAR", "SYMMETRY_FAR_DECISION", "SYMMETRY_FAR_HINT", "SYMMETRY_SHIFT",
     "SYMMETRY_SHIFT_HINT", "SYMMETRY_WHY"]

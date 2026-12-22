@@ -30,7 +30,7 @@ from src.gimap.app.presentation.stage_text import axis_symbol, change_text, odd_
 from ..application import DIFFERENCE_NOTE, METHOD
 from .errors import error_text
 from .labels import _frame_ranges, _same_text, difference_text, display_names
-from .samples import SAMPLES_APART_TIP, is_sample, sample_title, samples_only
+from .samples import SAMPLES_APART_TIP, intensity_label, is_sample, sample_title, samples_only
 from .views.compare_page_view import EMPTY_TEXT, EMPTY_TITLE, GROUP_COLUMN, fit_columns, fit_to_rows
 
 FAILED_TITLE = "Could not compare these series"
@@ -72,7 +72,8 @@ APART_TIP = ("“x % apart”: the two curves differ by about x % in intensity, 
              "two states. “From start to end state”: the same x between a series' own start and end states.")
 MAIN_CHANGE = "Main change {n} ({share} % of the variation)"
 """A principal component of the frames of every series (PCA), with its share of their variation."""
-PLOT_TITLES = {"change": "Save Change Plot", "paths": "Save Paths Plot", "end_states": "Save End States Plot"}
+PLOT_TITLES = {"change": "Save Change Plot", "paths": "Save Paths Plot", "end_states": "Save End States Plot",
+               "curves": "Save Curves Plot"}
 
 
 EXCLUDED_POINTS = "{n} points left out, where the series do not all have data ({where}): a peak there is not compared."
@@ -111,7 +112,8 @@ class CompareRenderMixin:
         self.save_frames_action.triggered.connect(lambda: self.save_frames_table())
         self.save_change_action.triggered.connect(lambda: self._save_plot(self.change_plot, "change"))
         self.save_paths_action.triggered.connect(lambda: self._save_plot(self.paths_plot, "paths"))
-        self.save_end_action.triggered.connect(lambda: self._save_plot(self.end_plot, "end_states"))
+        self.save_end_action.triggered.connect(  # (samples of one curve each: their curves, no end states)
+            lambda: self._save_plot(self.end_plot, "curves" if samples_only(self.comparison) else "end_states"))
 
     def _render(self) -> None:
         comparison = self.comparison if self.comparison_current() else None
@@ -494,7 +496,7 @@ class CompareRenderMixin:
         title = sample_title(comparison) or (tr("End states · Last usable frame") if max(counts) == 1
                                              else trf("End states · Mean intensity ({n} frames)", n=used))
         self.end_plot.set_title(title)
-        self.end_plot.set_labels(comparison.x_label, "Original intensity")
+        self.end_plot.set_labels(comparison.x_label, intensity_label(self._compared))  # (as measured)
         self.end_plot.set_curves(self._offset(curves), [series_color(index) for index in range(len(curves))])
 
     def _end_description(self) -> str:

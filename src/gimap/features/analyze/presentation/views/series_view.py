@@ -371,6 +371,7 @@ class SeriesView(SeriesFitView):
         self.series_trace_plot.set_empty_text(CHANGE_EMPTY)  # only that kind: ``bindings/series.py`` clears it else
         # Bottom right: the traces (the change of every stage) rise to the top right, under a legend there.
         self.series_trace_plot.legend.setOffset(TRACE_LEGEND_OFFSET)
+        self.series_trace_plot.auto_legend = False
         # Whole when there is room, narrower when the plots would otherwise stand one above the other.
         self.series_trace_combo = ShrinkingCombo(parent, least_characters=TRACE_COMBO_CHARACTERS)
         self.series_trace_combo.setObjectName("analyzeSeriesTraceKind")

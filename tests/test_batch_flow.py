@@ -361,6 +361,17 @@ def test_the_cost_of_a_batch_follows_what_is_chosen() -> None:
     assert everything[2] > 3 * tables[2] and batch_cost(BatchChoices(), **{**frame, "frames": 200})[2] == pytest.approx(2 * tables[2])
     assert batch_cost(BatchChoices(), at_once=4, **frame)[2] == pytest.approx(tables[2] / 4 + 6.0)  # the workers start
     assert batch_cost(BatchChoices(fit="model"), **frame)[2] > tables[2] + 100 * 10
+    # Model fits run one at a time: about 3 min each when the network chooses the composition, 1 min for one model,
+    # or what the last fit of that model took in this session.
+    automatic, given = (batch_cost(BatchChoices(fit="model", fit_model=model), at_once=4, **frame)[2]
+                        for model in ("auto", "sphere"))
+    reduced = batch_cost(BatchChoices(), at_once=4, **frame)[2]
+    assert automatic == pytest.approx(reduced + 100 * 180.0, rel=0.01)
+    assert given == pytest.approx(reduced + 6000.0, rel=0.01)
+    timed = batch_cost(BatchChoices(fit="model"), at_once=4, fit_seconds={"auto": 20.0}, **frame)[2]
+    assert timed == pytest.approx(reduced + 2000.0, rel=0.01)
+    from src.gimap.features.analyze.application import model_fit_seconds
+    assert model_fit_seconds("auto", {"auto": 20.0}) == (20.0, True) and model_fit_seconds("auto") == (180.0, False)
 
 
 # -- the trend of the fits -------------------------------------------------------------------------------------------
@@ -395,6 +406,12 @@ def test_the_fit_trend_is_drawn_against_the_frame_with_errors_and_without_empty_
     assert len(top.containers) == 1 and top.containers[0].has_yerr  # error bars
     assert top.get_title() == "A" and top.get_legend() is None  # one peak left: named above, not in an empty-looking legend
     assert all(tick == int(tick) for tick in figure.axes[-1].get_xticks())  # frame numbers are whole
+    # A few frames (samples of one frame each): their names stand under the ticks, so the plot says which is which.
+    MatplotlibFigureWriter().write_panels(panels, tmp_path / "named.png", x_label="frame",
+                                          x_names=[(1.0, "f1"), (3.0, "f3"), (5.0, "f5")])
+    named = drawn[-1].axes[-1]
+    assert named.get_xticks().tolist() == [1.0, 3.0, 5.0]
+    assert [label.get_text() for label in named.get_xticklabels()] == ["f1", "f3", "f5"]
     # A window fit names its peaks as Fit Peaks assigned them; two peaks far apart in q show their shifts on one axis
     # as the change of d from the first frame (each from its own d₀), and a time axis has round ticks.
     from src.gimap.features.analyze.application.peak_window import WindowSetup, window_comments
@@ -1010,6 +1027,16 @@ def test_the_dialog_says_the_cut_of_every_frame_and_finds_it_again_on_demand() -
     finally:
         dialog.done(0)
         dialog.deleteLater()
+    for timed, said in ((False, "about 9 min, with about 3 min per model fit (longer on a slower computer; the time "
+                                "left is said once the first frame is fitted)"),
+                        (True, "about 9 min (a model fit took 3 min in this session)")):
+        fitted = make(cost=lambda choices, frames, timed=timed: (0, 0, 540.0, (180.0, timed)))  # (a model fit)
+        try:
+            fitted.show()
+            assert fitted.summary_label.text().splitlines()[1] == said
+        finally:
+            fitted.done(0)
+            fitted.deleteLater()
     plain = make()  # a view model that cannot say the cut: no empty row
     try:
         plain.show()
@@ -1332,3 +1359,24 @@ def test_the_end_of_a_batch_says_which_of_its_files_are_settings_records(tmp_pat
                                  "tables and records 2")
     run.files = [*curves, tmp_path / "README.txt"]
     assert written_text(run) == "4 files written: curves/ 3, tables and records 1"
+
+
+def test_only_a_model_fit_that_gave_a_solution_times_the_next_estimate() -> None:
+    from src.gimap.features.analyze.presentation.bindings.batch_run import BatchRunMixin
+
+    def stand_in(rows, *, stopping=False, fit="model"):
+        run = SimpleNamespace(choices=BatchChoices(fit=fit), fit_table=SimpleNamespace(rows=rows))
+        return SimpleNamespace(_batch_run=run, _batch_stopping=stopping, _model_fit_seconds={}, _batch_live=False,
+                               _batch_fitting=(0, "f1", time.monotonic() - 100.0), _batch_folding=True,
+                               _series_fit_changed=lambda: None, _batch_fold_next=lambda: None,
+                               _batch_fill=lambda: None, _batch_check_done=lambda: None)
+
+    outcome = SimpleNamespace(live_row=None)
+    solved = stand_in([{"frame": "f1", "model": "sphere"}])
+    BatchRunMixin._batch_folded(solved, outcome, later=True)
+    assert solved._model_fit_seconds["auto"] == pytest.approx(100.0, abs=5.0) and solved._batch_fitting is None
+    for unsolved in (stand_in([{"frame": "f1", "note": "too few points"}]),  # (returned at once: no time to learn)
+                     stand_in([{"frame": "f1", "model": "sphere"}], stopping=True),
+                     stand_in([{"frame": "f1", "A q": 0.1}], fit="peaks"), stand_in([])):
+        BatchRunMixin._batch_folded(unsolved, outcome, later=True)
+        assert unsolved._model_fit_seconds == {} and not unsolved._batch_folding

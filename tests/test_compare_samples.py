@@ -77,6 +77,8 @@ def test_samples_alone_show_their_curves_how_far_apart_and_what_that_rests_on(tm
                        page.distance_combo, page.window_frames):
             assert widget.isHidden(), widget
         assert not page.end_plot.isHidden() and page.end_plot.title_label.text() == "Curves"
+        # Not every file states its intensity unit (big says nothing): the axis does not claim one.
+        assert page.end_plot.plot.getAxis("left").labelText == "Intensity (as in the files)"
         assert all(page.results_table.isColumnHidden(column) for column in SAMPLE_COLUMNS)
         assert not page.results_table.isHidden()  # two groups: the table gives them
         assert not page.save_frames_action.isVisible() and page.save_end_action.text() == "Curves Plot…"
@@ -101,14 +103,32 @@ def test_samples_alone_show_their_curves_how_far_apart_and_what_that_rests_on(tm
         # Save All: the table of every sample and the curves; no frames, changes or paths.
         folder = page.save_all(tmp_path / "out")
         written = sorted(path.name for path in folder.iterdir())
-        assert written == ["README.txt", "compare_end_states.png", "compare_series.csv", "compare_series.json"]
+        assert written == ["README.txt", "compare_curves.png", "compare_series.csv", "compare_series.json"]
         readme = (folder / "README.txt").read_text(encoding="utf-8")
         assert readme.splitlines()[2] == "Samples: A / radial, B / radial, big."
+        assert "\nCompared range: " in readme  # (the result depends on it)
+        table = (folder / "compare_series.csv").read_text(encoding="utf-8")
+        assert table.startswith("# GIMaP Compare: samples of one curve each") and "# Compared range: " in table
+        assert "Start and end" not in table and "Shared frames" not in table
         record = json.loads((folder / "compare_series.json").read_text(encoding="utf-8"))
         assert record["series"][0]["sample"] is True and record["series"][0]["background_subtracted"] is True
         assert record["series"][0]["alpha_i_deg"] == 0.15 and "alpha_i_deg" not in record["series"][2]
     finally:
         _close(page)
+
+
+def test_the_intensity_axis_gives_the_unit_every_file_states() -> None:
+    from types import SimpleNamespace
+
+    from src.gimap.features.compare.presentation.samples import intensity_label
+
+    def said(unit):
+        return SimpleNamespace(observation=None if unit is None else {"intensity_unit": unit})
+
+    assert intensity_label([said("counts_per_pixel")] * 2) == "Intensity (counts/pixel)"
+    assert intensity_label([said("counts/(s·pixel)"), said("counts/(s·pixel)")]) == "Intensity (counts/(s·pixel))"
+    assert intensity_label([said("counts_per_pixel"), said("counts/(s·pixel)")]) == "Intensity (as in the files)"
+    assert intensity_label([said("counts_per_pixel"), said(None)]) == "Intensity (as in the files)"
 
 
 def test_one_sample_waits_for_another_and_a_mix_keeps_the_series_parts(tmp_path: Path, monkeypatch) -> None:

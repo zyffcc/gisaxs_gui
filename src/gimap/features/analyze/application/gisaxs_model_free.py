@@ -134,6 +134,27 @@ ABOVE_TIP = ("A Yoneda band lies at the critical angle of the film or the substr
              "is off (in Geometry, y counts from the top edge of the image as shown), or from a Bragg or form-factor "
              "maximum brighter than the band. No critical angle or electron density is read from it.")
 NEXT_CENTRE = "Check the beam centre (y counts from the top edge of the image) and αi in Geometry."
+SPOT_VALUE = ("not a Yoneda band: the brightest row (αf = {angle}°) is the row of the specular spot found on the "
+              "frame, which gives αi = {measured}° against the {incidence}° in use; αi or the beam centre is likely "
+              "off")
+SPOT_TIP = ("The reflected beam spreads along its row on the detector; where that row is the brightest beside the "
+            "specular rod, the automatic cut follows it. The spot lies 2αi above the beam centre: with αi as set, the "
+            "beam centre's y is off (it counts from the top edge of the image as shown); with the centre right, αi is "
+            "the frame's. No critical angle or electron density is read from it.")
+"""A brightest row above any critical angle (``ABOVE_VALUE``) that is the row of the specular spot the frame's αi
+measurement found: its usual cause, said with both angles."""
+SPOT_AGREES_VALUE = ("not a Yoneda band: the brightest row (αf = {angle}°) is the row of the reflected beam (the "
+                     "specular spot found on the frame gives αi = {measured}°, consistent with the {incidence}° in "
+                     "use); at this αi it outshines the band, which lies below αf = {limit}°")
+SPOT_AGREES_TIP = ("The reflected beam spreads along its row on the detector; at an αi above the critical angles of "
+                   "the sample that row is brighter than the Yoneda band, and the automatic cut follows it. The spot "
+                   "agrees with αi and the beam centre, so neither needs changing. No critical angle or electron "
+                   "density is read from it.")
+"""``SPOT_VALUE`` when the spot's αi agrees with the αi in use (within ``SPOT_AGREES`` standard errors)."""
+NEXT_DRAG = "To cut at the band, drag the yellow band on the image down to a bright diffuse row below that angle."
+SPOT_AGREES = 3.0
+SPOT_ROWS = 2.0
+"""The specular spot and the brightest row are the same row within this many rows (or the band's own error)."""
 
 
 @dataclass(frozen=True)
@@ -276,6 +297,33 @@ def incidence_source(analysis) -> str:
     return {"entered": "entered by hand", "profile": "instrument profile", "missing": "not known"}.get(source, source)
 
 
+def _specular_spot(analysis, estimate) -> Optional[dict]:
+    """The specular spot the frame's αi measurement found (``incidence_measurement["specular"]``) when it lies on the
+    brightest row (within ``SPOT_ROWS`` or the band's error): ``row``, ``deg``, ``error_deg``; else ``None``."""
+    specular = ((getattr(analysis, "incidence_measurement", None) or {}).get("specular")) or {}
+    position, measured, error = specular.get("position_px"), specular.get("deg"), specular.get("error_deg")
+    try:
+        row, measured, error = float(position[1]), float(measured), float(error)
+    except (TypeError, ValueError, IndexError):
+        return None
+    if not all(math.isfinite(value) for value in (row, measured, error)) or error <= 0:
+        return None
+    if abs(row - float(estimate.row)) > max(SPOT_ROWS, float(estimate.error_rows or 0.0)):
+        return None
+    return {"row": row, "deg": measured, "error_deg": error}
+
+
+def reflected_beam_row(analysis, estimate) -> bool:
+    """The brightest row is the row of the specular spot found on the frame, and the spot's αi agrees with the αi in
+    use (within ``SPOT_AGREES`` standard errors): the reflected beam outshines the band; αi and the centre are not
+    off."""
+    spot = None if estimate is None else _specular_spot(analysis, estimate)
+    incidence = getattr(getattr(analysis, "geometry", None), "incidence_deg", None)
+    if spot is None or incidence is None or not math.isfinite(float(incidence)):
+        return False
+    return abs(spot["deg"] - float(incidence)) <= SPOT_AGREES * spot["error_deg"]
+
+
 def _yoneda(analysis, estimate) -> tuple[Row, dict]:
     geometry = analysis.geometry
     if analysis.incidence_preview:
@@ -297,6 +345,14 @@ def _yoneda(analysis, estimate) -> tuple[Row, dict]:
     if getattr(estimate, "too_high", False):  # (domain YonedaEstimate.too_high: above any critical angle)
         record.update(found=False, too_high=True)
         limit = f"{highest_critical(float(geometry.wavelength_angstrom)):.2g}"
+        spot = _specular_spot(analysis, estimate)
+        if spot is not None:  # the row of the reflected beam: the usual cause, with both angles
+            record.update(specular_row=spot["row"])
+            values = {"angle": _n(angle, pixel), "incidence": incidence, "measured": _n(spot["deg"], spot["error_deg"])}
+            if reflected_beam_row(analysis, estimate):  # αi is right: the reflected beam outshines the band
+                return Row("yoneda", YONEDA, CHECK, SPOT_AGREES_VALUE, {**values, "limit": limit}, SPOT_AGREES_TIP,
+                           next=NEXT_DRAG), record
+            return Row("yoneda", YONEDA, CHECK, SPOT_VALUE, values, SPOT_TIP, next=NEXT_CENTRE), record
         return Row("yoneda", YONEDA, CHECK, ABOVE_VALUE, {"angle": _n(angle, pixel), "limit": limit}, ABOVE_TIP,
                    next=NEXT_CENTRE), record
     if getattr(estimate, "at_end", False):  # (domain YonedaEstimate.at_end: the intensity still rises there)

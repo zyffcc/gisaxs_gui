@@ -42,6 +42,7 @@ from ...application import (
     BALANCED,
     FAST,
     GENTLE,
+    FIT_MODEL,
     BatchChoices,
     cannot_write,
     earlier_export,
@@ -71,6 +72,10 @@ class BatchRunMixin(BatchPanelMixin, BatchLiveMixin, BatchFinishMixin):
         self._batch_ready: dict = {}
         self._batch_live = False
         self._batch_folding = False
+        self._batch_fitting = None
+        """``(frame index, name, started)`` while a frame's fit runs (off the GUI thread, one at a time)."""
+        self._model_fit_seconds: dict = {}
+        """Model → seconds of its last fit in a batch of this session: the next batch's estimate."""
         self._batch_finishing = False
         self._batch_map_only = False
         self._batch_run = None
@@ -222,6 +227,7 @@ class BatchRunMixin(BatchPanelMixin, BatchLiveMixin, BatchFinishMixin):
         self._batch_inflight, self._batch_ready = {}, {}
         self._batch_next_fold = 0
         self._batch_folding = self._batch_stopping = self._batch_paused = False
+        self._batch_fitting = None
         self._batch_note = ""
         self._batch_text_time = 0.0
         cores, free = self.view_model.resources()
@@ -473,6 +479,7 @@ class BatchRunMixin(BatchPanelMixin, BatchLiveMixin, BatchFinishMixin):
                 self._batch_folded(item)
                 continue
             self._batch_folding = True
+            self._batch_fitting = (index, item.label, time.monotonic())
             self.tasks.submit(
                 f"batch-fold-{index}", lambda item=item: self.view_model.fold_outcome(run, item),
                 on_done=lambda _written, item=item: self._batch_folded(item, later=True),
@@ -484,6 +491,13 @@ class BatchRunMixin(BatchPanelMixin, BatchLiveMixin, BatchFinishMixin):
         if self._batch_live and outcome.live_row is not None:
             self._series_rows.append(self._series_live_row(outcome.live_row))
         if later:
+            fitting, self._batch_fitting = self._batch_fitting, None
+            run = self._batch_run
+            choices = getattr(run, "choices", None)
+            rows = getattr(getattr(run, "fit_table", None), "rows", None) or [{}]
+            if (fitting is not None and choices is not None and choices.fit == FIT_MODEL and not self._batch_stopping
+                    and rows[-1].get("model")):  # a fit that gave a solution: timed for the next estimate
+                self._model_fit_seconds[choices.fit_model] = time.monotonic() - fitting[2]
             self._batch_folding = False
             self._batch_fold_next()
             self._batch_fill()
@@ -495,7 +509,7 @@ class BatchRunMixin(BatchPanelMixin, BatchLiveMixin, BatchFinishMixin):
         ref = (Path(outcome.metadata.get("source_file") or "."), outcome.metadata.get("frame_index", 0))
         self.view_model.failed_batch_preview(self._batch_run, outcome.label, outcome.number, ref, message)
         self._series_fit_changed()
-        self._batch_folding = False
+        self._batch_folding, self._batch_fitting = False, None
         self._batch_fold_next()
         self._batch_fill()
         self._batch_check_done()

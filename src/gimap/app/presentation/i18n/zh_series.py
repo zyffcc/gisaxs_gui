@@ -132,6 +132,11 @@ SERIES_ZH = {
     "curves: {names}": "曲线：{names}",
     "a fit takes: {halves}": "拟合使用：{halves}",
     "about {time}": "约 {time}",
+    "about {time} (a model fit took {fit} in this session)": "约 {time}（本次会话中一次模型拟合用了 {fit}）",
+    "about {time}, with about {fit} per model fit (longer on a slower computer; the time left is said once the first "
+    "frame is fitted)": "约 {time}，每次模型拟合约 {fit}（较慢的电脑上更久；拟合完第一帧后会给出剩余时间）",
+    "about {time}, with about {fit} for the model fit (longer on a slower computer)":
+        "约 {time}，模型拟合约 {fit}（较慢的电脑上更久）",
     "about {size} per frame, {total} in all": "每帧约 {size}，共约 {total}",
     "about {total} in all": "共约 {total}",
     "README.txt in the folder says what each file is": "文件夹里的 README.txt 说明每个文件是什么",

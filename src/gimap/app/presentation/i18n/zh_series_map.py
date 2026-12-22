@@ -160,6 +160,10 @@ SERIES_MAP_ZH = {
         "水平切线：每一帧都取第 {low}–{high} 行，即这一帧最亮的漫散射行（Yoneda 带）",
     "horizontal cut: rows {low}–{high}, just above the sample horizon (no Yoneda band found), for every frame":
         "水平切线：每一帧都取第 {low}–{high} 行，紧贴样品水平线上方（没有找到 Yoneda 带）",
+    "horizontal cut: rows {low}–{high}, at the brightest diffuse row of this frame (above any critical angle: not a "
+    "Yoneda band; check αi and the beam centre), for every frame":
+        "水平切线：每一帧都取第 {low}–{high} 行，即这一帧最亮的漫散射行（高于任何材料的临界角：不是 Yoneda 带；"
+        "请核对 αi 和光束中心）",
     "horizontal cut: found again in each frame": "水平切线：在每一帧里重新找",
     "I(χ) ring: q {low}–{high} Å⁻¹ for every frame": "I(χ) 的环：每一帧都取 q {low}–{high} Å⁻¹",
     "I(χ) ring: the strongest ring of each frame": "I(χ) 的环：每一帧各取自己最强的环",

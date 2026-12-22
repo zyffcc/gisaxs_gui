@@ -23,6 +23,7 @@ from src.gimap.shared.geometry.detector_tilt import DetectorTilt
 
 from ..application import model_free_summary, q_from_two_theta, refine_center_by_symmetry, regions_from_dicts, ring_frame
 from ..application.export_record import analysis_metadata, binning, error_model
+from ..application.gisaxs_model_free import reflected_beam_row
 from ..application.known_peak import known_peak_summary, reference_q, with_record
 from ..application.peak_pixels import peak_pixel_checks
 from ..domain.corrections import CRITICAL_RUN
@@ -252,7 +253,8 @@ class AnalyzeAutomation(IndexingAutomationMixin, SampleRollAutomationMixin, Geom
             }
         if reduction is not None and analysis.kind == "gisaxs":
             info["gisaxs"] = gisaxs_cut_status(reduction, view_model.fit_side, self._symmetry,
-                                               getattr(analysis.geometry, "wavelength_angstrom", None))
+                                               getattr(analysis.geometry, "wavelength_angstrom", None),
+                                               reflected_beam_row(analysis, reduction.markers.get("yoneda")))
         curves = []
         for curve in (reduction.curves if reduction is not None else ()):
             measured = np.asarray(curve.pixels) > 0

@@ -40,6 +40,22 @@ PROGRESS_EVERY = 25
 Progress = Callable[[int, int], None]
 """``progress(done, total)``: curve files read so far, of how many."""
 DIFFERENCE_NOTE = "Compared points have equal weight. No weighting by σ and no statistical significance test."
+
+
+def compared_range_text(comparison) -> str:
+    """The x range the curves were compared on, with the range asked for when one was (“Compared range: qy (Å⁻¹)
+    from -0.1999 to -0.03054 (asked: -0.2 to -0.03).”): the result depends on it."""
+    compared = np.asarray(comparison.compared, dtype=float)
+    compared = compared[np.isfinite(compared)]
+    if compared.size == 0:
+        return ""
+    text = f"Compared range: {comparison.x_label} from {compared.min():.4g} to {compared.max():.4g}"
+    asked = comparison.requested_range
+    if asked and len(asked) == 2 and None not in asked:
+        text += f" (asked: {float(asked[0]):g} to {float(asked[1]):g})"
+    return text + "."
+
+
 METHOD = (
     "Curves on the q range every series covers (the first series' points, the others interpolated); log10 I "
     "compared in shape (each frame's mean removed) unless the level is included; odd frames per series (no finite positive data or a frame "
@@ -309,18 +325,24 @@ class CompareService:
                         + [round(float(value), 3) for value in comparison.start_distance[index]]
                         + [" ".join(map(str, frames)) for frames in
                            (result.start_frame_numbers, result.end_frame_numbers, result.overlap_frame_numbers)])
-        comments = ["GIMaP Compare: every series, its odd frames and stages, how fast it changed and where it ended",
-                    comparison.group_text(), "differs_from_* is the end difference.",
-                    *self._state_notes(comparison), *self._unit_notes(series)]
+        samples = all(int(result.rows) < 2 for result in comparison.results)  # (one curve each: no start or end)
+        comments = (["GIMaP Compare: samples of one curve each, their groups and how far each is from every other",
+                     comparison.group_text(), "differs_from_* is the difference of the two curves.",
+                     *self._state_notes(comparison, samples=True), *self._unit_notes(series)] if samples else
+                    ["GIMaP Compare: every series, its odd frames and stages, how fast it changed and where it ended",
+                     comparison.group_text(), "differs_from_* is the end difference.",
+                     *self._state_notes(comparison), *self._unit_notes(series)])
         written = self.writer.write_table(Path(path), [line for line in comments if line], header, rows)
         self.writer.write_record(Path(path).with_suffix(".json"), self.record(series, comparison))
         return written
 
     @staticmethod
-    def _state_notes(comparison):
+    def _state_notes(comparison, *, samples: bool = False):
         mode = "shape only" if comparison.shape_only else "shape and overall intensity"
-        return [f"Start and end: up to {comparison.end_frames} non-odd frames each, numbered from 1. Mode: {mode}.",
-                "Shared frames contribute to both states.", DIFFERENCE_NOTE,
+        frames = ([f"Mode: {mode}."] if samples else
+                  [f"Start and end: up to {comparison.end_frames} non-odd frames each, numbered from 1. Mode: {mode}.",
+                   "Shared frames contribute to both states."])
+        return [*frames, compared_range_text(comparison), DIFFERENCE_NOTE,
                 f"Comparison: {len(comparison.compared)} points used, {len(comparison.excluded_x)} excluded for "
                 "insufficient shared data. See excluded_x in the JSON record."]
 

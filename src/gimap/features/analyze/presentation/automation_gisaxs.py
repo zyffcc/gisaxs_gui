@@ -11,7 +11,8 @@ def _pixel_span(region, axis):
     return [start, max(start, stop - 1)]
 
 
-def gisaxs_cut_status(reduction, halves, symmetry, wavelength=None):
+def gisaxs_cut_status(reduction, halves, symmetry, wavelength=None, reflected=False):
+    """``reflected``: the brightest row is the reflected beam at the αi in use (``reflected_beam_row``)."""
     markers = reduction.markers
     yoneda = markers.get("yoneda")
     horizontal, vertical = reduction.curve("horizontal"), reduction.curve("vertical")
@@ -35,6 +36,8 @@ def gisaxs_cut_status(reduction, halves, symmetry, wavelength=None):
         "halves": halves,
         "symmetry": symmetry,
     }
+    if status["yoneda_above_any"] is not None and reflected:
+        status["yoneda_reflected_beam"] = True
     if "gisaxs_cut" in h:
         status["horizontal_qz_edges_A_inv"] = h["qz_edges"]
     if "gisaxs_cut" in v:

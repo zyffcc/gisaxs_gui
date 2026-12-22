@@ -435,8 +435,15 @@ ASSISTANT_RUNTIME_ZH = {
         "镜面反射杆旁最亮的一行在 αf = {alpha}°，高于任何材料的临界角（这个波长下至多 {limit}°）：它不是 Yoneda 带，"
         "所以水平切线不在带上。",
     ("Check the beam centre in Analyze ▸ Geometry (y counts from the top edge of the image as shown) and "
-     "αi; or drag the yellow band on the image to the Yoneda row."):
-        "请在“分析 ▸ 几何”中检查光束中心（y 从所显示图像的上边缘算起）和 αi；或把图上的黄色带拖到 Yoneda 带所在的行。",
+     "αi. To cut at the band yourself, drag the yellow band on the image to a bright diffuse row between the horizon "
+     "and αf = {limit}°."):
+        "请在“分析 ▸ 几何”中检查光束中心（y 从所显示图像的上边缘算起）和 αi。要自己把切线放到 Yoneda 带上，把图上的"
+        "黄色带拖到样品水平线与 αf = {limit}° 之间的一条明亮漫散射行。",
+    ("The brightest row is the reflected beam: the specular spot found on the frame agrees with αi and the beam "
+     "centre, and at this αi it outshines the band. To cut at the band, drag the yellow band on the image down to a "
+     "bright diffuse row between the horizon and αf = {limit}°."):
+        "最亮的一行是反射光束：帧上找到的镜面反射斑与 αi 和光束中心相符，在这个 αi 下它比 Yoneda 带更亮。要在 Yoneda 带处切线，"
+        "把图上的黄色带向下拖到样品水平线与 αf = {limit}° 之间的一条明亮漫散射行。",
     ("The calibration does not match this frame: the symmetry axis of the horizontal cut is at x {x} px, {shift} px "
      "from the calibrated beam centre. A calibration of this measurement is off by a few pixels at most, so the "
      "refined centre was not applied and every qy is that of the calibrated centre."):

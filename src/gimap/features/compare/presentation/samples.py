@@ -177,10 +177,26 @@ class CompareSamplesMixin:
         return [(name + said, x, y) for (name, x, _y), (y, said) in zip(curves, shifted)]
 
 
+UNIT_WORDS = {"counts_per_pixel": "counts/pixel"}
+"""An ``intensity_unit`` of a curve file as an axis says it."""
+
+
+def intensity_label(compared) -> str:
+    """The y axis of the curves as measured (``compared``: the ``SeriesData`` drawn): with the unit their files state
+    when they all state the same one, else without (each file's unit: the notes and the record)."""
+    units = {str(item.observation.get("intensity_unit")) if isinstance(item.observation, dict)
+             and item.observation.get("intensity_unit") else None for item in compared}
+    if len(units) == 1 and None not in units:
+        (unit,) = units
+        return f"Intensity ({UNIT_WORDS.get(unit, unit)})"
+    return "Intensity (as in the files)"
+
+
 def sample_title(comparison) -> Optional[str]:
     """The curves plot's title when every row is a sample, else ``None`` (the end states' own title)."""
     return tr(CURVES_TITLE) if samples_only(comparison) else None
 
 
-__all__ = ["CURVES_TITLE", "CompareSamplesMixin", "NARROW_SHARE", "SAMPLES_APART_TIP", "inside_share", "is_sample",
+__all__ = ["CURVES_TITLE", "CompareSamplesMixin", "NARROW_SHARE", "SAMPLES_APART_TIP", "inside_share",
+           "intensity_label", "is_sample",
            "sample_title", "samples_only"]

@@ -64,9 +64,20 @@ PICTURE_BYTES = {"png": 3_000_000, "tif": 14_000_000, "svg": 3_000_000, "pdf": 3
 PICTURE_SECONDS = 0.6
 WORKERS_START_SECONDS = 6.0
 """Starting the worker processes of a batch that reduces several frames at once."""
-MODEL_FIT_SECONDS = 15.0
-"""Predict parameters on the horizontal cut of one frame (10 to 20 s, whether the network chooses the composition
-or it is given)."""
+MODEL_FIT_SECONDS = {"auto": 180.0}
+MODEL_FIT_SECONDS_GIVEN = 60.0
+"""Predict parameters on the horizontal cut of one frame, before one was timed in the session: about 3 min when the
+network chooses the composition (several compositions are fitted), about 1 min for one given model (measured on an
+Apple M-series computer; longer on a slower one)."""
+
+
+def model_fit_seconds(model: str, measured: Optional[dict] = None) -> tuple[float, bool]:
+    """``(seconds of one model fit, measured)``: the last fit of ``model`` timed in this session (``measured``: model →
+    seconds), else ``MODEL_FIT_SECONDS``."""
+    seconds = (measured or {}).get(model)
+    if seconds is not None and seconds > 0:
+        return float(seconds), True
+    return MODEL_FIT_SECONDS.get(model, MODEL_FIT_SECONDS_GIVEN), False
 
 
 def frames_at_once(speed: str, *, cores: int, free_bytes: Optional[int], frame_pixels: int, frames: int) -> int:
@@ -92,12 +103,14 @@ def watch_frames_at_once(*, cores: int, free_bytes: Optional[int], frame_pixels:
 
 
 def batch_cost(choices: BatchChoices, *, frames: int, frame_pixels: int, curve_points: int = 0, fit_points: int = 0,
-               map_cells: int = 0, cake_cells: int = 0, at_once: int = 1) -> tuple[int, int, float]:
+               map_cells: int = 0, cake_cells: int = 0, at_once: int = 1,
+               fit_seconds: Optional[dict] = None) -> tuple[int, int, float]:
     """``(bytes per frame, bytes in all, seconds)`` of a batch, roughly — for saying it before the batch starts.
 
     ``curve_points``: the points of the chosen curves of one frame together; ``fit_points``: of its curve for
     Fitting; ``map_cells`` / ``cake_cells``: the cells of its q map / unwrapped map; ``at_once``: frames reduced
-    at the same time. Measured on a 2048² and a 4727 × 3142 detector; good to a factor of two."""
+    at the same time; ``fit_seconds``: model fits timed in the session (``model_fit_seconds``). Measured on a 2048²
+    and a 4727 × 3142 detector; good to a factor of two."""
     pixels, frames = max(1, int(frame_pixels)), max(0, int(frames))
     per_frame, seconds = 0, pixels * SECONDS_PER_PIXEL
     if choices.per_frame:
@@ -119,11 +132,12 @@ def batch_cost(choices: BatchChoices, *, frames: int, frame_pixels: int, curve_p
     if choices.frames:
         per_frame += int(pixels * 4 * (0.3 if choices.frame_format == "hdf5" else 1.0))  # 32-bit; HDF5 is compressed
         seconds += pixels * 3e-8
-    if choices.fit == FIT_MODEL:
-        seconds += MODEL_FIT_SECONDS
     total = per_frame * frames + (curve_points * 13 * frames if choices.tables else 0)
     at_once = max(1, int(at_once))
-    return int(per_frame), int(total), seconds * frames / at_once + (WORKERS_START_SECONDS if at_once > 1 else 0.0)
+    seconds = seconds * frames / at_once + (WORKERS_START_SECONDS if at_once > 1 else 0.0)
+    if choices.fit == FIT_MODEL:  # one fit at a time, in frame order, whatever the frames reduced at once
+        seconds += model_fit_seconds(choices.fit_model, fit_seconds)[0] * frames
+    return int(per_frame), int(total), seconds
 
 
 @dataclass(frozen=True)

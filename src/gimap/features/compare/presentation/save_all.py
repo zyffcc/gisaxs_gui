@@ -16,7 +16,7 @@ from PyQt5.QtWidgets import QFileDialog
 from src.gimap.app.presentation.i18n import tr, trf
 from src.gimap.shared.version import SOFTWARE
 
-from ..application import METHOD
+from ..application import METHOD, compared_range_text
 from .samples import samples_only
 
 FOLDER = "compare"
@@ -32,6 +32,7 @@ compare_frames.csv (+ .json)  one row per frame of every series: odd and why, st
 {changes}compare_paths.png             each series through main changes 1 and 2: o its first kept frame, filled square its last
 compare_end_states.png        the mean intensity of the last frames of each series, over the compared range
 
+{compared}
 Method: {method}
 """
 SAMPLES_README = """GIMaP Compare - {when}
@@ -41,8 +42,9 @@ Samples: {series}.
 Files:
 compare_series.csv (+ .json)  one row per sample: group and how far it is from every other; the JSON record holds the
                               method, the settings and every source file
-compare_end_states.png        the curve of each sample over the compared range
+compare_curves.png            the curve of each sample over the compared range
 
+{compared}
 Method: {method}
 """
 CHANGE_LINE = "{name}{pad}how far each series changed along main change {n} ({share} % of the variation), against {x}\n"
@@ -93,13 +95,15 @@ class CompareSaveAllMixin:
             if done and not only and comparison.results[0].scores.shape[1] >= 2:
                 done = self._save_plot(self.paths_plot, "paths", target / "compare_paths.png") is not None
             if done:
-                done = self._save_plot(self.end_plot, "end_states", target / "compare_end_states.png") is not None
+                name = "curves" if only else "end_states"  # (samples: their curves, no end states)
+                done = self._save_plot(self.end_plot, name, target / f"compare_{name}.png") is not None
             if done:
                 series = ", ".join(result.name if result.rows < 2 else f"{result.name} ({result.rows} frames)"
                                    for result in comparison.results)
                 (target / "README.txt").write_text((SAMPLES_README if only else README).format(
                     when=datetime.now().strftime("%Y-%m-%d %H:%M"), software=SOFTWARE, series=series,
-                    changes=changes, method=" ".join(METHOD.split())), encoding="utf-8")
+                    changes=changes, compared=compared_range_text(comparison), method=" ".join(METHOD.split())),
+                    encoding="utf-8")
         except OSError as exc:
             done = False
             self._status(lambda error=str(exc): tr("Could not save: {error}").format(error=error), "error")
