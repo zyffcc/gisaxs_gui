@@ -452,7 +452,7 @@ def test_a_cut_without_side_structure_gives_no_length_scale():
     for name, mean in plain.items():
         for seed in (3, 4, 5):
             found = cut_spacing(*_counts(mean, seed))
-            assert found.spacing is None, (name, seed, found.spacing)
+            assert found.spacing is None and found.rise is None, (name, seed, found.spacing, found.rise)
     for seed in range(20):  # few counts: no shoulder and no peak from noise
         assert cut_spacing(*_counts(lambda q: 60 * (1 / (1 + (q / 0.01) ** 2) ** 2 + 0.05), seed)).spacing is None
     tail = lambda q: 2e4 * (1 / (1 + (q / 0.01) ** 2) ** 2 + 0.05 + 0.1 * np.exp(-0.5 * ((q - 0.015) / 0.004) ** 2))
@@ -538,3 +538,43 @@ def test_a_very_small_critical_angle_still_gives_the_change_of_thickness_or_leav
         assert found.ok and math.isfinite(found.critical_shift_nm) and found.critical_shift_nm > 0
     plain = film_fringes(alpha, intensity, sigma, WAVELENGTH, critical_deg=None, critical_high_deg=0.2)
     assert math.isnan(plain.critical_shift_nm)  # a range: the clause is left out
+
+
+def test_a_peak_that_the_end_of_the_detector_cuts_off_gives_a_bound_not_none():
+    """Early in growth the correlation peak enters from beyond the end of the cut: the cut falls from qy = 0 and rises
+    to its end. No maximum can be placed, but the length is bounded: 2π over the |qy| from which the cut is highest,
+    or shorter (PM 8.4). Invented counts; a peak inside the range stays a broad peak."""
+    from src.gimap.features.analyze.application.gisaxs_model_free import RISE_VALUE, _in_plane_row
+    from src.gimap.shared.cut_spacing import cut_spacing
+
+    def cut(centre):
+        return lambda q: 400 * (0.2 / (1 + (q / 0.01) ** 2) + np.exp(-0.5 * ((q - centre) / (0.15 * centre)) ** 2)) + 10
+    for seed in (3, 4, 5):
+        found = cut_spacing(*_counts(cut(0.059), seed))
+        assert found.spacing is None and found.rise is not None
+        lowest, start, end, significance = found.rise
+        assert lowest < 0.04 < start <= 0.059 and end == pytest.approx(0.06) and significance > 5
+        row = _in_plane_row(found)
+        assert row.value == RISE_VALUE
+        assert float(row.values["d"]) == pytest.approx(2 * math.pi / start / 10, rel=0.01)
+        inside = cut_spacing(*_counts(cut(0.04), seed))
+        assert inside.spacing.kind == "broad_maximum" and inside.rise is None
+
+
+def test_one_high_bin_beyond_a_gap_or_an_ordered_film_gives_no_bound():
+    """The end stretch needs points: one high bin beyond a module gap is no rise to the end; and a cut whose maxima
+    name an ordered structure keeps the structure, without a bound (PM 8.4). Invented counts."""
+    from src.gimap.shared.cut_spacing import cut_spacing, rise_to_end
+
+    q = np.arange(1, 241) * 2.5e-4
+    intensity = 400 / (1 + (q / 0.01) ** 2) + 20.0
+    error = np.sqrt(intensity)
+    gap = (q > 0.045) & (q < q[-1] - 1e-9)  # a module gap up to the last bin, which is hot
+    hot = intensity.copy()
+    hot[-1] = 500.0
+    assert rise_to_end(q[~gap], hot[~gap], error[~gap], 10 * 2.5e-4) is None
+    def lattice(q):  # lamellae at 0.02 and 0.04 Å⁻¹ on a cut that rises to its end
+        orders = sum(0.4 / order * np.exp(-0.5 * ((q - 0.02 * order) / 0.0006) ** 2) for order in (1, 2))
+        return 6e3 * (1 / (1 + (q / 0.01) ** 2) ** 2 + 0.02 + orders) + 4800 * (q / 0.06) ** 6
+    found = cut_spacing(*_counts(lattice, 3))
+    assert found.structure is not None and found.rise is None

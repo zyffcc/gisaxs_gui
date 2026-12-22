@@ -74,6 +74,21 @@ CALIBRATED = ("The geometry was calibrated on {standard} ({rings} rings; ring-po
               "(1σ, {method}); the statistical uncertainty of the distance adds at most σ_D/D = {relative} % to the "
               "relative error of a d-spacing.")
 CALIBRATED_PLAIN = "The geometry was calibrated on {standard} ({rings} rings)."
+HEADER_GEOMETRY = {
+    ("distance",): ("The sample–detector distance was taken from the file header and not checked against a "
+                    "calibration standard."),
+    ("centre",): "The beam centre was taken from the file header and not checked against a calibration standard.",
+    ("distance", "centre"): ("The sample–detector distance and the beam centre were taken from the file header and "
+                             "not checked against a calibration standard."),
+}
+PLACEHOLDER_GEOMETRY = {
+    ("distance",): "The sample–detector distance is a placeholder, not measured: the q values are not to be used.",
+    ("centre",): "The beam centre is a placeholder, not measured: the q values are not to be used.",
+    ("distance", "centre"): ("The sample–detector distance and the beam centre are placeholders, not measured: the q "
+                             "values are not to be used."),
+}
+"""When no fitted calibration is in use and the instrument profile's source names the frame's distance or beam centre
+as the file header's or a placeholder (the Enter Geometry dialog's save, ``geometry_dialog.source_text``)."""
 LINES_WITHIN = ("On the calibration image integrated with this geometry, the {lines} lines of the standard lie within "
                 "{largest} % of their q (mean {mean} %): the systematic uncertainty this calibration gives absolute q "
                 "values and d-spacings within the q range of those lines, to which the sample's position and the "
@@ -280,7 +295,34 @@ def _recorded(record: Mapping[str, Any]) -> list:
     roll = _number(geometry.get("sample_roll_deg")) or 0.0
     if kind in ("giwaxs", "gisaxs") and abs(roll) >= TILT_SAID_DEG:
         sentences.append(Phrase(ROLL, {"roll": _g(roll, 3)}))
-    return sentences + _centre_set(record, geometry) + _calibrated(record, distance, wavelength)
+    return sentences + _centre_set(record, geometry) + _unchecked(record, geometry) + _calibrated(record, distance,
+                                                                                                wavelength)
+
+
+def _unchecked(record: Mapping[str, Any], geometry: Mapping[str, Any]) -> list:
+    """``HEADER_GEOMETRY`` and ``PLACEHOLDER_GEOMETRY`` for the distance and beam centre the frame still has from its
+    instrument profile, when no fitted calibration is in use; nothing for a value typed by hand or read from a .poni
+    file, which may come from a calibration made elsewhere."""
+    if calibration_in_use(record) is not None:
+        return []
+    from src.gimap.shared.geometry.calibration_origin import geometry_field_sources
+
+    profile = record.get("instrument_profile") or {}
+    given = profile.get("geometry") or {}
+    said = geometry_field_sources(profile.get("source"))
+    same = {"distance": _same(geometry, given, ("distance_m",), 1e-9),
+            "centre": _same(geometry, given, ("beam_center_x_px", "beam_center_y_px"), 1e-3)}
+    sentences = []
+    for kind, templates in (("header", HEADER_GEOMETRY), ("placeholder", PLACEHOLDER_GEOMETRY)):
+        fields = tuple(field for field in ("distance", "centre") if said.get(field) == kind and same[field])
+        if fields:
+            sentences.append(Phrase(templates[fields]))
+    return sentences
+
+
+def _same(frame: Mapping[str, Any], profile: Mapping[str, Any], keys, tolerance: float) -> bool:
+    values = [(_number(frame.get(key)), _number(profile.get(key))) for key in keys]
+    return all(a is not None and b is not None and abs(a - b) <= tolerance for a, b in values)
 
 
 def _centre_set(record: Mapping[str, Any], geometry: Mapping[str, Any]) -> list:
@@ -777,7 +819,8 @@ def methods_text(record: Mapping[str, Any], translate: Callable[[str], str] = st
 TEMPLATES = tuple(dict.fromkeys(
     [value for name, value in globals().items() if name.isupper() and isinstance(value, str)
      and name not in ("REPOSITORY_URL", "SOFTWARE", "CRITICAL_DEFAULT")] + list(ERRORS.values())
-    + list(CALIBRATION_METHODS.values()) + list(ENERGY_SOURCES.values())))
+    + list(CALIBRATION_METHODS.values()) + list(ENERGY_SOURCES.values()) + list(HEADER_GEOMETRY.values())
+    + list(PLACEHOLDER_GEOMETRY.values())))
 """Every template a paragraph can use (each needs its translation)."""
 
 __all__ = ["Listing", "Phrase", "TEMPLATES", "calibration_in_use", "mask_edits_in_effect", "methods_sentences",

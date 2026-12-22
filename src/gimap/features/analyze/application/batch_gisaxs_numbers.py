@@ -95,6 +95,9 @@ def _thickness(fringes, critical: Optional[float]) -> tuple[dict[str, Any], str]
 def _in_plane(found) -> tuple[dict[str, Any], str]:
     spacing = found.spacing if found is not None else None
     structure = found.structure if found is not None else None
+    if spacing is None and structure is None and getattr(found, "rise", None) is not None:
+        # a peak beyond the end of the cut: a bound, in the note; never a value in the column a trend plots
+        return {"2pi/q* kind": "beyond_end"}, "beyond_end"
     if spacing is None and structure is None:
         return {"2pi/q* kind": "none"}, "none"
     if structure is not None and structure.ok:  # 2π/q₁ of the first reflection of an ordered film
@@ -303,7 +306,7 @@ def numbers_end_text_values(frames: Sequence[dict]) -> dict[str, int]:
     ``no_fringes`` (no fringes: a result) and ``below`` (the brightest row below the horizon: to check)."""
     done = [frame for frame in frames if frame.get("state") == "ok"]
     return {"frames": len(frames), "d_perp": sum(frame.get("d_perp") in ("value", "range") for frame in done),
-            "in_plane": sum(frame.get("in_plane") not in (None, "none") for frame in done),
+            "in_plane": sum(frame.get("in_plane") not in (None, "none", "beyond_end") for frame in done),
             "yoneda": sum(bool(frame.get("yoneda")) for frame in done),
             "no_fringes": sum(frame.get("d_perp") == "none" for frame in done),
             "below": sum(bool(frame.get("below_horizon")) for frame in done)}

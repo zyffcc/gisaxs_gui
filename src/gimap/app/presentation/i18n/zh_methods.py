@@ -714,4 +714,16 @@ METHODS_ZH = {
         "如果峰是衍射环的一段弧，环在框内的倾斜会使它沿 {axis} 再展宽最多为其 FWHM 的 {percent} %，所以这些长度是下限。",
     'At this incidence angle the substrate reflects about {weight} % of the beam in the film, so each reflection can also appear up to 2k_z,i = {shift} Å⁻¹ higher in q_z.':
         '在这个入射角下衬底反射薄膜中约 {weight} % 的光束，所以每个反射还可能出现在 q_z 高出最多 2k_z,i = {shift} Å⁻¹ 处。',
+    "The sample–detector distance was taken from the file header and not checked against a calibration standard.":
+        "样品到探测器的距离取自文件头，未用标样核对。",
+    "The beam centre was taken from the file header and not checked against a calibration standard.":
+        "光束中心取自文件头，未用标样核对。",
+    "The sample–detector distance and the beam centre were taken from the file header and not checked against a "
+    "calibration standard.": "样品到探测器的距离和光束中心取自文件头，未用标样核对。",
+    "The sample–detector distance is a placeholder, not measured: the q values are not to be used.":
+        "样品到探测器的距离是占位值，并非测得：q 值不能使用。",
+    "The beam centre is a placeholder, not measured: the q values are not to be used.":
+        "光束中心是占位值，并非测得：q 值不能使用。",
+    "The sample–detector distance and the beam centre are placeholders, not measured: the q values are not to be "
+    "used.": "样品到探测器的距离和光束中心都是占位值，并非测得：q 值不能使用。",
 }

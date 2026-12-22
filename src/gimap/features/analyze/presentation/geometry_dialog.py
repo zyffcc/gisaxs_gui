@@ -349,7 +349,9 @@ class GeometryDialog(QDialog, GeometryDialogView, KnownPeakControls):
 
         warning = " · " + UNVERIFIED_RINGS if self.unverified_rings else ""
         known = self.known_peak_record()
-        said = {HEADER: "file header", PLACEHOLDER: "placeholder, not measured"}
+        from src.gimap.shared.geometry.calibration_origin import FIELD_HEADER, FIELD_PLACEHOLDER
+
+        said = {HEADER: FIELD_HEADER, PLACEHOLDER: FIELD_PLACEHOLDER}
         fields = [(label, said.get(self._geometry_sources.get(field))) for field, label in
                   (("distance", "distance"), ("centre", "beam centre"))]
         if any(found for _label, found in fields):  # (not all typed: each says where it came from)

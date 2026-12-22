@@ -12,7 +12,7 @@ from src.gimap.shared.numbers import format_number
 from .report_numbers import gisaxs_chi2, spacing_number
 from .gisaxs_choice import (
     ASK_PROBABILITY, LENGTH_SCALE, ORDERED_NO_FIT, POOR_CHI2, PRECISE_SHARE, SAME_MODEL_DELTA_BIC, SAME_MODEL_POOR_BIC,
-    SAME_MODEL_RATIO, SPREAD_RELATIVE, SPREAD_WEIGHT,
+    RISE_REASON, SAME_MODEL_RATIO, SPREAD_RELATIVE, SPREAD_WEIGHT,
     bounds_text, chance, chosen, component_estimate, component_number, composition_modes, model_probability,
     probability, sizes,
     undecided_values, weight_text,
@@ -200,7 +200,12 @@ def gisaxs_sections(report: dict, language: str = ENGLISH) -> list[str]:
         lines.append("- Horizontal CSV and fit input retain signed qy (Å⁻¹) without averaging the two sides.")
     spacing = gisaxs.get("spacing")
     lines += ["", heading("Length scale 2π/q*", language), ""]
-    if spacing is None:
+    rise = gisaxs.get("rise_to_end")
+    if spacing is None and rise:
+        lines.append(f"- 2π/q* ≤ {_number(rise['bound_nm'])} nm: no maximum inside the measured range; the cut is "
+                     f"highest from |qy| = {_number(rise['from_q'])} Å⁻¹ to its end at {_number(rise['end_q'])} Å⁻¹. "
+                     f"{RISE_REASON[0].upper()}{RISE_REASON[1:]}.")
+    elif spacing is None:
         lines.append("No side maximum or change of slope away from qy = 0: the cut gives no model-free length scale 2π/q* "
                      "in the q range (see the model fit).")
     else:
@@ -317,6 +322,8 @@ def gisaxs_batch_row(report: dict) -> tuple[str, str, str]:
     spacing = gisaxs.get("spacing")
     spacing_text = "—" if not spacing else spacing_number(spacing) + {
         "maximum": "", "broad_maximum": " (broad peak)"}.get(spacing.get("kind"), " (shoulder)")
+    if not spacing and (rise := gisaxs.get("rise_to_end")):
+        spacing_text = f"≤ {_number(rise['bound_nm'])} (peak beyond the end)"
     _index, best = chosen(gisaxs.get("fit"))
     if best is None:
         return halves, spacing_text, "—"

@@ -53,6 +53,10 @@ MINOR, NEGLIGIBLE = 0.05, NEGLIGIBLE_SHARE
 radius is not given: a share this small fixes it hardly at all)."""
 SPACING_TIP = ("At |qy| = {q} Å⁻¹. A length the curve shows (2π/q* of its side maximum or shoulder): not necessarily "
                "the particle spacing.")
+RISE_TIP = ("The cut falls from qy = 0 and rises to the end of the measured range, highest from |qy| = {start} to "
+            "{end} Å⁻¹: a side maximum the end of the detector cuts off, unless the image shows scattering near the "
+            "edge of the detector. A shorter sample–detector distance, or the frames in which the peak has moved "
+            "inside the range, give its position.")
 ORDERED_VALUE = "{structure}: maxima at {ratios}, {length} {a} nm"
 ORDERED_TIP = ("The maxima of I(qy) stand at the ratios of this lattice's reflections: the cut is consistent with it, "
                "which does not prove it. Fit Peaks in a Window (Analyze menu) fits the reflections: the spacing with "
@@ -277,6 +281,10 @@ def gisaxs_rows(report: dict) -> list[Row]:
             spacing.get("kind"), "{d} nm (shoulder)")
         rows = [Row(tr("Length scale 2π/q*"), trf(template, d=f"{spacing['distance_nm']:.3g}"), OK,
                     trf(SPACING_TIP, q=f"{spacing['q']:.4g}"))]
+    elif rise := gisaxs.get("rise_to_end"):  # a side maximum the end of the detector cuts off: a bound
+        rows = [Row(tr("Length scale 2π/q*"), trf("≤ {d} nm (peak beyond the end of the cut)",
+                                                    d=f"{rise['bound_nm']:.3g}"), PARTIAL,
+                    trf(RISE_TIP, start=f"{rise['from_q']:.4g}", end=f"{rise['end_q']:.4g}"))]
     else:
         rows = [Row(tr("Length scale 2π/q*"), tr("No side maximum or change of slope away from qy = 0"), NONE)]
     ordered = gisaxs.get("structure")

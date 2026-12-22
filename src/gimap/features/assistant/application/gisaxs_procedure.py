@@ -34,6 +34,7 @@ from .gisaxs_choice import (
     POOR_CHI2,
     PRECISE_SHARE,
     QZ_R_HINT,
+    RISE_REASON,
     bounds_text,
     chance,
     chosen,
@@ -307,8 +308,11 @@ class GisaxsProcedureMixin:
         found = self._call("in_plane_spacing")
         if found is None:
             return False
-        spacing = found.get("spacing")
-        if spacing is None:
+        spacing, rise = found.get("spacing"), found.get("rise_to_end")
+        if spacing is None and rise:
+            self._decide(SPACING, f"2π/q* ≤ {rise['bound_nm']:.3g} nm (peak beyond the end of the cut)",
+                         f"{RISE_REASON} (from |qy| = {rise['from_q']:.4g} to {rise['end_q']:.4g} Å⁻¹)")
+        elif spacing is None:
             self._decide(
                 SPACING, "no side maximum",
                 "I(qy) has no side maximum or change of slope away from qy = 0 above the noise: the cut gives no "
@@ -523,6 +527,7 @@ class GisaxsProcedureMixin:
                 "coverage": halves.coverage, "reach": halves.reach, "mismatch": halves.mismatch,
             },
             "spacing": results.gisaxs.get("spacing"),
+            "rise_to_end": results.gisaxs.get("rise_to_end"),
             "structure": results.gisaxs.get("structure"),
             "fit": results.gisaxs.get("fit"),
             "curves": [item for item in status.get("curves") or () if item.get("key") in ("horizontal", "vertical")],

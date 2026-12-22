@@ -140,8 +140,8 @@ class ExportModelMixin:
         return self._export.curves(analysis, list(keys), Path(destination), {**self.export_notes, **self.review_notes} or None,
                                    nxcansas=self.export_nxcansas)
 
-    def export_series_track(self, series: SeriesMap, track, path: Path) -> Path:
-        return export_series_track(self._export.writer, series, track, Path(path))
+    def export_series_track(self, series: SeriesMap, track, path: Path, no_peak=()) -> Path:
+        return export_series_track(self._export.writer, series, track, Path(path), no_peak=no_peak)
 
     def export_series_map(self, series: SeriesMap, path: Path) -> Path:
         return export_series_map(self._export.writer, series, Path(path))

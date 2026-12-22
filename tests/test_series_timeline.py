@@ -151,3 +151,32 @@ def test_the_fits_of_a_batch_export_go_into_the_database_with_their_numbers(tmp_
         fits = store.fits("film", "model")
     assert fits[0].values == {"R": 5.1, "chi2": 1.2, "probability": 0.9} and fits[0].chi2 == 1.2
     assert fits[0].record["model"] == "sphere" and fits[1].state == "failed" and fits[1].flags == ("failed: no points",)
+
+
+def test_a_run_whose_intensity_grows_keeps_its_chi2_level_from_the_first_frames_to_the_last():
+    """The noise grows with the intensity (counting noise, 2 to 50 counts): one noise for the whole run put the χ² of
+    the first frames near 0.25 and of the last near 1.6, though nothing but the level changes. Taken in blocks of
+    consecutive frames, it stays level."""
+    from src.gimap.features.analyze.domain.series_timeline import NOISE_BLOCK, block_noise
+
+    q = np.linspace(0.002, 0.06, 300)
+    rng = np.random.default_rng(1)
+    rows = 1000
+    image = np.array([rng.poisson(5 * (0.5 + (2 + 48 * r / (rows - 1)) * np.exp(-0.5 * ((q - 0.04) / 0.006) ** 2)
+                                       + 0.4 / (1 + (q / 0.01) ** 2))) / 5.0 for r in range(rows)])
+    timeline = series_timeline(q, image)
+    first, last = (float(np.nanmedian(timeline.neighbour[part])) for part in (slice(1, 100), slice(900, None)))
+    assert 0.6 < first < 1.2 and 0.6 < last < 1.2 and abs(first - last) < 0.2
+    assert timeline.noise_from.endswith("in 20 blocks of consecutive frames") and timeline.jumps == ()
+    noise, how = block_noise(image[: 2 * NOISE_BLOCK - 1])  # (fewer frames: one noise for all)
+    assert how == "second differences along the frames" and np.allclose(noise, noise[0])
+
+
+def test_a_block_of_frames_without_beam_leaves_the_few_frames_with_values_their_chi2():
+    """200 frames in 4 blocks; frames 51-98 without data: the block's last two frames have no second differences of
+    their own, and take the noise of the whole series instead of none."""
+    image = _frames(count=200, jump_at=1000)
+    image[50:98] = np.nan
+    timeline = series_timeline(X, image)
+    assert np.isfinite(timeline.neighbour[99]) and 0.3 < timeline.neighbour[99] < 3.0
+    assert np.isfinite(timeline.reference[98]) and np.isnan(timeline.neighbour[60])

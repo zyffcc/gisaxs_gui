@@ -133,3 +133,33 @@ def test_double_precision_differences_are_not_limited_by_map_roundoff(wide):
     q = np.arange(image.shape[1])
     assert [o.row for o in odd_frames(comparable(q, image))] == [3]
     assert not odd_frames(comparable(q, image.astype(np.float32)))
+
+
+def test_a_stage_gives_its_span_on_a_frame_axis_of_seconds_or_of_a_logged_quantity() -> None:
+    """The frame axis in seconds: each stage says its frames and its seconds (the map and the timeline are drawn in
+    seconds; frames alone had to be converted by hand); a logged quantity likewise; the frame number alone else."""
+    from types import SimpleNamespace
+
+    from src.gimap.app.presentation.i18n import apply_language
+    from src.gimap.features.analyze.presentation.bindings.series_stages import SeriesStagesMixin, axis_span
+
+    stages = SimpleNamespace(stage_representatives=lambda: [2, 7], ranges=lambda: [(0, 4), (5, 9)],
+                             stage_changes=lambda: [], half_row=None, count=2, ninety_row=None,
+                             q=np.linspace(0.01, 0.06, 50), odd=[])
+    series = SimpleNamespace(x_label="qy (Å⁻¹)", labels=[f"f{n}" for n in range(10)], peak_path=lambda: None)
+    times = np.arange(10) * 1.5
+    text = SeriesStagesMixin._stages_text(None, series, stages, along=(times, "time (s)"))
+    assert "Stage 1: frames 1–5 (time 0–6 s; typical: frame 3)" in text
+    assert "Stage 2: frames 6–10 (time 7.5–13.5 s; typical: frame 8)" in text
+    plain = SeriesStagesMixin._stages_text(None, series, stages)
+    assert "Stage 1: frames 1–5 (typical: frame 3)" in plain
+    logged = np.array([20.0, 21.0, np.nan, 23.0, 24.0, np.nan, np.nan, np.nan, np.nan, np.nan])
+    assert axis_span((logged, "T (°C)"), 0, 4) == "T 20–24 °C" and axis_span((logged, "T (°C)"), 5, 9) == ""
+    assert axis_span((np.array([1000.1, 1000.2]), "time (s)"), 0, 1) == "time 1000 s"  # (rounded alike: one)
+    apply_language("zh")
+    try:
+        assert axis_span((times, "time (s)"), 0, 4) == "时间 0–6 s"
+        text = SeriesStagesMixin._stages_text(None, series, stages, along=(times, "time (s)"))
+        assert "阶段 1：帧 1–5（时间 0–6 s；典型：帧 3）" in text
+    finally:
+        apply_language("en")

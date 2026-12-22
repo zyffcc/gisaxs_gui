@@ -492,6 +492,7 @@ ASSISTANT_ZH = {
     " · no series with αc {critical}°": " · αc 为 {critical}° 时不构成序列",
     " · αc is the field's starting value": " · αc 是输入框的初始值",
     "(on the Yoneda band's row: the band's crest unless αi equals its αc)": "（位于 Yoneda 带所在行：除非 αi 等于其 αc，否则是该带的峰顶）",
+    "2π/q* ≤ {d} nm (peak beyond the end of the cut)": "2π/q* ≤ {d} nm（峰在切线末端之外）",
 }
 
 __all__ = ["ASSISTANT_ZH"]

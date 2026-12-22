@@ -266,8 +266,10 @@ class SeriesExportsMixin:
             self._status(empty, "warning")
             return None
         path = path or self._series_path("Export Peak Table", "peaks.csv", TABLE_FILTER)
-        return self._series_saved(lambda target: self.view_model.export_series_track(series, track, target), path,
-                                  "Could not export the peak table: {error}")
+        shown = self._series_peak_position(series, track)  # (the rows the trace leaves out: no peak, no beam)
+        no_peak = np.flatnonzero(np.isfinite(track.position) & ~np.isfinite(shown)).tolist()
+        return self._series_saved(lambda target: self.view_model.export_series_track(series, track, target, no_peak),
+                                  path, "Could not export the peak table: {error}")
 
 
 __all__ = ["ROW_AXIS", "SeriesExportsMixin", "TABLE_FILTER", "figure_rows"]

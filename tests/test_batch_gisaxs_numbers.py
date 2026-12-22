@@ -242,3 +242,28 @@ def test_a_gisaxs_batch_writes_the_numbers_of_every_frame(cbf_page, tmp_path) ->
     text, _level = fit_summary(page.view_model.try_fit(page.view_model.state.analysis, BatchChoices(fit=FIT_NUMBERS)),
                                BatchChoices(fit=FIT_NUMBERS))
     assert text.splitlines()[0].startswith("Thickness or height d⊥: ") and len(text.splitlines()) == 3
+
+
+def test_a_peak_beyond_the_end_of_the_cut_is_a_bound_in_the_note_not_a_length_in_the_column() -> None:
+    """A cut that rises to its end (PM 8.4): ``2pi/q* kind`` is ``beyond_end``, the length column stays blank so that
+    no trend draws a bound as a value, the note gives the bound, and the frame is not counted as giving 2π/q*."""
+    from src.gimap.features.analyze.application import batch_gisaxs_numbers as numbers
+    from src.gimap.features.analyze.application.gisaxs_model_free import _in_plane_row
+    from src.gimap.shared.cut_spacing import CutSpacing
+
+    analysis = _analysis(60.0, True)
+    report = numbers.gisaxs_model_free_report(analysis)
+    beyond = CutSpacing(None, None, (), "both", "", 0.0025, (0.02, 0.0545, 0.06, 40.0))
+    rows = list(report.rows)
+    rows[1] = _in_plane_row(beyond)
+    odd = replace(report, spacing=beyond, rows=tuple(rows))
+    original = numbers.gisaxs_model_free_report
+    try:
+        numbers.gisaxs_model_free_report = lambda _analysis: odd
+        found = numbers.numbers_row(analysis, "beyond")
+    finally:
+        numbers.gisaxs_model_free_report = original
+    row = found["row"]
+    assert row["2pi/q* kind"] == "beyond_end" and math.isnan(row["2pi/q* (nm)"])
+    assert "so 2π/q* is at most 11.5 nm" in row["note"]
+    assert numbers.numbers_end_text_values([found["summary"]])["in_plane"] == 0

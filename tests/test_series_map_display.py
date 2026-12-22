@@ -775,6 +775,7 @@ def test_one_peak_is_visible_and_a_flat_window_explains_the_missing_result(tmp_p
         table = page.export_series_track(tmp_path / "peaks.csv")
         record = json.loads(table.with_suffix(".json").read_text(encoding="utf-8"))
         assert record["minimum_points"] == 5 and record["valid_points"][0] > 5 and record["valid_points"][2] == 0
+        assert record["no_peak_frames"] == []  # (too few frames to say which hold no peak: none left out)
         captured = []
         monkeypatch.setattr(figures, "save_figure", lambda fig, path: captured.append(fig) or path)
         page.view_model.figures = figures.MatplotlibFigureWriter()

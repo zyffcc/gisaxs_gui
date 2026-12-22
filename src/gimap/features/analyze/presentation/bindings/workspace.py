@@ -22,7 +22,7 @@ from src.gimap.shared.numbers import applied_angle
 
 from ...application import GISAXS, TRANSMISSION, FrameAnalysis, export_stem, source_labels
 from ...application.frame_preprocessing import floating
-from ..geometry_summary import incidence_angle_text
+from ..geometry_summary import PLACEHOLDER, incidence_angle_text, unchecked_fields
 from ..mask_texts import user_mask_line, user_mask_state
 from ..options_model import DEFAULT_GAP_GUARD_PX
 from ..texts import flat_detector_summary, message_text, tilt_summary
@@ -367,6 +367,8 @@ class WorkspaceMixin:
         notes = [tr("Check wavelength" if wave else "Check distance")] if wave or distance else []
         notes += [position] if position else []
         notes += [tr("Unverified calibration")] if unverified else []
+        placeholder = unchecked_fields(analysis).get("placeholder")  # (a wrong q until replaced: to check)
+        notes += [tr(PLACEHOLDER[placeholder])] if placeholder else []
         moved = self._centre_moved_note()
         notes += [moved] if moved and self.view_model.state.center_by_run else []  # (a run moved it: have a look)
         notes += [tr(carried)] if carried else []

@@ -271,6 +271,20 @@ GEOMETRY_ZH = {
         "在当前距离的四分之一到四倍之间，没有一个距离能让这个峰落在已知间距上。",
     # The pixel size in the geometry summary of the Geometry step (analyze/presentation/geometry_summary.pixel_text)
     "pixel": "像素",
+    # Header values and placeholders a saved profile names (analyze/presentation/geometry_summary)
+    "Distance from the file header: not checked against a calibration standard.": "距离取自文件头：未用标样核对。",
+    "Beam centre from the file header: not checked against a calibration standard.": "光束中心取自文件头：未用标样核对。",
+    "Distance and beam centre from the file header: not checked against a calibration standard.":
+        "距离和光束中心取自文件头：未用标样核对。",
+    "Distance is a placeholder": "距离是占位值",
+    "Beam centre is a placeholder": "光束中心是占位值",
+    "Distance and beam centre are placeholders": "距离和光束中心是占位值",
+    "Distance is a placeholder, not measured: the q values are wrong until it is entered or calibrated.":
+        "距离是占位值，并非测得：输入或标定之前 q 值是错的。",
+    "Beam centre is a placeholder, not measured: the q values are wrong until it is entered or calibrated.":
+        "光束中心是占位值，并非测得：输入或标定之前 q 值是错的。",
+    "Distance and beam centre are placeholders, not measured: the q values are wrong until they are entered or "
+    "calibrated.": "距离和光束中心是占位值，并非测得：输入或标定之前 q 值是错的。",
 }
 
 __all__ = ["GEOMETRY_ZH"]

@@ -3616,7 +3616,21 @@ where the slope only steepens, as it does through a Guinier knee; a power law fa
 it for good.
 None of these is a length of the sample, and a cut without a maximum or such a flattening reports none: *none: no
 side maximum or change of slope of the horizontal cut away from q_y = 0*, with the model fit (section 8.5) as the
-next step.
+next step. Analyze's numbers without a model (section 8.8) and Run Automatic Analysis report a bound instead when such a cut
+rises to the end of its range (`rise_to_end`): beyond the 10-bin limit the smoothed cut falls to its lowest point, at least 4 bins past the
+limit, and rises from it to the end, its highest point in the last stretch h (a quarter of the distance from the
+lowest point to the end, at least 2 bins and at most 0.45 of it); the mean over that stretch lies at least 5 standard
+errors and 3 % above the mean over ±h around the lowest point, each mean over at least 3 points and the last stretch
+over at least half its bins (not one bin beyond a gap of the detector); a cut whose maxima name an ordered structure
+gives none. A side maximum that the end of the detector cuts off lies beyond the start q_h of that stretch: *none
+inside the measured range: … highest from q_h …, so 2π/q\* is at most 2π/q_h nm*; a shoulder beyond the lowest point
+lies on the flank of that peak and gives way to the bound. Scattering near the edge of the detector (a window, the
+flight tube) rises too, which the image shows, with a shorter sample–detector distance, or the frames in which the peak has moved inside the range, as the
+next step. On invented cuts of 390 bins up to 0.0607 Å⁻¹ (a central Lorentzian plus a Gaussian peak of σ = 0.15 q*,
+5 to 200 counts a bin, 200 noise draws each), a peak at q* = 0.058, 0.0596 or 0.062 Å⁻¹ gives the bound in every draw
+and no broad peak; the bound held whenever it was given (peaks from 0.054 Å⁻¹ on; closer in, the broad peak is
+found); a peak at 0.040 or 0.046 Å⁻¹, a cut without a peak, and 300 draws each of q⁻² into a flat background, a
+Guinier plateau and an exponential decay give none.
 Among maxima, and among shoulders, a feature flagged at_edge (within 1.5 widths of the end of the searched range) is
 taken only when no other qualifies: where the search starts, the tail of the central peak is strong in counts but has
 no position of its own. On invented film frames with a Lorentzian-squared central peak (0.01 Å⁻¹) and a correlation
@@ -6311,15 +6325,20 @@ Implementation: `src/gimap/features/compare/domain/comparison.py`, `src/gimap/fe
 
 The comparison of consecutive frames follows Xi-cam’s Timeline. GIMaP estimates the noise from the series as described below. [Xi-cam, section 3.4](https://journals.iucr.org/s/issues/2018/04/00/xe5032/)
 
-Under the map (Analyze ▸ Series, the plot under the map: *χ² to the frame before* or *χ² to the reference frame*), every row `r` of the map is compared with the row before it and with a reference row `r_ref` (Options ▸ Reference frame, the first by default). The rows are mean intensities without their σ, so the noise of every x column is taken from the series itself, as in Eq. (11.5) (Eq. (11.6) below 4 rows), and no column counts as quieter than the median column:
+Under the map (Analyze ▸ Series, the plot under the map: *χ² to the frame before* or *χ² to the reference frame*), every row `r` of the map is compared with the row before it and with a reference row `r_ref` (Options ▸ Reference frame, the first by default). The rows are mean intensities without their σ, so the noise of every x column is taken from the series itself, as in Eq. (11.5) (Eq. (11.6) below 4 rows), and no column counts as quieter than the median column.
+A series of at least 100 rows takes this noise in `B = min(20, ⌊rows / 50⌋)` blocks of consecutive rows of nearly equal
+size, each from its own rows (a column a block gives no noise for, most of its frames without data, takes that of
+the whole series), and a row has the noise of its block: the counting noise of a run whose intensity grows
+grows with it, and one noise for the whole run would put the χ² of its first frames below 1 and of its last above.
 
 ```text
-s(x)      = max( ν(x), median_x ν )                                                              (11.62)
-χ²(a, b)  = 1/(2 n) · ∑_k [ (I_a(x_k) − I_b(x_k)) / s(x_k) ]²                                    (11.63)
+s_r(x)    = max( ν_B(x), median_x ν_B )   (B: the block of row r)                                (11.62)
+χ²(a, b)  = 1/n · ∑_k (I_a(x_k) − I_b(x_k))² / ( s_a(x_k)² + s_b(x_k)² )                         (11.63)
 χ²_prev(r) = χ²(r, r − 1),   χ²_ref(r) = χ²(r, r_ref)                                            (11.64)
 ```
 
-The sum runs over the `n` columns where both rows have a value (the x range shown in the map when Options ▸ Stages compare says so). Two frames that differ by noise alone give χ² ≈ 1 (their difference has twice the variance of one frame). A **jump** is a row whose `χ²_prev` is a local maximum (not smaller than its neighbours) above both 3 and `median + 5 · 1.4826 · MAD` of the finite `χ²_prev` values; at most the 10 largest are marked. The plot also draws the stage boundaries (section 11.7, dashed) and the odd frames (section 11.5, ×). A click on the plot picks the row nearest on the frame axis and shows its frame. The table (Export ▾ ▸ Timeline as Table…) writes per frame `chi2_to_previous`, `chi2_to_reference`, `jump`, `stage`, `odd` (and `time_s`), with the method in its record.
+The sum runs over the `n` columns where both rows have a value (the x range shown in the map when Options ▸ Stages compare says so). Two frames that differ by noise alone give χ² ≈ 1, somewhat less where the floor of (11.62) raises the noise of
+quiet columns. A **jump** is a row whose `χ²_prev` is a local maximum (not smaller than its neighbours) above both 3 and `median + 5 · 1.4826 · MAD` of the finite `χ²_prev` values; at most the 10 largest are marked. The plot also draws the stage boundaries (section 11.7, dashed) and the odd frames (section 11.5, ×). A click on the plot picks the row nearest on the frame axis and shows its frame. The table (Export ▾ ▸ Timeline as Table…) writes per frame `chi2_to_previous`, `chi2_to_reference`, `jump`, `stage`, `odd` (and `time_s`), with the method in its record.
 
 `χ²` is a distance in units of the frame-to-frame noise, not a goodness of fit: σ is estimated from the series, so a series whose every frame changes (a steady drift) raises the noise estimate only through the curvature of the drift, and a column that is noisy in every frame weighs less. When the median over the columns of the median |second
 difference| is at most 10⁻⁵ of the median |I| (rounding alone: synthetic, interpolated or smoothed frames; counted
@@ -8200,6 +8219,10 @@ named by these ranges and not by their names; the q box; for GISAXS the q range 
   position and the peak shape add to it), and where the energy came from with the remark that it was not fitted (at
   small angles the rings fix only the product of distance and wavelength, 3.3). A manual or unverified geometry gives
   no such sentence; a fitted one without 1σ gives the standard, the rings, the line check and the energy remark only.
+  Without a fitted calibration in use, a distance or beam centre that the instrument profile took from the file
+  header, or left as a placeholder, is said so while the frame still has it: *… taken from the file header and
+  not checked against a calibration standard*, or *… a placeholder, not measured: the q values are not to be used*. A value
+  typed by hand or read from a .poni file gives no sentence: it may come from a calibration made elsewhere.
 - File names, folders and instrument-profile names are never written, nor the calibration image's name; they remain
   in the record and in the `#` lines (14.3). The beamline and the sample are not in the record and are not said.
 - Numbers have fixed digits: λ to 6 significant digits, E to 0.01 keV, the distance to 0.1 mm, angles and q to 3–4

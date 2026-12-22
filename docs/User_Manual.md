@@ -1244,7 +1244,9 @@ rot3** (pyFAI's rotations in degrees; 0 is a detector perpendicular to the beam)
   says how that profile was made: *calibrated in GIMaP on silver behenate (AgBH) (5 rings, date)*, or the source it
   was saved with. That source names the distance and the beam centre that came from the file header or were left as
   placeholders (*distance: file header · beam centre: entered by hand · wavelength: file header*); the record of a
-  batch repeats it.
+  batch repeats it. While a frame has such a value, the Geometry card says so (*Distance from the file header: not
+  checked against a calibration standard*), and a placeholder is also a point to check on the Geometry step
+  (*Distance is a placeholder*): its q values are wrong until you replace it. The Methods paragraph says the same.
 
 - **Save Profile** saves every value as an instrument profile for this detector and frame size. The
   saved geometry is used at once: a centre set earlier in this session for this detector is dropped,
@@ -2340,7 +2342,7 @@ the file, αi and the columns and rows of the two cuts.
 | Row | What it is | When it is not determined |
 |---|---|---|
 | **Thickness or height d⊥** | From evenly spaced fringes along the vertical cut, as a film with correlated interfaces or a layer of objects of one height gives them. One value with the film's critical angle (**Mask & corrections ▸ Corrections ▸ Refraction in the film, αc**), with the αc it was read at and how much it falls for an αc 0.01° higher (the ± leaves out the error of αc); without it a range between αc = 0 and the exit angle of the Yoneda band (or the largest critical angle of common films at the wavelength), whose **Next:** line opens the αc setting | No fringes: the row reads *none*, a result (the cut shows no layer of one thickness), not a missing value; fewer than three, or unevenly spaced (objects of several heights: fit the vertical cut with **Analyze ▸ Send Both Cuts to Fitting**); too few points above twice the critical angle (move or widen the vertical cut) |
-| **In-plane length 2π/q*** | The strongest side maximum of the horizontal cut, read as Run Automatic Analysis reads it: a length scale, not necessarily the distance between particles. A resolved peak has the ± of its position; a broad peak (the correlation peak of particles usually is one) and a shoulder (the slope of the falling cut flattens, no peak) are marked ≈, without ±; an ordered film names its structure | No side maximum or change of slope away from qy = 0 (the bend of a central peak is none). **Next:** Send to Fitting fits particles and the distance between them |
+| **In-plane length 2π/q*** | The strongest side maximum of the horizontal cut, read as Run Automatic Analysis reads it: a length scale, not necessarily the distance between particles. A resolved peak has the ± of its position; a broad peak (the correlation peak of particles usually is one) and a shoulder (the slope of the falling cut flattens, no peak) are marked ≈, without ±; an ordered film names its structure | No side maximum or change of slope away from qy = 0 (the bend of a central peak is none). **Next:** Send to Fitting fits particles and the distance between them. When the cut rises to the end of the measured range, a peak the detector cuts off: a bound, *2π/q\* is at most … nm* (scattering near the edge of the detector rises too: the image shows which). **Next:** a shorter sample–detector distance, or the frames in which the peak has moved inside |
 | **Yoneda band** | Its exit angle. With αi measured on the frame from the specular reflection or the sample horizon (**Geometry ▸ Measure from frame**), the critical angle αc (apparent) and the electron density of the layer that makes the band, with those of Si, SiO₂ and glass at the beam's energy beside it: a band clearly below the substrate's is the film's | No band between the horizon and αf = 1.5° (also when the brightest row lies at the end of that range or at the top of the frame: the intensity still rises there), or the brightest row at or below the horizon (check αi and the beam centre); no αi |
 
 **Plots** shows the vertical cut against αf with its maxima and minima, the fringes' k′z against their order with the
@@ -2817,6 +2819,9 @@ header records the factors and limits of the analysed ring of that curve.
    scale, not necessarily the particle spacing; check it with a model fit*. A form factor or the tail
    of the direct beam also makes a shoulder, so 2π/q\* is never reported as the spacing. The report
    section is **Length scale 2π/q\***; the decision **length scale** says where it is, and once what it is.
+   When the cut falls from qy = 0 and rises to the end of the measured range, the peak lies beyond the end of the
+   detector: the run gives a bound, *2π/q\* ≤ … nm (peak beyond the end of the cut)*, as the numbers without a
+   model do.
    When the sharp maxima of the cut stand at the ratios of an ordered structure (lamellae, hexagonally packed
    cylinders, BCC, FCC, gyroid; section 5.4), Results shows **Ordered structure** (marked "!" when another structure
    fits as well, with what decides between them in its tooltip) with its lattice length, for
@@ -3268,7 +3273,8 @@ The neighbour-frame comparison follows the Timeline in Xi-cam. [Xi-cam, section 
 **The timeline.** The drop-down of the plot under the map also has **χ² to the frame before (timeline)** and
 **χ² to the reference frame (timeline)**: for every frame, how far its curve is from the one before it, or from
 the reference frame (**Options ▸ Reference frame**, the first by default), in units of the noise of each x
-column, which is taken from the series itself. Two frames that differ by noise alone give about 1; a transition
+column, which is taken from the series itself (in blocks of consecutive frames for a run of 100 frames or more, so
+that a run whose intensity grows keeps its level). Two frames that differ by noise alone give about 1; a transition
 stands out as a peak. Frames that show no noise from one to the next (synthetic, interpolated or smoothed data) give
 values far above 1 that mean nothing; the title then says *compare the shape, not the values*. Dashed lines mark the stage boundaries, ▲ the jumps (the frames where the series changes at
 once) and × the odd frames. **Click a point** of the plot under the map — of the timeline or of any other trace —
@@ -3469,8 +3475,10 @@ stays, marked as the map of the earlier list; **Clear** under the frame list rem
 — and the frame picked after that frame, as Batch Export names it (`<frame>_<curve>[_<halves>].csv`).
 Every table says in `#` lines which curve, halves, frames and cut it holds, the sampling step (`sampling
 step: N`, every N-th frame or sum; 1 for every one) and the background frame subtracted with its scale (or
-`none subtracted`), with a JSON record of the settings next to it. The stages table also has the frame's time
-(`time (s)`) when the frames carry one and the logged quantity of the frame axis when a log is chosen.
+`none subtracted`), with a JSON record of the settings next to it. The stages and peak tables also have the frame's
+time (`time (s)`) when the frames carry one and the logged quantity of the frame axis when a log is chosen. The peak
+table leaves the position and width blank in the frames the trace leaves out (no peak in the window while other
+frames have one, or no beam); their area and height stay.
 
 **Results: batch fitting.** When a Batch Export fits every frame (section 5.7), a panel *Results: batch
 fitting* appears below the map. Each frame done adds a row with its parameters, state and any reason it
@@ -3648,7 +3656,8 @@ scan, without `_m01`.
   `d_perp err` and `d_perp drop per +0.01 deg ac (nm)`; without it the range `d_perp low (nm)` to `d_perp high (nm)`,
   each with its `err`, and `ac for d_perp low (deg)`; `fringes` (0: the cut shows none, a result); the in-plane length
   `2pi/q* (nm)` with `2pi/q* err`, `q* (1/A)` and `2pi/q* kind` (a `maximum` has an error, a `broad_maximum` or
-  `shoulder` has none, an ordered film names its structure); the Yoneda band's `Yoneda alpha_f (deg)` with its error,
+  `shoulder` has none, an ordered film names its structure; `beyond_end`: the cut rises to the end of the range,
+  the length blank and its bound in the note); the Yoneda band's `Yoneda alpha_f (deg)` with its error,
   and with αi measured on the frame `Yoneda ac (deg)` and `electron density (e/A^3)` with theirs; and a note. A number
   that was not determined is left empty (`nan` in a space-separated table) and the note says why; an `err` column is
   1σ in the unit of the column before it. The header says how to read each number and gives αi with where it came
@@ -3860,7 +3869,8 @@ the uncertainties are; and the release of GIMaP with its address. An unknown inc
 what the record holds is written: no file names, folders or instrument-profile names. A geometry calibrated in GIMaP
 is said with its standard, its 1σ, how far the standard's lines lie from their q, the fitted tilt with its 1σ and
 where the energy came from (the energy is not fitted), unless its beam centre or tilt was changed
-afterwards. Add what it cannot know, such as the beamline, the sample, and the calibrant when the
+afterwards. Without such a calibration, a distance or beam centre from the file header is said as *not checked against a
+calibration standard*, and a placeholder as *not measured: the q values are not to be used*. Add what it cannot know, such as the beamline, the sample, and the calibrant when the
 geometry came from elsewhere. The button copies the paragraph in the program's language; its arrow
 offers **Copy in English** and **Copy in Chinese**. **Show** on the message that confirms the copy opens the paragraph
 in a window, to read before pasting it; its **Save As…** writes it as a text file, starting in the folder **Export
@@ -5417,7 +5427,8 @@ The criteria and the stopping rule are in [Physics and Methods, chapter 11](Phys
 
 - **Analyze ▸ Series** (section 5.6): a colour strip beside the map, dashed lines where a stage begins, red arrows
   at odd frames (**Marks ▸ Stages** hides them). **Stages** is *Auto (n)* or a number you choose. The folded
-  *What changes, and the odd frames* lists the typical frame of each stage, what grows or falls most between
+  *What changes, and the odd frames* lists the frames of each stage (with its seconds, or its range of the logged
+  quantity, when the frame axis shows them) and its typical frame, what grows or falls most between
   stages (on a q axis with phases listed under **Phases**, with the reflection there: *q 0.9 (PbI2 001, +76 %)*),
   the half / 90 % frames and the reason of each odd frame. **Leave the odd frames out of Batch Export**
   does what it says. The plot under the map can show *Change along the series*. **Export ▸ Stages as Table…**

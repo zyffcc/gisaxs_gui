@@ -246,6 +246,11 @@ def reference_angle(status, notes, answer, *, before_run=False, peaks=False):
     return reference
 
 
+QUESTION_PARTS = ("the geometry", "the calibration", "αi", "the measurement type")
+"""Changed since a run that stopped at a question, these expire it (``changed_parts``): what its questions are of (the
+calibration, the energy, αi), and the measurement type, which changes every result."""
+
+
 class GuidedInputsMixin:
     _angle_pending = ""
 
@@ -545,9 +550,14 @@ class GuidedInputsMixin:
             return None
 
     def _review_inputs(self):
-        if self.report and self.report.get("ok") and self._other_frames() is None:
-            previous = self._snapshots.get(frame_key(self.report.get("frame")))
+        report = self.report
+        if report and self._other_frames() is None:
+            previous = self._snapshots.get(frame_key(report.get("frame")))
             now = self._snapshot()
             if previous is not None and previous != now:
-                self._expire(changed_parts(previous, now))
+                changed = changed_parts(previous, now)
+                # A run that stopped at a question (calibration candidates, the energy, αi) is answered another way
+                # by what was set in Analyze since: its lines no longer describe the curves.
+                if report.get("ok") or any(part in QUESTION_PARTS for part in changed):
+                    self._expire(changed)
         self._refresh_inputs()

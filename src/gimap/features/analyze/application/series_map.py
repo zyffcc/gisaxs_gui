@@ -534,9 +534,16 @@ def logged_column(series: SeriesMap) -> tuple[list[str], list[list[float]]]:
     return [str(log["column"])], [[float("nan") if value is None else float(value)] for value in values]
 
 
-def export_series_track(writer: CurveWriter, series: SeriesMap, track, path: Path) -> Path:
-    """The peak followed through the series (``track_peak``) as a CSV table, one row per frame."""
+NO_PEAK_NOTE = ("position and fwhm blank in a frame whose window holds no peak while others' do, and in a frame "
+                "without beam, as in the trace: the centroid of noise is no position; area and height are kept")
+
+
+def export_series_track(writer: CurveWriter, series: SeriesMap, track, path: Path, *,
+                        no_peak: Sequence[int] = ()) -> Path:
+    """The peak followed through the series (``track_peak``) as a CSV table, one row per frame. ``no_peak``: the rows
+    whose position and width the trace leaves out (no peak, no beam)."""
     unit = _unit(series)
+    blank = {int(row) for row in no_peak}
     low, high = track.window
     comments = [
         "GIMaP Analyze series: the peak in one window of every frame (centroid and width above a straight background)",
@@ -546,16 +553,22 @@ def export_series_track(writer: CurveWriter, series: SeriesMap, track, path: Pat
         "(integrated over x); height: intensity above the background",
         WIDTH_NOTE,
         f"blank = fewer than {track.MIN_POINTS} finite points or no intensity above the straight background",
+        *([NO_PEAK_NOTE] if blank else []),
     ]
     logged, cells = logged_column(series)
+    timed = series.times is not None
     rows = [
-        [series.number(index), label, float(track.position[index]), float(track.fwhm[index]), float(track.area[index]),
+        [series.number(index), *([float(series.times[index])] if timed else []), label,
+         math.nan if index in blank else float(track.position[index]),
+         math.nan if index in blank else float(track.fwhm[index]), float(track.area[index]),
          float(track.height[index]), *cells[index]]
         for index, label in enumerate(series.labels)
     ]
     return _with_record(writer, series, Path(path), comments,
-                        ["frame", "file", "position", "fwhm", "area", "height", *logged],
-                        rows, table="peak in a window", width=WIDTH_NOTE, **_peak_settings(track))
+                        ["frame", *(["time (s)"] if timed else []), "file", "position", "fwhm", "area", "height",
+                         *logged],
+                        rows, table="peak in a window", width=WIDTH_NOTE,
+                        no_peak_frames=[series.number(row) for row in sorted(blank)], **_peak_settings(track))
 
 
 def export_series_map(writer: CurveWriter, series: SeriesMap, path: Path) -> Path:
@@ -610,7 +623,8 @@ def export_series_trace(writer: CurveWriter, series: SeriesMap, name: str, value
 
 
 __all__ = [
-    "ALSO_SUMMED", "FRAMES_OF", "HALVES_CURVE", "RowLabel", "SERIES_TITLE", "TIME_WORDS", "VIEW_WORDS", "WIDTH_NOTE",
+    "ALSO_SUMMED", "FRAMES_OF", "HALVES_CURVE", "NO_PEAK_NOTE", "RowLabel", "SERIES_TITLE", "TIME_WORDS",
+    "VIEW_WORDS", "WIDTH_NOTE",
     "axis_name", "build_series_map",
     "export_series_curve", "export_series_curves", "export_series_map", "export_series_trace", "export_series_track", "frame_key",
     "frame_text", "row_facts", "row_label", "row_words", "series_header", "series_record", "series_row",

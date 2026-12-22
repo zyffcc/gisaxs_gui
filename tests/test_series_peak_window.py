@@ -157,3 +157,24 @@ def test_return_in_a_field_of_the_fit_and_phases_windows_presses_no_button() -> 
     assert pressed == [] and not any(button.isDefault() for button in dialog.findChildren(QPushButton))
     dialog.close()
     dialog.deleteLater()
+
+
+def test_the_peak_table_leaves_the_position_of_a_frame_without_a_peak_blank_and_gives_the_time(tmp_path: Path) -> None:
+    """The trace leaves out the centroid of noise in frames whose window holds no peak; the exported table does the
+    same (its area and height stay: near zero, they show when the peak comes), and it carries each frame's time."""
+    from dataclasses import replace
+
+    from src.gimap.features.analyze.application.series_map import NO_PEAK_NOTE, export_series_track
+    from src.gimap.features.analyze.infrastructure.adapters.csv_export import CsvCurveWriter
+
+    centres = [0.012 + 0.0002 * row + (0.008 if row >= 25 else 0.0) for row in range(40)]
+    series = replace(_map(centres), times=np.arange(40) * 0.5, time_from="frame_period")
+    track = track_peak(series, 0.02, 0.03)
+    missed = rows_without_peak(series, track)
+    lines = export_series_track(CsvCurveWriter(), series, track, tmp_path / "peaks.csv", no_peak=missed).read_text(
+        encoding="utf-8").splitlines()
+    assert f"# {NO_PEAK_NOTE}" in lines
+    table = [line.split(",") for line in lines if not line.startswith("#")]
+    assert table[0][:7] == ["frame", "time (s)", "file", "position", "fwhm", "area", "height"]
+    assert table[1][:3] == ["1", "0", "f0"] and table[1][3:5] == ["", ""] and table[1][5] and table[1][6]
+    assert table[30][1] == "14.5" and float(table[30][3]) == pytest.approx(centres[29], abs=0.001)

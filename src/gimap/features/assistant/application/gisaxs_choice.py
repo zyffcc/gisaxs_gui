@@ -52,6 +52,11 @@ AT_UPPER = "{name} at its upper bound"
 AT_LOWER = "{name} at its lower bound"
 """How a value at a bound is said (one phrase per value; the interface translates them by these forms)."""
 LENGTH_SCALE = "a length scale, not necessarily the particle spacing; check it with a model fit"
+RISE_REASON = ("the cut falls from qy = 0 and rises to the end of the measured range: a side maximum the end of the "
+               "detector cuts off (the correlation peak of particles, or a maximum of their form factor), beyond the "
+               "|qy| from which the cut is highest; scattering near the edge of the detector rises too, which the "
+               "image shows; a shorter sample-detector distance, or the frames in which the peak has moved inside "
+               "the range, give its position")
 """What 2π/q* of a peak or shoulder of the cut is: a length the curve shows, which the form factor or the beam tail
 can make as well as the interparticle correlation (BornAgain simulations without interference show a shoulder too)."""
 ORDERED_NO_FIT = (
@@ -539,7 +544,7 @@ def interface_caveat(solution: Optional[dict], cut: Optional[dict]) -> str:
                        names=", ".join(names), limit=f"{QZ_R_LIMIT:g}")
 
 
-__all__ = ["ASK_PROBABILITY", "AT_LOWER", "AT_UPPER", "BOUND_NAMES", "INTERVAL_KEYS", "LENGTH_SCALE",
+__all__ = ["ASK_PROBABILITY", "AT_LOWER", "AT_UPPER", "BOUND_NAMES", "INTERVAL_KEYS", "LENGTH_SCALE", "RISE_REASON",
     "LINEAR_TERMS", "GIVEN_SHAPE_RADIUS_ERROR", "NEGLIGIBLE_SHARE", "ORDERED_NO_FIT", "POOR_CHI2", "PRECISE_SHARE",
     "SPREAD_RELATIVE", "SPREAD_WEIGHT", "negligible", "open_radii", "radius_error", "SAME_MODEL_DELTA_BIC",
     "SAME_MODEL_POOR_BIC", "SAME_MODEL_RATIO", "undecided_values", "QZ_R", "QZ_R_HINT", "QZ_R_LIMIT",

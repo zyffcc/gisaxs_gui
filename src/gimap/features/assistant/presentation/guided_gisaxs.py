@@ -197,6 +197,8 @@ def outcome_summary(report: dict) -> str:
         kind = spacing.get("kind")
         parts.append(f"2π/q* = {spacing_number(spacing)} nm" + (
             "" if kind == "maximum" else gap + tr("(broad peak)" if kind == "broad_maximum" else "(shoulder)")))
+    elif rise := gisaxs.get("rise_to_end"):
+        parts.append(trf("2π/q* ≤ {d} nm (peak beyond the end of the cut)", d=f"{rise['bound_nm']:.3g}"))
     fit = gisaxs.get("fit") or {}
     _index, best = chosen_solution(fit)
     if best is not None:

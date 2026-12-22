@@ -73,6 +73,15 @@ BROAD_TIP = ("2π/q* of a broad maximum of the horizontal cut: the correlation p
              "broad peak move its maximum by more than its statistical error, so it has no ±; a model fit gives the "
              "distance with its interval.")
 NO_SPACING = "none: no side maximum or change of slope of the horizontal cut away from qy = 0"
+RISE_VALUE = ("none inside the measured range: the horizontal cut is lowest at |qy| = {dip} Å⁻¹ and highest from "
+              "{start} Å⁻¹ to its end at {end} Å⁻¹, so 2π/q* is at most {d} nm")
+RISE_TIP = ("The cut falls from qy = 0 to a lowest point and rises from it to the end of the measured range ({z} "
+            "standard errors), highest in its last stretch: a side maximum (the correlation peak of particles, or a "
+            "maximum of their form factor) that the end of the detector cuts off. It lies beyond the start of that "
+            "stretch, so its length is at most 2π over that |qy|. Scattering near the edge of the detector (a window "
+            "or the flight tube) rises too: the image shows whether the rise is the sample's.")
+NEXT_RISE = ("A shorter sample–detector distance reaches the maximum; in a series, the frames in which it has moved "
+             "inside the range give it.")
 
 CRITICAL_VALUE = ("αc = {critical}° (apparent), electron density {rho} e⁻/Å³: the brightest Yoneda band, of the film "
                   "or the substrate")
@@ -134,6 +143,9 @@ class GisaxsModelFreeReport:
             "in_plane_length": None if spacing is None else {
                 "q_inv_A": spacing.q, "length_nm": spacing.distance_nm, "kind": spacing.kind, "snr": spacing.snr,
                 "side": self.spacing.side},
+            **({"in_plane_rise_to_end": dict(zip(("lowest_q_inv_A", "highest_from_q_inv_A", "end_q_inv_A",
+                                                   "significance"), rise))}
+               if (rise := getattr(self.spacing, "rise", None)) is not None and spacing is None else {}),
             "yoneda": dict(self.yoneda),
         }
 
@@ -190,6 +202,11 @@ def _thickness_row(fringes: Optional[Fringes], why: str, from_band: bool = False
 
 
 def _in_plane_row(found: Optional[CutSpacing]) -> Row:
+    if found is not None and found.spacing is None and found.structure is None and found.rise is not None:
+        dip, start, end, significance = found.rise  # (a maximum the end of the detector cuts off: a bound)
+        return Row("in_plane", IN_PLANE, PARTIAL, RISE_VALUE,
+                   {"dip": f"{dip:.3g}", "start": f"{start:.3g}", "end": f"{end:.3g}",
+                    "d": _n(2.0 * math.pi / start / 10.0)}, RISE_TIP, {"z": f"{significance:.0f}"}, NEXT_RISE)
     if found is None or (found.spacing is None and found.structure is None):  # weak reflections can name one
         return Row("in_plane", IN_PLANE, NONE, NO_SPACING, next=NEXT_SHOULDER)
     spacing = found.spacing

@@ -59,6 +59,32 @@ def stage_reflections(phases, grid, changes):
     return lambda q: found.get(float(q), "")
 
 
+STAGE_LINE = "Stage {n}: frames {a}–{b} (typical: frame {t})"
+STAGE_SPAN = "Stage {n}: frames {a}–{b} ({span}; typical: frame {t})"
+"""A stage on a frame axis of seconds or of a logged quantity: its span there too."""
+
+
+def axis_span(along, first: int, last: int) -> str:
+    """``time 0–815 s``: the span of rows ``first``–``last`` on the frame axis ``along`` (``(values, label)``), in
+    the interface language; ``""`` without one or without a value in those rows."""
+    if along is None:
+        return ""
+    values, label = along
+    values = np.asarray(values, dtype=float)[int(first):int(last) + 1]
+    values = values[np.isfinite(values)]
+    if not values.size:
+        return ""
+    text, name, unit = tr(str(label)), tr(str(label)), ""
+    for opening, closing in (("（", "）"), ("(", ")")):
+        if text.endswith(closing) and opening in text:
+            cut = text.rfind(opening)
+            name, unit = text[:cut].strip(), text[cut + len(opening):-len(closing)].strip()
+            break
+    low, high = f"{float(values.min()):.4g}", f"{float(values.max()):.4g}"
+    numbers = low if low == high else f"{low}–{high}"
+    return f"{name} {numbers} {unit}".strip()
+
+
 class SeriesStagesMixin:
     """Needs the Series widgets (``views/series_view.py``), ``_series_map``, ``tasks``, ``_status``."""
 
@@ -214,7 +240,9 @@ class SeriesStagesMixin:
         drift = tr(DRIFT_SHORT) if peak_drift(series, stages) is not None else ""  # (said in full below)
         self.series_stages_label.setText(" · ".join(part for part in (summary, drift, preview) if part))
         self.series_stages_label.setToolTip("\n".join(tips))
-        self.series_changes_label.setText(self._stages_text(series, stages, self._series_preview_stages()))
+        along = (None if self._series_axis_kind(series) == "frame"  # (the frame axis in seconds or a logged quantity)
+                 else (self._series_axis_values(series), self._series_axis_label(series)))
+        self.series_changes_label.setText(self._stages_text(series, stages, self._series_preview_stages(), along))
         self.series_skip_odd_check.setVisible(bool(stages.odd))
         self.series_stages_row.show()
         self.series_stages_details.show()
@@ -236,16 +264,18 @@ class SeriesStagesMixin:
             self.series_stages_combo.setItemText(0, trf("Auto ({count})", count=stages.suggested))
         self._show_stages()
 
-    def _stages_text(self, series, stages, preview: str = "") -> str:
+    def _stages_text(self, series, stages, preview: str = "", along=None) -> str:
         """The stages, what changes between them and the odd frames, on the map's own axis (q, χ …); ``preview``:
-        that they were found on a preview (``_series_preview_stages``)."""
+        that they were found on a preview (``_series_preview_stages``); ``along``: ``(value of every row, label)``
+        of the frame axis when it is not the frame number (seconds, a logged quantity): each stage's span on it."""
         axis = axis_symbol(series.x_label)
         lines = []
         typical = stages.stage_representatives()
         for index, (first, last) in enumerate(stages.ranges()):
-            lines.append(tr("Stage {n}: frames {a}–{b} (typical: frame {t})").format(
-                n=index + 1, a=frame_number(series, first), b=frame_number(series, last),
-                t=frame_number(series, typical[index])))
+            words = dict(n=index + 1, a=frame_number(series, first), b=frame_number(series, last),
+                         t=frame_number(series, typical[index]))
+            span = axis_span(along, first, last)
+            lines.append(trf(STAGE_SPAN, span=span, **words) if span else trf(STAGE_LINE, **words))
         changes = stages.stage_changes()
         phases = getattr(getattr(self, "indexing", None), "phases", None) or []
         names = stage_reflections(phases, stages.q, changes) if axis == "q" else None
@@ -421,4 +451,5 @@ def series_name(files: list, stems: Optional[list] = None) -> str:
     return name.strip("_-. ") or (files[0].parent.name if files else "series")
 
 
-__all__ = ["SeriesStagesMixin", "ZOOM_SETTLES_MS", "change_share", "frame_number", "series_name"]
+__all__ = ["STAGE_LINE", "STAGE_SPAN", "SeriesStagesMixin", "ZOOM_SETTLES_MS", "axis_span", "change_share",
+           "frame_number", "series_name"]

@@ -1261,3 +1261,51 @@ def test_an_open_angle_review_follows_the_frame_shown_again(tmp_path) -> None:
     fake.angle_review = SimpleNamespace(isVisible=lambda: False)
     GuidedFramesMixin.frame_shown(fake, str(frame))
     assert refreshed == [True]
+
+
+def test_a_peak_beyond_the_end_of_the_cut_is_reported_as_a_bound_everywhere(shoulder_run) -> None:
+    """A cut that rises to the end of its range has a side maximum the detector cuts off: the run says 2π/q* ≤ … nm
+    (PM 8.4), as Analyze's numbers without a model do, in report.md, the batch table, the summary and the rows, not
+    "no side maximum". Invented values."""
+    import copy
+
+    from src.gimap.app.presentation.i18n import DEFAULT_LANGUAGE, apply_language
+    from src.gimap.features.assistant.application.gisaxs_report import gisaxs_batch_row, gisaxs_sections
+    from src.gimap.features.assistant.presentation.guided_gisaxs import outcome_summary
+    from src.gimap.features.assistant.presentation.guided_glance import gisaxs_rows
+
+    _session, report = shoulder_run
+    report = copy.deepcopy(report)
+    report["gisaxs"]["spacing"] = None
+    report["gisaxs"]["structure"] = None
+    report["gisaxs"]["rise_to_end"] = {"lowest_q": 0.02, "from_q": 0.0545, "end_q": 0.06, "significance": 40.0,
+                                       "bound_nm": 2 * math.pi / 0.0545 / 10}
+    text = "\n".join(gisaxs_sections(report))
+    assert "- 2π/q* ≤ 11.53 nm: no maximum inside the measured range" in text and "No side maximum" not in text
+    assert gisaxs_batch_row(report)[1] == "≤ 11.53 (peak beyond the end)"
+    row = {row.name: row for row in gisaxs_rows(report)}["Length scale 2π/q*"]
+    assert row.value == "≤ 11.5 nm (peak beyond the end of the cut)" and row.mark == "partial"
+    assert "0.0545 to 0.06 Å⁻¹" in row.tip
+    assert "2π/q* ≤ 11.5 nm (peak beyond the end of the cut)" in outcome_summary(report)
+    apply_language("zh")
+    try:
+        assert {row.name: row for row in gisaxs_rows(report)}["特征长度 2π/q*"].value == "≤ 11.5 nm（峰在切线末端之外）"
+        assert "2π/q* ≤ 11.5 nm（峰在切线末端之外）" in outcome_summary(report)
+    finally:
+        apply_language(DEFAULT_LANGUAGE)
+
+
+def test_the_length_scale_decision_gives_the_bound_of_a_peak_beyond_the_end() -> None:
+    """The decision of the run for a cut that rises to its end: the bound, and why (PM 8.4). A stand-in tool answer."""
+    from types import SimpleNamespace
+
+    from src.gimap.features.assistant.application.gisaxs_procedure import GisaxsProcedureMixin
+
+    decided = []
+    rise = {"lowest_q": 0.02, "from_q": 0.0545, "end_q": 0.06, "significance": 40.0, "bound_nm": 11.53}
+    stand_in = SimpleNamespace(_call=lambda name: {"spacing": None, "rise_to_end": rise, "structure": None},
+                               _decide=lambda what, decision, why: decided.append((what, decision, why)))
+    GisaxsProcedureMixin._spacing(stand_in)
+    what, decision, why = decided[0]
+    assert what == "length scale" and decision == "2π/q* ≤ 11.5 nm (peak beyond the end of the cut)"
+    assert why.startswith("the cut falls from qy = 0") and why.endswith("(from |qy| = 0.0545 to 0.06 Å⁻¹)")

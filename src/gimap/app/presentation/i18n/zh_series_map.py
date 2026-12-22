@@ -732,6 +732,7 @@ SERIES_MAP_ZH = {
     "peak {n}": "峰 {n}",
     "area (intensity × Å⁻¹)": "面积 (强度 × Å⁻¹)",
     "area in window (intensity × Å⁻¹)": "窗口内的面积 (强度 × Å⁻¹)",
+    "Stage {n}: frames {a}–{b} ({span}; typical: frame {t})": "阶段 {n}：帧 {a}–{b}（{span}；典型：帧 {t}）",
 }
 
 __all__ = ["SERIES_MAP_ZH"]

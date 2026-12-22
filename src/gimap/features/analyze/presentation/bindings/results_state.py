@@ -345,7 +345,11 @@ class ResultsStateMixin:
 
     def forget_results(self, path=None) -> None:
         """Forget the results of the file ``path`` (``None``: those the Results step shows), e.g. a stopped
-        run the automatic analysis discarded; that file's Results step is as before any run again."""
+        run the automatic analysis discarded; that file's Results step is as before any run again. The Geometry step
+        is said again: a calibration question of that run (``pending_calibration``) may have been all it showed."""
+        shown = self.view_model.state.analysis
+        if shown is not None:
+            self._show_geometry_state(shown)
         key = results_key(path) if path is not None else self._results_shown
         if key is None or self._results_by_path.pop(key, None) is None:
             return

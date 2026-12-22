@@ -296,15 +296,24 @@ class GisaxsToolsMixin:
             "distance_err_nm": spacing.distance_err_nm if math.isfinite(spacing.distance_err_nm) else None,
         }
         self.results.gisaxs["spacing"] = record
+        rise = None
+        if spacing is None and found.rise is not None:  # a side maximum the end of the detector cuts off: a bound
+            lowest, start, end, significance = found.rise
+            rise = {"lowest_q": lowest, "from_q": start, "end_q": end, "significance": significance,
+                    "bound_nm": 2.0 * math.pi / start / 10.0}
+        self.results.gisaxs["rise_to_end"] = rise
         ordered = found.structure
         ordered = None if ordered is None else {  # the other structures with the reflections they would add
             **ordered.record(), "also": [list(pair) for pair in ordered.also], "text": structure_text(ordered)}
         self.results.gisaxs["structure"] = ordered
         data = {
-            "side": side, "curve": note, "spacing": record, "structure": ordered,
+            "side": side, "curve": note, "spacing": record, "rise_to_end": rise, "structure": ordered,
             "peaks": [{"q": peak.q, "d_nm": peak.d / 10.0, "fwhm": peak.fwhm, "snr": peak.snr, "flags": peak.flags}
                       for peak in found.peaks],
         }
+        if spacing is None and rise is not None:
+            return self._ok(data, f"no maximum inside the range: the cut rises to its end at {rise['end_q']:.4g} Å⁻¹, "
+                                  f"highest beyond {rise['from_q']:.4g} Å⁻¹ → 2π/q* ≤ {rise['bound_nm']:.3g} nm")
         if spacing is None:
             return self._ok(data, "no side maximum or change of slope away from qy = 0")
         kind = spacing.kind.replace("_", " ")  # maximum, broad maximum, shoulder

@@ -1038,6 +1038,23 @@ the end of this version before you update.
 - **Parameter trend: names and files.** A peak that moves by more than a tenth is named by the span of its centres,
   d is labelled in Å, the figure gives the parameter once (on its axis), and **Save** names the figure and the table
   after the batch, in its folder.
+- **Timeline: the χ² keeps its level in a run whose intensity grows.** In a run of 100 frames or more, the noise
+  of each column is taken in blocks of consecutive frames, so the χ² of frames that differ by noise alone no
+  longer starts below 1 and ends above it.
+- **GISAXS numbers without a model: a peak cut off by the detector gives a bound.** When the horizontal cut falls
+  from qy = 0 and rises to the end of the measured range, the in-plane length reads *2π/q\* is at most … nm*
+  instead of *none*; Run Automatic Analysis and Batch Export give the same bound.
+- **A distance or beam centre from the file header is said so.** Without a fitted calibration, the Geometry
+  card and the Methods paragraph say that a distance or beam centre taken from the file header was *not
+  checked against a calibration standard*; a placeholder is also a point to check on the Geometry step, and
+  the Methods paragraph says *not measured: the q values are not to be used*.
+- **A geometry saved in Analyze settles a calibration question.** When Run Automatic Analysis stopped to ask which
+  calibration to use and a geometry is then entered or chosen in Analyze, the run's results expire at once: the
+  requests to confirm the calibration and *Previous geometry · Run again* no longer stay until the next run.
+- **Stages on a time axis.** With the frame axis in seconds (or a logged quantity), each stage also gives its
+  span there, as the map and the timeline show it.
+- **Series peak table: time, and no position where there is no peak.** The table of the peak in a window has the
+  frame's time, and leaves the position and width blank in the frames the trace leaves out.
 - **Map and Trace as Figure: the trace's label stays inside the figure.** A label that names its window as well is
   broken onto two lines and set smaller when the panel is too short for it.
 - **A saved profile says where its geometry came from.** Its source names the distance and the beam centre taken from

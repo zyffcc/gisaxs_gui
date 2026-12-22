@@ -3,7 +3,8 @@
 from typing import Callable
 
 from src.gimap.shared.detector_io.radiation import HC_KEV_ANGSTROM
-from src.gimap.shared.geometry.calibration_origin import AUTOMATIC_SEARCH, OPENED_WITH_FRAMES, origin_of
+from src.gimap.shared.geometry.calibration_origin import (
+    AUTOMATIC_SEARCH, OPENED_WITH_FRAMES, geometry_field_sources, origin_of)
 from src.gimap.shared.geometry.poni import UNVERIFIED_RINGS
 from src.gimap.shared.numbers import applied_angle
 
@@ -14,6 +15,48 @@ from .texts import flat_detector_summary, tilt_summary
 ORIGIN_WORDS = {OPENED_WITH_FRAMES: "opened with the frames", AUTOMATIC_SEARCH: "found automatically"}
 """Who picked the profile's calibration (``shared/geometry/calibration_origin``), after its name; a calibration the
 person chose (loaded, entered, calibrated, named) needs no words, nor the ``.poni`` "beside the frame"."""
+
+
+FROM_HEADER = {
+    ("distance",): "Distance from the file header: not checked against a calibration standard.",
+    ("centre",): "Beam centre from the file header: not checked against a calibration standard.",
+    ("distance", "centre"): ("Distance and beam centre from the file header: not checked against a calibration "
+                             "standard."),
+}
+PLACEHOLDER = {
+    ("distance",): "Distance is a placeholder",
+    ("centre",): "Beam centre is a placeholder",
+    ("distance", "centre"): "Distance and beam centre are placeholders",
+}
+PLACEHOLDER_LINE = {
+    ("distance",): "Distance is a placeholder, not measured: the q values are wrong until it is entered or calibrated.",
+    ("centre",): ("Beam centre is a placeholder, not measured: the q values are wrong until it is entered or "
+                  "calibrated."),
+    ("distance", "centre"): ("Distance and beam centre are placeholders, not measured: the q values are wrong until "
+                             "they are entered or calibrated."),
+}
+"""Said while the frame has the distance or the beam centre of a profile saved with it so (Enter Geometry): in the
+Geometry card, and a placeholder also as a point to check on the Geometry step (``PLACEHOLDER``)."""
+
+
+def unchecked_fields(analysis) -> dict[str, tuple]:
+    """``{"header": fields, "placeholder": fields}`` (``("distance",)``, ``("centre",)`` or both) that the frame's
+    geometry still has from its profile and the profile names as the file header's or a placeholder; empty when a
+    fitted calibration is in the profile."""
+    resolution = getattr(analysis, "resolution", None)
+    profile = getattr(resolution, "profile", None)
+    geometry = getattr(analysis, "geometry", None)
+    calibration = getattr(profile, "geometry_calibration", None) or {}
+    given = getattr(profile, "geometry", None)
+    if given is None or geometry is None or calibration.get("status") == "fitted":
+        return {}
+    same = {"distance": abs(geometry.distance_m - given.distance_m) <= 1e-9,  # (NaN: not the same)
+            "centre": all(abs(getattr(geometry, key) - getattr(given, key)) <= 1e-3
+                          for key in ("beam_center_x_px", "beam_center_y_px"))}
+    said = geometry_field_sources(getattr(profile, "source", None))
+    found = {kind: tuple(field for field in ("distance", "centre") if said.get(field) == kind and same[field])
+             for kind in ("header", "placeholder")}
+    return {kind: fields for kind, fields in found.items() if fields}
 
 
 def incidence_angle_text(analysis):
@@ -59,4 +102,9 @@ def geometry_summary(analysis, translate: Callable[[str], str] = str) -> str:
     text = " · ".join(part for part in parts if part)
     if UNVERIFIED_RINGS in (getattr(profile, "source", None) or ""):  # said while the geometry is in use
         text += "\n" + translate(UNVERIFIED_RINGS)
+    unchecked = unchecked_fields(analysis)
+    if "placeholder" in unchecked:
+        text += "\n" + translate(PLACEHOLDER_LINE[unchecked["placeholder"]])
+    if "header" in unchecked:
+        text += "\n" + translate(FROM_HEADER[unchecked["header"]])
     return text

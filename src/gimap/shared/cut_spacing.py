@@ -168,6 +168,52 @@ def broad_maximum(q, intensity, error, q_min: float) -> Optional[tuple[float, fl
     return best
 
 
+def rise_to_end(q, intensity, error, q_min: float) -> Optional[tuple[float, float, float, float]]:
+    """A cut that rises to the end of its range: ``(|qy| of its lowest point, |qy| from which it is highest, |qy| of
+    its end, significance)``, or None. Beyond ``q_min`` the cut (smoothed over two bins to find them) falls to its
+    lowest point, at least four bins past ``q_min``, and rises from it to the end, its highest point in the last
+    stretch ``h`` (as in ``broad_maximum``: a quarter of the distance from the lowest point to the end, at least two
+    bins and at most 0.45 of it); the mean over that stretch lies ``MAXIMUM_Z`` standard errors and
+    ``MAXIMUM_DEPTH`` above the mean over ``h`` either side of the lowest point. Each mean takes at least three
+    points, and the last stretch half its bins (not one bin beyond a gap of the detector). A side maximum the end of the
+    detector cuts off (the correlation peak of particles early in growth, before it moves inside the range): it lies
+    beyond the start of that stretch."""
+    from scipy.ndimage import gaussian_filter1d
+
+    q = np.abs(np.asarray(q, dtype=float))
+    intensity, error = np.asarray(intensity, dtype=float), np.asarray(error, dtype=float)
+    keep = np.isfinite(q) & np.isfinite(intensity) & np.isfinite(error) & (error > 0)
+    if keep.sum() < 2 * SPACING_MIN_POINTS:
+        return None
+    order = np.argsort(q[keep])
+    q, intensity, error = q[keep][order], intensity[keep][order], error[keep][order]
+    step = float(np.median(np.diff(q)))
+    if not step > 0:
+        return None
+    smooth = gaussian_filter1d(intensity, 2.0)
+    first = int(np.searchsorted(q, q_min))
+    if first >= q.size - 8:
+        return None
+    dip = first + int(np.argmin(smooth[first:]))
+    distance = float(q[-1] - q[dip])
+    if dip < first + 4 or distance < 8.0 * step:
+        return None
+    half = min(max(0.25 * distance, 2.0 * step), 0.45 * distance)
+    end = q >= q[-1] - half
+    if q[dip + int(np.argmax(smooth[dip:]))] < q[-1] - half:  # (a maximum inside: not a rise to the end)
+        return None
+    low = np.abs(q - q[dip]) <= half
+    if int(low.sum()) < 3 or int(end.sum()) < max(3, int(0.5 * half / step)):
+        return None
+    top, bottom = float(intensity[end].mean()), float(intensity[low].mean())
+    spread = math.hypot(float(np.sqrt(np.sum(error[end] ** 2))) / int(end.sum()),
+                        float(np.sqrt(np.sum(error[low] ** 2))) / int(low.sum()))
+    rise = top - bottom
+    if top <= 0 or rise < MAXIMUM_DEPTH * top or not spread > 0 or rise / spread < MAXIMUM_Z:
+        return None
+    return float(q[dip]), float(q[end][0]), float(q[-1]), float(rise / spread)
+
+
 def _local_slopes(q, intensity, error):
     """d ln I / d ln q and its standard error at every point of the cut (``SLOPE_WINDOW``, at least five points), and
     the first and last point of each window (wider than the window near the start or beside a gap)."""
@@ -261,6 +307,8 @@ class CutSpacing:
     side: str
     note: str
     q_min: float
+    rise: Optional[tuple[float, float, float, float]] = None
+    """Without a side maximum: the cut rising to the end of its range (``rise_to_end``), else None."""
 
 
 def cut_spacing(q, intensity, sigma, pixels, side: Optional[str] = None, *, min_points: int = SPACING_MIN_POINTS,
@@ -276,10 +324,17 @@ def cut_spacing(q, intensity, sigma, pixels, side: Optional[str] = None, *, min_
     step = float(search.step or 0.0)
     q_min = max(1, int(min_points)) * step
     spacing = spacing_from_peaks(search.peaks, q_min=q_min, cut=(prepared.q, prepared.intensity, error))
-    return CutSpacing(spacing, ordered_structure(search.peaks, q_min=q_min, step=step), tuple(search.peaks), side,
-                      prepared.note, q_min)
+    structure = ordered_structure(search.peaks, q_min=q_min, step=step)
+    rise = (rise_to_end(prepared.q, prepared.intensity, error, q_min)
+            if structure is None and (spacing is None or spacing.kind == "shoulder") else None)
+    if rise is not None and spacing is not None:
+        if spacing.q >= rise[0]:  # (a “shoulder” on the flank of a peak the end cuts off: the bound says more)
+            spacing = None
+        else:
+            rise = None
+    return CutSpacing(spacing, structure, tuple(search.peaks), side, prepared.note, q_min, rise)
 
 
 __all__ = ["CutSpacing", "FLATTENING_MIN", "FLATTENING_Z", "MAXIMUM_DEPTH", "MAXIMUM_Z", "NOT_REFLECTIONS",
            "SHOULDER_MIN_SNR", "SLOPE_WINDOW", "SPACING_MIN_POINTS", "SPACING_WINDOW", "Spacing", "broad_maximum",
-           "cut_spacing", "ordered_structure", "slope_flattening", "spacing_from_peaks"]
+           "cut_spacing", "ordered_structure", "rise_to_end", "slope_flattening", "spacing_from_peaks"]

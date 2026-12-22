@@ -106,4 +106,11 @@ GLANCE_ZH = {
     "the fit did not converge: not a measurement": "拟合没有收敛：不是测量值",
     "The fit stopped before it converged, so this value is not a measurement. Refine the model in Fitting.":
         "拟合在收敛之前就停止了，所以这个值不是测量值。请在拟合中精修这个模型。",
+    "≤ {d} nm (peak beyond the end of the cut)": "≤ {d} nm（峰在切线末端之外）",
+    "The cut falls from qy = 0 and rises to the end of the measured range, highest from |qy| = {start} to {end} Å⁻¹: "
+    "a side maximum the end of the detector cuts off, unless the image shows scattering near the edge of the detector. "
+    "A shorter sample–detector distance, or the frames in which the peak has moved inside the range, give its "
+    "position.":
+        "切线从 qy = 0 下降，又升到测量范围的末端，在 |qy| = {start} 到 {end} Å⁻¹ 之间最高：探测器末端截去的一个侧峰，"
+        "除非图像显示上升来自探测器边缘附近的散射。缩短样品到探测器的距离，或看峰移入范围之后的帧，可以给出它的位置。",
 }

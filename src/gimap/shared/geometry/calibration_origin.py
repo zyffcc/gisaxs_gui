@@ -45,5 +45,25 @@ def origin_of(how: Optional[str], source: Optional[str]) -> Optional[str]:
     return CHOSEN
 
 
-__all__ = ["AUTOMATIC_SEARCH", "CHOSEN", "NAMED_MARK", "OPENED_SOURCE", "OPENED_WITH_FRAMES", "ORIGINS", "RUN_PREFIXES",
-           "origin_of"]
+FIELD_HEADER, FIELD_PLACEHOLDER = "file header", "placeholder, not measured"
+"""How the Enter Geometry dialog's save names a distance or beam centre it did not have typed: ``distance: file header
+· beam centre: placeholder, not measured · wavelength: …``."""
+
+
+def geometry_field_sources(source: Optional[str]) -> dict[str, str]:
+    """``{"distance": …, "centre": …}`` with ``header`` or ``placeholder`` for each field the source of a profile saved
+    from the Enter Geometry dialog names so (only what comes before its wavelength part, which can hold a file or
+    profile name); empty for any other source."""
+    head = str(source or "").split(" · wavelength: ", 1)[0]
+    found = {}
+    for part in head.split(" · "):
+        label, _, said = part.partition(": ")
+        field = {"distance": "distance", "beam centre": "centre"}.get(label)
+        kind = {FIELD_HEADER: "header", FIELD_PLACEHOLDER: "placeholder"}.get(said)
+        if field and kind:
+            found[field] = kind
+    return found
+
+
+__all__ = ["AUTOMATIC_SEARCH", "CHOSEN", "FIELD_HEADER", "FIELD_PLACEHOLDER", "NAMED_MARK", "OPENED_SOURCE",
+           "OPENED_WITH_FRAMES", "ORIGINS", "RUN_PREFIXES", "geometry_field_sources", "origin_of"]
