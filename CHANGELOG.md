@@ -1976,6 +1976,8 @@ the end of this version before you update.
 
 ### Geometry and calibration
 
+- **A profile saved by Apply in the Calibration window counts as made in this session.** Run Automatic Analysis no
+  longer says it was picked from the saved profiles by detector and asks to check it, as after Save to Profile.
 - **Calibration window.** Return confirms the value typed in any field and never starts a calibration. File names
   with *AgBe* or *behenate* select silver behenate. Identical candidate rows are shown once. Ring residuals in the
   calibration file are measured to a fraction of a pixel (they read 0 before). The `.poni` comments name the standard
@@ -2511,6 +2513,10 @@ the end of this version before you update.
 
 ### Batch Export and Send Series to Fitting
 
+- **A trial window fit of a late frame follows the batch's peak.** **Try on This Frame** with **Peaks in a window**
+  starts a frame that a batch of the same window fitted from the values the batch started it with, so it gives the
+  batch's answer instead of locking onto another peak near the window's own values; for other frames it says that it
+  started from the window's own values.
 - **Model fits are counted at their real length.** With **Particle model of the horizontal cut**, the estimate before
   the start counts about 3 min per frame when the network chooses the composition and about 1 min for one model, or
   what the last fit of that model took in a batch of this session, and says which. While a frame is fitted, the panel

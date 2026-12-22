@@ -328,6 +328,13 @@ PEAK_WINDOW_ZH = {
     "as wide as half the window": "宽达窗口的一半",
     "at the edge of its range": "位于允许范围的边缘",
     "Frame on screen: {frame}": "屏幕上的帧：{frame}",
+    "Started from the values the last batch fitted this frame from.":
+        "从上一次批量导出拟合这一帧时所用的初值开始。",
+    ("Started from the window's own values, which the batch uses only for its first frame: on a frame far from where "
+     "the window was set up, the peaks can differ from the batch's. After a batch, a trial of one of its frames starts "
+     "as the batch did."):
+        "从窗口自身的初值开始；批量导出只在第一帧用这些初值：在离设置窗口的那一帧较远的帧上，峰可能与批量导出的不同。"
+        "批量导出之后，试拟合其中某一帧时会像批量导出那样开始。",
     "a gap of the curve (bins without pixels) lies under the peak: its width and area rest on fewer points":
         "峰下有曲线的缺口（没有像素的格点）：它的宽度和面积依据的点更少",
     "the halo's width ended at its lower limit": "非晶峰的宽度停在了下限",

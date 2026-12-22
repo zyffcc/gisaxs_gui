@@ -72,6 +72,7 @@ from ..application import (
     window_preview,
     written_kinds,
 )
+from ..application.batch_fit import START_FRESH, ChainedStarts, chain_frame
 from ..application.batch_report import SHARES_PANEL
 from ..application.fit_trend import STANDS_OUT
 from ..application.batch_orientation import (
@@ -232,6 +233,12 @@ def _latest_model(rows) -> str:
 ROW_ONLY = BatchChoices(tables=False)
 """What a watched frame given to a worker process asks for: nothing written, only the row of the live map."""
 
+TRIAL_CHAINED = "chained"
+TRIAL_OWN = "own"
+"""What a trial window fit started from (``window_trial_start``): the values a batch started this frame with; the
+window's own values."""
+
+
 class BatchModelMixin:
     """Needs ``state``, ``settings``, ``_analyze_frame``, ``_export``, ``_profiles`` and ``_save_frame_images``."""
 
@@ -253,6 +260,8 @@ class BatchModelMixin:
     orientation_setup = None
     """The ring and pole model a batch fits in every frame (``batch_orientation.OrientationSetup``; set when the
     Batch Export dialog starts an orientation fit)."""
+    chained_starts = None
+    """The starts each frame of the window batches was fitted from (``ChainedStarts``), for trial fits."""
 
     # -- remembered choices ------------------------------------------------------------
 
@@ -315,6 +324,9 @@ class BatchModelMixin:
             if self.peak_window_setup is None:
                 raise ValueError("Set up the window first: Curves ▸ Fit Peaks in a Window…, then Use in Batch Export.")
             run.window_setup = self.peak_window_setup
+            chain = self.chained_starts  # (kept for a resumed batch or more frames of the same setup and rule)
+            if chain is None or not chain.matches(run.window_setup, choices.fit_start):
+                self.chained_starts = ChainedStarts(run.window_setup, choices.fit_start)
         if choices.fit == FIT_ORIENTATION:
             if self.orientation_setup is None:
                 raise ValueError("Drag the purple band over I(q) onto a ring first: its I(χ) is fitted in every frame.")
@@ -479,6 +491,10 @@ class BatchModelMixin:
         if outcome.window_curve is None:
             reason = NO_WINDOW_CURVE.format(curve=setup.curve_title or setup.curve)
         else:
+            chain = self.chained_starts
+            if chain is not None and chain.matches(setup, run.starts.start):  # (this frame's start, for a trial)
+                source, index = outcome_ref(outcome)
+                chain.remember(chain_frame(source, index, outcome.metadata.get("summed_frames")), run.starts)
             result = with_saturation(fit_peaks_in_window(outcome.window_curve, setup,
                                                          start=run.starts.for_key(WINDOW_KEY),
                                                          sectors=getattr(outcome, "window_sectors", None)),
@@ -598,9 +614,22 @@ class BatchModelMixin:
                     run.preview_cache.close()
                 run.fit_previews.clear()
 
-    def try_fit(self, analysis, choices: BatchChoices):
+    def window_trial_start(self, analysis, choices: BatchChoices) -> tuple[Optional[dict], str]:
+        """On the GUI thread, before a trial window fit: ``(start, said)``. A frame a batch of this window and start
+        rule fitted starts where the batch started it (``TRIAL_CHAINED``: the trial gives the batch's answer);
+        another from the window's own values (``TRIAL_OWN``), which the batch uses only for its first frame;
+        "" with each frame found anew, or another fit."""
+        if choices.fit != FIT_WINDOW or analysis is None or choices.fit_start == START_FRESH:
+            return None, ""
+        chain = self.chained_starts
+        frame = chain_frame(analysis.path, analysis.frame_index, getattr(analysis, "summed_frames", ()))
+        starts = None if chain is None else chain.for_frame(frame, self.peak_window_setup, choices.fit_start)
+        return (None, TRIAL_OWN) if starts is None else (starts.for_key(WINDOW_KEY), TRIAL_CHAINED)
+
+    def try_fit(self, analysis, choices: BatchChoices, start: Optional[dict] = None):
         """Thread-safe: the fit of the frame on screen with these choices (peaks: ``[(target, PeakFit)]``;
-        model: the solutions), so the settings can be checked before the batch."""
+        model: the solutions), so the settings can be checked before the batch; ``start``: a window fit's starting
+        values (``window_trial_start``)."""
         if analysis is None or analysis.reduction is None:
             raise ValueError("Open a frame with a geometry first.")
         if choices.fit == FIT_ORIENTATION:
@@ -619,7 +648,7 @@ class BatchModelMixin:
             curve = window_curve_of(analysis, setup.curve)
             if curve is None:
                 raise ValueError(NO_WINDOW_CURVE.format(curve=setup.curve_title or setup.curve))
-            return fit_peaks_in_window(curve, setup, sectors=window_sectors(analysis, setup.curve))
+            return fit_peaks_in_window(curve, setup, start=start, sectors=window_sectors(analysis, setup.curve))
         if choices.fit == FIT_PEAKS:
             fits = fit_peaks(analysis, choices.fit_profile, maps=self._analyze_frame.maps_of(analysis))
             if not fits:

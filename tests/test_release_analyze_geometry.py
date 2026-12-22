@@ -129,8 +129,9 @@ def test_a_calibration_applied_is_the_geometry_used(tmp_path: Path) -> None:
         # What the Calibration window does on Apply: its profile is saved in the store, then Analyze is told.
         calibrated = profiles.load_all()[0].geometry.with_beam_center(203.0, 252.0)
         profiles.save(InstrumentProfile("calibrated here", calibrated, None, profiles.load_all()[0].detector_shape))
-        page.geometry_calibrated()
+        page.geometry_calibrated("calibrated here")
         assert page.view_model.state.beam_center is None
+        assert "calibrated here" in page.view_model.state.profiles_saved  # (made now: not "picked by detector")
         assert page.profile_combo.findData("calibrated here") >= 0  # the profiles were read again
         _done(page)
         assert len(shown) == 1  # the frame shown was analysed again

@@ -72,7 +72,8 @@ def frame_numbers(indices) -> str:
     numbers = [str(index + 1) for index in sorted(indices)]
     return ", ".join(numbers[:NAMED_FRAMES]) + (" …" if len(numbers) > NAMED_FRAMES else "")
 
-TO_SINGLE_TIP = "Open the selected curve in Single analysis to set up a model, or inspect its fitted model"
+TO_SINGLE_TIP = ("Open the selected curve and its fitted model in Single analysis; that model is then the "
+                 "one the next Start begins from (Undo there brings the previous one back)")
 TO_SINGLE_WAIT = ("Available once the selected curve has been read, and not while the curves are listed or the series "
                   "is fitted")
 

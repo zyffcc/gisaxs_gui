@@ -66,6 +66,7 @@ from ...application.gisaxs_model_free import incidence_source
 from ...application.model_free import OK
 from ...application.batch_names import with_suffix
 from ..batch_dialog import ORIENTATION_FIRST, BatchExportDialog
+from ..batch_model import TRIAL_CHAINED, TRIAL_OWN
 from ..batch_texts import made_of_text, model_parameters_text, spacing_text, try_failed_text
 from ..source_texts import warning_texts
 
@@ -672,18 +673,25 @@ class BatchExportMixin(SettingsImportMixin):
         show(tr("Fitting the frame on screen …"), "info")
         named = trf(TRIED_ON, frame=frame_name(analysis)) if analysis is not None else ""
 
+        start, said = self.view_model.window_trial_start(analysis, choices)  # (here, not on the worker)
+        said = {TRIAL_CHAINED: TRIED_AS_BATCH, TRIAL_OWN: TRIED_FROM_OWN}.get(said, "")
+
         def done(result) -> None:
             text, level = fit_summary(result, choices)
-            show("\n".join(part for part in (text, named) if part), level)  # (the answer first, then its frame)
+            show("\n".join(part for part in (text, named, tr(said) if said else "") if part), level)
 
         self.tasks.submit(
             "batch-try-fit",
-            lambda: self.view_model.try_fit(analysis, choices),
+            lambda: self.view_model.try_fit(analysis, choices, start=start),
             on_done=done,
             on_error=lambda message, _details: show(try_failed_text(message), "warning"),
         )
 
 
+TRIED_AS_BATCH = "Started from the values the last batch fitted this frame from."
+TRIED_FROM_OWN = ("Started from the window's own values, which the batch uses only for its first frame: on a frame "
+                  "far from where the window was set up, the peaks can differ from the batch's. After a batch, a trial "
+                  "of one of its frames starts as the batch did.")
 HALO_SAID = {"none": "no halo", "gaussian": "broad Gaussian halo", "reference": "measured amorphous curve"}
 WINDOW_SETUP = "{curve}, q = {low} to {high} Å⁻¹, {peaks} peaks, {halo}"
 WINDOW_SETUP_ONE = "{curve}, q = {low} to {high} Å⁻¹, 1 peak, {halo}"

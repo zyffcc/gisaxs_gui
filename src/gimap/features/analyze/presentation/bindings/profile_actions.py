@@ -218,11 +218,14 @@ class ProfileActionsMixin(GeometryEditorMixin, GeometryFilesMixin, FitHandoverMi
         self._refresh_profiles()
         self.run_analysis()
 
-    def geometry_calibrated(self) -> None:
+    def geometry_calibrated(self, profile_name: Optional[str] = None) -> None:
         """A calibration was applied (the Calibration window calls this after Apply): its geometry is the one
         used from now on. A beam centre set earlier in this session is forgotten (it would replace the
         calibrated centre without a word), the instrument profiles are read again and the frame shown is
-        analysed again; without a frame, the next one opened uses the calibration."""
+        analysed again; without a frame, the next one opened uses the calibration. ``profile_name``: the
+        instrument profile Apply saved, made in this session (not one picked by detector to check)."""
+        if profile_name:
+            self.view_model.remember_saved_profile(profile_name)
         self.view_model.clear_beam_center()
         self._refresh_profiles()
         self.run_analysis()

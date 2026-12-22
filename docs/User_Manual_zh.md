@@ -2739,7 +2739,9 @@ film_B, film_C.*，批量记录在 `frame_geometry` 下列出每一帧的值。
 - **起始值**（Start values，用于峰和窗口内的峰）：**上一帧的结果**（The previous frame's result；缓慢变化的序列）、
   **第一帧的结果（所有帧都用）**（The first frame's result, for every frame；帧之间互不影响），
   或 **每帧重新寻找**（Found anew in each frame）。
-- **在当前帧上试算**（Try on This Frame）在批量之前用这些选项拟合当前显示的帧。**同时保存每帧的拟合曲线**
+- **在当前帧上试算**（Try on This Frame）在批量之前用这些选项拟合当前显示的帧。选了**窗口内的峰**时，用同一窗口和同一起始方式的批量导出拟合过的帧，
+  从批量导出拟合它时所用的初值开始（试算因此给出与批量导出相同的结果）；其他帧从窗口自身的初值开始，而批量导出只在第一帧用这些初值，所以在离设置窗口的那一帧
+  较远的帧上，峰可能与批量导出的不同。结果中写明是哪一种。**同时保存每帧的拟合曲线**
   （Also save the fitted curve of each frame）写出 `fits/<帧>_<曲线>_fit.csv`（峰）或 `fits/<帧>_model_fit.csv`
   （颗粒模型：拟合用到的点，单位 nm⁻¹，以及拟合）或 `fits/<帧>_orientation_fit.csv`（取向：χ、实测 N(χ) 和极图模型）。
 - 高斯峰和洛伦兹峰的 η 固定为 0 或 1；只有 Pseudo-Voigt 拟合 η。

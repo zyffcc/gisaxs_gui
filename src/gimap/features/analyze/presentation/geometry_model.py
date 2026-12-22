@@ -294,6 +294,11 @@ class GeometryModelMixin:
             return None
         return geometry_from_fitting_settings(self._read_setting, analysis.shape[0])
 
+    def remember_saved_profile(self, name: str) -> None:
+        """``name`` was saved in this session (Save Profile, or Apply in the Calibration window): when it is matched
+        to a frame, it is not "picked from the saved profiles by detector" to check."""
+        self.state.profiles_saved = tuple(dict.fromkeys((*self.state.profiles_saved, str(name))))
+
     def save_profile(self, name: str, geometry: DetectorGeometry, *, source: str, dropped_tilt=None,
                      sample_roll_measurement=None, poni_reference=None) -> InstrumentProfile:
         """Save ``geometry`` as the profile of the frame shown. The geometry just saved is then the one used:
@@ -317,7 +322,7 @@ class GeometryModelMixin:
         )
         self.state.frame_profile = None
         self.state.profile_name = None  # let the new profile match automatically
-        self.state.profiles_saved = tuple(dict.fromkeys((*self.state.profiles_saved, profile.name)))
+        self.remember_saved_profile(profile.name)
         held = self.state.beam_center_shape
         if held is None or analysis is None or tuple(held) == tuple(int(value) for value in analysis.shape):
             self.clear_beam_center()

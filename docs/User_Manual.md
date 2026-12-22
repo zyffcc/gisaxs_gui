@@ -3759,7 +3759,10 @@ scan, without `_m01`.
   New Subfolder** keeps the first ring's table beside the new one.
 - **Start values** (peaks and peaks in a window): **The previous frame's result** (a slowly changing series), **The first frame's
   result, for every frame** (frames independent), or **Found anew in each frame**.
-- **Try on This Frame** fits the frame on screen with these choices before the batch.
+- **Try on This Frame** fits the frame on screen with these choices before the batch. With **Peaks in a window**, a
+  frame that a batch with the same window and start choice fitted starts from the values the batch started it with
+  (so the trial gives the batch's answer); another frame starts from the window's own values, which the batch uses only for its first frame, so on a
+  frame far from where the window was set up its peaks can differ from the batch's. The result says which.
   **Also save the fitted curve of each frame** writes `fits/<frame>_<curve>_fit.csv` (peaks) or
   `fits/<frame>_model_fit.csv` (the particle model: the points fitted, in nm⁻¹, with the fit) or
   `fits/<frame>_orientation_fit.csv` (the orientation: χ, the measured N(χ) and the pole model).

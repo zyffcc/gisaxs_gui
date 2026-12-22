@@ -376,9 +376,10 @@ class _AnalyzePage:
     def __init__(self, dialog, calls):
         self._dialog, self._calls = dialog, calls
 
-    def geometry_calibrated(self) -> None:
-        # The instrument profile is recorded before Analyze is told.
-        self._calls.append(("geometry_calibrated", self._dialog.view_model.last_profile is not None))
+    def geometry_calibrated(self, profile_name=None) -> None:
+        # The instrument profile is recorded before Analyze is told, and Analyze is told its name.
+        profile = self._dialog.view_model.last_profile
+        self._calls.append(("geometry_calibrated", profile is not None and profile_name == profile.name))
 
     def _refresh_profiles(self) -> None:
         self._calls.append(("_refresh_profiles", True))

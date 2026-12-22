@@ -38,6 +38,7 @@ last good result.
 from __future__ import annotations
 
 import math
+import os
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, Optional, Sequence
@@ -150,6 +151,47 @@ class FitStarts:
     def remember(self, key: str, values: dict) -> None:
         self._first.setdefault(key, dict(values))
         self._previous[key] = dict(values)
+
+    def copy(self, start: Optional[str] = None) -> "FitStarts":
+        """These starts as they stand now (before a frame), under the rule ``start`` (default: this one's)."""
+        copied = FitStarts(start or self.start)
+        copied._first, copied._previous = dict(self._first), dict(self._previous)
+        return copied
+
+
+CHAINED_FRAMES = 20_000
+"""At most this many frames of a batch keep the starts they were fitted from (``ChainedStarts``)."""
+
+
+def chain_frame(path, index, summed=()) -> tuple:
+    """A frame as ``ChainedStarts`` knows it: its file (absolute, case as the system compares it), its index and how
+    many frames were added to it (a sum is not the single frame it starts with)."""
+    return os.path.normcase(os.path.abspath(str(path))), int(index or 0), len(summed or ())
+
+
+class ChainedStarts:
+    """The starts each frame of the batches of one setup and one start rule was fitted from, by frame
+    (``chain_frame``): a trial fit of such a frame then starts where the batch started it, and gives the batch's
+    answer rather than a fit from the setup's own values far from where it was made."""
+
+    def __init__(self, setup: Any, start: str):
+        self.setup, self.start = setup, start
+        self._starts: dict = {}
+
+    def matches(self, setup: Any, start: str) -> bool:
+        return setup is self.setup and start == self.start
+
+    def remember(self, frame: tuple, starts: FitStarts) -> None:
+        if frame in self._starts or len(self._starts) < CHAINED_FRAMES:
+            self._starts[frame] = starts.copy()
+
+    def for_frame(self, frame: tuple, setup: Any, start: str) -> Optional[FitStarts]:
+        """The starts a batch fitted ``frame`` from; ``None`` for another setup or start rule, each frame found anew
+        (``START_FRESH``), or a frame no batch of these fitted."""
+        if not self.matches(setup, start) or start == START_FRESH:
+            return None
+        found = self._starts.get(frame)
+        return None if found is None else found.copy()
 
 
 @dataclass(frozen=True)

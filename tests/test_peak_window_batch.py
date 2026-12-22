@@ -203,3 +203,52 @@ def test_a_peak_on_two_reflections_of_one_phase_keeps_one_label_whichever_is_nea
     crowded = {"phase": "P", "hkl": "a", "q_hkl": 4.0,
                "alternatives": [{"phase": "P", "hkl": name, "q_hkl": 4.0 + k / 100} for k, name in enumerate("bcd", 1)]}
     assert hkl_label(crowded) == "a/b/c/…" and hkl_label({"phase": "P", "hkl": "001", "q_hkl": 0.9}) == "001"
+
+
+def test_a_trial_of_a_late_frame_starts_where_the_batch_started_it(monkeypatch) -> None:
+    """The batch follows a peak that drifts from 0.10 to 0.18 Å⁻¹ frame by frame, while a second peak grows at 0.10.
+    A trial fit of the last frame from the window's own values (0.10) locks onto the second peak; after the batch,
+    the trial starts where the batch started that frame and follows the same peak."""
+    from types import SimpleNamespace
+
+    from src.gimap.features.analyze.application.batch_fit import (START_FIRST, START_FRESH, START_PREVIOUS,
+                                                                    ChainedStarts, chain_frame)
+    from src.gimap.features.analyze.presentation import batch_model
+    from src.gimap.features.analyze.presentation.batch_model import TRIAL_CHAINED, TRIAL_OWN, BatchModelMixin
+
+    q, rng, count = np.linspace(0.05, 0.26, 400), np.random.default_rng(1), 9
+    frames = []
+    for k in range(count):
+        centre, other = 0.10 + 0.08 * k / (count - 1), 0.6 * max(0.0, (k - count // 2) / (count // 2))
+        y = (20 + 100 * np.exp(-0.5 * ((q - centre) / 0.008) ** 2)
+             + 100 * other * np.exp(-0.5 * ((q - 0.10) / 0.008) ** 2))
+        y = rng.poisson(y).astype(float)
+        frames.append(WindowCurve("radial", "I(q)", q, y, np.sqrt(np.maximum(y, 1)), f"frame {k + 1}"))
+    setup = WindowSetup(window=(0.06, 0.25), seeds=(0.10,), curve="radial", curve_title="I(q)")
+    starts, chain = FitStarts(START_PREVIOUS), ChainedStarts(setup, START_PREVIOUS)
+    for k, curve in enumerate(frames):  # as the batch does (``_window_outcome``)
+        chain.remember(chain_frame("scan.h5", k), starts)
+        begin = clean_start(fit_peaks_in_window(curve, setup, start=starts.for_key(WINDOW_KEY)))
+        if begin is not None:
+            starts.remember(WINDOW_KEY, begin)
+    monkeypatch.setattr(batch_model, "window_curve_of", lambda analysis, _curve: frames[analysis.frame_index])
+    monkeypatch.setattr(batch_model, "window_sectors", lambda *_args: None)
+    model = SimpleNamespace(peak_window_setup=setup, chained_starts=None)
+
+    def trial(analysis, **choices):
+        chosen = BatchChoices(fit=FIT_WINDOW, **choices)
+        start, said = BatchModelMixin.window_trial_start(model, analysis, chosen)
+        return BatchModelMixin.try_fit(model, analysis, chosen, start=start), said
+
+    last = SimpleNamespace(reduction=object(), path=Path("scan.h5").absolute(), frame_index=count - 1, summed_frames=())
+    alone, said = trial(last)
+    assert said == TRIAL_OWN and abs(alone.rows[0].q - 0.10) < 0.01  # (the second peak)
+    model.chained_starts = chain
+    chained, said = trial(last)
+    assert said == TRIAL_CHAINED and abs(chained.rows[0].q - 0.18) < 0.01  # (the peak followed)
+    assert trial(last, fit_start=START_FRESH)[1] == ""  # (each frame found anew: nothing to say)
+    assert trial(last, fit_start=START_FIRST)[1] == TRIAL_OWN  # (another rule than the batch's)
+    summed = SimpleNamespace(**{**vars(last), "summed_frames": [("scan.h5", count)]})
+    assert trial(summed)[1] == TRIAL_OWN  # a sum is not the single frame it starts with
+    other = SimpleNamespace(**{**vars(last), "path": Path("other.h5")})
+    assert trial(other)[1] == TRIAL_OWN  # a frame the batch did not fit

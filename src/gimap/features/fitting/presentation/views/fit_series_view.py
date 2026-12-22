@@ -450,7 +450,8 @@ class FitSeriesView:
         self.to_single_button = QPushButton("Open Frame in Single Analysis", self.frame_plot)
         self.to_single_button.setObjectName("fitSeriesToSingle")
         self.to_single_button.setToolTip(
-            "Open the selected curve in Single analysis to set up a model, or inspect its fitted model")
+            "Open the selected curve and its fitted model in Single analysis; that model is then the one the next "
+            "Start begins from (Undo there brings the previous one back)")
         self.to_single_button.hide()
         self.frame_plot.layout().addWidget(self.to_single_button, 0, Qt.AlignLeft)
         self.frame_note = QLabel("", panel)  # what the frame is fitted on, or why it cannot be

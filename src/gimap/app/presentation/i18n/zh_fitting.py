@@ -283,8 +283,9 @@ FITTING_ZH = {
     "The file is read-only": "文件是只读的",
     "the In-situ series was not restored: a series is running": "原位序列没有恢复：有序列正在运行",
     "Stop {jobs} first, then open the project.": "请先停止{jobs}，再打开项目。",
-    "Open the selected curve in Single analysis to set up a model, or inspect its fitted model":
-        "在单条分析中打开选中的曲线，用来设置模型或查看它的拟合模型",
+    ("Open the selected curve and its fitted model in Single analysis; that model is then the one the next Start "
+     "begins from (Undo there brings the previous one back)"):
+        "在单条分析中打开选中的曲线和它的拟合模型；之后下一次“开始”就从这个模型开始（在那里撤销可恢复之前的模型）",
     "Available once the selected curve has been read, and not while the curves are listed or the series is fitted":
         "选中的曲线读完后才能用；列出曲线或拟合序列期间不能用",
     # -- second wave (2026-10-06) ------------------------------------------------------------------

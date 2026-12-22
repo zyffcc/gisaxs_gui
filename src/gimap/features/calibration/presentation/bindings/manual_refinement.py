@@ -201,7 +201,8 @@ class ManualRefinementMixin:
         # The applied geometry is the one in use from now on: Analyze forgets a beam centre set
         # for the session, reads the recorded instrument profile and analyses the open frame again.
         calibrated = getattr(analyze, "geometry_calibrated", None)
-        if callable(calibrated):
-            calibrated()
+        if callable(calibrated):  # (with the profile Apply saved: made now, it needs no "check it is this one")
+            profile = getattr(self.view_model, "last_profile", None)
+            calibrated(getattr(profile, "name", None))
         elif hasattr(analyze, "_refresh_profiles"):  # an Analyze page without that method
             analyze._refresh_profiles()
