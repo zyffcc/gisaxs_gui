@@ -22,6 +22,7 @@ from typing import Any, Mapping, Optional
 
 import numpy as np
 
+from src.gimap.shared.events import stamp_seconds
 from src.gimap.shared.figures import gap_ranges
 from src.gimap.shared.file_digest import input_digests
 from src.gimap.shared.geometry.header_check import incidence_evidence
@@ -561,7 +562,8 @@ def fit_input_observation(analysis: FrameAnalysis, halves: Optional[str] = None)
     A frame of a source that holds several also says which: ``"frame_index"`` (0-based, as in the file name)
     and ``"frame_count"`` — what a series in Fitting needs to plot against the frame of the measurement. When the
     file says when the frame was measured, ``"timestamp"`` (as the file writes it) and ``"frame_time_s"`` (a time of
-    each frame of a series) are recorded too: Fitting's trend can then be drawn against time.
+    each frame of a series; else, for a file that states its frame period, frame index × period, with
+    ``"frame_time_from"``) are recorded too: Fitting's trend can then be drawn against time.
     ``"background_subtracted"``: a background frame was subtracted (Fitting's starting model then has no beam tail).
     ``"counting_model_why_not"``: why the points are not plain counts, when they are not.
     """
@@ -614,6 +616,25 @@ def fit_input_observation(analysis: FrameAnalysis, halves: Optional[str] = None)
         frame_time = None
     if frame_time is not None and np.isfinite(frame_time):
         record["frame_time_s"] = frame_time
+    elif count > 1:  # a multi-frame file without a clock per frame: frame × the frame period it states
+        try:
+            period = float(metadata.get("frame_period_s"))
+        except (TypeError, ValueError):
+            period = None
+        summed = list(getattr(analysis, "summed_frames", None) or ())
+        own = all(str(path) == str(getattr(analysis, "path", "")) for path, _index in summed)
+        if period is not None and np.isfinite(period) and period > 0 and own:  # (frames of other files: no time)
+            indices = [int(getattr(analysis, "frame_index", 0)), *(int(index) for _path, index in summed)]
+            index, start = float(np.mean(indices)), stamp_seconds(str(metadata.get("timestamp") or ""))
+            mean = f", the mean of the {len(indices)} summed frames" if summed else ""
+            if start is not None:  # (the files of one run then line up)
+                record["frame_time_s"] = start + index * period
+                record["frame_time_from"] = (f"start time of the file + frame index x the frame period it states "
+                                             f"({period:g} s){mean}, seconds since 1970-01-01")
+            else:
+                record["frame_time_s"] = index * period
+                record["frame_time_from"] = (f"frame index x the frame period the file states ({period:g} s){mean}, "
+                                             f"from the first frame of the file")
     return record
 
 

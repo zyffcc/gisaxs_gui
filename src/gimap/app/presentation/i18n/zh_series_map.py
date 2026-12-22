@@ -37,10 +37,12 @@ SERIES_MAP_ZH = {
         "长序列的预览：每 {n} 帧取 1 帧（{total} 帧中的 {rows} 帧）。<a href=\"all\">用全部帧生成热图</a>",
     "Preview of a long run: 1 in {n} sums ({rows} of {total}). <a href=\"all\">Build with every sum</a>":
         "长序列的预览：每 {n} 组取 1 组（{total} 组中的 {rows} 组）。<a href=\"all\">用全部组生成热图</a>",
-    "Build Map first previews this long run: 1 in {n} frames ({rows} of {total}); every frame then.":
-        "生成热图会先预览这个长序列：每 {n} 帧取 1 帧（{total} 帧中的 {rows} 帧），之后再用全部帧。",
-    "Build Map first previews this long run: 1 in {n} sums ({rows} of {total}); every sum then.":
-        "生成热图会先预览这个长序列：每 {n} 组取 1 组（{total} 组中的 {rows} 组），之后再用全部组。",
+    ("Build Map first previews this long run: 1 in {n} frames ({rows} of {total}); then Build with every frame, above "
+     "the map, takes them all."):
+        "生成热图会先预览这个长序列：每 {n} 帧取 1 帧（{total} 帧中的 {rows} 帧）；之后点热图上方的“用全部帧生成热图”取全部帧。",
+    ("Build Map first previews this long run: 1 in {n} sums ({rows} of {total}); then Build with every sum, above "
+     "the map, takes them all."):
+        "生成热图会先预览这个长序列：每 {n} 组取 1 组（{total} 组中的 {rows} 组）；之后点热图上方的“用全部组生成热图”取全部组。",
     ("Found on 1 in {n} frames: a brief state may show as an odd frame and a short transition may lie between the "
      "frames kept — build the range of interest with every frame before citing stage boundaries."):
         "只在每 {n} 帧中的 1 帧上寻找：短暂的状态可能显示为异常帧，短的转变可能落在保留的帧之间——引用阶段边界之前，"
@@ -302,6 +304,8 @@ SERIES_MAP_ZH = {
     "Options: frames {first} to {last}, cut, axes": "选项：第 {first} 至 {last} 帧、切线、坐标轴",
     "Options: frames {first} to the last, cut, axes": "选项：第 {first} 帧至最后一帧、切线、坐标轴",
     "time = start of the file + frame × exposure": "时间 = 文件开始时间 + 帧号 × 曝光时间",
+    "time = frame × frame period of the file": "时间 = 帧号 × 文件给出的帧周期",
+    "time = start of the file + frame × frame period of the file": "时间 = 文件开始时间 + 帧号 × 文件给出的帧周期",
     "I at {axis} = {x} (the point nearest to the window)": "{axis} = {x} 处的 I（离窗口最近的点）",
     "No measured point in this window (a detector gap, or beyond the data): move the band onto the data.":
         "这个窗口里没有测得的点（探测器缝隙，或超出数据范围）：请把竖直带移到数据上。",
@@ -699,6 +703,8 @@ SERIES_MAP_ZH = {
     "Their exposure time ({exposure} s) is not the time from one frame to the next: read-out and pauses are not in "
     "the files.":
         "帧的曝光时间（{exposure} s）不是相邻两帧之间的时间：读出和停顿不记在文件里。",
+    "{stated} of its {files} files state a frame period, the others none.":
+        "它的 {files} 个文件中有 {stated} 个给出了帧周期，其余的没有。",
     "Hermans f, measured": "Hermans f（实测）",
     "Hermans f, lowest with other settings": "Hermans f（换用其他设置时的最低值）",
     "Hermans f, highest with other settings": "Hermans f（换用其他设置时的最高值）",

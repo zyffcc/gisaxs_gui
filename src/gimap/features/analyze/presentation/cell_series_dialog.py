@@ -159,7 +159,7 @@ class CellSeriesDialog(QDialog, CellSeriesView):
                 plot.set_empty_text(tr("No determined cell for this phase."))
         count = sum(bool(fit.get("ok")) for fit in fits)
         message = trf("Cell determined in {count} of {total} frames. Error bars show 1σ.", count=count, total=len(rows))
-        if self._record["time_from"] in ("exposure", "start_exposure"):
+        if self._record["time_from"] in ("exposure", "start_exposure", "frame_period", "start_frame_period"):
             message += " " + tr(MAP_TIME[self._record["time_from"]])
         if count < len(rows):
             i = next(i for i, fit in enumerate(fits) if not fit.get("ok"))

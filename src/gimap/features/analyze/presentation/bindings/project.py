@@ -43,7 +43,8 @@ PHASE_UNREADABLE = "The phase {name} of the project could not be read: {reason}"
 RECIPES_NOT_KEPT = ("The Series map was restored. Its reduction records exceeded the project size limit. "
                     "Build Map again to reproduce it.")
 _FACTS = ("name", "source", "frame_index", "frame_count", "summed", "timestamp", "exposure_s", "frame_time_s",
-          "file_time", "incidence_deg", "header_checks", "yoneda", "held_rows", "specular", "incidence_estimate")
+          "frame_period_s", "file_time", "incidence_deg", "header_checks", "yoneda", "held_rows", "specular",
+          "incidence_estimate")
 
 
 def _encoded(values) -> dict:

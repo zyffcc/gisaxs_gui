@@ -34,6 +34,12 @@ FAR_WIDTHS, FAR_ROWS, LEAST_FAR_ROWS = 1.5, 5.0, 3
 """It also misses the band of a frame whose band lies farther from the cut's centre than ``FAR_WIDTHS`` widths of the
 cut and ``FAR_ROWS`` detector rows, also of one such frame and in a series of ``LEAST_FAR_ROWS`` frames with a band or
 more (a frame taken at another αi, or whose film differs)."""
+MEDIAN_ERRORS = 2.0
+"""A running median lies outside the cut when it lies beyond an edge by more than this many of its errors."""
+FAR_JITTERS = 5.0
+"""… and farther than this many times the scatter of the band's row from frame to frame (1.4826 · median |Δ²row| / √6;
+frames of few counts: their band is found several rows apart; five, since three would be crossed by chance in hundreds
+of frames)."""
 
 MISSES = ("The Yoneda band lies outside the horizontal cut held at rows {low}–{high} in {n} frames ({frames}): tick "
           "“Find the cut again in every frame” to follow the band, or keep the cut to compare one exit angle in every "
@@ -169,8 +175,8 @@ def yoneda_drift(series) -> Optional[YonedaDrift]:
     if len(angles) > 1:  # (the band moves with αi: a map of all angles says nothing about drift)
         return None
     held = _held_rows(series, found)
-    far = _far(found, held)
     if len(found) < LEAST_ROWS:  # (too few rows for medians: only a band far from the cut is said)
+        far = _far(found, held)
         return YonedaDrift(0., 0., (), (), held, far) if far else None
     k = min(MOST_ENDS, max(ENDS, len(found) // 5))
     rows = np.array([float(fact.yoneda[0]) for fact in found])
@@ -179,9 +185,14 @@ def yoneda_drift(series) -> Optional[YonedaDrift]:
     row_medians = np.median(rows[windows], axis=1)
     deg_medians = np.median(degs[windows], axis=1)
     farthest = int(np.argmax(np.abs(row_medians - row_medians[0])))
+    around = row_medians[np.clip(np.arange(len(found)) - k // 2, 0, len(row_medians) - 1)]
+    jitter = 1.4826 * float(np.median(np.abs(np.diff(rows, 2)))) / math.sqrt(6.0)  # (a steady drift cancels)
+    far = _far(found, held, jitter)
     outside: tuple[int, ...] = ()
-    if held is not None:
-        outside = tuple(fact.number for fact, row in zip(found, rows) if not held[0] <= row <= held[1])
+    if held is not None:  # (the running median, beyond its own scatter of about 1.25 σ / √k: noise is no miss)
+        margin = MEDIAN_ERRORS * 1.2533 * jitter / math.sqrt(k)
+        outside = tuple(fact.number for fact, row in zip(found, around)
+                        if not held[0] - margin <= row <= held[1] + margin)
         if len(outside) < max(2.0, OUTSIDE_SHARE * len(found)):
             outside = far
     drift = YonedaDrift(float(row_medians[farthest] - row_medians[0]), float(deg_medians[farthest] - deg_medians[0]),
@@ -190,11 +201,13 @@ def yoneda_drift(series) -> Optional[YonedaDrift]:
     return drift if drift.moved or drift.misses else None
 
 
-def _far(found, held) -> tuple[int, ...]:
-    """The frames whose band lies far from the centre of the held cut (``FAR_WIDTHS``, ``FAR_ROWS``)."""
+def _far(found, held, jitter: float = 0.0) -> tuple[int, ...]:
+    """The frames whose band lies far from the centre of the held cut (``FAR_WIDTHS``, ``FAR_ROWS``, ``FAR_JITTERS``
+    times ``jitter``, the scatter of the band's row from frame to frame)."""
     if held is None:
         return ()
-    centre, reach = (held[0] + held[1]) / 2, max(FAR_WIDTHS * (held[1] - held[0]), FAR_ROWS)
+    centre = (held[0] + held[1]) / 2
+    reach = max(FAR_WIDTHS * (held[1] - held[0]), FAR_ROWS, FAR_JITTERS * jitter)
     return tuple(fact.number for fact in found if abs(float(fact.yoneda[0]) - centre) > reach)
 
 
@@ -207,6 +220,7 @@ def _held_rows(series, found) -> Optional[tuple[float, float]]:
     return next(iter(bands)) if len(bands) == 1 else None
 
 
-__all__ = ["CHANGED", "ENDS", "FAR_ROWS", "FAR_WIDTHS", "LEAST_FAR_ROWS", "LEAST_ROWS", "MISSES", "MISSES_ONE",
+__all__ = ["CHANGED", "ENDS", "FAR_JITTERS", "FAR_ROWS", "FAR_WIDTHS", "LEAST_FAR_ROWS", "LEAST_ROWS", "MISSES",
+           "MEDIAN_ERRORS", "MISSES_ONE",
            "MOST_ENDS", "MOVED_DEG", "MOVED_ROWS", "OUTSIDE_SHARE",
            "SPECULAR", "SPECULAR_ONE", "SpecularRows", "YonedaDrift", "runs", "specular_rows", "yoneda_drift"]

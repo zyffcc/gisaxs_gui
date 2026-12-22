@@ -24,6 +24,7 @@ from .models import GISAXS, Curve, GisaxsCutSettings, ReciprocalSpaceMap, Reduct
 from .specular_cut import specular_in_cut
 from .vertical_band import LIMITED_CLEARANCE, SPECULAR_EXCLUSION_PX, default_vertical_column
 from .yoneda_bands import nan_smooth as _nan_smooth
+from .yoneda_bands import row_level
 from .yoneda_bands import second_band
 
 QY_SAMPLING = "signed qy, halves not averaged"
@@ -112,7 +113,7 @@ def locate_yoneda(
 ) -> YonedaEstimate | None:
     """Brightest row between the sample horizon and ``search_max_deg`` exit angle.
 
-    The profile is the per-row median of two column bands beside the specular
+    The profile is the per-row median (``row_level``, grouped for whole counts) of two column bands beside the specular
     rod, so the direct beam, the specular reflection, a rod-shaped beam stop
     and isolated hot pixels (module edges) do not compete with the diffuse
     Yoneda band.  The window reaches ``HORIZON_TOLERANCE_DEG`` below the
@@ -163,7 +164,7 @@ def locate_yoneda(
     profile = np.full(window.shape[0], np.nan)
     has_data = window_valid.any(axis=1)
     if has_data.any():
-        profile[has_data] = np.nanmedian(window[has_data], axis=1)
+        profile[has_data] = row_level(window[has_data])
     smoothed = _nan_smooth(profile, smooth_rows)
     if not np.any(np.isfinite(smoothed)):
         return None
@@ -200,7 +201,7 @@ def locate_yoneda(
             if not covered[peak]:
                 return None
             half = np.full_like(profile, np.nan)
-            half[covered] = np.nanmedian(window[covered][:, subset], axis=1)
+            half[covered] = row_level(window[covered][:, subset])
             half = _nan_smooth(half, smooth_rows)
             if abs(int(np.nanargmax(half))-peak) > max(2., 2*error_rows):
                 return None

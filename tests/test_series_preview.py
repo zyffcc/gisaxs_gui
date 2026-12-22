@@ -41,7 +41,7 @@ def test_build_map_previews_a_long_run_and_builds_every_frame_on_request(page, t
 
     page._series_show_info()
     assert page.series_sampling_note.text() == ("Build Map first previews this long run: 1 in 2 frames (4 of 8); "
-                                                 "every frame then.")
+                                                 "then Build with every frame, above the map, takes them all.")
     _build(page, rows=4)
     series = page._series_map
     assert series.numbers == (1, 3, 5, 7) and page.series_step_spin.value() == 1

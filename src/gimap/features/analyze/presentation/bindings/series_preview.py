@@ -25,8 +25,10 @@ PREVIEW_LINE = ("Preview of a long run: 1 in {n} frames ({rows} of {total}). "
                 "<a href=\"all\">Build with every frame</a>")
 PREVIEW_LINE_SUMS = ("Preview of a long run: 1 in {n} sums ({rows} of {total}). "
                      "<a href=\"all\">Build with every sum</a>")
-PREVIEW_NEXT = "Build Map first previews this long run: 1 in {n} frames ({rows} of {total}); every frame then."
-PREVIEW_NEXT_SUMS = "Build Map first previews this long run: 1 in {n} sums ({rows} of {total}); every sum then."
+PREVIEW_NEXT = ("Build Map first previews this long run: 1 in {n} frames ({rows} of {total}); then Build with every "
+                "frame, above the map, takes them all.")
+PREVIEW_NEXT_SUMS = ("Build Map first previews this long run: 1 in {n} sums ({rows} of {total}); then Build with every "
+                     "sum, above the map, takes them all.")
 PREVIEW_STAGES = ("Found on 1 in {n} frames: a brief state may show as an odd frame and a short transition may lie "
                   "between the frames kept — build the range of interest with every frame before citing stage "
                   "boundaries.")

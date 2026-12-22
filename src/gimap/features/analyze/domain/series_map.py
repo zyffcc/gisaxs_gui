@@ -55,6 +55,8 @@ class RowFacts:
     timestamp: str = ""
     exposure_s: Optional[float] = None
     frame_time_s: Optional[float] = None
+    frame_period_s: Optional[float] = None
+    """The time from one frame to the next that the file states (a detector's frame period), or ``None``."""
     incidence_deg: Optional[float] = None
     """The nominal αi of the frame (grazing incidence), or ``None``."""
     yoneda: Optional[tuple] = None
@@ -100,7 +102,8 @@ class SeriesMap:
     times: Optional[np.ndarray] = None
     """Seconds since the first row, or ``None`` when the frames carry no time."""
     time_from: str = ""
-    """Where ``times`` come from: ``timestamps`` (of the frames) or ``exposure`` (frame × exposure time)."""
+    """Where ``times`` come from: ``timestamps`` (of the frames), ``file_times``, ``frame_period`` or
+    ``exposure`` (frame × the file's frame period or exposure time; ``start_…`` with the start time of each file)."""
     built_with: dict = field(default_factory=dict, compare=False)
     """What the map was built with, for its exports: the list, the cut of the series, the settings record."""
 

@@ -37,6 +37,31 @@ CRITICAL_DEG_PER_A = 0.42
 CRITICAL_MARGIN_DEG = 0.05
 
 
+def row_level(window: np.ndarray) -> np.ndarray:
+    """The level of each row of a window (NaN for a row without a finite value): its median, and for whole counts the
+    median of grouped data, m − ½ + (n/2 − below)/equal (n values, ``below`` of them under the median m, ``equal`` at
+    it). The second is not held to whole numbers: in frames of one or two counts per pixel a plain median takes the
+    same value on many rows, and the brightest of them is the first, not the middle of the band. Both ignore up to
+    half of the pixels of a row as outliers (hot pixels along a module edge, the edge of a beam stop)."""
+    values = np.asarray(window, dtype=float)
+    finite = np.isfinite(values)
+    level = np.full(values.shape[0], np.nan)
+    has = finite.any(axis=1)
+    if not has.any():
+        return level
+    part, seen = values[has], finite[has]
+    part = np.where(seen, part, np.nan)
+    median = np.nanmedian(part, axis=1)
+    level[has] = median
+    measured = part[seen]
+    if np.array_equal(measured, np.round(measured)):
+        below = np.sum(seen & (part < median[:, None]), axis=1)
+        equal = np.sum(seen & (part == median[:, None]), axis=1)
+        grouped = median - 0.5 + (seen.sum(axis=1) / 2 - below) / np.maximum(equal, 1)
+        level[has] = np.where(equal > 0, grouped, median)
+    return level
+
+
 def nan_smooth(values: np.ndarray, width: int) -> np.ndarray:
     """A running mean over ``width`` rows that skips NaN."""
     if width <= 1:
@@ -115,7 +140,7 @@ def _in_both_halves(window: np.ndarray, window_valid: np.ndarray, index: int, sm
         covered = window_valid[:, subset].sum(axis=1) >= len(subset) / 2
         half = np.full(window.shape[0], np.nan)
         if covered.any():
-            half[covered] = np.nanmedian(window[covered][:, subset], axis=1)
+            half[covered] = row_level(window[covered][:, subset])
         half = nan_smooth(half, smooth_rows)
         low, high = max(0, index - 2 * reach), min(len(half), index + 2 * reach + 1)
         part = half[low:high]
@@ -127,4 +152,5 @@ def _in_both_halves(window: np.ndarray, window_valid: np.ndarray, index: int, sm
     return True
 
 
-__all__ = ["CRITICAL_DEG_PER_A", "MIN_DIP", "MIN_SEPARATION_ROWS", "nan_smooth", "profile_noise", "second_band"]
+__all__ = ["CRITICAL_DEG_PER_A", "MIN_DIP", "MIN_SEPARATION_ROWS", "nan_smooth", "profile_noise", "row_level",
+           "second_band"]

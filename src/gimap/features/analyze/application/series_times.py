@@ -109,11 +109,13 @@ class RowTimes:
         self._starts: list[Optional[float]] = []
         self._frame_times: list = []
         self._indices: list[int] = []
+        self._row_periods: list = []
         self._files = _FileTimes()
         self._per_frame = (_PerFrame(), _PerFrame())
         self._read = 0
         """Rows read for the frame numbers × exposure (only when the times are not of the frames: ``_read_on``)."""
         self._exposures: set = set()
+        self._periods: set = set()
         self._several_frames = False
         self._sources: set = set()
         self._starts_missing = False
@@ -129,6 +131,7 @@ class RowTimes:
         self._starts.extend(starts)
         self._frame_times.extend([fact.frame_time_s for fact in facts])
         self._indices.extend([fact.frame_index for fact in facts])
+        self._row_periods.extend([_positive(getattr(fact, "frame_period_s", None)) for fact in facts])
         self._files.extend(facts, starts)
 
     def _read_on(self) -> None:
@@ -137,6 +140,8 @@ class RowTimes:
         self._read = len(self._facts)
         if len(self._exposures) < 2:  # (two: never one again)
             self._exposures.update(fact.exposure_s for fact in facts)
+        if len(self._periods) < 2:
+            self._periods.update(getattr(fact, "frame_period_s", None) for fact in facts)
         self._several_frames = self._several_frames or any(fact.frame_count > 1 for fact in facts)
         if len(self._sources) < 2:
             self._sources.update(fact.source.casefold() for fact in facts)
@@ -145,10 +150,12 @@ class RowTimes:
     def times(self) -> tuple[Optional[np.ndarray], str]:
         """``(seconds since the first row, where they come from)``, or ``(None, "")`` when the frames carry no
         time. In this order: a time of each frame (a per-frame dataset, or time stamps that differ between the
-        rows of a source and never run backwards: ``timestamps``), else — for multi-frame sources with one
-        exposure time — frame number × exposure (``exposure``, one source) or the start time of each file + frame
-        number × exposure (``start_exposure``, several); both a lower bound: the read-out between frames is not
-        in the file."""
+        rows of a source and never run backwards: ``timestamps``), else — for multi-frame sources with one frame
+        period stated by the files (exposure + read-out) — frame number × period (``frame_period``, one source) or
+        the start time of each file + frame number × period (``start_frame_period``, several; also when each
+        file states a period of its own), else with one
+        exposure time frame number × exposure (``exposure``, ``start_exposure``), a lower bound: the read-out
+        between frames is not in the file."""
         if len(self._facts) < 2:
             return None, ""
         files = self._files.times()
@@ -160,22 +167,42 @@ class RowTimes:
                 if times[-1] > 0:
                     return times, "timestamps"
         self._read_on()
-        exposures = self._exposures
-        if len(exposures) != 1 or exposures == {None} or float(next(iter(exposures))) <= 0:
-            return None, ""
         if not self._several_frames:
             return None, ""
-        exposure = float(next(iter(exposures)))
+        step, way = _one_step(self._periods), "frame_period"
         indices = np.asarray(self._indices)
+        stated = sum(period is not None for period in self._row_periods)
+        if step is None and stated:  # some file states its period, not all the same one (the exposure: known wrong)
+            if stated < len(self._row_periods) or len(self._sources) == 1 or self._starts_missing:
+                return None, ""
+            step = np.asarray(self._row_periods, dtype=float)
+        elif step is None:
+            step, way = _one_step(self._exposures), "exposure"
+        if step is None:
+            return None, ""
         if len(self._sources) == 1:
-            return np.asarray((indices - self._indices[0]) * exposure, dtype=float), "exposure"
+            return np.asarray((indices - self._indices[0]) * step, dtype=float), way
         if self._starts_missing:
             return None, ""
-        times = np.asarray(np.asarray(self._starts, dtype=float) + indices * exposure, dtype=float)
+        times = np.asarray(np.asarray(self._starts, dtype=float) + indices * step, dtype=float)
         times -= times[0]
         if np.all(np.diff(times) >= 0) and times[-1] > 0:
-            return times, "start_exposure"
+            return times, "start_" + way
         return None, ""
+
+
+def _one_step(values: set) -> Optional[float]:
+    """The one value all rows share, when it is a positive number (an exposure, a frame period); else ``None``."""
+    return _positive(next(iter(values))) if len(values) == 1 else None
+
+
+def _positive(value) -> Optional[float]:
+    """``value`` as a positive finite number, else ``None``."""
+    try:
+        value = float(value)
+    except (TypeError, ValueError):
+        return None
+    return value if np.isfinite(value) and value > 0 else None
 
 
 def series_times(facts: Sequence[RowFacts]) -> tuple[Optional[np.ndarray], str]:

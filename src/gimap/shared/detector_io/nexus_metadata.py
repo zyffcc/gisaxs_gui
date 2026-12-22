@@ -288,6 +288,38 @@ def _exposure(handle, detector, frame, frame_count):
     return result
 
 
+def _frame_period(handle, detector, exposure: Optional[float]) -> dict:
+    """The time from one frame to the next of a continuous acquisition — an EIGER or PILATUS ``frame_time``, the
+    exposure plus the read-out — when it is one value, not shorter than the exposure, and the frames came from one
+    trigger (``detectorSpecific/ntrigger`` 1 or absent: between triggers the interval is not in the file) in a series
+    mode (``_SERIES_TRIGGERS``, or no mode stated)."""
+    dataset = _find(handle, _places(detector, ("frame_time", "frame_period")))
+    if dataset is None or int(dataset.size or 0) != 1:
+        return {}
+    try:
+        units = _units(dataset)
+        scale = _scale(_TIME_TO_SECOND, units) if units else 1.0
+        value = None if scale is None else float(np.asarray(dataset[()]).reshape(-1)[0]) * scale
+    except (TypeError, ValueError, OSError, OverflowError):
+        return {}
+    if value is None or not np.isfinite(value) or value <= 0:
+        return {}
+    if exposure is not None and value < exposure * (1 - 1e-6):
+        return {}
+    triggers, _units_t = _number(handle, _places(detector, ("detectorSpecific/ntrigger",)), None)
+    if triggers is not None and triggers != 1:  # (0: triggers without end; several: pauses between them)
+        return {}
+    mode = _text_value(handle, _places(detector, ("detectorSpecific/trigger_mode",)))
+    if mode is not None and mode.strip().lower() not in _SERIES_TRIGGERS:
+        return {}
+    return {"frame_period_s": value, "frame_period_source": dataset.name}
+
+
+_SERIES_TRIGGERS = ("ints", "exts")
+"""EIGER trigger modes whose frames follow one another at the frame period (internal or external series); in enable
+or gated modes (``inte``, ``exte``, ``extg``) each frame lasts as long as its trigger and ``frame_time`` is nominal."""
+
+
 def extract_nexus_metadata(
     handle: h5py.File,
     detector_group: str = DEFAULT_DETECTOR_GROUP,
@@ -321,6 +353,7 @@ def extract_nexus_metadata(
     center_x, _units_x = _number(handle, _places(detector, ("beam_center_x", "beam_center_x_pixel")), None)
     center_y, _units_y = _number(handle, _places(detector, ("beam_center_y", "beam_center_y_pixel")), None)
     stamp, frame_time = _frame_time(handle, detector, entries, frame)
+    per_frame = stamp is not None or frame_time is not None  # (a clock of each frame: no period needed)
     if stamp is None:
         stamp = _text_value(handle, _places(entries, ("start_time",)) + _places(detector, (
             "timestamp", "collection/date", "detectorSpecific/data_collection_date")))
@@ -328,6 +361,7 @@ def extract_nexus_metadata(
         stamp = str(_plain(np.asarray(handle.attrs["file_time"]).reshape(-1)[0]))
     monitor, monitor_source = _monitor(handle, entries, frame)
     substrate = _substrate(handle, entry, frame)
+    exposure = _exposure(handle, detector, frame, frame_count)
     return {
         **({"substrate": substrate} if substrate is not None else {}),
         **nexus_incidence(handle, entry, frame),
@@ -341,7 +375,8 @@ def extract_nexus_metadata(
         "beam_center_x_px": center_x,
         "beam_center_y_px": center_y,
         "header_beam_center_px": nxs_header_beam_center_px(handle, detector[0]),
-        **_exposure(handle, detector, frame, frame_count),
+        **exposure,
+        **({} if per_frame else _frame_period(handle, detector, exposure.get("exposure_time_s"))),
         "timestamp": stamp,
         "frame_time_s": frame_time,
         "monitor": monitor,

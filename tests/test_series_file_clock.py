@@ -107,6 +107,14 @@ def test_time_chosen_for_frames_without_a_clock_says_why_the_axis_shows_frames(t
         series = page._series_map
         page._series_map = replace(series, facts=tuple(replace(fact, exposure_s=10.0) for fact in series.facts))
         page._series_draw_frame_axis(page._series_map)
+        # One of two files states a frame period, the other none: the line says so (no time rather than a wrong one).
+        halves = tuple(replace(fact, exposure_s=10.0, source=("a.h5" if n < 3 else "b.h5"),
+                               frame_period_s=(12.0 if n < 3 else None)) for n, fact in enumerate(series.facts))
+        page._series_map = replace(series, facts=halves)
+        page._series_draw_frame_axis(page._series_map)
+        assert "1 of its 2 files state a frame period, the others none." in page.series_clock_label.text()
+        page._series_map = replace(series, facts=tuple(replace(fact, exposure_s=10.0) for fact in series.facts))
+        page._series_draw_frame_axis(page._series_map)
         assert page.series_clock_label.text().endswith("Their exposure time (10 s) is not the time from one frame to "
                                                        "the next: read-out and pauses are not in the files.")
         asked = []

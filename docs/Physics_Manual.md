@@ -1786,7 +1786,7 @@ Implementation: `src/gimap/features/analyze/domain/giwaxs.py`, `src/gimap/featur
 
 ### 6.7 GISAXS cuts
 
-**Yoneda band.** The search window runs from the row of `α_f = 1.5°` down to the row of `α_f = −0.2°` (equation (2.14)). The 0.2° below the computed horizon absorbs small errors of α_i or of the beam centre. The columns are two bands of 100 px on both sides of a 31-column strip around the beam column `c_0 = ⌊x_c⌋`, namely `[c_0 − 115, c_0 − 15)` and `[c_0 + 16, c_0 + 116)`. This keeps the direct beam, the specular rod and a rod-shaped beam stop out. The profile is the median of the valid pixels in each row, smoothed with a 3-row moving average that ignores missing rows. The brightest row gives `r_Y = row + 0.5`, and `α_f` follows from (2.14). The window needs at least 3 rows. The band is the one described by Yoneda (1963).
+**Yoneda band.** The search window runs from the row of `α_f = 1.5°` down to the row of `α_f = −0.2°` (equation (2.14)). The 0.2° below the computed horizon absorbs small errors of α_i or of the beam centre. The columns are two bands of 100 px on both sides of a 31-column strip around the beam column `c_0 = ⌊x_c⌋`, namely `[c_0 − 115, c_0 − 15)` and `[c_0 + 16, c_0 + 116)`. This keeps the direct beam, the specular rod and a rod-shaped beam stop out. The profile is the median of the valid pixels in each row; for whole counts, the median of grouped data, `m − ½ + (n/2 − n_<)/n_=` (`n` pixels, `n_<` of them below the median `m`, `n_=` equal to it), which is not held to whole numbers: in frames of one or two counts per pixel a plain median takes the same value on many rows, and the brightest of them was the first, several rows above the band. Both ignore up to half of a row's pixels as outliers (hot pixels along a module edge). The profile is smoothed with a 3-row moving average that ignores missing rows. The brightest row gives `r_Y = row + 0.5`, and `α_f` follows from (2.14). The window needs at least 3 rows. The band is the one described by Yoneda (1963).
 
 **Two Yoneda bands.** A film on a substrate can show a band at the critical angle of each. Since
 `α_c = λ √(r_e ρ_e / π)`, the lower band belongs to the layer of lower electron density: the film for a polymer or
@@ -5908,11 +5908,11 @@ The frame axis is the frame number counted from 1. It can be time when the frame
 
 ```text
 t_r = T_r − T_1                                   (time stamp or per-frame time of row r)      (11.1)
-t_r = (j_r − j_1) · t_exp                         (one multi-frame source, exposure t_exp)     (11.2)
-t_r = (T_file(r) + j_r · t_exp) − (T_file(1) + j_1 · t_exp)   (several multi-frame sources)      (11.3)
+t_r = (j_r − j_1) · Δt_f                         (one multi-frame source, frame step Δt_f)    (11.2)
+t_r = (T_file(r) + j_r · Δt_f) − (T_file(1) + j_1 · Δt_f)     (several multi-frame sources)      (11.3)
 ```
 
-Here `T` is a time stamp, `T_file(r)` the start time of the file of row `r`, `j_r` the frame index in its file and t_exp the single exposure time of all frames. Times from (11.2) and (11.3) are lower bounds: the read-out time between frames is not in the file. Frames without a time of their own that were taken at a constant interval Δt (**Time Step…**) get t_n = (n − 1) · Δt, `n` the frame's number in the list from 1; a row of summed frames takes the time of its first frame. This time is a column of a log on the frame clock (section 11.15), in seconds and in minutes. The time axis changes only the drawing and the exports. Stages (section 11.7) are always cut in row order.
+Here `T` is a time stamp, `T_file(r)` the start time of the file of row `r`, `j_r` the frame index in its file and Δt_f the frame step: the frame period that all the files state (an EIGER or PILATUS `frame_time`, exposure plus read-out), used when it is one value, not shorter than the exposure, and the frames came from one trigger (`detectorSpecific/ntrigger` 1 or absent) in a series mode (`trigger_mode` `ints`, `exts` or absent; in the enable and gated modes each frame lasts as long as its trigger); when every file states a period of its own, (11.3) takes each file's; when only some files state one, the rows have no time; otherwise the single exposure time t_exp of all frames. A file with a time stamp of each frame uses (11.1). A curve for Fitting from a frame of such a file carries T_file + j · Δt_f (from the first frame of the file when the file has no start time); a sum of frames of one file carries the mean j of its frames, a sum with frames of another file no time. With t_exp, times from (11.2) and (11.3) are lower bounds: the read-out time between frames is not in the file. Frames without a time of their own that were taken at a constant interval Δt (**Time Step…**) get t_n = (n − 1) · Δt, `n` the frame's number in the list from 1; a row of summed frames takes the time of its first frame. This time is a column of a log on the frame clock (section 11.15), in seconds and in minutes. The time axis changes only the drawing and the exports. Stages (section 11.7) are always cut in row order.
 
 **Frames faster than their time stamps.** For one file per row, the modification times `M_r` can
 estimate intervals below the resolution of the header stamps `T_r`. At least one pair of stamps must
@@ -6494,8 +6494,12 @@ back is found too. A map of several incidence angles is not compared, since ther
 
 **When it is said.** The band *moved* when |Δrow| ≥ 2 detector rows and |Δαf| ≥ 0.01° (the degrees keep the
 jitter of a small-pixel detector far from the sample from being said). A held horizontal cut *misses* the band when
-the band's row lies outside the cut's edges in at least two rows and at least 10 % of the rows, or lies farther from
-the cut's centre than 1.5 widths of the cut and 5 detector rows; those frames are named. The second test speaks for one
+the running median of the band's row (over the k rows around each row, m_j of (11.74)) lies beyond the cut's edges
+by more than 2 · 1.25 σ_Y / √k, twice its own error, in at least two rows and at least 10 % of the rows, or the band's
+row of a frame lies farther from the cut's centre than 1.5 widths of the cut, 5 detector rows and 5 σ_Y, where
+σ_Y = 1.4826 · median |Δ²row| / √6 is the scatter of the band's row from frame to frame, from second differences, in
+which a steady drift cancels (in frames of few counts several rows; five, since three would be crossed by chance in
+hundreds of frames); those frames are named. The second test speaks for one
 frame alone and needs only three rows with a band (a frame taken at another αi, or whose film differs). A miss is said first, as a warning with both ways on: find the cut again in every frame to follow the band,
 or keep it to compare one exit angle in every frame. A move alone is said as information, since in a growing film it
 is the physics. The `#` lines of the map's exports record Δrow, Δαf, the frames of m_{j*} and of m_0, and the frames

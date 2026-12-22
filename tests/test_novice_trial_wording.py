@@ -168,7 +168,8 @@ def test_every_point_a_run_asks_about_has_its_title_and_its_word_in_chinese() ->
     from src.gimap.features.assistant.presentation.guided_text import ATTENTION_TITLES
 
     source = Path(__file__).resolve().parents[1] / "src" / "gimap" / "features" / "assistant" / "application"
-    keys = {key for path in source.glob("*.py") for key in re.findall(r'_attention\("([^"]+)"', path.read_text())}
+    keys = {key for path in source.glob("*.py")
+            for key in re.findall(r'_attention\("([^"]+)"', path.read_text(encoding="utf-8"))}
     assert {"unassigned peaks", "crystal orientation", "phase scale"} <= keys
     missing = [key for key in sorted(keys)
                for text in (ATTENTION_TITLES.get(key, key[:1].upper() + key[1:]), WARNING_TOPICS.get(key, key))

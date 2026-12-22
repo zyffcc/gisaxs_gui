@@ -60,6 +60,10 @@ def clock_note(series):
 
 TIME_WORDS = {
     "timestamps": "seconds since the first row, from the time stamps of the frames",
+    "frame_period": "seconds since the first row, frame number x the frame period the file states (exposure + "
+                    "read-out; no time stamp per frame in the file)",
+    "start_frame_period": "seconds since the first row, start time of each file + frame number x the frame period "
+                          "the files state (no time stamp per frame in the files)",
     "exposure": "seconds since the first row, frame number x exposure time (no time stamp per frame in the file)",
     "start_exposure": "seconds since the first row, start time of each file + frame number x exposure time (no "
                       "time stamp per frame in the files)",
@@ -73,7 +77,8 @@ WIDTH_NOTE = (
 )
 """Said with the peak table and at the trace (``track_peak``)."""
 _FACTS = ("name", "source", "frame_index", "frame_count", "summed", "timestamp", "exposure_s", "frame_time_s",
-          "incidence_deg", "file_time", "header_checks", "saturated", "yoneda", "held_rows", "specular",
+          "frame_period_s", "incidence_deg", "file_time", "header_checks", "saturated", "yoneda", "held_rows",
+          "specular",
           "incidence_estimate", "monitors")
 
 
@@ -92,6 +97,8 @@ class RowLabel(str):
     timestamp: str = ""
     exposure_s: Optional[float] = None
     frame_time_s: Optional[float] = None
+    frame_period_s: Optional[float] = None
+    """The time from one frame to the next that the file states (``series_times``)."""
     incidence_deg: Optional[float] = None
     """The nominal αi of a grazing-incidence frame (``series_angles``: one map per angle)."""
     header_checks: tuple = ()
@@ -158,7 +165,7 @@ def row_label(analysis: FrameAnalysis, key: str = "") -> RowLabel:
     return RowLabel(
         text, name=name, header_checks=geometry_checks(analysis), source=str(analysis.path), frame_index=int(analysis.frame_index), frame_count=count,
         summed=summed, timestamp=str(metadata.get("timestamp") or ""), exposure_s=_number(metadata.get("exposure_time_s")),
-        frame_time_s=_number(metadata.get("frame_time_s")),
+        frame_time_s=_number(metadata.get("frame_time_s")), frame_period_s=_number(metadata.get("frame_period_s")),
         incidence_deg=_number(nominal_incidence(analysis)[0]) if grazing else None,
         file_time=str(metadata.get("file_time") or "") if not summed > 1 else "",
         saturated=saturated_bins(analysis, key) if key else (), **_band_facts(analysis),
@@ -250,7 +257,8 @@ def row_facts(rows: Sequence[tuple], *, numbers: Optional[Mapping] = None, group
             number=int(number), source=str(path), frame_index=index,
             frame_count=int(getattr(label, "frame_count", 1)), summed=summed, group=max(1, int(group)),
             timestamp=str(getattr(label, "timestamp", "") or ""), exposure_s=getattr(label, "exposure_s", None),
-            frame_time_s=getattr(label, "frame_time_s", None), incidence_deg=getattr(label, "incidence_deg", None),
+            frame_time_s=getattr(label, "frame_time_s", None), frame_period_s=getattr(label, "frame_period_s", None),
+            incidence_deg=getattr(label, "incidence_deg", None),
             file_time=str(getattr(label, "file_time", "") or ""),
             header_checks=tuple(tuple(check) for check in getattr(label, "header_checks", ())),
             saturated=tuple(getattr(label, "saturated", ()) or ()),

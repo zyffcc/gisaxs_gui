@@ -37,12 +37,13 @@ from ..batch_texts import geometry_notice
 from ..frame_axis import MAJOR_TICKS, MINOR_ROWS, frame_ticks, nice_step
 from ..series_texts import (
     AXIS_LABELS, HOW_TO, HOW_TO_SUMS, MAP_ALIGNED, MAP_NORMALISED, MAP_TIME, MAP_WAITING, NO_TIME, STALE_CURVE,
-    STALE_NAMED, STALE_SETTINGS, TIME_EXPOSURE_ONLY, TIME_UNAVAILABLE, changes_text, cut_sentence, map_group,
+    STALE_NAMED, STALE_SETTINGS, TIME_EXPOSURE_ONLY, TIME_SOME_PERIODS, TIME_UNAVAILABLE, changes_text, cut_sentence,
+    map_group,
     map_words, sum_note,
 )
 from ..views.series_view import VIEW_TIPS
 from .series_later import made_here
-from .series_log import LOG_BACK_AND_FORTH, _one_exposure
+from .series_log import LOG_BACK_AND_FORTH, _one_exposure, _period_files
 from .series_stages import series_name
 
 RING_CURVE = "azimuthal"
@@ -308,8 +309,10 @@ class SeriesDisplayMixin:
         elif found is not None:  # the axis is a quantity, not time: what the frames' clock allows is no matter here
             words = ""
         elif refused:
-            exposure = _one_exposure(series)
-            words = tr(TIME_UNAVAILABLE) + (" " + trf(TIME_EXPOSURE_ONLY, exposure=f"{exposure:g}") if exposure else "")
+            exposure, (stated, files) = _one_exposure(series), _period_files(series)
+            words = tr(TIME_UNAVAILABLE) + (" " + trf(TIME_SOME_PERIODS, stated=stated, files=files)
+                                            if 0 < stated < files else "")
+            words += " " + trf(TIME_EXPOSURE_ONLY, exposure=f"{exposure:g}") if exposure else ""
         else:
             words = tr(note or source) if note or source else ""
         named = self._series_name_line(series)

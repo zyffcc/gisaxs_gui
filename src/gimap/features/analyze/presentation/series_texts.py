@@ -64,6 +64,8 @@ MAP_SUMS_SHORT = "each row the sum of {n} frames; the last row sums only {last} 
 MAP_TIME = {
     "timestamps": "time from the frames' time stamps", "exposure": "time = frame × exposure",
     "start_exposure": "time = start of the file + frame × exposure",
+    "frame_period": "time = frame × frame period of the file",
+    "start_frame_period": "time = start of the file + frame × frame period of the file",
     "file_times": "time estimated from file modification times",
 }
 VIEW_WORDS = {
@@ -177,6 +179,7 @@ TIME_UNAVAILABLE = ("Time (s) is not available: the frames of this map carry no 
                     "of the run with a time column (Log File…).")
 TIME_EXPOSURE_ONLY = ("Their exposure time ({exposure} s) is not the time from one frame to the next: read-out and "
                       "pauses are not in the files.")
+TIME_SOME_PERIODS = "{stated} of its {files} files state a frame period, the others none."
 STAGES_NEED = "Stages need {n} frames or more (this map has {rows})."
 STAGES_NEED_EXPORT = "Stages are found in a map of {n} frames or more (this map has {rows})."
 TEMPLATES = (
@@ -189,7 +192,7 @@ TEMPLATES = (
     *VIEW_WORDS.values(), STALE_SETTINGS, STALE_NAMED, STALE_CURVE, FRAME_TITLE, FRAME_OF_TITLE, SUM_OF, SUM_SHORT,
     FRAME_NAME,
     READOUT, TRACE_INTENSITY, TRACE_PEAK, TRACE_NEAREST, TRACE_NO_POINT, NO_STAGES, NO_TIME, STAGES_NEED,
-    TIME_EXPOSURE_ONLY,
+    TIME_EXPOSURE_ONLY, TIME_SOME_PERIODS,
     STAGES_NEED_EXPORT, SPACING_NEEDS_Q, STRAIN_REFERENCE, SPACING_ALIGNED, PEAK_WINDOW_FIRST, GRAZING_HERE, GRAZING_NOTE,
 )
 """Every sentence above (each has its Chinese in ``i18n/zh_series_map.py``)."""

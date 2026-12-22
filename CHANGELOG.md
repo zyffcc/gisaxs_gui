@@ -1010,6 +1010,18 @@ the end of this version before you update.
   trace list is scrolled into view whole.
 - **Time step: no value offered.** **Series ▸ Time Step…** and the time step of Compare start at 0. When the frames
   state an exposure time, the prompt gives it as the shortest possible step (read-out and pauses add to it).
+- **Series time from the frame period.** The frames of one multi-frame file without a time stamp each (an EIGER
+  master file, for example) are timed by the frame period the file states (`frame_time`: exposure plus read-out;
+  one trigger in a series mode), no longer by the exposure alone, which made every rate too fast; files of one run
+  at different rates each keep their own. The note under **Frame axis** and the exports say which was used. Curves
+  sent to Fitting carry the start of their file + frame × period, so the files of a run line up; a sum of frames
+  carries the mean time of its frames.
+- **GISAXS: the Yoneda band in frames of few counts.** The band's row is taken from the median of grouped counts,
+  so frames of one or two counts per pixel no longer place it several rows too high, and the cut lies on the band. A
+  Series map says that a held cut misses the band only when the band's running median leaves the cut beyond its own
+  error or one frame lies beyond the frame-to-frame scatter, no longer at every frame that scatters by a few rows.
+- **Series: previews of long runs.** The note under the options says that **Build with every frame**, above the map,
+  builds every frame after the preview.
 - **Compare: short series.** The start and end states each take at most half of a series' usable frames, so they
   never share a frame. Points where a series has no data are named by their q.
 - **Series timeline: series without noise.** When the frames differ only smoothly (synthetic or smoothed data), the

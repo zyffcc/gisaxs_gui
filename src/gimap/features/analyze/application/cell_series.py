@@ -82,7 +82,7 @@ def refine_series(frames, numbers, template, analyze, phases, results, source, *
                 label = row_label(analysis)
                 facts[index] = RowFacts(number, str(path), frame_index, frame_count=analysis.frame_count,
                                         timestamp=label.timestamp, exposure_s=label.exposure_s,
-                                        frame_time_s=label.frame_time_s)
+                                        frame_time_s=label.frame_time_s, frame_period_s=label.frame_period_s)
                 row.update(frame_count=analysis.frame_count, timestamp=label.timestamp or None,
                            frame_time_s=label.frame_time_s, exposure_s=label.exposure_s)
                 record = analysis_metadata(analysis, with_reproduction=False)

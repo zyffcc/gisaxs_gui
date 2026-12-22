@@ -268,6 +268,19 @@ BornAgain's, choose *Log-normal, by number* under **Sizes**.
 | Let an AI do the analysis while you watch | Chapter 10 |
 | Know what each exported file contains | Chapter 12 |
 
+| About your sample, you want to know … | See |
+|---|---|
+| which crystalline phases a GIWAXS frame shows | section 5.9 |
+| whether the crystallites are oriented, and along which axis | sections 5.5 and 5.9 |
+| the crystallite size and the crystallinity from a peak | section 5.4 (peaks in a window) |
+| a lattice spacing, its change during a run, or the strain | sections 5.6 and 5.9 |
+| the size, spacing and shape of particles in GISAXS | sections 5.4 and 6.2 |
+| how a film changes while it anneals, dries or degrades | sections 5.6, 5.7, 6.5 and 7.2 |
+| what lies at the surface and what deeper (frames at several αi) | section 5.6 (penetration depth) |
+| intensities that compare between samples | section 5.2 (normalisation and absolute scale) |
+| how to show several samples in one figure, on one colour scale | section 5.6 |
+| how to write the Methods paragraph of a paper | section 5.8 |
+
 ## 2. Installation and updating
 
 ### 2.1 Windows: the portable version
@@ -3359,8 +3372,8 @@ record them (section 5.3).
   the buttons says so when they are not all. To take every frame again, set the first frame to 1 and the
   last to *the last*.
 - **Find the cut again in every frame**: each frame is cut anew instead of where the frame on screen is.
-- **Frame axis**: **Frame number**, or **Time (s)** when the frames carry a time (their time stamps, or
-  frame × exposure). In a saved picture every row has the same height, so the picture of skipped or
+- **Frame axis**: **Frame number**, or **Time (s)** when the frames carry a time (their time stamps, frame × the
+  frame period the file states, such as an EIGER's `frame_time`, or else frame × exposure). In a saved picture every row has the same height, so the picture of skipped or
   unevenly timed frames does not show real time intervals; the CSV keeps every row's frame and time.
   EDF headers often give whole seconds; when some time stamps repeat, GIMaP can take the intervals from
   the files' modification times (Physics and Methods 11.1). The note below **Frame axis** names the
@@ -5178,7 +5191,8 @@ counted as a failed fit. **Pause** lets the current frame finish first. Complete
   where the posterior's interval and the least-squares value ± error do not overlap, the curve pins the value down
   poorly: report the interval.
   The plot is titled with the name of the series. When the curves record when their frames were measured (curves
-  for Fitting that Analyze wrote from frames with a time stamp, or text curves whose header has a line such as
+  for Fitting that Analyze wrote from frames with a time stamp or from a file that states its frame period, or text
+  curves whose header has a line such as
   `# time 80 s`, `# t = 1.5 min` or `# elapsed time: 12 s` — with its unit; exposure and counting times are not
   read), the box beside the value plots it against **Time (s)** since the first fitted frame; a run of 10 min or
   more is drawn in minutes. A red ring marks each frame whose value is not a plain result (poor fit, not converged or

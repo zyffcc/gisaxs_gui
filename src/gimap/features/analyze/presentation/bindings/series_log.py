@@ -78,6 +78,19 @@ def _one_exposure(series) -> float:
     return exposure if math.isfinite(exposure) and exposure > 0 else 0.0  # (no −1 or NaN as an exposure)
 
 
+def _period_files(series) -> tuple[int, int]:
+    """``(files that state a frame period, all files)`` of the map's frames."""
+    periods: dict = {}
+    for fact in getattr(series, "facts", ()):
+        period = getattr(fact, "frame_period_s", None)
+        try:
+            stated = period is not None and math.isfinite(float(period)) and float(period) > 0
+        except (TypeError, ValueError):
+            stated = False
+        periods[fact.source] = periods.get(fact.source, False) or stated
+    return sum(periods.values()), len(periods)
+
+
 class SeriesLogMixin:
     """Needs ``series_log_button``, ``series_log_clear_button``, ``series_log_label``, ``series_log_offset_row``,
     ``series_log_offset_spin``, ``series_axis_combo``, ``series_trace_plot``, ``_series_map``, ``_last_folder``,
