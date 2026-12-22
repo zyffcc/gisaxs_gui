@@ -271,8 +271,8 @@ or PNG.
 
 Sizes depend on the model and its size distribution. BornAgain's model uses a log-normal distribution
 of radii; Fitting's default and the automatic analysis use a Gaussian by number. To compare radii with
-BornAgain's, choose *Log-normal, by number (median)* under **Sizes** (the default is *Gaussian, by number
-(tabulated)*); the Fit step then reads *Changed after the fit: Fit again*: press **Refine**.
+BornAgain's, choose *Log-normal, by number (median)* under **Sizes** (after Predict parameters it is *Gaussian, by number
+(as Predict computes it)*, the same distribution); the Fit step then reads *Changed after the fit: Fit again*: press **Refine**.
 
 ![Fitting with the curve sent from Analyze](manual_images/en/11_fitting_single.png)
 *After Predict parameters, Results shows the least-squares values and posterior medians. The model and residuals appear on the right.*
@@ -2881,9 +2881,9 @@ reason under *Decisions*:
 **Substrate.** When the fit ran at the third level (both angles known, no substrate), the Results step offers the
 optional field **Substrate (GISAXS)** (*Si*, *SiO₂*, *Glass (plate)*, *Au*, *Kapton (polyimide)*): choose the substrate and press **Run
 Again with These Answers** to fit at the fourth level; the row **Fit quality χ²ᵣ** then gives the χ²ᵣ of the run
-before on this frame beside the new one (*the run before on this frame: 1.195 (no substrate)*), to compare the two
+before on this frame beside the new one (*the run before on this frame: 1.195 (no substrate, shape not given)*), to compare the two
 fits. The field keeps your answer for the next runs of the session;
-**Choose…** fits without a substrate again. After any GISAXS fit that was not given a shape, the optional field
+**Not known (no substrate in the model)** fits without a substrate again. After any GISAXS fit that was not given a shape, the optional field
 **Particle shape (GISAXS)** is offered as well, so that a substrate and a shape you know can be given together. You can also enter `substrate = Si` on a separate line in the session
 notes, or use `--substrate Si` on the command line; *Decisions* say where the substrate came from (*as given*, *from
 the notes*, *from the file's header*). `--substrate` sets the reflecting substrate of the fit. If you also use the Yoneda band to measure
@@ -2906,7 +2906,7 @@ for spheres), the Results step offers the
 field **Particle shape** (*Spheres*, *Upright cylinders*), and the point to check says so. Choose the shape you know
 from the sample (SEM, TEM, the preparation) and press **Run Again with These Answers**: the cut is fitted with one
 population of that shape, with or without a paracrystal, and *Decisions* record *particle shape: spheres, as given*.
-The field keeps your answer for the next runs of the session; **Choose…** lets the fit choose the composition again.
+The field keeps your answer for the next runs of the session; **Not known (the network chooses)** lets the fit choose the composition again.
 On the command line use `--shape sphere` or `--shape upright-cylinder`. With the shape given, the run still asks when
 the fits with and without a paracrystal fit comparably well, or when two solutions of the shape place a value
 differently: a broad distribution of small particles and a narrower one of larger particles can describe the same
@@ -2949,15 +2949,22 @@ checks of its fit lists them under **Checks of the results** and is *completed w
 answer, and running it again gives the same fit; a point that asks for the particle shape asks for input. The saved
 figure's
 title reads *Poor fit · check residuals*. The Bragg rings of a powder or a
-calibrant give such a misfit. When the deviations the noise does not explain are 1 % of the intensity or less, they
+calibrant give such a misfit. With a substrate given, the point names first a layer under the particles that the
+model leaves out (a film, an oxide, a porous layer) or another substrate: set **Substrate (GISAXS)** to *Not known*
+(or take the substrate out of the notes, when it came from them), run again and compare χ²ᵣ; the Yoneda band row of the numbers without a model says whether a less dense layer makes
+the band. With χ²ᵣ above 10, or a fit that did not converge, the Results step carries **!** and its line reads
+*poor fit with sphere (S) (χ²ᵣ 10.5): its values are not measurements*; the Methods paragraph gives the values without intervals and says why, the report's
+posterior table begins with the same words, *fit intervals* reads *none*, and the table of **Save Fit Table…** has
+the columns `fit_quality` (*poor*, *unconverged*, *systematic*, *precise* or empty) and `not_determined` (the values the card calls not
+determined). When the deviations the noise does not explain are 1 % of the intensity or less, they
 are the precision of the data, not a poor fit: the Decisions say so (fit caveat), R and D are usable, and their ± may
 be too small.
 
 At level 3, Predict parameters flags a sphere or random cylinder with q_z·R > 1.7 as `qzR_cov` (its interval may
 underestimate the uncertainty). When the network chose the composition, the radius then reads *not determined*:
 other fits of such a cut often place it elsewhere. With the particle shape given, its row gives the radius to two
-digits with *within about 23 % (9 in 10 fits of simulated cuts like this)*: on simulated cuts on Si fitted with the right
-composition, 9 of 10 such radii lay within 23 % of the truth, while their 68 % intervals held it about half the time
+digits with *within about 23 % (9 in 10 fits of simulated cuts like this)*: on cuts simulated on Si and fitted the same way (the
+right composition given, no substrate), 9 of 10 such radii lay within 23 % of the truth, while their 68 % intervals held it about half the time
 (*Physics and Methods* 8.5). When the fit's own 68 % interval is wider than that, the row gives the interval instead
 (*5.6 nm · 68 % interval 3.0–10.4 nm*). **Fit details** and the report say such a radius the same way: the Methods
 paragraph, the posterior table and *fit intervals* give *5.6 nm (within about 23 %: 9 in 10 fits of simulated cuts like
@@ -3950,7 +3957,8 @@ is said with its standard, its 1σ, how far the standard's lines lie from their 
 where the energy came from (the energy is not fitted), unless its beam centre or tilt was changed
 afterwards. Without such a calibration, a distance or beam centre from the file header is said as *not checked against a
 calibration standard*, a placeholder as *not measured: the q values are not to be used*, and a value typed in
-**Enter Geometry…** as *entered by hand, not refined on a calibration standard in GIMaP*. Add what it cannot know, such as the beamline, the sample, and the calibrant when the
+**Enter Geometry…** as *entered by hand, not refined on a calibration standard in GIMaP*; the wavelength of such a
+geometry reads *The wavelength was entered by hand.* or *… taken from the file header.* Add what it cannot know, such as the beamline, the sample, and the calibrant when the
 geometry came from elsewhere. The button copies the paragraph in the program's language; its arrow
 offers **Copy in English** and **Copy in Chinese**. **Show** on the message that confirms the copy opens the paragraph
 in a window, to read before pasting it; its **Save As…** writes it as a text file, starting in the folder **Export
@@ -4755,7 +4763,8 @@ how far the model departs from the curve there and says that the errors treat th
 small. A fit that did not converge is marked as provisional.
 Under a poor fit a line says what to try next: after **Refine** or **Search the ranges**, **Predict parameters**,
 which proposes particle shapes and start values from the curve (the warning's **Predict Parameters** button runs it
-on this curve); once Predict parameters has run on this curve, also after a Refine of its proposal, and for particles
+on this curve), or, for a solution from Analyze (**Show in Fitting**, **Refine with Log-normal Sizes**), runs it on
+this curve with the model as it is, since Analyze's search can end in another fit; once Predict parameters has run on this curve, also after a Refine of its proposal, and for particles
 it does not propose (core–shell spheres, hemispheroids, lying cylinders), the model (particle shape, structure factor), the fitting
 range or **Search the ranges**. When no particle has S(q) on and the curve has a peak the model misses, the line names
 its position and **Turn On S(q) and Refine** turns S(q) on, starts the distance from the peak (D = 2π/q for the 1D
@@ -4884,7 +4893,8 @@ The results, from the top:
   the values held with their values and the links. The second gives what the fit found: each population's values
   with their 1σ errors, 2R of cylinders, H = (H/R)·R of islands, χ²ᵣ (log RMSE for a curve without point errors)
   with the points and free parameters, and, for a poor fit, the fact as a sentence for the paper (*With χ²ᵣ above 10
-  the model does not describe the curve within its uncertainties.*, or that the residuals stay on one side). What to
+  the model does not describe the curve within its uncertainties: its values are not measurements and are given
+  without uncertainties.*, the values then without their errors; or that the residuals stay on one side). What to
   check before quoting follows the two paragraphs on a line of its own, *Before quoting these values (not part of the
   paragraphs): …*. A value the curve does not determine reads *not determined*, without a number in
   front: for rods longer than the curve shows, with 2π/q_min; after a χ² profile of that value, with the profile's

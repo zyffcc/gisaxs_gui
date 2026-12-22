@@ -102,7 +102,8 @@ NAMED_VALUE = "{name} = {value}{unit}"
 RESULTS_ONE = "The fit gave {values} (χ²ᵣ = {chi2}, {points} points, {free} free parameters)."
 RESULTS_POPULATION = "Population {n} ({family}): {values}."
 RESULTS_QUALITY = "χ²ᵣ = {chi2} ({points} points, {free} free parameters)."
-POOR_STATED = "With χ²ᵣ above {limit} the model does not describe the curve within its uncertainties."
+POOR_STATED = ("With χ²ᵣ above {limit} the model does not describe the curve within its uncertainties: its values are "
+               "not measurements and are given without uncertainties.")
 SYSTEMATIC_STATED = "The residuals stay on one side along stretches of the curve: the model misses it systematically."
 """What the Results paragraph, written for a paper, says of a poor fit; what to do about it follows the paragraphs
 (``CHECK_FIRST``), not inside them."""
@@ -333,7 +334,9 @@ def _profile_value(model, path, profile, value_phrase) -> Phrase:
                                  "high": _limit(float(values.max())), "unit": unit})
 
 
-def _values(model, data, result, index, profile) -> list:
+def _values(model, data, result, index, profile, poor: bool = False) -> list:
+    """The value phrases of one population; ``poor``: a fit with χ²ᵣ above ``POOR_CHI2``, whose values are said without
+    an error (``POOR_STATED`` follows)."""
     component = model.components[index]
     loose, bounds = set(undetermined(result)), set(result.at_bounds)
     q_min = float(np.min(data.q)) if data.q.size else 0.0
@@ -348,9 +351,10 @@ def _values(model, data, result, index, profile) -> list:
             continue  # (a value the curve does not depend on is not fitted: H/R at q_z = 0)
         info = parameter_info(component, key)
         unit, value, error = _unit(info), parameter.value, result.errors.get(path, math.nan)
-        shown = Phrase(NAMED_VALUE, {"name": info.label, "value": format_number(value, error), "unit": unit})
+        shown = Phrase(NAMED_VALUE, {"name": info.label, "value": _g(value, 3) if poor else format_number(value, error),
+                                     "unit": unit})
         profiled = _profile_of(profile, result, path)
-        if profiled is not None:
+        if profiled is not None and not poor:
             out.append(_profile_value(model, path, profiled, shown))
             if profiled.interval()[0] is not None and profiled.interval()[1] is not None:
                 out += _derived(component, index, key, value, error, heights)
@@ -366,10 +370,11 @@ def _values(model, data, result, index, profile) -> list:
         elif path in loose or not math.isfinite(error):
             out.append(Phrase(NOT_DETERMINED, {"name": info.label}))
         elif key == "L" and index in lengths and math.isfinite(lengths[index][3]) and value > lengths[index][3]:
-            out.append(Phrase(BEYOND, {"value": format_number(value, error), "limit": _limit(lengths[index][3])}))
+            out.append(Phrase(BEYOND, {"value": _g(value, 3) if poor else format_number(value, error),
+                                       "limit": _limit(lengths[index][3])}))
         else:
             out.append(shown)
-            out += _derived(component, index, key, value, error, heights)
+            out += [] if poor else _derived(component, index, key, value, error, heights)
     return out
 
 
@@ -405,8 +410,10 @@ def results_sentences(model, data, result, *, profile=None) -> list:
     logarithmic = data.sigma is None
     quality = {"chi2": _g(result.chi2_reduced, 3), "points": int(data.q.size), "free": int(result.free),
                "rmse": _g(log_rmse(model, data), 3)}
+    said = caution(result)
+    poor = said == POOR_FIT
     if len(model.components) == 1:
-        values = _values(model, data, result, 0, profile)
+        values = _values(model, data, result, 0, profile, poor)
         if not values:
             sentences = [Phrase(RESULTS_ONE_HELD, {"quality": Phrase(QUALITY_LOG if logarithmic else QUALITY_CHI2,
                                                                      quality)})]
@@ -417,13 +424,12 @@ def results_sentences(model, data, result, *, profile=None) -> list:
         sentences = []
         for index, component in enumerate(model.components):
             family, values = Phrase(FAMILY_WORDS.get(component.family, component.family)), \
-                _values(model, data, result, index, profile)
+                _values(model, data, result, index, profile, poor)
             sentences.append(Phrase(RESULTS_POPULATION, {"n": index + 1, "family": family,
                                                          "values": _listed(values)}) if values else
                              Phrase(RESULTS_POPULATION_HELD, {"n": index + 1, "family": family}))
         sentences.append(Phrase(RESULTS_QUALITY_LOG if logarithmic else RESULTS_QUALITY, quality))
-    said = caution(result)
-    if said == POOR_FIT:
+    if poor:
         sentences.append(Phrase(POOR_STATED, {"limit": f"{POOR_CHI2:g}"}))
     elif said == SYSTEMATIC_FIT:
         sentences.append(Phrase(SYSTEMATIC_STATED))

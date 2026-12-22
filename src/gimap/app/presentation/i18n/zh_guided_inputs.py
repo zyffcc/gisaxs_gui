@@ -133,6 +133,8 @@ GUIDED_INPUTS_ZH = {
     "Automatic analysis — needs input": "自动分析 — 等待确认",
     "Export Results": "导出结果",
     "Change folder…": "更改文件夹…",
-    "Optional: the results stand without these; give them and run again to refine:":
-        "可选：没有这些结果也成立；给出后再运行一次可以让结果更准确：",
+    "Optional: the results stand without these. Give what you know, run again and compare χ²ᵣ:":
+        "可选：没有这些结果也成立。给出你知道的，再运行一次，比较两次的 χ²ᵣ：",
+    "Not known (the network chooses)": "不知道（由网络选择）",
+    "Not known (no substrate in the model)": "不知道（模型中不用基底）",
 }

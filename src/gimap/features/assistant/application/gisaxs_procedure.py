@@ -49,6 +49,7 @@ from .gisaxs_choice import (
     model_probability,
     open_radii,
     misfit,
+    no_measurement,
     model_spread,
     poor_fit,
     rivals,
@@ -75,6 +76,11 @@ PREDICTED = (
 INTERVALS = "{values} (refined value [68 % posterior interval])"
 INTERVALS_BIC = ("{values} (refined value [68 % interval from the least-squares errors: the posterior's sampling did "
                  "not converge])")
+POOR_INTERVALS = "none: the fit does not describe the curve (χ²ᵣ above {limit}), so its values are not measurements"
+"""The *fit intervals* decision of a poor fit (``misfit``: "poor"): no interval of such a fit is a measurement, as
+the answer card and the Methods paragraph say."""
+UNCONVERGED_INTERVALS = "none: the fit did not converge, so its values are not measurements"
+"""The *fit intervals* decision of a fit that did not converge."""
 INTERVALS_WHY = (
     "the posterior of Predict parameters given the σ of the points, sampled around the solution; the geometry and "
     "the choice of model are not in it"
@@ -126,6 +132,7 @@ POOR_FIT_HINT = (
     "off the Yoneda band or a second population give such a misfit. Refine a model you expect in Fitting."
 )
 """A converged reported solution with χ²ᵣ above ``POOR_CHI2`` (the limit of Fitting's poor fit)."""
+"""``POOR_FIT_HINT`` of a fit given a substrate (the fourth level): the likeliest cause first."""
 PROBABLE = "The curve alone does not decide the model. Model probabilities: {models}."
 BIC_DECISION = "Predict parameters on {curve} compared the solutions by BIC weight after evidence sampling failed."
 BIC_RIVALS = "The curve alone does not decide the model. Model BIC weights: {models}."
@@ -135,6 +142,28 @@ MODEL_SPREAD = ("Over the probable models, R of the population that accounts for
 SUBSTRATE_GIVEN = "as given (Results: Substrate, or --substrate)"
 SUBSTRATE_IN_NOTES = "from the notes"
 SUBSTRATE_IN_FILE = "from the file's header"
+POOR_SUBSTRATE_HINTS = {
+    SUBSTRATE_GIVEN: (
+        "With a substrate given, the reflection off it shapes the whole cut: a film, an oxide or a porous layer"
+        " under the particles that the model leaves out, or a substrate other than the one given, gives such a "
+        "misfit. Run again with Substrate (GISAXS) set to Not known and compare χ²ᵣ; the Yoneda band row of the"
+        " numbers without a model says whether a less dense layer makes the band. A layer you know goes into "
+        "Fitting: Cut geometry and substrate… ▸ Top layer."),
+    SUBSTRATE_IN_NOTES: (
+        "With a substrate given, the reflection off it shapes the whole cut: a film, an oxide or a porous layer"
+        " under the particles that the model leaves out, or a substrate other than the one given, gives such a "
+        "misfit. The substrate came from the notes: take it out of them, run again and compare χ²ᵣ; the Yoneda "
+        "band row of the numbers without a model says whether a less dense layer makes the band. A layer you "
+        "know goes into Fitting: Cut geometry and substrate… ▸ Top layer."),
+    SUBSTRATE_IN_FILE: (
+        "With a substrate given, the reflection off it shapes the whole cut: a film, an oxide or a porous layer"
+        " under the particles that the model leaves out, or a substrate other than the one given, gives such a "
+        "misfit. The substrate came from the file's header: compare χ²ᵣ with a fit without it in Fitting (Cut "
+        "geometry and substrate… ▸ Substrate: Unknown, then Predict parameters); the Yoneda band row of the "
+        "numbers without a model says whether a less dense layer makes the band. A layer you know goes into "
+        "Fitting: Cut geometry and substrate… ▸ Top layer."),
+}
+"""The hint of a poor or systematic fit given a substrate (fourth level), by where the substrate came from."""
 SUBSTRATE_WHY = "its Fresnel coefficients make the four-term DWBA of the fit"
 SHAPE_OPTION = "particle_shape"
 """The question a run asks when the shape would settle what the cut leaves open (``--shape``; Results: Particle shape)."""
@@ -422,6 +451,7 @@ class GisaxsProcedureMixin:
             self._decide("substrate", "file optics unused", fit["substrate_metadata_warning"])
         if fit.get("shape"):
             self._decide("particle shape", SHAPE_GIVEN.format(shape=PARTICLE_SHAPES[fit["shape"]]), SHAPE_GIVEN_WHY)
+        self._substrate_source = source
         if fit.get("substrate_level") == 4:
             self._decide("substrate", source, SUBSTRATE_WHY)
             self._decide("model fit", "at the fourth level", fit["sphere_model"])
@@ -447,7 +477,11 @@ class GisaxsProcedureMixin:
                for component in best.get("components") or ()):  # what the person most likely asks next
             self._decide("height", HEIGHT_NOT_SEEN, HEIGHT_NOT_SEEN_WHY)
         parts = _interval_parts(best, solutions, fit)
-        if parts:  # the refined values with their intervals; from the errors when the sampling did not converge
+        failed = no_measurement(best)
+        if parts and failed:
+            self._decide("fit intervals", POOR_INTERVALS.format(limit=f"{POOR_CHI2:g}") if failed == "poor"
+                         else UNCONVERGED_INTERVALS, "the fit's χ²ᵣ" if failed == "poor" else "the fit's convergence")
+        elif parts:  # the refined values with their intervals; from the errors when the sampling did not converge
             ranges = ", ".join(text for text, _bracketed in parts)
             template = ((INTERVALS_BIC if by_errors else INTERVALS) if any(bracketed for _text, bracketed in parts)
                         else "{values}")  # (a stated error alone: no brackets to explain)
@@ -535,13 +569,15 @@ class GisaxsProcedureMixin:
         verdict = misfit(best)  # converged, but not describing the curve: as Fitting's Results says it
         percent = best.get("misfit_percent")
         percent = percent if isinstance(percent, (int, float)) and math.isfinite(percent) and percent > 0 else None
+        hint = (POOR_SUBSTRATE_HINTS.get(getattr(self, "_substrate_source", ""), POOR_SUBSTRATE_HINTS[SUBSTRATE_GIVEN])
+                if fit.get("substrate_level") == 4 else POOR_FIT_HINT)
         if verdict == "poor":
             self._attention("fit", POOR_FIT.format(model=best["model"], chi2=gisaxs_chi2(best["chi2"]), limit=f"{POOR_CHI2:g}"),
-                            None, POOR_FIT_HINT)
+                            None, hint)
         elif verdict == "systematic":
             said = (SYSTEMATIC_SIZE.format(model=best["model"], percent=f"{percent:.2g}") if percent
                     else SYSTEMATIC_MISFIT.format(model=best["model"]))
-            self._attention("fit", said, None, POOR_FIT_HINT)
+            self._attention("fit", said, None, hint)
         elif verdict == "precise" and percent:
             self._decide("fit caveat", PRECISE_FIT.format(chi2=gisaxs_chi2(best["chi2"]), percent=f"{percent:.2g}"),
                          PRECISE_WHY.format(limit=f"{100 * PRECISE_SHARE:g}"))
@@ -592,6 +628,7 @@ class GisaxsProcedureMixin:
 
 
 __all__ = ["AT_BOUND", "AT_ZERO", "GisaxsProcedureMixin", "MODEL_SPREAD", "POOR_FIT", "POOR_FIT_HINT",
+    "POOR_SUBSTRATE_HINTS",
     "PRECISE_FIT", "PRECISE_WHY", "SYSTEMATIC_MISFIT", "SYSTEMATIC_SIZE", "PROBABLE", "TWO_BANDS_CUT",
     "TWO_BANDS_WHY", "YONEDA_CUT", "YONEDA_WHY", "ABOVE_ANY", "ABOVE_ANY_CUT", "ABOVE_ANY_HINT", "REFLECTED_HINT",
     "SYMMETRY_FAILED",

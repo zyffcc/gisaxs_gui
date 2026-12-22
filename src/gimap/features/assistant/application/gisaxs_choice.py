@@ -157,6 +157,15 @@ def misfit(solution: Optional[dict]) -> str:
     return "poor" if math.isfinite(chi2) and chi2 > POOR_CHI2 else ""
 
 
+def no_measurement(solution: Optional[dict]) -> str:
+    """"unconverged" or "poor" (χ²ᵣ above ``POOR_CHI2``) for a solution whose values are not measurements, else ""."""
+    if not solution:
+        return ""
+    if not solution.get("converged", True):
+        return "unconverged"
+    return "poor" if misfit(solution) == "poor" else ""
+
+
 def poor_fit(solution: Optional[dict]) -> bool:
     """A converged solution that misses the curve (``misfit``: "poor" or "systematic"), as Fitting's figure calls it a
     poor fit."""
@@ -713,7 +722,8 @@ def interface_caveat(solution: Optional[dict], cut: Optional[dict]) -> str:
                        names=", ".join(names), limit=f"{QZ_R_LIMIT:g}")
 
 
-__all__ = ["ASK_PROBABILITY", "AT_LOWER", "AT_UPPER", "BOUND_NAMES", "INTERVAL_KEYS", "LENGTH_SCALE", "RISE_REASON",
+__all__ = ["no_measurement", "ASK_PROBABILITY", "AT_LOWER", "AT_UPPER", "BOUND_NAMES", "INTERVAL_KEYS", "LENGTH_SCALE",
+    "RISE_REASON",
     "LINEAR_TERMS", "GIVEN_SHAPE_RADIUS_ERROR", "NEGLIGIBLE_SHARE", "ORDERED_NO_FIT", "POOR_CHI2", "PRECISE_SHARE",
     "SPREAD_RELATIVE", "SPREAD_WEIGHT", "negligible", "open_radii", "radius_error", "SAME_MODEL_DELTA_BIC",
     "STATED_VALUE", "stated_radii", "stated_text",

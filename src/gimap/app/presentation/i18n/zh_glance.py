@@ -122,6 +122,7 @@ GLANCE_ZH = {
     "the run before on this frame: {chi} ({inputs})": "此帧上一次运行：{chi}（{inputs}）",
     "on {substrate}": "基底 {substrate}",
     "no substrate": "无基底",
+    "shape not given": "未给形状",
     "{shape} given": "给定{shape}",
     "spheres": "球",
     "upright cylinders": "竖直圆柱",

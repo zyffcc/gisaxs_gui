@@ -36,8 +36,8 @@ from ..application import (
 from ..application.report_numbers import gisaxs_chi2, spacing_number
 from ..application.gisaxs_report import FORM_FACTOR_LINE
 from ..application.gisaxs_choice import (
-    chance, component_estimate, component_number, model_probability, population_values, radius_error,
-    undetermined_values,
+    chance, component_estimate, component_number, model_probability, no_measurement, population_values,
+    radius_error, undetermined_values,
     undecided_values, weight_text,
 )
 from ..application.operations import halves_label
@@ -115,6 +115,22 @@ def radius_warning(row: dict) -> str:
         if names:
             return trf(message, names=", ".join(fit_names.display_name(name, True) for name in names))
     return ""
+
+
+POOR_SUMMARY = "poor fit with {model} (χ²ᵣ {chi2}): its values are not measurements"
+UNCONVERGED_SUMMARY = "the fit with {model} did not converge: its values are not measurements"
+"""The Results step's line for a reported solution that misses the curve or did not converge, as the answer card
+says its values (``guided_glance.FIT_DOUBTS``)."""
+
+
+def failed_fit(report: dict) -> str:
+    """``"poor"`` or ``"unconverged"`` for the solution a GISAXS run reports that gives no measurement, else ""."""
+    if report.get("procedure") != "gisaxs":
+        return ""
+    _, best = chosen_solution((report.get("gisaxs") or {}).get("fit"))
+    if best is None:
+        return ""
+    return no_measurement(best)
 
 
 def report_warning(report: dict) -> str:
@@ -225,7 +241,11 @@ def outcome_summary(report: dict) -> str:
         parts.append(trf("2π/q* ≤ {d} nm (peak beyond the end of the cut)", d=f"{rise['bound_nm']:.3g}"))
     fit = gisaxs.get("fit") or {}
     _index, best = chosen_solution(fit)
-    if best is not None:
+    failed = failed_fit(report) if best is not None else ""
+    if failed:  # no value of it is a measurement: none in the line (the Results tab says what to try)
+        parts.append(trf(POOR_SUMMARY, model=model_name(best.get("model")), chi2=gisaxs_chi2(best.get("chi2")))
+                     if failed == "poor" else trf(UNCONVERGED_SUMMARY, model=model_name(best.get("model"))))
+    elif best is not None:
         # Every radius with its population, by weight; what limits a value said beside it (``guided_populations``).
         values = {"populations": population_text(best, undecided_values(fit["solutions"], best), radius_error(fit)),
                   "chi2": gisaxs_chi2(best["chi2"])}
@@ -529,5 +549,5 @@ class GisaxsResults(QWidget):
             self.fit_plot.dispose()
 
 
-__all__ = ["BOUNDS_WARNING", "BOUNDS_WHOLE", "CURVE_BOUNDS", "FIT_TIP", "GisaxsResults", "bound_names", "cut_rows", "outcome_text",
-           "pixel_span"]
+__all__ = ["BOUNDS_WARNING", "BOUNDS_WHOLE", "CURVE_BOUNDS", "FIT_TIP", "GisaxsResults", "POOR_SUMMARY",
+           "UNCONVERGED_SUMMARY", "bound_names", "cut_rows", "failed_fit", "outcome_text", "pixel_span"]

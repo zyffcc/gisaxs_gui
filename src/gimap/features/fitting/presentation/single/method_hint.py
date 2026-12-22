@@ -66,6 +66,9 @@ def note_text(note: dict, name=None) -> str:
 
 POOR_NEXT_PREDICT = ("Next: Predict parameters proposes particle shapes and start values from the curve; then check "
                      "the model (shape, structure factor) and the fitting range.")
+POOR_NEXT_ANALYZE = ("Next: Predict parameters here, on this curve with this model: the solution comes from Analyze's "
+                     "run, whose search can end elsewhere; then check the model (shape, structure factor, substrate) "
+                     "and the fitting range.")
 POOR_NEXT_MODEL = "Next: check the model (particle shape, structure factor) and the fitting range, or Search the ranges."
 POOR_NEXT_PEAK = ("Next: the curve has a peak near q = {q} nm⁻¹ (2π/q = {d} nm) that the model misses: turn on S(q), "
                   "the interference between neighbours, and Refine; the button starts the distance from the peak.")
@@ -86,7 +89,9 @@ class MethodHintMixin:
         predicted = "network" in run and not run.get("stopped")
         if (getattr(result, "method", "") != "predict" and not predicted and self.predict_available()
                 and predict_knows(self.session.model)):
-            return tr(POOR_NEXT_PREDICT), (tr("Predict Parameters"), self._predict_after_poor_fit)
+            from_analyze = "reproduction" in run and "network" not in run  # (its shape is set: no shapes to propose)
+            return (tr(POOR_NEXT_ANALYZE if from_analyze else POOR_NEXT_PREDICT),
+                    (tr("Predict Parameters"), lambda: self._predict_after_poor_fit(keep_model=from_analyze)))
         data = self._data()
         peak = missed_peak(self.session.model, data) if data is not None else None
         if peak is not None:
@@ -94,7 +99,10 @@ class MethodHintMixin:
                     (tr(TURN_ON_SQ), lambda: self._structure_after_poor_fit(peak)))
         return tr(POOR_NEXT_MODEL), None
 
-    def _predict_after_poor_fit(self) -> None:
+    def _predict_after_poor_fit(self, keep_model: bool = False) -> None:
+        """Predict parameters on this curve; with ``keep_model``, on Model's particles (as POOR_NEXT_ANALYZE says)."""
+        if keep_model:
+            self.apply_predict_settings({"particles": "model"})
         self.set_method("predict")
         self.run_fit("predict")
 

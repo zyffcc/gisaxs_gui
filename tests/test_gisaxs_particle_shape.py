@@ -223,7 +223,8 @@ def test_the_answer_field_offers_the_shapes_and_keeps_a_given_one(qt_application
         field = form.fields["particle_shape"]
         assert isinstance(field, QComboBox)
         assert [field.itemData(i) for i in range(field.count())] == ["", "sphere", "vertical_cylinder"]
-        assert [field.itemText(i) for i in range(field.count())] == ["Choose…", "Spheres", "Upright cylinders"]
+        assert [field.itemText(i) for i in range(field.count())] == [
+            "Not known (the network chooses)", "Spheres", "Upright cylinders"]
         field.setCurrentIndex(1)
         form.remember()
         assert form.answers["particle_shape"] == "sphere"

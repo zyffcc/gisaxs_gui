@@ -220,9 +220,11 @@ FIT_MODEL_ZH = {
     "Not determined by the curve: the error is not finite or above 10× the value": "曲线无法确定这个值：误差不是有限数，或超过数值的 10 倍",
     "⚠ Diffuse term: {name} {what}. Narrow its range, fix it, or switch the term off (Diffuse A = 0, fixed).":
         "⚠ 漫散射项：{name}{what}。请收窄它的范围、固定它，或关闭这一项（漫散射 A = 0 并固定）。",
-    "The ± in Results is half the 68 % interval of the Predict parameters solution (Fit details…). Refine or Search "
-    "gives least-squares errors and the correlations here.":
-        "结果中的 ± 是预测参数解 68 % 区间宽度的一半（拟合详情…）。精修或搜索会在这里给出最小二乘误差和相关性。",
+    "The ± in Results is half the 68 % interval of the Predict parameters solution, or its two sides (+ / −) when the "
+    "value lies far from the middle (Fit details…). Refine or Search gives least-squares errors and the correlations "
+    "here.":
+        "结果中的 ± 是预测参数解 68 % 区间宽度的一半；数值远离区间中点时，改用 + / − 给出区间两侧（拟合详情…）。"
+        "精修或搜索会在这里给出最小二乘误差和相关性。",
     "⚠ Beam tail: {name} {what}. Narrow the tail's range, fix it, or switch it off (A = 0, fixed).":
         "⚠ 束尾：{name}{what}。请收窄束尾范围、固定它，或关闭它（A = 0 并固定）。",
     "is at an edge of its range": "停在范围边界",

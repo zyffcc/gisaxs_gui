@@ -14,7 +14,7 @@ from .gisaxs_choice import (
     ASK_PROBABILITY, LENGTH_SCALE, ORDERED_NO_FIT, POOR_CHI2, PRECISE_SHARE, SAME_MODEL_DELTA_BIC, SAME_MODEL_POOR_BIC,
     RISE_REASON, SAME_MODEL_RATIO, SPREAD_RELATIVE, SPREAD_WEIGHT,
     bounds_text, chance, chosen, component_estimate, component_number, composition_modes, model_probability,
-    probability, second_search_values, sizeless_distances, sizes,
+    misfit, no_measurement, probability, second_search_values, sizeless_distances, sizes,
     undecided_values, undetermined_values, flagged_values, weight_text, stated_radii, stated_text,
 )
 from .report_table import batch_table, table_row
@@ -289,6 +289,12 @@ OPEN_ROW = "not determined (this fit {value})"
 """A value the curve does not determine (``gisaxs_choice.undetermined_values``), as the answer card says it."""
 SIZELESS_ROW = "not determined (this fit {value}; {radius} not determined)"
 """The D of particles whose radius is not determined (``gisaxs_choice.sizeless_distances``)."""
+POOR_TABLE = ("The fit does not describe the curve (χ²ᵣ above {limit}): the values below are not measurements; the "
+              "table shows what the fit found, to see where it went wrong.")
+"""Above the posterior table of a poor fit (``misfit``: "poor"), as the answer card says its values."""
+UNCONVERGED_TABLE = ("The fit did not converge: the values below are not measurements; the table shows where it "
+                     "stopped.")
+"""Above the posterior table of a fit that did not converge."""
 
 
 def _posterior_rows(solution, fit=None):
@@ -302,6 +308,9 @@ def _posterior_rows(solution, fit=None):
              else " (few effective samples: rough)" if "low_ess" in flags else "")
     lines = ["", f"| parameter | least-squares value | posterior median{rough} | posterior 68 %{rough} |",
              "|---|---|---|---|"]
+    failed = no_measurement(solution)  # (as the answer card says them: not a measurement)
+    if failed:
+        lines[1:1] = [POOR_TABLE.format(limit=f"{POOR_CHI2:g}") if failed == "poor" else UNCONVERGED_TABLE, ""]
     elsewhere = {f"{key}_{index + 1}": value for key, index, value, _difference in second_search_values(solution)}
     solutions = (fit or {}).get("solutions") or [solution]
     many = len(solution.get("components") or ()) > 1

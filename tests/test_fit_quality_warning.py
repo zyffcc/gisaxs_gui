@@ -47,10 +47,11 @@ def test_converged_poor_fit_keeps_caution_in_report_record_and_reopen(tmp_path):
         # Predict ran on this curve (its record as Predict writes it): a Refine of its proposal asks no rerun
         p.session.predict_run = {"stopped": False, "network": "flow_v1", "seconds": 4.0, "reproduction": {"kind": "x"}}
         assert p.poor_fit_next(p.session.result)[0].startswith("Next: check the model")
+        label = action[0] if action else None
         p.session.predict_run = {"reproduction": {"kind": "x"}}  # a solution of Analyze's: Predict here is worth it
-        assert p.poor_fit_next(p.session.result)[1] == (action if p.predict_available() else None)
+        assert (p.poor_fit_next(p.session.result)[1] or (None,))[0] == label
         p.session.predict_run = {"stopped": True, "finished": 3, "total": 40}  # stopped early: still worth a full run
-        assert p.poor_fit_next(p.session.result)[1] == (action if p.predict_available() else None)
+        assert (p.poor_fit_next(p.session.result)[1] or (None,))[0] == label
         p.session.predict_run = None
         other = _page()
         try:
@@ -310,3 +311,27 @@ def test_turning_on_sq_starts_the_distance_from_the_peak_for_each_interference(k
     assert turned.params[key].free  # held while S(q) was off: not in use, so it is fitted now
     if kind == "hard_sphere":
         assert turned.value("phi") == pytest.approx(0.2) and turned.params["phi"].free
+
+
+def test_predict_after_a_poor_fit_of_an_analyze_solution_keeps_models_particles(tmp_path, monkeypatch):
+    """A solution Analyze proposed (Results ▸ Show in Fitting) that fits poorly: the next step is Predict parameters
+    here with Model's particles, whatever the Predict particle choice was set to (the network present or not)."""
+    p = _page()
+    try:
+        monkeypatch.setattr(type(p), "predict_available", lambda self: True)
+        p.open_curve(_curve_file(tmp_path))
+        p.run_fit("local")
+        _wait(p)
+        p.session.result = replace(p.session.result, converged=True, start_kept=False, chi2_reduced=33.)
+        p.session.predict_run = {"reproduction": {"kind": "x"}}
+        line, action = p.poor_fit_next(p.session.result)
+        assert line.startswith("Next: Predict parameters here, on this curve") and action[0] == "Predict Parameters"
+        other = p.predict_particles.findData("spheres_cylinders")
+        assert other >= 0
+        p.predict_particles.setCurrentIndex(other)
+        ran = []
+        monkeypatch.setattr(p, "run_fit", lambda method: ran.append((method, p.predict_settings()["particles"])))
+        action[1]()
+        assert ran == [("predict", "model")]
+    finally:
+        p.dispose()

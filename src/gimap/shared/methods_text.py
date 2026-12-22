@@ -96,6 +96,9 @@ TYPED_GEOMETRY = {
 """When no fitted calibration is in use and the instrument profile's source names the frame's distance or beam centre
 as the file header's, a placeholder or typed by hand (the Enter Geometry dialog's save,
 ``geometry_dialog.source_text``): the reader learns which values no standard checked here."""
+WAVELENGTH_SOURCES = {"typed": "The wavelength was entered by hand.",
+                      "header": "The wavelength was taken from the file header."}
+"""``_unchecked`` for the wavelength of a profile saved from the Enter Geometry dialog, when the frame still has it."""
 LINES_WITHIN = ("On the calibration image integrated with this geometry, the {lines} lines of the standard lie within "
                 "{largest} % of their q (mean {mean} %): the systematic uncertainty this calibration gives absolute q "
                 "values and d-spacings within the q range of those lines, to which the sample's position and the "
@@ -314,7 +317,7 @@ def _unchecked(record: Mapping[str, Any], geometry: Mapping[str, Any]) -> list:
     file, a calibration made elsewhere."""
     if calibration_in_use(record) is not None:
         return []
-    from src.gimap.shared.geometry.calibration_origin import geometry_field_sources
+    from src.gimap.shared.geometry.calibration_origin import geometry_field_sources, wavelength_source
 
     profile = record.get("instrument_profile") or {}
     given = profile.get("geometry") or {}
@@ -327,6 +330,9 @@ def _unchecked(record: Mapping[str, Any], geometry: Mapping[str, Any]) -> list:
         fields = tuple(field for field in ("distance", "centre") if said.get(field) == kind and same[field])
         if fields:
             sentences.append(Phrase(templates[fields]))
+    origin = wavelength_source(profile.get("source"))
+    if origin and _same(geometry, given, ("wavelength_angstrom",), 1e-6):
+        sentences.append(Phrase(WAVELENGTH_SOURCES[origin]))
     return sentences
 
 
@@ -830,7 +836,7 @@ TEMPLATES = tuple(dict.fromkeys(
     [value for name, value in globals().items() if name.isupper() and isinstance(value, str)
      and name not in ("REPOSITORY_URL", "SOFTWARE", "CRITICAL_DEFAULT")] + list(ERRORS.values())
     + list(CALIBRATION_METHODS.values()) + list(ENERGY_SOURCES.values()) + list(HEADER_GEOMETRY.values())
-    + list(PLACEHOLDER_GEOMETRY.values()) + list(TYPED_GEOMETRY.values())))
+    + list(PLACEHOLDER_GEOMETRY.values()) + list(TYPED_GEOMETRY.values()) + list(WAVELENGTH_SOURCES.values())))
 """Every template a paragraph can use (each needs its translation)."""
 
 __all__ = ["Listing", "Phrase", "TEMPLATES", "calibration_in_use", "mask_edits_in_effect", "methods_sentences",

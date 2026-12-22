@@ -4,11 +4,11 @@ MANUAL_FIT_ZH = {
     "Unrecognized GIMaP fit model format.": "无法识别的 GIMaP 拟合模型格式。",
     "Choose the size distribution for this population. The parameter labels give its location and width. "
     "Results also show the mean radius and relative spread by number and by intensity.":
-        "选择本粒子组的尺寸分布。参数名称标明分布的位置和宽度。结果还分别给出按数量和按强度加权的平均半径和相对标准差。",
-    "Log-normal, by number (median)": "对数正态，按数量（中位数）",
-    "Schulz (Gamma), by number": "舒尔茨（伽马），按数量",
-    "Gaussian, by number (tabulated)": "高斯，按数量（查表）",
-    "Log-normal, by number (mean)": "对数正态，按数量（均值）",
+        "选择本粒子组的尺寸分布。参数名称标明分布的位置和宽度。结果还分别给出按数目和按强度加权的平均半径和相对标准差。",
+    "Log-normal, by number (median)": "对数正态，按数目（中位数）",
+    "Schulz (Gamma), by number": "舒尔茨（伽马），按数目",
+    "Gaussian, by number (as Predict computes it)": "高斯，按数目（与“预测参数”的算法相同）",
+    "Log-normal, by number (mean)": "对数正态，按数目（均值）",
     "Median R": "半径中位数",
     "Median h": "高度中位数",
     "Median radius of the log-normal distribution": "对数正态分布的半径中位数",

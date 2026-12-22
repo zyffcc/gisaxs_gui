@@ -244,6 +244,25 @@ ASSISTANT_RUNTIME_ZH = {
         "在各个可能的模型中，贡献了曲线大部分强度的颗粒群的 R 介于 {low} 与 {high} nm 之间（{models} 个模型，占权重的 {percent} %）。",
     "Look at the fit over the curve (the Results tab, fit_curve.csv): Bragg rings of a powder or a calibrant, a cut off the Yoneda band or a second population give such a misfit. Refine a model you expect in Fitting.":
         "请对照曲线查看拟合（结果标签页、fit_curve.csv）：粉末或标样的布拉格环、偏离 Yoneda 带的切线或第二种颗粒群都会造成这样的失配。请在拟合中精修你预期的模型。",
+    "With a substrate given, the reflection off it shapes the whole cut: a film, an oxide or a porous layer "
+    "under the particles that the model leaves out, or a substrate other than the one given, gives such a "
+    "misfit. Run again with Substrate (GISAXS) set to Not known and compare χ²ᵣ; the Yoneda band row of the "
+    "numbers without a model says whether a less dense layer makes the band. A layer you know goes into "
+    "Fitting: Cut geometry and substrate… ▸ Top layer.":
+        "给定基底时，基底的反射决定整条切线的形状：颗粒下方有模型没有计入的薄膜、氧化层或疏松层，或者基底不是给定的那种，都会造成这样的失配。把“基底（GISAXS）”设为“不知道”再运行一次，比较 χ²ᵣ；不依赖模型的结果中 Yoneda 带一行说明是否有一层较疏松的层产生了这条带。已知的层可在拟合中输入：切线几何与基底… ▸ 表层薄膜。",
+    "With a substrate given, the reflection off it shapes the whole cut: a film, an oxide or a porous layer "
+    "under the particles that the model leaves out, or a substrate other than the one given, gives such a "
+    "misfit. The substrate came from the notes: take it out of them, run again and compare χ²ᵣ; the Yoneda band"
+    " row of the numbers without a model says whether a less dense layer makes the band. A layer you know goes "
+    "into Fitting: Cut geometry and substrate… ▸ Top layer.":
+        "给定基底时，基底的反射决定整条切线的形状：颗粒下方有模型没有计入的薄膜、氧化层或疏松层，或者基底不是给定的那种，都会造成这样的失配。基底取自笔记：把它从笔记中删去，再运行一次，比较 χ²ᵣ；不依赖模型的结果中 Yoneda 带一行说明是否有一层较疏松的层产生了这条带。已知的层可在拟合中输入：切线几何与基底… ▸ 表层薄膜。",
+    "With a substrate given, the reflection off it shapes the whole cut: a film, an oxide or a porous layer "
+    "under the particles that the model leaves out, or a substrate other than the one given, gives such a "
+    "misfit. The substrate came from the file's header: compare χ²ᵣ with a fit without it in Fitting (Cut "
+    "geometry and substrate… ▸ Substrate: Unknown, then Predict parameters); the Yoneda band row of the numbers"
+    " without a model says whether a less dense layer makes the band. A layer you know goes into Fitting: Cut "
+    "geometry and substrate… ▸ Top layer.":
+        "给定基底时，基底的反射决定整条切线的形状：颗粒下方有模型没有计入的薄膜、氧化层或疏松层，或者基底不是给定的那种，都会造成这样的失配。基底取自文件头：在拟合中不带基底再拟合一次（切线几何与基底… ▸ 基底：未知，然后预测参数），比较 χ²ᵣ；不依赖模型的结果中 Yoneda 带一行说明是否有一层较疏松的层产生了这条带。已知的层可在拟合中输入：切线几何与基底… ▸ 表层薄膜。",
     "{texture} — but the strongest measured |χ| ({chi}°) borders an unmeasured range, so the true maximum may lie inside it":
         "{texture} —— 但测得的最强处（|χ| = {chi}°）紧邻未测量的范围，真正的极大值可能就在其中",
     "no single preferred orientation: maxima of similar height at |χ| ≈ {a}° and {b}°":

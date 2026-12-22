@@ -137,7 +137,7 @@ def _fitted(data, q_min):
 
 
 def _value(component, index, key, best, row, by_bic: bool, edges, spread, unordered, searched=None,
-           sizeless=(), opened=None, stated=None) -> list:
+           sizeless=(), opened=None, stated=None, poor=False) -> list:
     info = parameter_info(component, key)
     unit, path = _unit(info), (index, key)
     if path in unordered:
@@ -153,11 +153,13 @@ def _value(component, index, key, best, row, by_bic: bool, edges, spread, unorde
         return [Phrase(SPREAD_OUT, {"name": info.label})]
     if path in (opened or {}):  # (after the reasons of its own, which say more; before a stated error, which it voids)
         return [Phrase(OPEN_RADIUS[opened[path]], {"name": info.label, "value": _g(best, 3), "unit": unit})]
-    if path in (stated or {}) and fit_names.error_holds(best, row[2], row[3], stated[path]):  # (else its interval)
+    if path in (stated or {}) and not poor and fit_names.error_holds(best, row[2], row[3], stated[path]):
         return [Phrase(fit_names.STATED_RADIUS, {"name": info.label, "value": fit_names.two_digits(best), "unit": unit,
                                                  "percent": f"{100 * stated[path]:.0f}"})]
     if path in sizeless:
         return [Phrase(SIZELESS, {"name": info.label, "value": _g(best, 3), "unit": unit})]
+    if poor:  # (a fit that does not describe the curve: the value without an interval; POOR_STATED says why)
+        return [Phrase(NAMED_VALUE, {"name": info.label, "value": _g(best, 3), "unit": unit})]
     low, high, error = row[2], row[3], row[6] if len(row) > 6 else None
     if by_bic and not (error is not None and math.isfinite(error) and error > 0 and math.isfinite(best)):
         return [Phrase(NOT_DETERMINED, {"name": info.label})]  # (the Methods say least-squares errors: none here)
@@ -190,7 +192,7 @@ def _view(solution):
                            diagnostics=getattr(solution, "diagnostics", None) or {})
 
 
-def _population_values(solution, index, by_bic: bool, open_flags=frozenset(), stated_error=None) -> list:
+def _population_values(solution, index, by_bic: bool, open_flags=frozenset(), stated_error=None, poor=False) -> list:
     solution = _view(solution)
     model = solution.model
     component = model.components[index]
@@ -205,7 +207,7 @@ def _population_values(solution, index, by_bic: bool, open_flags=frozenset(), st
         if key in NOT_SAID or not parameter.free or parameter.tie or path not in reported:
             continue
         out += _value(component, index, key, float(parameter.value), reported[path], by_bic, edges, spread,
-                      unordered, searched, sizeless, opened, stated)
+                      unordered, searched, sizeless, opened, stated, poor)
     return out
 
 
@@ -297,17 +299,18 @@ def results_sentences(solution, data, *, solutions=(), sigma_estimated: bool = F
     by_bic = "bic" in {str(flag).split(":", 1)[0] for flag in getattr(solution, "flags", ()) or ()}
     _count, q_min = _points(solution, data)
     quality = {"chi2": _g(float(solution.chi2), 3), "points": int(_fitted(data, q_min).q.size), "free": _free(model)}
+    verdict, percent = _verdict(solution, data, sigma_estimated)
+    poor = verdict == "poor"
     if len(model.components) == 1:
-        values = _population_values(solution, 0, by_bic, open_flags, stated_error)
+        values = _population_values(solution, 0, by_bic, open_flags, stated_error, poor)
         sentences = [Phrase(RESULTS_ONE, {"values": _listed(values), **quality})] if values else \
             [Phrase(RESULTS_QUALITY, quality)]
     else:
         sentences = [Phrase(RESULTS_POPULATION, {"n": index + 1, "family": Phrase(FAMILY_WORDS.get(c.family, c.family)),
                                                  "values": _listed(values)})
                      for index, c in enumerate(model.components)
-                     if (values := _population_values(solution, index, by_bic, open_flags, stated_error))]
+                     if (values := _population_values(solution, index, by_bic, open_flags, stated_error, poor))]
         sentences.append(Phrase(RESULTS_QUALITY, quality))
-    verdict, percent = _verdict(solution, data, sigma_estimated)
     if verdict == "poor":
         sentences.append(Phrase(POOR_STATED, {"limit": f"{POOR_CHI2:g}"}))
     elif verdict == "systematic":

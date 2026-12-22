@@ -8,7 +8,7 @@ from scipy.special import gammaincinv, gammainccinv
 LAWS = ("gaussian", "lognormal_median", "schulz")
 LABELS = {"gaussian": "Gaussian, by number", "lognormal_median": "Log-normal, by number (median)",
           "schulz": "Schulz (Gamma), by number", "intensity_gauss": "Gaussian, by intensity",
-          "number_gauss": "Gaussian, by number (tabulated)", "lognormal": "Log-normal, by number (mean)"}
+          "number_gauss": "Gaussian, by number (as Predict computes it)", "lognormal": "Log-normal, by number (mean)"}
 LOGNORMAL_PARAMETERS = {
     "R": ("Median R", "Median radius of the log-normal distribution"),
     "sigma_R": ("σ(ln R)", "Standard deviation of ln R"),

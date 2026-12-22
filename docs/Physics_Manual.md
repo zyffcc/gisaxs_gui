@@ -3832,13 +3832,16 @@ Further rules of the report (`gisaxs_choice.py`):
   cut: with χ²ᵣ > 10, or with the windowed residual s > 1, it is a **poor fit** (*Needs attention*, **fit**). With
   χ²ᵣ > 10 none of the compositions tried describes the cut, and its R and D are not measurements; with s > 1 alone
   the model leaves out something the curve shows, and the residuals are to be checked before R and D are quoted.
-  With 0 < ε ≤ 1 % the
+  A poor fit (χ²ᵣ > 10) and a fit that did not converge give no measurement: the report gives their values without
+  intervals (*fit intervals: none*) and the Methods paragraph of Fitting without errors. With 0 < ε ≤ 1 % the
   deviations are the precision of the data and the Decisions say so (fit caveat) instead. Fitting uses the same
   limit of χ²ᵣ for the poor fits of a series (User Manual, section 6.5).
 
 The table and *Needs attention* use the same fit record. Where a 68 % interval is available, its half-width sets the decimal place for R, h and D. **Save Fit Table…** writes one line per
 population of each solution: rank, model, χ²ᵣ (`chi2`; a `#` line gives the fitted points), probability, log RMSE, the parameters (nm; the spreads relative), the
-68 % intervals of R, h and D, `at_bounds` (`name:upper` or `name:lower`) and `chosen`.
+68 % intervals of R, h and D, `at_bounds` (`name:upper` or `name:lower`), `chosen`, `fit_quality` (*poor*,
+*unconverged*, *systematic*, *precise* or empty, as above) and `not_determined` (the values the curve does not
+determine).
 
 **GALAXI.** On the public GALAXI frame (α_i = 0.463°, `galaxi_bornagain.poni`; the worked example of User Manual
 section 10.7) Predict parameters at level 3 finds several solutions that fit about equally well; which of them come
@@ -8295,8 +8298,9 @@ named by these ranges and not by their names; the q box; for GISAXS the q range 
   Without a fitted calibration in use, a distance or beam centre that the instrument profile took from the file
   header, left as a placeholder or that was typed by hand is said so while the frame still has it: *… taken from the
   file header and not checked against a calibration standard*, *… a placeholder, not measured: the q values are not to
-  be used*, or *… entered by hand, not refined on a calibration standard in GIMaP*. A value read from a .poni file
-  gives no sentence: it comes from a calibration made elsewhere.
+  be used*, or *… entered by hand, not refined on a calibration standard in GIMaP*. The wavelength of such a profile is said the
+  same way while the frame still has it: *The wavelength was entered by hand.* or *… taken from the file header.* A
+  value read from a .poni file gives no sentence: it comes from a calibration made elsewhere.
 - File names, folders and instrument-profile names are never written, nor the calibration image's name; they remain
   in the record and in the `#` lines (14.3). The beamline and the sample are not in the record and are not said.
 - Numbers have fixed digits: λ to 6 significant digits, E to 0.01 keV, the distance to 0.1 mm, angles and q to 3–4
@@ -8318,7 +8322,8 @@ choice of model, the values held with their values, and the links (9.15). The Re
 population's free values with the error rounded to two significant digits and the value to the same place, 2R of
 cylinders and H = (H/R)·R of islands with its error (9.14), χ²_red (log RMSE for a curve without point errors) with
 the points and the free parameters, and when the fit has a caution of 9.8 the fact it rests on (χ²_red above 10:
-the model does not describe the curve within its uncertainties; residuals on one side along stretches: it misses the
+the model does not describe the curve within its uncertainties, so its values are not measurements and are given
+without errors, in the paragraphs of Predict parameters without intervals; residuals on one side along stretches: it misses the
 curve systematically; not converged: the values are provisional). What to check before quoting follows the two
 paragraphs on a line of its own, outside them. A value the fit did not take (H/R at
 q_z = 0) is not said; a population whose values are all held or linked says so. Scales, background and beam-tail values are not said.

@@ -7,6 +7,10 @@ FIT_CONTROLS_ZH = {
     "Next: Predict parameters proposes particle shapes and start values from the curve; then check the model (shape, "
     "structure factor) and the fitting range.":
         "下一步：用“预测参数”从曲线给出粒子形状和起始值；再核对模型（形状、结构因子）和拟合范围。",
+    "Next: Predict parameters here, on this curve with this model: the solution comes from Analyze's run, whose "
+    "search can end elsewhere; then check the model (shape, structure factor, substrate) and the fitting range.":
+        "下一步：在这里用“预测参数”拟合这条曲线和这个模型：这个解来自分析页的运行，两处的搜索可能停在不同的结果上；"
+        "再核对模型（形状、结构因子、基底）和拟合范围。",
     "Next: check the model (particle shape, structure factor) and the fitting range, or Search the ranges.":
         "下一步：核对模型（粒子形状、结构因子）和拟合范围，或用“在范围内搜索”。",
     "Next: the curve has a peak near q = {q} nm⁻¹ (2π/q = {d} nm) that the model misses: turn on S(q), the "

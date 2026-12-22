@@ -403,8 +403,9 @@ METHODS_ZH = {
         "拟合得到 {values}（χ²ᵣ = {chi2}，{points} 个点，{free} 个自由参数）。",
     "Population {n} ({family}): {values}.": "第 {n} 组粒子（{family}）：{values}。",
     "χ²ᵣ = {chi2} ({points} points, {free} free parameters).": "χ²ᵣ = {chi2}（{points} 个点，{free} 个自由参数）。",
-    "With χ²ᵣ above {limit} the model does not describe the curve within its uncertainties.":
-        "χ²ᵣ 大于 {limit}：模型在不确定度范围内描述不了这条曲线。",
+    "With χ²ᵣ above {limit} the model does not describe the curve within its uncertainties: its values are not "
+    "measurements and are given without uncertainties.":
+        "χ²ᵣ 大于 {limit}：模型无法在不确定度范围内描述该曲线，其数值不是测量值，故不给出不确定度。",
     "The residuals stay on one side along stretches of the curve: the model misses it systematically.":
         "残差在曲线的一段段上持续偏向一侧：模型系统性地偏离曲线。",
     "Before quoting these values (not part of the paragraphs): {caution}": "引用这些数值之前（不属于上面的段落）：{caution}",
@@ -814,6 +815,8 @@ METHODS_ZH = {
         "样品到探测器的距离为手动输入，未在 GIMaP 中用标样精修。",
     "The beam centre was entered by hand, not refined on a calibration standard in GIMaP.":
         "光束中心为手动输入，未在 GIMaP 中用标样精修。",
+    "The wavelength was entered by hand.": "波长为手动输入。",
+    "The wavelength was taken from the file header.": "波长取自文件头。",
     ("The sample–detector distance and the beam centre were entered by hand, not refined on a "
      "calibration standard in GIMaP."):
         "样品到探测器的距离和光束中心为手动输入，未在 GIMaP 中用标样精修。",

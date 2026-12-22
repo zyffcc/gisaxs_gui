@@ -289,6 +289,8 @@ ASSISTANT_ZH = {
     "(shoulder)": "（肩峰）",
     "(broad peak)": "（宽峰）",
     "best fit {model} R {radius} nm (χ²ᵣ {chi2})": "最佳拟合 {model} R {radius} nm（χ²ᵣ {chi2}）",
+    "poor fit with {model} (χ²ᵣ {chi2}): its values are not measurements": "{model} 拟合不佳（χ²ᵣ {chi2}）：其数值不是测量值",
+    "the fit with {model} did not converge: its values are not measurements": "{model} 的拟合没有收敛：其数值不是测量值",
     "chosen fit {model} R {radius} nm (rank {rank}, χ²ᵣ {chi2})": "选定的拟合 {model} R {radius} nm（第 {rank} 名，χ²ᵣ {chi2}）",
     "Length scale 2π/q*": "特征长度 2π/q*",
     "2π/q* of the cut, {d} nm": "切线的 2π/q*，{d} nm",

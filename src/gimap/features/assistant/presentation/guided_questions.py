@@ -49,8 +49,11 @@ TRANSLATED_CHOICES = ("particle_shape", "substrate")
 translated; formulas of standards are not)."""
 """What the choice of the standard shows (formulas, never translated); the run reads the key (``agbh`` …)."""
 CHOOSE_TEXT = "Choose…"
-SHAPE_KEPT = ("The cut was fitted with one population of this shape. Choose another and run again, or Choose… to let "
-              "the fit choose the composition.")
+NOT_KNOWN = {"particle_shape": "Not known (the network chooses)", "substrate": "Not known (no substrate in the model)"}
+"""The empty choice of a field that need not be answered: what the run then does."""
+OPTIONAL_TITLE = "Optional: the results stand without these. Give what you know, run again and compare χ²ᵣ:"
+SHAPE_KEPT = ("The cut was fitted with one population of this shape. Choose another and run again, or Not known to "
+              "let the fit choose the composition.")
 SHAPE_OFFER = ("The maxima of the cut were taken for Bragg reflections of an ordered structure, so no particle model "
                "was fitted. If they come from particles after all, choose the shape and run again.")
 SHAPE_FREE = ("The fit chose the particles from the network's suggestions. If you know their shape (from TEM, SEM or "
@@ -59,8 +62,8 @@ SHAPE_FREE = ("The fit chose the particles from the network's suggestions. If yo
 SUBSTRATE_OFFER = ("The fit did not know the substrate, so it left the strength of the reflection at the surface free "
                    "(third level). Choose the substrate and run again: the four-term DWBA then computes the "
                    "reflections at the surface from it (fourth level).")
-SUBSTRATE_KEPT = ("The cut was fitted on this substrate (four-term DWBA). Choose another and run again, or Choose… to "
-                  "fit without a substrate.")
+SUBSTRATE_KEPT = ("The cut was fitted on this substrate (four-term DWBA). Choose another and run again, or Not known "
+                  "to fit without a substrate.")
 CALIBRATION_TITLE = "Calibration File"
 
 
@@ -217,7 +220,7 @@ class AnswerForm(QFrame):
             self.title_label.setText(tr("Check the log and choose a calibration"))
             self.again_button.setText(tr("Apply and Run Analysis"))
         elif answerable(self._attention) and not required(self._attention):
-            self.title_label.setText(tr("Optional: the results stand without these; give them and run again to refine:"))
+            self.title_label.setText(tr(OPTIONAL_TITLE))
             self.again_button.setText(tr("Run Again with These Answers"))
         else:
             self.title_label.setText(tr("Only you can answer these — then run again:"))
@@ -309,7 +312,7 @@ class AnswerForm(QFrame):
         """(the field that holds the answer, what the form shows: the field, or the field with its …)."""
         if option in CHOICES:
             choice = QComboBox(self)
-            choice.addItem(tr(CHOOSE_TEXT), "")
+            choice.addItem(tr(NOT_KNOWN.get(option, CHOOSE_TEXT)), "")
             for key in (SUPPORTED_STANDARDS if option == "standard" else CHOICES[option]):
                 shown = CHOICES[option].get(key, key)
                 choice.addItem(tr(shown) if option in TRANSLATED_CHOICES else shown, key)
@@ -357,4 +360,5 @@ class AnswerForm(QFrame):
             return ""
 
 
-__all__ = ["AnswerForm", "CHOOSE_TEXT", "STANDARD_LABELS", "answer_text", "calibration_filters"]
+__all__ = ["AnswerForm", "CHOOSE_TEXT", "NOT_KNOWN", "OPTIONAL_TITLE", "STANDARD_LABELS", "answer_text",
+           "calibration_filters"]

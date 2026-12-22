@@ -967,6 +967,21 @@ the end of this version before you update.
 
 ### Analyze
 
+- **A GISAXS fit with χ²ᵣ above 10, or one that did not converge, gives no number to quote anywhere.** The Results
+  step carries **!** and reads *poor fit with … : its values are not measurements*; the report's posterior table and
+  *fit intervals* say the same, and **Save Fit Table…** has the columns `fit_quality` and `not_determined`. Before,
+  the card said *not a measurement* while the report and the table gave the values with 68 % intervals.
+- **A poor fit on a given substrate names a missing layer first**: a film, an oxide or a porous layer under the
+  particles that the model leaves out, or another substrate; set **Substrate (GISAXS)** to *Not known* (or take the
+  substrate out of the notes), run again and compare χ²ᵣ, and see the Yoneda band row.
+- **The empty choice of Substrate (GISAXS) and Particle shape (GISAXS) says what it does**: *Not known (no substrate
+  in the model)*, *Not known (the network chooses)*. The optional fields' heading asks to compare χ²ᵣ after giving
+  them, instead of promising a more accurate result.
+- The χ²ᵣ of the run before names its shape too (*no substrate, shape not given*); the radius error's tooltip says it
+  was calibrated on fits made the same way (shape given, no substrate); the populations' shares say the rest of the
+  intensity is the background, the beam tail and the diffuse scattering.
+- The Methods paragraph says where the wavelength of a geometry from **Enter Geometry…** came from (*entered by hand*,
+  *taken from the file header*).
 - **Send to Fitting carries the substrate** that the automatic analysis fitted the frame on into Model, with the
   cut's angles; a substrate already in Model stays.
 - **The particle shape is offered after every GISAXS fit**, beside the substrate, so that both can be given together.
@@ -2611,6 +2626,14 @@ the end of this version before you update.
 
 ### Fitting
 
+- **A poor fit's Methods paragraph gives its values without errors** and says why: with χ²ᵣ above 10 they are not
+  measurements.
+- After a poor fit of a solution from Analyze (**Show in Fitting**, **Refine with Log-normal Sizes**), the next step is
+  Predict parameters on this curve with the model as it is: Analyze's search can end in another fit. It had asked
+  for particle shapes the solution already has.
+- The Uncertainty dialog says that ± can be the two sides of the interval (+ / −) when the value lies far from its
+  middle. The size law Predict parameters uses is named *Gaussian, by number (as Predict computes it)*: the same
+  distribution as *Gaussian, by number*.
 - **Polymer films and Kapton in the material table.** Kapton (polyimide) joins Si, SiO₂, plate glass and Au as a
   substrate (Fitting ▸ **Substrate**, **Cut geometry and substrate…**, **Fit Several Curves Together**, Run Automatic
   Analysis ▸ **Substrate (GISAXS)**, `--substrate kapton`); polystyrene, PMMA and cellulose, at bulk density, are

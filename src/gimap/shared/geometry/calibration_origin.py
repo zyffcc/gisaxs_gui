@@ -74,6 +74,16 @@ def geometry_field_sources(source: Optional[str]) -> dict[str, str]:
     return found
 
 
+def wavelength_source(source: Optional[str]) -> str:
+    """``typed`` or ``header`` for the wavelength of a profile saved from the Enter Geometry dialog (its source's
+    ``wavelength: …`` part), else "" (a .poni's or a profile's, or any other source)."""
+    text = str(source or "")
+    if " · wavelength: " not in text:
+        return ""
+    origin = text.split(" · wavelength: ", 1)[1].split(" · ", 1)[0]
+    return {FIELD_TYPED: "typed", FIELD_HEADER: "header"}.get(origin, "")
+
+
 __all__ = ["AUTOMATIC_SEARCH", "CHOSEN", "FIELD_HEADER", "FIELD_PLACEHOLDER", "FIELD_TYPED", "NAMED_MARK",
-           "OPENED_SOURCE",
-           "OPENED_WITH_FRAMES", "ORIGINS", "RUN_PREFIXES", "geometry_field_sources", "origin_of"]
+           "OPENED_SOURCE", "OPENED_WITH_FRAMES", "ORIGINS", "RUN_PREFIXES", "geometry_field_sources", "origin_of",
+           "wavelength_source"]

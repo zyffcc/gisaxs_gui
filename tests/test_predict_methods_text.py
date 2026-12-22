@@ -81,7 +81,7 @@ def test_the_shape_given_the_solution_not_first_and_a_poor_fit_are_said():
     text = pm.predict_methods_text(chosen, data, solutions=(first, chosen), shape="sphere")
     assert "starting values for one population of spheres (the particle shape given by the user)" in text
     assert "This is not the most probable solution: that one has 60 % of the weight." in text
-    assert "With χ²ᵣ above 10 the model does not describe the curve within its uncertainties." in text
+    assert pm.POOR_STATED.format(limit="10") in text
     check = text.split("\n\n")[-1]
     assert check.startswith("Before quoting these values") and "Poor fit." in check and pm.CHOOSE in check
 

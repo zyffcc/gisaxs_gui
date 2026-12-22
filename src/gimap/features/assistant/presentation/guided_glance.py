@@ -68,6 +68,9 @@ ORDERED_NOT_FITTED_TIP = ("Fit Peaks in a Window (Analyze menu) fits the reflect
 SHARE = "{percent} % of the intensity"
 MINOR_SHARE = "minor: {percent} % of the intensity"
 NEGLIGIBLE_SHARE = "— {family}: negligible ({percent} % of the intensity)"
+SHARE_TIP = ("The shares are of the model's intensity over the fitted points; the rest is the background, the beam "
+             "tail and the diffuse scattering of the fit.")
+"""Under the tooltip of a radius said with its share: the shares of the populations do not add up to 100 %."""
 NOT_USED = "— {family}: not used (Scale 0)"
 CHECK_HINT = "Under each point: what to do next."
 NO_RING_ROW = "No ring above the background"
@@ -126,13 +129,16 @@ UNCONVERGED = {"bic": "the sampling of the fit did not converge", "low_ess": "fe
 (``low_ess``): a point to check, not ✓, with the reason."""
 BEFORE = "the run before on this frame: {chi} ({inputs})"
 ON_SUBSTRATE, NO_SUBSTRATE, SHAPE_GIVEN = "on {substrate}", "no substrate", "{shape} given"
+NO_SHAPE = "shape not given"
 GIVEN_SHAPES = {"sphere": "spheres", "vertical_cylinder": "upright cylinders"}
 """The χ²ᵣ of the run before on the same frame (``guided_frames.remember_fit_before``), said after this one's: a run
 again with a substrate or a shape is compared by the two χ²ᵣ, as the fit's notes ask."""
-WITHIN_TIP = ("At this q_z·R the 68 % interval of the radius is narrower than its error. On simulated cuts on Si fitted "
-              "with the right shape, 9 of 10 such radii lay within this percentage of the truth.")
-SPAN_TIP = ("At this q_z·R, on simulated cuts on Si fitted with the right shape, 9 of 10 radii lay within about {percent} % "
-            "of the truth. This fit's 68 % interval is wider than that, so it is the error given.")
+WITHIN_TIP = ("At this q_z·R the 68 % interval of the radius is narrower than its error. On cuts simulated on Si and "
+              "fitted as this one was (the right shape given, no substrate), 9 of 10 such radii lay within this "
+              "percentage of the truth.")
+SPAN_TIP = ("At this q_z·R, on cuts simulated on Si and fitted as this one was (the right shape given, no substrate), "
+            "9 of 10 radii lay within about {percent} % of the truth. This fit's 68 % interval is wider than that, so "
+            "it is the error given.")
 """A D whose population's R is not determined: the distance of particles of unknown size is not determined either."""
 
 
@@ -218,6 +224,8 @@ def _radius(fact: dict, count: int, spread: dict | None = None) -> Row:
     tip = (tr(OPEN_RADIUS_TIP) if open_
            else tr(WITHIN_TIP) if fact["within"]
            else trf(SPAN_TIP, percent=f"{100 * GIVEN_SHAPE_RADIUS_ERROR:.0f}") if fact.get("span") else "")
+    if portion:  # (the populations' shares leave out the background terms)
+        tip = "\n".join(part for part in (tip, tr(SHARE_TIP)) if part)
     if spread and not open_:  # how far the model moves it
         value += " · " + trf(OVER_MODELS, low=f"{spread['low']:.3g}", high=f"{spread['high']:.3g}")
         tip = "\n".join(part for part in (trf(OVER_MODELS_TIP, models=spread["models"],
@@ -359,7 +367,9 @@ def _inputs_of(before: dict) -> str:
     if before.get("shape"):
         shape = str(before["shape"])
         parts.append(trf(SHAPE_GIVEN, shape=tr(GIVEN_SHAPES.get(shape, shape.replace("_", " ")))))
-    return ", ".join(parts)
+    else:  # (both inputs said: the run before may differ in either)
+        parts.append(tr(NO_SHAPE))
+    return ("，" if current_language() == "zh" else ", ").join(parts)
 
 
 def _ordered_row(ordered: dict) -> Row:

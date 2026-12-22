@@ -677,10 +677,10 @@ def test_the_most_probable_solution_is_reported_and_its_values_at_a_bound_are_a_
         "(this solution 0.55) "
         "⚠ D at its upper bound, σh/h at its upper bound")
     table = fit_solutions_csv(fit).splitlines()
-    assert table[2].startswith("rank,model,chi2,probability,") and table[2].endswith(",at_bounds,chosen")
+    assert table[2].startswith("rank,model,chi2,probability,") and table[2].endswith(",fit_quality,not_determined")
     assert "R_low68,R_high68,h_low68,h_high68,D_low68,D_high68" in table[2]
-    assert table[3].startswith("1,random_cylinder,1.26,0.55,") and table[3].endswith(",D:upper sigma_h:upper,True")
-    assert table[5].startswith("3,sphere,") and table[5].endswith(",,False")
+    assert table[3].startswith("1,random_cylinder,1.26,0.55,") and table[3].endswith(" sigma_h:upper,True,,D R sigma_h")
+    assert table[5].startswith("3,sphere,") and ",,False," in table[5]
 
 
 def test_the_results_tab_selects_the_reported_solution_and_names_the_bounds(bounded_runs) -> None:
@@ -1421,9 +1421,9 @@ def test_the_report_and_the_fit_table_mark_a_value_the_second_search_places_else
     assert "| R_1 | 3.0 | 3.0 | 2.0–4.0 |" in text  # a value it did not move: as before
     table = fit_solutions_csv(report["gisaxs"]["fit"], "# source: invented").splitlines()
     header = next(line for line in table if line.startswith("rank,"))
-    assert header.endswith(",second_search,at_bounds,chosen")
+    assert header.endswith(",second_search,at_bounds,chosen,fit_quality,not_determined")
     assert "second_search: the R and D that a second search of the same model places elsewhere" in "\n".join(table)
-    assert all(line.split(",")[-3] == "R2:11 D1:20" for line in table if line.startswith("1,"))
+    assert all(line.split(",")[-5] == "R2:11 D1:20" for line in table if line.startswith("1,"))
 
 
 def test_the_solutions_table_marks_a_value_the_second_search_places_elsewhere():

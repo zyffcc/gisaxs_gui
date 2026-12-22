@@ -48,8 +48,9 @@ from .solution_texts import precise_data_text
 
 NO_FIT = ("Fit first (Refine or Search): the errors and the correlations are those of the last fit, of the values it "
           "found. Predict parameters gives its intervals in Fit details.")
-NO_FIT_PREDICTED = ("The ± in Results is half the 68 % interval of the Predict parameters solution (Fit details…). "
-                    "Refine or Search gives least-squares errors and the correlations here.")
+NO_FIT_PREDICTED = ("The ± in Results is half the 68 % interval of the Predict parameters solution, or its two sides "
+                    "(+ / −) when the value lies far from the middle (Fit details…). Refine or Search gives "
+                    "least-squares errors and the correlations here.")
 SUMMARY = ("{chi} {value} over {points} points, {free} free values. Errors: 1σ from the covariance (JᵀJ)⁻¹·s², "
            "s² = Σr²/(N − p); linked values by propagation.")
 PAIRS = "Strongly correlated (|r| > {limit}): {pairs}"

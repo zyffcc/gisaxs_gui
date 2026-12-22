@@ -20,7 +20,7 @@ def test_a_fit_without_a_substrate_offers_one_and_a_given_one_keeps_its_field(qt
         assert isinstance(field, QComboBox) and not form.isHidden()
         assert [field.itemData(i) for i in range(field.count())] == ["", "Si", "SiO2", "glass", "Au", "kapton"]
         assert [field.itemText(i) for i in range(field.count())] == [
-            "Choose…", "Si", "SiO₂", "Glass (plate)", "Au", "Kapton (polyimide)"]
+            "Not known (no substrate in the model)", "Si", "SiO₂", "Glass (plate)", "Au", "Kapton (polyimide)"]
         assert "third level" in field.toolTip() and form.title_label.text().startswith("Optional")
         assert not required(form._attention)  # optional: no question the results wait for
         field.setCurrentIndex(1)

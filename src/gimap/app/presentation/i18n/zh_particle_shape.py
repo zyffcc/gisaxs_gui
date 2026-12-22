@@ -13,10 +13,10 @@ PARTICLE_SHAPE_ZH = {
     "reflections at the surface from it (fourth level).":
         "拟合不知道基底，所以表面反射的强度是自由参数（第三级）。选择基底后再运行一次：四项 DWBA 会由基底算出表面的反射"
         "（第四级）。",
-    "The cut was fitted on this substrate (four-term DWBA). Choose another and run again, or Choose… to fit without a "
-    "substrate.": "切线已按这种基底拟合（四项 DWBA）。选另一种后再运行一次；或选“选择…”，不带基底拟合。",
-    "The cut was fitted with one population of this shape. Choose another and run again, or Choose… to let the fit "
-    "choose the composition.": "切线已用一群这种形状的颗粒拟合。选另一种形状后再运行一次；或选“选择…”，让拟合自己选择组成。",
+    "The cut was fitted on this substrate (four-term DWBA). Choose another and run again, or Not known to fit without "
+    "a substrate.": "切线已按这种基底拟合（四项 DWBA）。选另一种后再运行一次；或选“不知道”，不带基底拟合。",
+    "The cut was fitted with one population of this shape. Choose another and run again, or Not known to let the fit "
+    "choose the composition.": "切线已用一群这种形状的颗粒拟合。选另一种形状后再运行一次；或选“不知道”，让拟合选择组成。",
     "particle shape": "颗粒形状",
     "height": "高度",
     "upright cylinders: the horizontal cut does not measure their height. To measure it, fit the vertical cut as well: "
@@ -56,17 +56,17 @@ PARTICLE_SHAPE_ZH = {
     "Or refine a model in Fitting.": "也可以在拟合中精修一个模型。",
     "σR/R at its upper bound: the sizes spread at least this widely. Refine with Log-normal Sizes (under the fit) refits "
     "them as a log-normal by number, which takes a wider spread; compare the fits.":
-        "σR/R 处于上界：尺寸的分布至少有这么宽。“用对数正态尺寸精修”（在拟合图下方）按数量的对数正态分布重新拟合，"
+        "σR/R 处于上界：尺寸的分布至少有这么宽。“用对数正态尺寸精修”（在拟合图下方）按数目的对数正态分布重新拟合，"
         "它能描述更宽的分布；再比较两个拟合。",
     "Refine with Log-normal Sizes": "用对数正态尺寸精修",
     "σR/R of this solution ended at its upper bound. Open it in Fitting with its sizes as a log-normal by number of the "
     "same mean and spread by number, and refine it there; Fitting reports R as the median by number, with the means "
     "beside it.":
-        "这个解的 σR/R 停在上界。在拟合中打开它，把尺寸换成按数量的均值和分布宽度都相同的对数正态分布，并在那里精修；"
-        "拟合给出的 R 是按数量的中位数，旁边列出均值。",
+        "这个解的 σR/R 停在上界。在拟合中打开它，把尺寸换成按数目的均值和分布宽度都相同的对数正态分布，并在那里精修；"
+        "拟合给出的 R 是按数目的中位数，旁边列出均值。",
     "Sizes now a log-normal by number with the solution's mean and spread by number (Median R, σ(ln R)): Refine runs "
     "from there. Undo brings the solution back.":
-        "尺寸已换成按数量的对数正态分布，均值和分布宽度与该解相同（中位数 R、σ(ln R)）：从这里开始精修。撤销可恢复原来的解。",
+        "尺寸已换成按数目的对数正态分布，均值和分布宽度与该解相同（中位数 R、σ(ln R)）：从这里开始精修。撤销可恢复原来的解。",
     "Both are one population of the shape you gave, with and without a paracrystal: compare their fitted curves, or "
     "refine the one you expect in Fitting.":
         "两者都是你给出的形状的一群颗粒，一个带次晶，一个不带：比较它们的拟合曲线，或在拟合中精修你预期的那一个。",
@@ -77,12 +77,16 @@ PARTICLE_SHAPE_ZH = {
         "{value} {unit}，误差约在 {percent} % 以内（同类模拟切线的拟合 10 次中有 9 次在此范围内）",
     "68 % interval {span} nm": "68 % 区间 {span} nm",
     "68 % interval unavailable": "没有 68 % 区间",
-    "At this q_z·R, on simulated cuts on Si fitted with the right shape, 9 of 10 radii lay within about {percent} % of "
-    "the truth. This fit's 68 % interval is wider than that, so it is the error given.":
-        "在此 q_z·R 下，用正确形状拟合的 Si 上的模拟切线中，10 个半径有 9 个与真值相差约在 {percent} % 以内。"
-        "这个拟合的 68 % 区间比这更宽，所以给出的是这个区间。",
-    "At this q_z·R the 68 % interval of the radius is narrower than its error. On simulated cuts on Si fitted with the "
-    "right shape, 9 of 10 such radii lay within this percentage of the truth.":
-        "在这个 q_z·R 处，半径的 68 % 区间比它的实际误差窄。在 Si 上模拟、用正确形状拟合的切线中，10 个这样的半径有 9 个"
-        "与真值相差在这个百分比以内。",
+    "At this q_z·R, on cuts simulated on Si and fitted as this one was (the right shape given, no substrate), 9 of 10 "
+    "radii lay within about {percent} % of the truth. This fit's 68 % interval is wider than that, so it is the error "
+    "given.":
+        "在此 q_z·R 下，在 Si 上模拟、像这次一样拟合（给出正确形状、不给基底）的切线中，10 个半径有 9 个与真值相差约在 "
+        "{percent} % 以内。这个拟合的 68 % 区间比这更宽，所以给出的是这个区间。",
+    "At this q_z·R the 68 % interval of the radius is narrower than its error. On cuts simulated on Si and fitted as "
+    "this one was (the right shape given, no substrate), 9 of 10 such radii lay within this percentage of the truth.":
+        "在这个 q_z·R 处，半径的 68 % 区间比它的实际误差窄。在 Si 上模拟、像这次一样拟合（给出正确形状、不给基底）的"
+        "切线中，10 个这样的半径有 9 个与真值相差在这个百分比以内。",
+    "The shares are of the model's intensity over the fitted points; the rest is the background, the beam tail and the "
+    "diffuse scattering of the fit.":
+        "份额是模型在拟合点上的强度中各组颗粒所占的比例；其余来自拟合中的背景、束尾和漫散射。",
 }

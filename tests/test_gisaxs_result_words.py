@@ -119,7 +119,8 @@ def test_a_run_again_on_the_same_frame_says_the_chi2_of_the_run_before_beside_it
     assert again["gisaxs"]["fit"]["before"] == {"chi2": 1.195, "model": "upright cylinder + sphere (S)",
                                                 "substrate": None, "shape": None}
     row = {row.name: row for row in gisaxs_rows(again)}["Fit quality χ²ᵣ"]
-    assert row.value.endswith(" · the run before on this frame: 1.195 (no substrate)") and "1.148" in row.value
+    assert row.value.endswith(" · the run before on this frame: 1.195 (no substrate, shape not given)")
+    assert "1.148" in row.value
     elsewhere = dict(_report(chi2=1.1), frame="/data/film_0002.tif")
     remember_fit_before(elsewhere, again)
     assert "before" not in elsewhere["gisaxs"]["fit"]

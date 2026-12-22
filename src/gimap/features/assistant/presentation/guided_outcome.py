@@ -9,7 +9,7 @@ from src.gimap.app.presentation.i18n import current_language, tr, trf
 
 from ..application import found_by_search
 from ..application.peak_status import search_problem
-from .guided_gisaxs import outcome_summary, report_warning
+from .guided_gisaxs import failed_fit, outcome_summary, report_warning
 from .guided_inputs import check_angle, wavelength_warning
 from .guided_text import attention_title, giwaxs_summary, powder_summary, required, to_check
 from .guided_words import why_words, words
@@ -108,8 +108,10 @@ def automatic_outcome(report: dict) -> tuple[str, str]:
     text = technique_line(report)
     if questions:
         return "warn", sentence(text + _separator() + tr("{n} question(s)").format(n=len(questions)))
-    if ((report.get("incidence_measurement") or report.get("header_incidence_deg")) and check_angle(report)) or (
-            report.get("procedure") == "gisaxs" and any(i.get("item") == "model" for i in points)):
+    angle = bool((report.get("incidence_measurement") or report.get("header_incidence_deg")) and check_angle(report))
+    if not angle and failed_fit(report):  # a fit that gives no measurement: never the green mark
+        return "warn", sentence(text)
+    if angle or (report.get("procedure") == "gisaxs" and any(i.get("item") == "model" for i in points)):
         # the run is complete: the orange mark asks for a check, not for more steps
         return "warn", tr("Done · Review αi") if check_angle(report) else tr("Done · Several models fit · Compare solutions")
     if warning := wavelength_warning(report.get("header_wavelength_A"), (report.get("geometry") or {}).get("wavelength_A")):
