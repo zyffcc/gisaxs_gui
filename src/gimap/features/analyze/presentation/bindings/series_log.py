@@ -71,7 +71,11 @@ def _one_exposure(series) -> float:
     """The exposure time (s) all the map's frames state, or 0 (none, or not one)."""
     exposures = {fact.exposure_s for fact in getattr(series, "facts", ())}
     exposure = next(iter(exposures)) if len(exposures) == 1 else None
-    return float(exposure) if exposure else 0.0
+    try:
+        exposure = float(exposure)
+    except (TypeError, ValueError):
+        return 0.0
+    return exposure if math.isfinite(exposure) and exposure > 0 else 0.0  # (no −1 or NaN as an exposure)
 
 
 class SeriesLogMixin:

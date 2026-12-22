@@ -509,18 +509,22 @@ METHODS_ZH = {
     "Lateral coherence lengths were estimated as L∥ = 2πK/FWHM(q_y), K = {k}, without subtracting "
     "an instrumental width, so they are lower bounds.":
         "面内相干长度按 L∥ = 2πK/FWHM(q_y)（K = {k}）估算，没有扣除仪器展宽，所以是下限。",
-    "The same fit was made in each of the {n} frames in turn, each frame started from the last fit before it that "
-    "kept every peak inside its limits (the first from the peaks set in the window).":
-        "对 {n} 帧依次做同样的拟合，每帧从它之前最近一次所有峰都在其范围内的拟合开始（第一帧从窗口里设定的峰开始）。",
-    "The same fit was made in each of the {n} frames, each frame started from the fit of the first.":
-        "对 {n} 帧分别做同样的拟合，每帧都从第一帧的拟合开始。",
+    "The same fit was made in each of the {n} frames in turn: each started from the last fit before it that kept "
+    "every peak inside its limits (the first from the peaks set in the window), and was fitted again from the peaks "
+    "set in the window when its fit did not, the better of the two kept.":
+        "对 {n} 帧依次做同样的拟合：每帧从它之前最近一次所有峰都在其范围内的拟合开始（第一帧从窗口里设定的峰开始）；"
+        "若这一帧的拟合不满足这一点，再从窗口里设定的峰重新拟合一次，保留两者中较好的那个。",
+    "The same fit was made in each of the {n} frames: each started from the first fit that kept every peak inside "
+    "its limits (until then from the peaks set in the window), and was fitted again from the peaks set in the window "
+    "when its fit did not, the better of the two kept.":
+        "对 {n} 帧分别做同样的拟合：每帧从第一次所有峰都在其范围内的拟合开始（在此之前从窗口里设定的峰开始）；"
+        "若这一帧的拟合不满足这一点，再从窗口里设定的峰重新拟合一次，保留两者中较好的那个。",
     "The same fit was made in each of the {n} frames, each frame started from the peaks set in the window.":
         "对 {n} 帧分别做同样的拟合，每帧都从窗口里设定的峰开始。",
     "It failed in {failed} of them (named in the table).": "其中 {failed} 帧拟合失败（表中已注明）。",
     "It failed in one of them (named in the table).": "其中一帧拟合失败（表中已注明）。",
-    "The frames carry no time stamp: frame n was placed at (n − 1) × {step} s, a constant interval entered for the "
-    "run.":
-        "这些帧没有时间戳：第 n 帧的时间取 (n − 1) × {step} s，这是为这次运行输入的固定间隔。",
+    "Frame n was placed at (n − 1) × {step} s, a constant interval entered for the run.":
+        "第 n 帧的时间取 (n − 1) × {step} s，这是为这次运行输入的固定间隔。",
     "Each peak was assigned to the nearest powder reflection of {phases} within max(3σ(q₀), FWHM/2).":
         "每个峰指认为 {phases} 在 max(3σ(q₀), FWHM/2) 以内最近的粉末衍射。",
     "Each peak was assigned by |q| alone to the nearest powder reflection of {phases} within "

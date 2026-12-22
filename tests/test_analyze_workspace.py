@@ -199,6 +199,7 @@ def test_page_shows_curves_after_opening_a_cbf_with_zero_clicks(tmp_path: Path, 
     # Every file the export wrote beside the record, the curve for Fitting too (it listed the curves only).
     assert sorted(record["files"]) == [name for name in exported if name != f"{stem}_analysis.json"]
     assert record["instrument_profile"]["name"] == "P03 Pilatus"
+    assert record["instrument_profile"]["role"].startswith("the instrument profile as saved; the frame was analysed")
     assert record["measurement"] == "gisaxs"
     exported_curve = tmp_path / "gimap_analysis" / f"{stem}_horizontal.csv"
     header = [line for line in exported_curve.read_text(encoding="utf-8").splitlines() if line.startswith("#")]

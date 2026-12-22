@@ -1217,8 +1217,10 @@ def peak_names(setup: WindowSetup) -> list[str]:
     """The name of each peak of a window fit: the phase and hkl Fit Peaks gave it (``setup.labels``), else
     ``peak k``."""
     labels = setup.labels
-    return [labels[index] if index < len(labels) and labels[index] else f"peak {index + 1}"
-            for index in range(len(setup.seeds))]
+    names = [labels[index] if index < len(labels) and labels[index] else f"peak {index + 1}"
+             for index in range(len(setup.seeds))]
+    twice = {name for name in names if names.count(name) > 1}  # (two peaks given one reflection: told apart)
+    return [f"{name} (peak {index})" if name in twice else name for index, name in enumerate(names, 1)]
 
 
 def seen_peaks(result: Optional[WindowResult]) -> list[str]:
@@ -1228,18 +1230,19 @@ def seen_peaks(result: Optional[WindowResult]) -> list[str]:
         return []
     names = peak_names(result.setup)
     return [names[index] for index, peak in enumerate(result.fit.peaks[:len(names)])
-            if NOT_SIGNIFICANT not in peak.note]
+            if NOT_SIGNIFICANT not in peak.note and math.isfinite(peak.area) and math.isfinite(peak.area_err)
+            and 0 < SIGNIFICANCE * peak.area_err <= peak.area]
 
 
 def first_seen(frames: Sequence[dict]) -> list[tuple[str, Optional[str], bool]]:
     """Each peak of a batch's window fits (``frames`` in order, each with the ``peaks`` it fitted and those ``seen``)
     with the first frame it stands out in (``None``: never) and whether that is the first frame fitted."""
-    fitted = [frame for frame in frames if frame.get("peaks")]
+    fitted = [frame for frame in frames if frame.get("state", "ok") == "ok" and frame.get("peaks")]
     names = list(dict.fromkeys(name for frame in fitted for name in frame["peaks"]))
     found = []
     for name in names:
         first = next((frame for frame in fitted if name in (frame.get("seen") or ())), None)
-        found.append((name, None if first is None else str(first.get("frame")), first is fitted[0]))
+        found.append((name, None if first is None else str(first.get("frame", "")), first is fitted[0]))
     return found
 
 

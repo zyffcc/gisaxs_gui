@@ -191,6 +191,11 @@ def calibration_origin(analysis) -> Optional[str]:
     return origin_of(resolution.how, getattr(resolution.profile, "source", None))
 
 
+PROFILE_ROLE = ("the instrument profile as saved; the frame was analysed with the geometry above, whose incidence "
+                "angle and beam centre can differ from the profile's")
+"""Said in the record's ``instrument_profile`` (a calibrant's profile has αi = 0 while the film's frame has its own)."""
+
+
 def analysis_metadata(analysis: FrameAnalysis, *, curve_keys=None, with_reproduction=True) -> dict[str, Any]:
     """Provenance written next to exported curves."""
     reduction = analysis.reduction
@@ -226,11 +231,7 @@ def analysis_metadata(analysis: FrameAnalysis, *, curve_keys=None, with_reproduc
             "nominal_incidence_deg": reference, "nominal_incidence_source": reference_source,
             "incidence_preview": getattr(analysis, "incidence_preview", False),
         },
-        "instrument_profile": (
-            profile.to_dict()
-            if profile is not None
-            else None
-        ),
+        "instrument_profile": {**profile.to_dict(), "role": PROFILE_ROLE} if profile is not None else None,
         "corrections": {**_plain(analysis.corrections), **_guard_applied(analysis),
                         "flat_field": flat_field_record(analysis),
                         "reference_dark": getattr(analysis, "reference_dark", None),

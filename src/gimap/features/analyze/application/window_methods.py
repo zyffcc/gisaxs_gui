@@ -204,35 +204,36 @@ def window_methods_text(record: Mapping[str, Any], translate: Callable[[str], st
     return text
 
 
-BATCH_PREVIOUS = ("The same fit was made in each of the {n} frames in turn, each frame started from the last fit "
-                  "before it that kept every peak inside its limits (the first from the peaks set in the window).")
-BATCH_FIRST = "The same fit was made in each of the {n} frames, each frame started from the fit of the first."
+BATCH_PREVIOUS = ("The same fit was made in each of the {n} frames in turn: each started from the last fit before it "
+                  "that kept every peak inside its limits (the first from the peaks set in the window), and was "
+                  "fitted again from the peaks set in the window when its fit did not, the better of the two kept.")
+BATCH_FIRST = ("The same fit was made in each of the {n} frames: each started from the first fit that kept every peak "
+               "inside its limits (until then from the peaks set in the window), and was fitted again from the peaks "
+               "set in the window when its fit did not, the better of the two kept.")
 BATCH_FRESH = "The same fit was made in each of the {n} frames, each frame started from the peaks set in the window."
 BATCH_STARTS = {"previous": BATCH_PREVIOUS, "first": BATCH_FIRST, "fresh": BATCH_FRESH}
 BATCH_FAILED = "It failed in {failed} of them (named in the table)."
 BATCH_FAILED_ONE = "It failed in one of them (named in the table)."
-BATCH_TIME_STEP = ("The frames carry no time stamp: frame n was placed at (n − 1) × {step} s, a constant interval "
-                   "entered for the run.")
+BATCH_TIME_STEP = "Frame n was placed at (n − 1) × {step} s, a constant interval entered for the run."
 
 
-def batch_window_text(setup_record: Mapping[str, Any], frames: Sequence[Mapping[str, Any]], *, start: str,
-                      grazing: bool = False, time_step_s: Optional[float] = None,
-                      translate: Callable[[str], str] = str) -> str:
+def batch_window_text(first_fit: Optional[Mapping[str, Any]], frames: Sequence[Mapping[str, Any]], *, start: str,
+                      time_step_s: Optional[float] = None, translate: Callable[[str], str] = str) -> str:
     """The paragraph of a window fitted in every frame of a batch (Batch Export ▸ Fitting ▸ Peaks in a window): the fit
-    as set (``setup_record``, ``WindowSetup.record``), how each frame started, how many failed, and the time of a
-    constant step; ``""`` without a frame."""
-    if not frames:
-        return ""
-    peaks = [{"number": number} for number in range(1, len(setup_record.get("starting_peaks_q_A^-1") or ()) + 1)]
-    record = {"ok": True, "setup": dict(setup_record), "peaks": peaks, **({"grazing": True} if grazing else {}),
-              **({"footprint": setup_record["footprint"]} if setup_record.get("footprint") else {})}
-    sentences = window_methods_sentences(record)
-    sentences.insert(1, Phrase(BATCH_STARTS.get(start, BATCH_PREVIOUS), {"n": len(frames)}))
+    as made in the first frame fitted (``first_fit``, its record: the curve, cut, weighting and sizes are those of every
+    frame), how each frame started, how many failed, and the time of a constant step; ``""`` when no frame was
+    fitted."""
+    sentences = window_methods_sentences(first_fit or {}) if frames else []
     failed = sum(1 for frame in frames if frame.get("state") != "ok")
+    if not sentences or failed == len(frames):
+        return ""
+    if len(frames) > 1:
+        sentences.insert(1, Phrase(BATCH_STARTS.get(start, BATCH_PREVIOUS), {"n": len(frames)}))
     if failed:
         sentences.insert(2, Phrase(BATCH_FAILED_ONE if failed == 1 else BATCH_FAILED, {"failed": failed}))
-    if time_step_s:
-        sentences.append(Phrase(BATCH_TIME_STEP, {"step": f"{float(time_step_s):g}"}))
+    step = _number(time_step_s)
+    if step is not None and step > 0:
+        sentences.append(Phrase(BATCH_TIME_STEP, {"step": f"{step:g}"}))
     text = ""
     for sentence in sentences:
         said = render(sentence, translate)

@@ -121,7 +121,8 @@ def _frame_noise(image: np.ndarray, how: str) -> bool:
         warnings.simplefilter("ignore", RuntimeWarning)
         typical = float(np.nanmedian(np.nanmedian(np.abs(np.diff(image, n=2, axis=0)), axis=0)))
         level = float(np.nanmedian(np.abs(image)))
-    return not (math.isfinite(level) and level > 0 and not typical > NOISELESS_RATIO * level)
+    # (a NaN typical difference, every frame masked there: not taken as a series without noise)
+    return not (math.isfinite(level) and level > 0 and math.isfinite(typical) and typical <= NOISELESS_RATIO * level)
 
 
 def series_timeline(x: np.ndarray, image: np.ndarray, *, reference_row: int = 0,

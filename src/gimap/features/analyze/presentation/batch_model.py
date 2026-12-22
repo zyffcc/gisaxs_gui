@@ -471,6 +471,8 @@ class BatchModelMixin:
         run.fit_table.add(values, outcome.number, outcome_ref(outcome))
         self._remember_batch_preview(run, window_preview(outcome, result, values))
         fitted = result is not None and result.ok
+        if fitted and run.window_first_fit is None:  # (how every frame was fitted, for the README's paragraph)
+            run.window_first_fit = result.record()
         run.fit_frames.append({"frame": label, "state": "ok" if fitted else "failed", "reason": reason,
                                "xc_determined": bool(fitted and math.isfinite(values["Xc"])) if "Xc" in values else None,
                                "texture": result.texture.summary() if fitted and result.texture is not None else {},

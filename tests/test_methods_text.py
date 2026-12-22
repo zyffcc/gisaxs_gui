@@ -416,21 +416,41 @@ def test_the_batch_readme_and_the_automatic_report_carry_the_paragraph(tmp_path)
     assert "## Methods\n\n" + GIWAXS_TEXT in markdown
     assert "## 方法\n\n" + GIWAXS_TEXT in pipeline_markdown(report, language="zh")  # the report's sentences stay English
     assert "## Methods" not in pipeline_markdown({**report, "ok": False})
-    # A window fitted in every frame: how, from where each frame started, how many failed, and a time step entered.
+    # A window fitted in every frame: as the first frame fitted was (its record), from where each frame started, how
+    # many failed, and a time step entered.
     from src.gimap.features.analyze.application.peak_window import WindowSetup
+    from src.gimap.features.analyze.application.window_methods import batch_window_text
+
     choices = BatchChoices(fit="window")
     run = BatchRun(choices, tmp_path, "run")
     run.first_metadata, run.time_step_s = GIWAXS, 60.0
     run.window_setup = WindowSetup((0.85, 1.05), (0.9, 0.998), curve="radial", curve_title="I(q)")
+    run.window_first_fit = {"ok": True, "grazing": True, "peaks": [{"number": 1}, {"number": 2}], "setup": {
+        "curve": "radial", "curve_title": "I(q)", "window_q_A^-1": [0.85, 1.05], "peak_shape": "pseudo-Voigt",
+        "halo": "none", "scherrer_K": 0.9, "instrument_fwhm_A^-1": None}}
     run.fit_frames = [{"frame": f"f{n}", "state": "ok"} for n in range(7)] + [{"frame": "f7", "state": "failed"}]
     readme = readme_text(choices, batch="run", frame="f", frames=8, curves=[], run=run)
     window = readme.split("Fit of the window in every frame:\n")[1].split("\n")[0]
     assert "the change of d in %, Δd/d₀, d₀ the peak's first frame fitted" in readme  # (the trend figure's axis)
     assert window.startswith("The peaks in q = 0.85–1.05 Å⁻¹ of the curve I(q) were fitted by weighted least squares")
-    assert "The same fit was made in each of the 8 frames in turn, each frame started from the last fit" in window
+    assert "The same fit was made in each of the 8 frames in turn: each started from the last fit" in window
     assert "It failed in one of them (named in the table)." in window
     assert "or the broadening by the beam footprint on the sample at grazing incidence, so they are lower" in window
-    assert window.endswith("frame n was placed at (n − 1) × 60 s, a constant interval entered for the run.")
+    assert window.endswith("Frame n was placed at (n − 1) × 60 s, a constant interval entered for the run.")
+    # No frame fitted, or no time step that is a number: nothing, or no sentence of time.
+    every = [{"frame": "f0", "state": "failed"}]
+    assert batch_window_text(run.window_first_fit, every, start="previous") == ""
+    one = batch_window_text(run.window_first_fit, [{"frame": "f0", "state": "ok"}], start="previous",
+                            time_step_s=float("nan"))
+    assert "The same fit" not in one and "Frame n" not in one and one.startswith("The peaks in q = 0.85")
+
+
+def test_a_chinese_joint_word_is_spaced_from_latin_text_symbols_and_units() -> None:
+    from src.gimap.shared.methods_text import _spaced
+
+    assert _spaced("{a}和{b}", "MAPbI3 (tetragonal)", "PbI2") == "MAPbI3 (tetragonal) 和 PbI2"
+    assert _spaced("{a}和{b}", "q = 0.9–1.5 Å⁻¹", "χ = 45°") == "q = 0.9–1.5 Å⁻¹ 和 χ = 45°"
+    assert _spaced("{a}和{b}", "（甲）", "乙") == "（甲）和乙" and _spaced("{a} and {b}", "a", "b") == "a and b"
 
 
 def test_copy_methods_text_puts_the_paragraph_on_the_clipboard(tmp_path, qt_application, monkeypatch):

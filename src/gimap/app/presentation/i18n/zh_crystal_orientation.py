@@ -28,6 +28,11 @@ CRYSTAL_ORIENTATION_ZH = {
     "Crystal Hermans f not determined (the orientation is not) · measured ring f {ring} (of this ring's own poles, "
     "without a model, from the bins fitted, up to |χ| = {chi}°)":
         "晶体 Hermans 因子 f 未确定（取向未确定）· 此环实测 f {ring}（此环自身极点的，不依赖模型，来自参与拟合的分档，到 |χ| = {chi}°）",
+    "Crystal Hermans f {crystal} (of {plane}) · measured ring f {ring} (of this ring's own poles)":
+        "晶体 Hermans 因子 f {crystal}（{plane} 的）· 此环实测 f {ring}（此环自身极点的）",
+    "Crystal Hermans f not determined (the orientation is not) · measured ring f {ring} (of this ring's own poles, "
+    "without a model)":
+        "晶体 Hermans 因子 f 未确定（取向未确定）· 此环实测 f {ring}（此环自身极点的，不依赖模型）",
     "Joint fit": "联合拟合",
     "Isotropic": "各向同性",
     "Shares of the oriented population {shares}": "取向晶粒中各纤维轴所占比例 {shares}",

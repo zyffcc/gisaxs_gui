@@ -127,6 +127,8 @@ class BatchRun:
     """The curve keys of the peaks fitted (for the names of their files)."""
     window_setup: Any = None
     """What a window fit fits in every frame (``peak_window.WindowSetup``; ``FIT_WINDOW``)."""
+    window_first_fit: Optional[dict] = None
+    """The record of the first frame whose window fit succeeded (``WindowResult.record``): the README's paragraph."""
     orientation_setup: Any = None
     """The ring and pole model of an orientation fit (``batch_orientation.OrientationSetup``; ``FIT_ORIENTATION``)."""
     series_cut: Optional[dict] = None
@@ -457,8 +459,7 @@ def readme_text(choices: BatchChoices, *, batch: str, frame: str, frames: int, c
             lines += ["", f"Methods (from the record of the first of the {frames} frames; each frame's own is in its "
                           f"record):", methods, ""]
         if run.window_setup is not None and choices.fit == FIT_WINDOW:  # how the window was fitted in every frame
-            window = batch_window_text(run.window_setup.record(), run.fit_frames, start=choices.fit_start,
-                                       grazing=(run.first_metadata or {}).get("measurement") in ("giwaxs", "gisaxs"),
+            window = batch_window_text(run.window_first_fit, run.fit_frames, start=choices.fit_start,
                                        time_step_s=run.time_step_s)
             lines += ["Fit of the window in every frame:", window, ""] if window else []
         for source in run.sources:

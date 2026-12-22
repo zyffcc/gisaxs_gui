@@ -1025,7 +1025,7 @@ the end of this version before you update.
   started, how many failed, the time step entered) and the trend figure, whose position axis is Δd/d₀ (%). The table
   and the end of the batch give the first frame in which each peak stands out (area at least 3 × its error).
 - **Chinese interface.** The points to check after **Run Automatic Analysis** and the parameters of a batch trend
-  (Hermans f, rDoC, shares of orientation) are in Chinese.
+  (Hermans f, rDoC, shares of orientation, the peaks' areas) are in Chinese.
 - **Edit Geometry: notes shown whole.** A note that wraps to a second line (in Chinese, for example) is no longer
   cut off over the Profile αi row.
 - **αi review: the Yoneda band by material.** The review gives the αi the band would give for each material, and a

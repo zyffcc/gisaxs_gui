@@ -240,3 +240,15 @@ def test_a_trace_names_its_peak_by_where_it_is_and_an_area_has_its_unit():
     assert parameter_label("peak 2 area") == "peak 2 area (intensity × Å⁻¹)"
     assert located(parameter_label("peak 2 area"), rows) == "peak 2 (q ≈ 0.901 Å⁻¹) area (intensity × Å⁻¹)"
     assert located("chi2", rows) == "chi2" and located("peak 3 area", rows) == "peak 3 area"  # (no centre: as it is)
+    # In Chinese the words are translated, the symbols and units kept.
+    from src.gimap.app.presentation.i18n import apply_language, current_language
+    from src.gimap.features.analyze.presentation.bindings.series_fit_results import peak_words
+
+    before = current_language()
+    apply_language("zh")
+    try:
+        assert peak_words(located(parameter_label("peak 2 area"), rows)) == "峰 2 (q ≈ 0.901 Å⁻¹) 面积 (强度 × Å⁻¹)"
+        assert peak_words(parameter_label("peak 2 q (1/A)")) == "峰 2 q (Å⁻¹)"
+        assert parameter_label("f sys low") == "Hermans f（换用其他设置时的最低值）" and peak_words("chi2") == "chi2"
+    finally:
+        apply_language(before)

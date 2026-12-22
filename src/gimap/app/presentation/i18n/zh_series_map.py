@@ -717,6 +717,9 @@ SERIES_MAP_ZH = {
     "share without orientation": "无取向的份额",
     "incidence angle αi (°)": "入射角 αi (°)",
     "exposure time (s)": "曝光时间 (s)",
+    "peak {n}": "峰 {n}",
+    "area (intensity × Å⁻¹)": "面积 (强度 × Å⁻¹)",
+    "area in window (intensity × Å⁻¹)": "窗口内的面积 (强度 × Å⁻¹)",
 }
 
 __all__ = ["SERIES_MAP_ZH"]

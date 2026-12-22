@@ -125,3 +125,13 @@ def test_phase_model_shows_joint_fit_and_reflection_curves(tmp_path, monkeypatch
         release_worker.set()
         apply_language("en")
         _close(app)
+
+
+def test_the_measured_ring_f_names_its_largest_chi_only_when_the_record_has_it() -> None:
+    """“up to |χ| = …°” only from the record's own value: the whole profile of an older record would overstate it when
+    Fit up to χ was lowered, and a NaN or missing value gives no clause."""
+    from src.gimap.features.analyze.presentation.crystal_orientation_panel import _ring_reach
+
+    assert _ring_reach({"herman_measured_chi_max_deg": 74.6, "chi_deg": [-88.0, 88.0]}) == "75"
+    assert _ring_reach({"chi_deg": [-88.0, 88.0]}) == "" and _ring_reach({"herman_measured_chi_max_deg": None}) == ""
+    assert _ring_reach({"herman_measured_chi_max_deg": float("nan")}) == ""

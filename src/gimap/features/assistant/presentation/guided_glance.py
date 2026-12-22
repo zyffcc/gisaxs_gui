@@ -14,6 +14,7 @@ analysed ring and each phase, and αi.
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 
 from PyQt5.QtCore import Qt
@@ -339,7 +340,7 @@ def _ordered_row(ordered: dict) -> Row:
 MISFIT_REASON = "joint or ring reduced χ² exceeds 5"
 """The reason (``domain/crystal/texture.py``) whose next step is where the fit misses (features do not import each
 other: the English text)."""
-MISFIT_HORIZON = ("the fit misses most at χ = {chi}°, near the horizon: set Fit up to χ to about {limit}° in Pole "
+MISFIT_HORIZON = ("the fit misses most at |χ| = {chi}°, near the horizon: set Fit up to χ to about {limit}° in Pole "
                   "Figure with Crystal orientation (from phase), and fit again")
 MISFIT_AT = "the fit misses most at χ = {chi}° ({sigma}σ): look at the pole figure there (Pole Figure)"
 HORIZON_DEG = 60.0
@@ -353,15 +354,25 @@ def _misfit_step(fit: dict) -> str:
     if MISFIT_REASON not in (fit.get("reasons") or ()):
         return ""
     limit = fit.get("max_reduced_chi2") or 5.0
-    misses = [ring["largest_residual"] for ring in fit.get("rings") or ()
-              if ring.get("largest_residual") and (ring.get("reduced_chi2") is None or ring["reduced_chi2"] > limit)]
+    rings = [ring for ring in fit.get("rings") or () if _finite_residual(ring.get("largest_residual"))]
+    above = [ring for ring in rings if ring.get("reduced_chi2") is None or ring["reduced_chi2"] > limit]
+    misses = [ring["largest_residual"] for ring in above or rings]  # (only the joint χ² above it: every ring)
     if not misses:
         return ""
     worst = max(misses, key=lambda item: abs(float(item["observed_minus_fit_sigma"])))
-    chi = abs(float(worst["chi_deg"]))
-    if chi >= HORIZON_DEG:
-        return trf(MISFIT_HORIZON, chi=f"{chi:.0f}", limit=f"{5 * int((chi - 10.0) // 5):d}")
+    chi = float(worst["chi_deg"])
+    if abs(chi) >= HORIZON_DEG:
+        return trf(MISFIT_HORIZON, chi=f"{abs(chi):.0f}", limit=f"{5 * int((abs(chi) - 10.0) // 5):d}")
     return trf(MISFIT_AT, chi=f"{chi:.0f}", sigma=f"{float(worst['observed_minus_fit_sigma']):+.0f}")
+
+
+def _finite_residual(residual) -> bool:
+    """A largest residual with a finite χ and size (a ring fitted without one has none)."""
+    try:
+        return bool(residual) and math.isfinite(float(residual["chi_deg"])) and math.isfinite(
+            float(residual["observed_minus_fit_sigma"]))
+    except (KeyError, TypeError, ValueError):
+        return False
 
 
 def _phase_row(fit: dict) -> Row:

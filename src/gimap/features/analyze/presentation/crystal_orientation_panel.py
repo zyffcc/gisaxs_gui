@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from threading import Event
 from typing import Optional
 
@@ -66,14 +67,21 @@ CRYSTAL_F = ("Crystal Hermans f {crystal} (of {plane}) · measured ring f {ring}
              "bins fitted, up to |χ| = {chi}°)")
 CRYSTAL_F_OPEN = ("Crystal Hermans f not determined (the orientation is not) · measured ring f {ring} (of this "
                   "ring's own poles, without a model, from the bins fitted, up to |χ| = {chi}°)")
+CRYSTAL_F_REACH_UNKNOWN = ("Crystal Hermans f {crystal} (of {plane}) · measured ring f {ring} (of this ring's own "
+                           "poles)")
+CRYSTAL_F_OPEN_REACH_UNKNOWN = ("Crystal Hermans f not determined (the orientation is not) · measured ring f {ring} "
+                                "(of this ring's own poles, without a model)")
+"""A record without the largest |χ| fitted (older than it; the whole profile would overstate it with Fit up to χ)."""
 
 
 def _ring_reach(ring) -> str:
-    """The largest |χ| of the bins the ring's measured f comes from (those fitted: Fit up to χ changes it)."""
-    reach = ring.get("herman_measured_chi_max_deg")
-    if reach is None and ring.get("chi_deg"):  # (a record from before it was kept: the whole profile)
-        reach = max(abs(float(value)) for value in ring["chi_deg"])
-    return f"{float(reach):.0f}" if reach is not None else "—"
+    """The largest |χ| of the bins the ring's measured f comes from (those fitted: Fit up to χ changes it); ``""``
+    when the record does not say."""
+    try:
+        reach = float(ring.get("herman_measured_chi_max_deg"))
+    except (TypeError, ValueError):
+        return ""
+    return f"{reach:.0f}" if math.isfinite(reach) else ""
 
 
 def _summary(phase, ring):
@@ -87,7 +95,7 @@ def _summary(phase, ring):
         for p in phase["populations"]
     ]
     weights = tr("Free reflection weights") if phase.get("family_weights") == "free" else tr("Kinematic reflection weights")
-    near_random = phase.get("near_random", [])
+    near_random, reach = phase.get("near_random", []), _ring_reach(ring)
     fraction_label = ("Resolved oriented {oriented}% · isotropic including near-random {isotropic}%"
                       if near_random else "Total oriented {oriented}% · isotropic {isotropic}%")
     stats = dict(delta=format_number(phase.get("delta_bic")), joint=format_number(phase["reduced_chi2"]),
@@ -110,12 +118,12 @@ def _summary(phase, ring):
             isotropic=percent_text(phase["fraction_iso"], phase["fraction_iso_err"])),
         comparison,
         _window_text(ring),
-        (trf(CRYSTAL_F, crystal=format_number(phase["herman_crystal"]),
+        (trf(CRYSTAL_F if reach else CRYSTAL_F_REACH_UNKNOWN, crystal=format_number(phase["herman_crystal"]),
              plane=_axes([phase["populations"][0]["axis"]]) if phase.get("populations") else "—",
-             ring=format_number(ring["herman_measured"], ring.get("herman_measured_err")), chi=_ring_reach(ring))
+             ring=format_number(ring["herman_measured"], ring.get("herman_measured_err")), chi=reach)
          if phase["determined"] else
-         trf(CRYSTAL_F_OPEN, ring=format_number(ring["herman_measured"], ring.get("herman_measured_err")),
-             chi=_ring_reach(ring)))
+         trf(CRYSTAL_F_OPEN if reach else CRYSTAL_F_OPEN_REACH_UNKNOWN,
+             ring=format_number(ring["herman_measured"], ring.get("herman_measured_err")), chi=reach))
         + f" · {weights}",
         _film_summary(phase.get("film_optics", {})),
     ]

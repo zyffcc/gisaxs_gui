@@ -113,6 +113,18 @@ def located(label: str, rows) -> str:
     return f"{match.group(0)} (q ≈ {float(np.median(centres)):.4g} Å⁻¹){label[match.end():]}"
 
 
+PEAK_WORDS = re.compile(r"^peak (\d+)( \(q ≈ [^)]*\))? (.+)$")
+
+
+def peak_words(label: str) -> str:
+    """A peak's label (``located``) in the interface language: ``peak 2 (q ≈ 1.000 Å⁻¹) area (intensity × Å⁻¹)`` →
+    ``峰 2 (q ≈ 1.000 Å⁻¹) 面积 (强度 × Å⁻¹)``; symbols and units stay as they are."""
+    match = PEAK_WORDS.match(label)
+    if not match:
+        return label
+    return f"{trf('peak {n}', n=match.group(1))}{match.group(2) or ''} {tr(match.group(3))}"
+
+
 def _cell_text(column, value, row, interval=None) -> str:
     if not isinstance(value, (int, float, np.number)):
         return str(value if value is not None else "")
@@ -225,7 +237,8 @@ class SeriesFitResultsMixin:
             try:
                 if not kept:
                     table.setColumnCount(len(columns))
-                    table.setHorizontalHeaderLabels([labels.get(column, parameter_label(column)) for column in columns])
+                    table.setHorizontalHeaderLabels([labels.get(column, peak_words(parameter_label(column)))
+                                                     for column in columns])
                 table.setRowCount(len(entries))
                 for row, entry in enumerate(entries):
                     if row < len(kept) and kept[row] == keys[row]:
@@ -389,7 +402,7 @@ class SeriesFitResultsMixin:
             combo.clear()
             rows = [entry.values for entry in self._series_fit_entries if entry.ok]
             for column in available:
-                combo.addItem(located(parameter_label(column), rows), column)
+                combo.addItem(peak_words(located(parameter_label(column), rows)), column)
             if picked in available:
                 combo.setCurrentIndex(available.index(picked))
         self._series_fit_draw_trend()
@@ -406,7 +419,7 @@ class SeriesFitResultsMixin:
         x, x_label = self._series_fit_trend_x(entries)
         found = trend_values([entry.values if entry.ok else None for entry in entries], key)
         y = found.values
-        label = located(parameter_label(key), [entry.values for entry in entries if entry.ok])
+        label = peak_words(located(parameter_label(key), [entry.values for entry in entries if entry.ok]))
         fitted = self._series_trend_fit(entries, key, x, y, label)  # Fit trend, when it is open
         curves, styles = [(label, x, y)], [None]
         if fitted is not None:

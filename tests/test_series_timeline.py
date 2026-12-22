@@ -76,6 +76,11 @@ def test_frames_without_frame_to_frame_noise_say_that_chi2_is_not_in_units_of_no
     exact = np.array([level * (1.0 - 0.09 * row) for row in range(8)])  # (no rounding: no noise at all)
     assert noiseless(series_timeline(X, exact)) and not noiseless(series_timeline(X, exact[:3]))
     assert not noiseless(series_timeline(X, _frames()))  # (real noise: about 1)
+    from src.gimap.features.analyze.domain.series_timeline import NOISE_SERIES, _frame_noise
+
+    gaps = exact.copy()
+    gaps[1::2] = np.nan  # (every second difference touches a missing frame: the noise is unknown, not zero)
+    assert _frame_noise(gaps, NOISE_SERIES)
 
 
 def test_radius_step_and_isolated_bad_exposures_in_a_200_frame_timeline():

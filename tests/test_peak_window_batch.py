@@ -154,6 +154,10 @@ def test_the_dialog_offers_the_window_only_once_it_is_set_up() -> None:
        "seen": ["peak 2"] + (["PbI2 001"] if n >= 3 else [])} for n in (1, 2, 3, 4)],
      "peaks in a window: 4 of 4 frames fitted — PbI2 001 first stands out (area at least 3 × its error) in f3.tif; "
      "peak 3 stands out in no frame (area below 3 × its error)"),
+    # The first frame failed: the peaks of the second, the first fitted, are no news.
+    ([{"state": "failed", "frame": "f1.tif", "reason": "no curve", "peaks": ["PbI2 001"], "seen": []},
+      {"state": "ok", "frame": "f2.tif", "peaks": ["PbI2 001"], "seen": ["PbI2 001"]}],
+     "peaks in a window: 1 of 2 frames fitted — 1 frame(s): no curve"),
 ])
 def test_the_end_of_a_batch_says_how_many_windows_were_fitted(frames, said) -> None:
     from types import SimpleNamespace
