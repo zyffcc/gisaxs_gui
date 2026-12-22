@@ -982,6 +982,37 @@ the end of this version before you update.
   with its level, the number of regions drawn, and the pixels and share of the detector it covered (*the mask traced
   in the frame* when it holds only a traced beam stop or edge shadow). The `#` lines of every curve file add
   `# user mask:` with each edit in short, and `# bad pixels left out:`.
+- **GISAXS length scale 2π/q\*.** A weak maximum far out on the horizontal cut no longer wins over the correlation
+  peak when the cut's own maximum is more significant (for example when a module gap lies under the correlation peak).
+- **Beam centre moved this session.** When the beam centre in use is not the profile's (moved by hand, by Refine x
+  by Symmetry or by Run Automatic Analysis), the Geometry step says so with both positions until it is saved to the
+  profile or set back, and asks for a look when an automatic run moved it. The Methods paragraph gives the centre used
+  and the profile's.
+- **Measure from frame says when it applies ψ.** A sample roll beyond three standard errors is applied to every
+  frame, as before; the line under the button and the status bar now say so and how to set it back.
+- **Series fits: the same poor-fit rule as a single fit.** A frame is flagged as a poor fit also when its residuals
+  stay on one side along stretches of the curve (χ²ᵣ below 10), as Single analysis says for the same curve; the saved
+  table adds the posterior median and 68 % interval that the trend draws next to the least-squares value and error.
+- **Fitting's Methods text: the paragraphs are for the paper.** A poor or systematically missing fit is stated as a
+  fact in the Results paragraph; what to check before quoting follows on a line of its own.
+- **GISAXS results: D with its interval.** The distance row of Run Automatic Analysis gives its 68 % interval or the
+  range over the probable models, and carries **!** when it has neither, as a number without its uncertainty is no
+  answer.
+- **Run Automatic Analysis after Stop.** A GISAXS or SAXS run stopped early no longer reports *0 peaks, 0 rings*;
+  a particle shape or substrate given before a stop that came before the fit keeps its field.
+- **Edit Geometry: notes shown whole.** A note that wraps to a second line (in Chinese, for example) is no longer
+  cut off over the Profile αi row.
+- **αi review: the Yoneda band by material.** The review gives the αi the band would give for each material, and a
+  bright spot on the band's own row is no longer taken as the specular beam once an αc is chosen.
+- **Undo in Single analysis brings back the earlier fit.** Undoing a second fit shows the first fit's χ²ᵣ and errors
+  again, not those of the fit taken back.
+- **In-situ series: the start model.** After **Open Frame in Single Analysis** the Start step names the frame whose
+  fit the next run starts from.
+- **A profile you just saved** is no longer described as *picked from the saved profiles by detector: check it is
+  this experiment's* by Run Automatic Analysis.
+- **Fit Peaks: the sample's position.** Under a calibrated geometry, Fit Peaks in a Window also says how much a
+  sample 1 mm nearer to or farther from the detector than the standard moves every q and d (up to 100/D % for D in
+  mm), which at a short distance is often more than the calibration's line check.
 - **Shape misfit explained.** The note says that with many counts a slight asymmetry is enough, as on the strong
   rings of a calibrant.
 - **A pending mask preview stays** when you switch between Detector, q map and Cake, and is drawn again on Detector.

@@ -24,6 +24,12 @@ FRAME_INCIDENCE_ZH = {
     "Yoneda critical angle": "Yoneda 临界角",
     "Enter angle": "输入角度",
     "Plate glass": "平板玻璃",
+    "A bright spot on the Yoneda band's row: not taken as the specular beam": "Yoneda 带所在行上的亮斑：不当作镜面反射斑",
+    "on the Yoneda band's row: it is the specular beam only if αi equals the band's αc, else the band's crest":
+        "位于 Yoneda 带所在行：只有当 αi 等于该带的 αc 时它才是镜面反射束，否则是 Yoneda 带的峰顶",
+    "The Yoneda band gives αi by the layer that makes it: {values}. A film that covers the substrate makes its own band: "
+    "choose its material under Yoneda critical angle.":
+        "Yoneda 带给出的 αi 取决于产生它的那一层：{values}。覆盖在衬底上的薄膜会产生自己的 Yoneda 带：请在“Yoneda 临界角”下选择它的材料。",
     "Choose the material that produces the Yoneda band.": "选择产生 Yoneda 带的材料。",
     "{angle}° at {wavelength} Å": "{angle}°（波长 {wavelength} Å）",
     "Outside the optical table": "超出光学常数表范围",

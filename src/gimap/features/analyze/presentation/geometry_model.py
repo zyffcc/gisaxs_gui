@@ -68,7 +68,7 @@ class GeometryModelMixin:
         """Settings ▸ Analyze: trust the beam centre in file headers (off by default)."""
         return bool(self._read_setting(SECTION, HEADER_CENTER_KEY, False))
 
-    def set_beam_center(self, x: float, y: float, *, shape: Any = FRAME_SHOWN) -> None:
+    def set_beam_center(self, x: float, y: float, *, shape: Any = FRAME_SHOWN, by_run: bool = False) -> None:
         """Use this centre for this and every following frame of ``shape`` until reset or saved.
 
         ``shape``: ``(rows, columns)`` of the frames it holds for — by default the frame shown; ``None``:
@@ -80,9 +80,11 @@ class GeometryModelMixin:
             shape = analysis.shape if analysis is not None else None
         self.state.center_shapes[center] = tuple(int(value) for value in shape) if shape is not None else None
         self.state.beam_center = center
+        self.state.center_by_run = bool(by_run)
 
     def clear_beam_center(self) -> None:
         self.state.beam_center = None
+        self.state.center_by_run = False
 
     def session_center_shape(self) -> Optional[tuple[int, int]]:
         """The frame shape the session centre applies to; ``None``: every frame (no centre, or one loaded
@@ -96,11 +98,11 @@ class GeometryModelMixin:
             raise ValueError("Open a frame with a geometry first.")
         return refine_center_by_symmetry(analysis, cancelled=cancelled)
 
-    def refine_center_x(self) -> SymmetryCenter:
+    def refine_center_x(self, *, by_run: bool = False) -> SymmetryCenter:
         """GISAXS: move the centre column to the symmetry axis of the horizontal cut (session)."""
         analysis = self.state.analysis
         result = self.find_center_x(analysis)
-        self.set_beam_center(result.x_px, analysis.geometry.beam_center_y_px)
+        self.set_beam_center(result.x_px, analysis.geometry.beam_center_y_px, by_run=by_run)
         return result
 
     def center_state(self) -> dict[str, Any]:
@@ -315,6 +317,7 @@ class GeometryModelMixin:
         )
         self.state.frame_profile = None
         self.state.profile_name = None  # let the new profile match automatically
+        self.state.profiles_saved = tuple(dict.fromkeys((*self.state.profiles_saved, profile.name)))
         held = self.state.beam_center_shape
         if held is None or analysis is None or tuple(held) == tuple(int(value) for value in analysis.shape):
             self.clear_beam_center()

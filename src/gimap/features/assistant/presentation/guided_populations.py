@@ -76,6 +76,11 @@ def _span(low: float, high: float) -> str:
     return f"{low:.{places}f}–{high:.{places}f}"
 
 
+def span_text(low: float, high: float) -> str:
+    """``_span`` for the other rows of a population (D)."""
+    return _span(low, high)
+
+
 def _names(solution: dict, count: int) -> list[str]:
     """The name of each population, in the solution's order (the model's own words, never translated)."""
     parts = [part.strip() for part in str(solution.get("model") or "").replace("_", " ").split(" + ")]
@@ -242,4 +247,4 @@ def tentative_text(fit: dict, solution: dict) -> str:
 __all__ = ["COMPETING", "FAMILY_NAMES", "FIRST", "FIRST_OPEN", "MAY_BE_BIASED", "NEXT", "NEXT_OPEN", "NOT_DETERMINED",
            "NOT_USED", "OTHER_FITS", "TENTATIVE_MANY", "left_aside",
            "SPAN", "TENTATIVE_TWO", "UNDETERMINED_FLAGS", "WEIGHT", "WITHIN", "population_facts", "population_text",
-           "tentative_text"]
+           "span_text", "tentative_text"]

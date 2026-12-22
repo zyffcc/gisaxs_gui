@@ -232,6 +232,24 @@ class GeometryDialog(QDialog, GeometryDialogView, KnownPeakControls):
         self.geometry_source_label.setText("\n".join(lines))
         self.geometry_source_label.setVisible(bool(lines))
         set_role(self.geometry_source_label, "warning" if placeholder else None)
+        self._fit_notes()
+
+    def _fit_notes(self) -> None:
+        """The wrapped notes under Energy and Centre step get the height their text needs at their width: the form
+        kept the height of a shorter text (another language, a second line), and the note was cut off over the
+        Profile αi row."""
+        for label in (self.wavelength_source_label, self.geometry_source_label):
+            width = label.width() if label.isVisible() and label.width() > 80 else label.sizeHint().width()
+            lines = 2 * label.fontMetrics().lineSpacing() + 2 if label is self.wavelength_source_label else 0
+            label.setMinimumHeight(max(lines, label.heightForWidth(width)) if label.text() else lines)
+
+    def resizeEvent(self, event) -> None:  # noqa: N802 - Qt API
+        super().resizeEvent(event)
+        self._fit_notes()
+
+    def showEvent(self, event) -> None:  # noqa: N802 - Qt API
+        super().showEvent(event)
+        self._fit_notes()
 
     def refresh_language(self) -> None:
         self._show_wavelength_source()

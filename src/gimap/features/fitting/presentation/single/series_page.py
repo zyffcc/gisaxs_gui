@@ -57,17 +57,26 @@ from .series_watch import WATCH_MS, FitSeriesWatchMixin, file_stamp
 from .session import model_label
 
 PREFERENCES_KEY = "fitting_series_page"
+PREDICT_EACH = "Predict each frame, the solution nearest the frame before"
+PREDICT_EACH_PROBABLE = "Predict each frame, its most probable solution"
+"""The Start step's summary for Predict each frame (each frame's solution is the one closest to the previous frame's
+among the probable ones, not a fit continued from it)."""
 NOT_SET_UP = "Model not set up yet: fit one frame in Single analysis"
 NOT_SET_UP_NOTE = "Start would fit this starting guess to every frame."
 ELSEWHERE = "{model} · set up on {name}, not a curve of this series"
+FRAME_MODEL = "{model} · as fitted on {name}"
+"""The Start step while the model of Single analysis is a frame's fit, opened from the results (Open Frame in Single
+Analysis): the next Start begins there, and a status line that came and went was all that said so."""
 ELSEWHERE_NOTE = ("Start would fit the model of another curve, with its fitting range, to every frame. Open a frame of "
                   "this series in Single analysis and check the model there (Predict parameters), or Start to keep it.")
 """Under the Start step's model while it is the starting guess (the rail says that nothing was set up)."""
 END_SENTENCES = {
     (False, False): "Series done: {count} frames fitted, {failed} failed.",
     (True, False): "Series stopped: {count} frames fitted, {failed} failed.",
-    (False, True): "Series done: {count} frames fitted, {poor} of them poor fits (χ²ᵣ above {limit}), {failed} failed.",
-    (True, True): "Series stopped: {count} frames fitted, {poor} of them poor fits (χ²ᵣ above {limit}), {failed} failed.",
+    (False, True): ("Series done: {count} frames fitted, {poor} of them poor fits (χ²ᵣ above {limit} or one-sided "
+                    "residuals), {failed} failed."),
+    (True, True): ("Series stopped: {count} frames fitted, {poor} of them poor fits (χ²ᵣ above {limit} or one-sided "
+                   "residuals), {failed} failed."),
 }
 """The end of a run, ``(stopped, with poor fits)``: a run whose fits converged far from the curves (``poor_fit``) is
 not said like a success (said at the level of a warning)."""
@@ -101,6 +110,8 @@ class FitSeriesPage(FitSeriesProjectMixin, FitSeriesImportsMixin, FitSeriesLoadi
         self.running = False
         self._stop = threading.Event()
         self._start_model = None
+        self.frame_model = None
+        """``(model, file name)``: the fit of a frame opened in Single analysis (``FRAME_MODEL``)."""
         self._settings = SeriesSettings()
         self._unit = "angstrom"
         """The unit of q of the files whose header states none: Single analysis' setting at Start, fixed for the run
@@ -187,6 +198,9 @@ class FitSeriesPage(FitSeriesProjectMixin, FitSeriesImportsMixin, FitSeriesLoadi
         start = {"previous": tr("from the previous frame"), "same": tr("from the same model"),
                  "stages": tr("from the previous frame, afresh at each stage"),
                  "chain": tr("from the previous frame, Predict where the chain breaks")}[self._start_choice()]
+        if self.series_method() == "predict":  # every frame from Predict: no fit continues from the frame before
+            follows = self.follow_check.isChecked() and self._start_choice() != "same"  # (series_predict)
+            start = tr(PREDICT_EACH if follows else PREDICT_EACH_PROBABLE)
         if self._smooth_active():
             start = tr("HMM")
         untouched = bool(model.components) and not session.edited  # the starting guess: nobody set it up
@@ -195,7 +209,7 @@ class FitSeriesPage(FitSeriesProjectMixin, FitSeriesImportsMixin, FitSeriesLoadi
                                  tr("No model: set one in Single analysis") if not model.components else
                                  tr(NOT_SET_UP) if untouched else
                                  trf(ELSEWHERE, model=model_label(model), name=elsewhere) if elsewhere else
-                                 f"{model_label(model)} · {start}")
+                                 f"{self._model_text(model)} · {start}")
         self.setup_note.setText(tr(NOT_SET_UP_NOTE) if untouched else tr(ELSEWHERE_NOTE) if elsewhere else "")
         self.setup_note.setVisible(untouched or bool(elsewhere))
         self._show_set_up()  # (what Start does: its tooltip; how to read the table of every frame: the table's)
@@ -213,6 +227,11 @@ class FitSeriesPage(FitSeriesProjectMixin, FitSeriesImportsMixin, FitSeriesLoadi
             spin.setEnabled(not self._listing_busy)
         self._preview_trend()
         self._redraw_preview()
+
+    def _model_text(self, model) -> str:
+        frame = self.frame_model
+        return (trf(FRAME_MODEL, model=model_label(model), name=frame[1]) if frame is not None and frame[0] == model
+                else model_label(model))
 
     def _set_up_frame(self) -> Optional[int]:
         """The listed frame Single analysis opens to set the model up — while it holds no curve of its own."""

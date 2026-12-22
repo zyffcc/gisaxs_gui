@@ -27,10 +27,10 @@ FIT_CONTROLS_ZH = {
     "before quoting any fitted value or its uncertainty.":
         "模型系统性地偏离曲线：残差在曲线的一段段上持续偏向一侧。请先核对残差和模型（颗粒形状和尺寸分布；GISAXS 切线还要核对基底和角度），"
         "暂勿引用拟合值及其不确定度。",
-    "Where the model departs from the curve by more than the counting noise, it departs by about {percent} % of the "
+    "Where the model departs from the curve by more than the counting noise, it departs by up to {percent} % of the "
     "intensity: precise data show small effects the model leaves out (binning, q resolution, the shape of the size "
     "distribution). The values are usable; their ± treat these deviations as noise, so they may be too small.":
-        "模型偏离曲线超出计数噪声的地方，偏差约为强度的 {percent} %：精度很高的数据显出模型没有包含的小效应"
+        "模型偏离曲线超出计数噪声的地方，偏差最多达强度的 {percent} %：精度很高的数据显出模型没有包含的小效应"
         "（分箱、q 分辨率、尺寸分布的形状）。拟合值可以使用；其 ± 把这些偏差当作噪声，可能偏小。",
     "The optimizer did not converge. Treat all parameters and errors as provisional.":
         "优化未收敛。所有参数及误差仅供试算参考。",

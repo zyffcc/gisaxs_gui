@@ -42,6 +42,9 @@ class AnalyzeState:
     frame_index: int = 0
     mode: str = AUTO
     profile_name: Optional[str] = None
+    profiles_saved: tuple = ()
+    """Names of the instrument profiles the person saved in this session (``save_profile``): matched to the frame
+    afterwards, they are not "picked by detector" for the automatic analysis to ask about."""
     frame_profile: Optional[tuple[Path, str]] = None
     incidence_deg: Optional[float] = None
     sample_roll_deg: Optional[float] = None
@@ -57,6 +60,9 @@ class AnalyzeState:
     analysis: Optional[FrameAnalysis] = None
     beam_center: Optional[tuple[float, float]] = None
     """Session override of the beam centre (canonical px); kept for every new file of the same shape."""
+    center_by_run: bool = False
+    """The session centre was set by Run Automatic Analysis (not dragged, typed or chosen): the Geometry step asks
+    for a look at it (``bindings/workspace._centre_moved_note``)."""
     center_shapes: dict = field(default_factory=dict)
     """Every centre set in this session → ``(rows, columns)`` of the frame it was set on (``None``: any
     frame). The one record of the shape: Undo and loaded settings change ``beam_center`` only."""

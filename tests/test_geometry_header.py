@@ -57,3 +57,24 @@ def test_a_geometry_in_use_says_nothing_of_the_header(qt_application) -> None:
         assert dialog.geometry_source_label.isHidden() and dialog.geometry_sources() == {}
     finally:
         dialog.deleteLater()
+
+
+def test_a_wrapped_note_gets_the_height_of_its_text_in_another_language(qt_application) -> None:
+    """In Chinese the placeholder note wrapped to two lines and was cut off over the Profile αi row: each note is as
+    high as its text needs at its width."""
+    from PyQt5.QtCore import QPoint
+
+    from src.gimap.app.presentation.i18n import apply_language
+
+    dialog = _dialog({})
+    try:
+        apply_language("zh", [dialog])
+        dialog.show()
+        qt_application.processEvents()
+        for label in (dialog.wavelength_source_label, dialog.geometry_source_label):
+            assert label.isVisible() and label.height() >= label.heightForWidth(label.width())
+        note = dialog.geometry_source_label
+        assert note.mapTo(dialog, QPoint(0, note.height())).y() <= dialog.incidence_spin.mapTo(dialog, QPoint(0, 0)).y()
+    finally:
+        apply_language("en", [dialog])
+        dialog.close()

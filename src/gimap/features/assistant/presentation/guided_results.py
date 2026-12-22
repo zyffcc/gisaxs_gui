@@ -90,6 +90,9 @@ Q_MAP_TIP = ("The analysed rings on the q map: solid white = measured, orange = 
 DETAILS_TIP = ("How the selected row was fitted: the fit on its points, every parameter with its error, the settings "
                "and warnings")
 SAVE_TIP = "A web page with the pictures (opens in any browser), or the text as Markdown."
+STOPPED_PEAKS = ("Stopped by you after {done} steps: what was found so far is below ({peaks} peaks, {rings} rings "
+                 "analysed).")
+STOPPED = "Stopped by you after {done} steps: what was found so far is below."
 MORE_TIP = ("Where the inputs came from, the cut, every ring in words, the checks with the q map, the geometry and "
             "the full text of the report")
 
@@ -243,11 +246,11 @@ class GuidedResultsPanel(QWidget):
         peaks, rings = report.get("peaks") or [], report.get("rings") or []
         if report.get("stopped"):
             done = len(report.get("steps") or [])
-            self._title(badge(tr(
-                "Stopped by you after {done} steps: what was found so far is below "
-                "({peaks} peaks, {rings} rings analysed).").format(done=done, peaks=len(peaks), rings=len(rings)),
-                NOTE, self,
-            ))
+            if peaks or rings or report.get("procedure") not in ("gisaxs", "transmission"):
+                text = trf(STOPPED_PEAKS, done=done, peaks=len(peaks), rings=len(rings))
+            else:  # a GISAXS or SAXS run has no rings: its counts would read as nothing found
+                text = trf(STOPPED, done=done)
+            self._title(badge(text, NOTE, self))
         elif report.get("ok"):
             gisaxs = report.get("procedure") == "gisaxs"
             powder = bool(report.get("powder"))

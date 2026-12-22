@@ -409,6 +409,22 @@ def test_a_broad_correlation_peak_is_a_broad_peak_and_a_change_of_slope_stays_a_
         assert cut_spacing(*_broad_cut(0.0, seed)).spacing is None  # no structure at all: nothing
 
 
+def test_a_weak_maximum_far_out_does_not_win_over_the_correlation_peak():
+    """A broad correlation peak with a gap of the detector under it (the search cannot fit it there) and a weak sharp
+    maximum far out (a form-factor ripple at the end of the cut): 2π/q* is the correlation peak's, the more
+    significant maximum of the cut, not the weak one the search resolved. Invented counts."""
+    from src.gimap.shared.cut_spacing import cut_spacing
+
+    q = np.arange(-240, 241) * 2.5e-4
+    mean = 6e3 * (1 / (1 + (q / 0.01) ** 2) ** 2 + 0.05 + 0.5 * np.exp(-0.5 * ((np.abs(q) - 0.025) / 0.006) ** 2)
+                  + 0.012 * np.exp(-0.5 * ((np.abs(q) - 0.052) / 0.0008) ** 2))
+    pixels = np.where((np.abs(q) > 0.0225) & (np.abs(q) < 0.0245), 0.0, 10.0)  # a module gap on the hump
+    for seed in (3, 4, 5):
+        counts = np.random.default_rng(seed).poisson(mean).astype(float) * (pixels > 0)
+        spacing = cut_spacing(q, counts, np.sqrt(np.maximum(counts, 1.0)), pixels).spacing
+        assert spacing.distance_nm == pytest.approx(2 * math.pi / 0.025 / 10, rel=0.08), (seed, spacing)
+
+
 def _counts(mean, seed):
     q = np.arange(-240, 241) * 2.5e-4
     counts = np.random.default_rng(seed).poisson(mean(np.abs(q))).astype(float)

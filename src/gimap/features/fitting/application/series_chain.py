@@ -36,7 +36,7 @@ from ..domain.fit_links import parameter_name
 from ..domain.fit_limits import manual_chain_start
 from ..domain.fit_model import FitModel
 from ..domain.series_continuity import solution_distance
-from .series_fit import FrameFit, SeriesSettings, fit_frame, poor_fit, prepare_frame
+from .series_fit import FrameFit, SeriesSettings, fit_frame, poor_fit, prepare_frame, systematic_fit
 from .fit_reproduction import with_prediction
 from .series_selection import PredictAttempt, closest_index, mode_choice, predicted_start, ranked
 
@@ -203,7 +203,8 @@ def frame_flags(frame: FrameFit) -> list[tuple[str, str]]:
     elif not result.converged:
         flags.append(("not converged", str(result.message or "")))
     if poor_fit(frame):
-        flags.append(("poor fit", f"chi2 {result.chi2_reduced:.3g}"))
+        flags.append(("poor fit", f"chi2 {result.chi2_reduced:.3g}"
+                      + (", residuals on one side along stretches" if systematic_fit(frame) else "")))
     tail = beam_tail.tail_flags(result)
     tail_paths = {path for path, _why in tail}
     bounds = [parameter_name(path) for path in result.at_bounds if path not in tail_paths]

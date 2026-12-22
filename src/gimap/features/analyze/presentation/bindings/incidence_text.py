@@ -2,9 +2,19 @@
 
 from src.gimap.app.presentation.i18n import tr, trf
 from src.gimap.shared.geometry.incidence_support import corroborated, leading_feature, supporting_features
+from src.gimap.shared.material_optics import MATERIALS
 from src.gimap.shared.numbers import format_number
 
 COARSE = "Too coarse to give αi: the estimates below lie within three of their errors of 0°."
+ON_BAND = "A bright spot on the Yoneda band's row: not taken as the specular beam"
+"""The specular line when its candidate sat on the band and αc was given (``frame_incidence._on_band``)."""
+ON_BAND_USED = ("on the Yoneda band's row: it is the specular beam only if αi equals the band's αc, else the band's "
+                "crest")
+"""The same with no αc given: the spot stays the estimate, and what else it can be is said beside it."""
+BY_MATERIAL = ("The Yoneda band gives αi by the layer that makes it: {values}. A film that covers the substrate makes "
+               "its own band: choose its material under Yoneda critical angle.")
+"""Every material's αi from the same band row: which layer makes the band is the person's choice, and it decides."""
+MATERIAL_NAMES = {"glass": "Plate glass"}
 FEATURE_WORDS = {"specular": "the specular-like spot", "horizon": "the shadow edge", "yoneda": "the Yoneda band"}
 
 
@@ -22,11 +32,17 @@ def incidence_text(record, kind):
         estimate = record.get(name)
         if estimate:
             value = format_number(estimate["deg"], estimate.get("error_deg")) + "°"
+            if name == "specular" and record.get("specular_on_band"):
+                value += " — " + tr(ON_BAND_USED)
+        elif name == "specular" and record.get("specular_on_band"):
+            value = tr(ON_BAND)
         elif name == "yoneda" and record.get("material_optics_error"):
             value = tr("Outside the optical table")
         else:
             value = tr("Needs a material αc" if name == "yoneda" and not record.get("critical_angle_deg") else "Unavailable")
         observed.append(f"{tr(label)}  {value}")
+    if kind == "gisaxs" and record.get("yoneda_alternatives"):
+        observed.append(trf(BY_MATERIAL, values=_by_material(record["yoneda_alternatives"])))
     if record.get("deg") is not None:
         observed.insert(0, measured_incidence(record))
         dominant = record.get("dominant_estimator")
@@ -59,6 +75,16 @@ def incidence_text(record, kind):
         else:
             observed.append(tr("Using the entered αi."))
     return "\n".join(observed)
+
+
+def _by_material(options) -> str:
+    """“Si 0.788 ± 0.088°, SiO₂ …”: in the table's order."""
+    named = []
+    for key, found in options.items():
+        material = MATERIALS.get(key)
+        name = tr(MATERIAL_NAMES.get(key, material.label if material else key))
+        named.append(f"{name} {format_number(found['deg'], found.get('error_deg'))}°")
+    return ", ".join(named)
 
 
 def _alone(record, reference):

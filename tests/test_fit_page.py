@@ -200,12 +200,13 @@ def test_refine_finds_the_values_with_errors_and_undo_brings_the_start_back(tmp_
     assert row.error.text().startswith("± ") and "nm" not in row.error.text() and row.error.toolTip().endswith("nm")
     assert page.parameters_table.rowCount() >= 5 and page.step_rail.state("fit") == "ok"
     assert page.step_stack.currentWidget() is page.step_pages["results"]
-    page.undo()  # the fit is one step of the history
-    assert page.session.model == start and page.session.result is not None and not page.session.result_is_current()
-    assert "changed after this fit" in page.warnings_label.text()
-    assert page.fit_notes_button.text() == "Review fit warnings…"
-    page.redo()
-    assert page.session.model == fitted
+    notes = page.fit_notes_button.text()
+    page.undo()  # the fit is one step of the history: back to the start, which had no fit yet
+    assert page.session.model == start and page.session.result is None
+    assert "changed after this fit" not in page.warnings_label.text()
+    page.redo()  # the fit again, with its quality and errors
+    assert page.session.model == fitted and page.session.result is result and page.session.result_is_current()
+    assert page.fit_notes_button.text() == notes and row.error.text().startswith("± ")
     page.dispose()
 
 

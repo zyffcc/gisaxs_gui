@@ -63,6 +63,8 @@ class PeakWindowDialog(QDialog, PeakWindowView):
         super().__init__(parent)
         self.series, self.peak = series, peak  # (``peak``: a peak in the window; else its mean intensity)
         self.setup_peak_window(bounds, peak)
+        self._shown = {id(edit): (edit.text(), float(value)) for edit, value in zip((self.low_edit, self.high_edit),
+                                                                                  bounds)}
         self.buttons.accepted.connect(self.accept)
         self.buttons.rejected.connect(self.reject)
         self.low_edit.textChanged.connect(self._validate)
@@ -89,10 +91,15 @@ class PeakWindowDialog(QDialog, PeakWindowView):
                                    low=f"{x[0]:.6g}", high=f"{x[-1]:.6g}"))
         self._validate()
 
+    def _edge(self, field) -> float:
+        """The number typed in an edge field; the exact edge when it is still the one shown."""
+        text, value = self._shown.get(id(field), (None, None))
+        return value if field.text() == text else float(field.text().strip().replace(",", "."))
+
     def _validate(self, *_args):
         self.bounds = None
         try:
-            low, high = (float(field.text().strip().replace(",", ".")) for field in (self.low_edit, self.high_edit))
+            low, high = (self._edge(field) for field in (self.low_edit, self.high_edit))
         except ValueError:
             low = high = np.nan
         if not (np.isfinite(low) and np.isfinite(high)):

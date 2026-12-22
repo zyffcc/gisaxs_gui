@@ -491,7 +491,7 @@ class AnalyzeAutomation(IndexingAutomationMixin, SampleRollAutomationMixin, Geom
         """The beam centre for this session (canonical pixels); every frame is reduced with it."""
         page = self._page
         page.show_step("geometry")
-        page.view_model.set_beam_center(float(x_px), float(y_px))
+        page.view_model.set_beam_center(float(x_px), float(y_px), by_run=True)
         self.reanalyse(done)
 
     def refine_center_symmetry(self, done: Done) -> None:
@@ -499,7 +499,7 @@ class AnalyzeAutomation(IndexingAutomationMixin, SampleRollAutomationMixin, Geom
         page = self._page
         page.show_step("cuts")
         try:
-            result = page.view_model.refine_center_x()
+            result = page.view_model.refine_center_x(by_run=True)
         except ValueError as exc:
             done(False, str(exc))
             return

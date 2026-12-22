@@ -227,10 +227,10 @@ ASSISTANT_RUNTIME_ZH = {
         "报告的解（{model}）的 χ²ᵣ = {chi2}，大于 {limit}：它与曲线的偏差远大于数据点的 σ，预测参数尝试过的组成没有一种能描述这条切线，它的 R 和 D 不是测量值。",
     "The reported solution ({model}) misses the curve systematically: the residuals stay on one side along stretches of it, so the model leaves out something the curve shows: check the residuals before quoting its R and D.":
         "报告的解（{model}）系统性地偏离曲线：残差沿曲线成段地偏在一侧，说明模型漏掉了曲线显示的某种结构：引用它的 R 和 D 之前请先查看残差。",
-    "The reported solution ({model}) misses the curve systematically: the residuals stay on one side along stretches of it, by about {percent} % of the intensity where they exceed the noise, so the model leaves out something the curve shows: check the residuals before quoting its R and D.":
-        "报告的解（{model}）系统性地偏离曲线：残差沿曲线成段地偏在一侧，超出噪声处约为强度的 {percent} %，说明模型漏掉了曲线显示的某种结构：引用它的 R 和 D 之前请先查看残差。",
-    "χ²ᵣ = {chi2}: where the reported solution departs from the curve by more than the counting noise, it departs by about {percent} % of the intensity":
-        "χ²ᵣ = {chi2}：报告的解偏离曲线超过计数噪声之处，偏离约为强度的 {percent} %",
+    "The reported solution ({model}) misses the curve systematically: the residuals stay on one side along stretches of it, by up to {percent} % of the intensity where they exceed the noise, so the model leaves out something the curve shows: check the residuals before quoting its R and D.":
+        "报告的解（{model}）系统性地偏离曲线：残差沿曲线成段地偏在一侧，超出噪声处最多达强度的 {percent} %，说明模型漏掉了曲线显示的某种结构：引用它的 R 和 D 之前请先查看残差。",
+    "χ²ᵣ = {chi2}: where the reported solution departs from the curve by more than the counting noise, it departs by up to {percent} % of the intensity":
+        "χ²ᵣ = {chi2}：报告的解偏离曲线超过计数噪声之处，偏离最多达强度的 {percent} %",
     "deviations of {limit} % of the intensity or less are the precision of the data (binning, q resolution, the shape of the size distribution), not a poor fit; R and D are usable, and their ± treat these deviations as noise, so they may be too small":
         "不超过强度 {limit} % 的偏离反映的是数据的精度（分箱、q 分辨率、尺寸分布的形状），不是拟合差；R 和 D 可以使用，但它们的 ± 把这些偏离当作噪声，可能偏小",
     "Over the probable models, R of the population that accounts for most of the curve lies between {low} and {high} nm ({models} models, {percent} % of the weight).":

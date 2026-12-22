@@ -1067,8 +1067,15 @@ def test_a_distance_follows_the_order_the_curve_shows(galaxi_run) -> None:
     finally:
         apply_language(DEFAULT_LANGUAGE)
     best["at_bounds"][0]["bound"] = "lower"
+    best["intervals"]["D_1"] = {"low68": 112.0, "high68": 131.0}
     rows = {row.name: row for row in gisaxs_rows(report)}
-    assert rows["D"].value == "120 nm — σnn/D not determined" and rows["D"].mark == "check"
+    assert rows["D"].value == "120 nm · 68 % interval 112–131 nm — σnn/D not determined" and rows["D"].mark == "check"
+    best["at_bounds"] = []
+    assert {row.name: row for row in gisaxs_rows(report)}["D"].mark == "ok"
+    # A distance without its interval is no ✓: a number must say its uncertainty (walkthrough: D (1) ✓ 5.36 nm alone).
+    del best["intervals"]["D_1"]
+    rows = {row.name: row for row in gisaxs_rows(report)}
+    assert rows["D"].value == "120 nm — 68 % interval unavailable" and rows["D"].mark == "check"
 
 
 def test_an_upright_cylinder_that_may_stand_for_spheres_leaves_the_shape_open(galaxi_run) -> None:
@@ -1213,6 +1220,18 @@ def test_the_angle_review_names_the_entered_angle_before_a_frame_estimate():
     assert lines[0] == "Nominal αi 0.35° · Entered" and lines[-1].startswith("In use: αi 0.35°")
     assert comparison_lines(None, None)[0] == "No αi given"
     assert comparison_lines({}, None, ("not a number", "Notes"))[0] == "No αi given"
+
+
+def test_the_angle_review_marks_a_spot_on_the_yoneda_band_s_row() -> None:
+    """With no αc a spot on the band's row stays the specular-like spot; Review αi says what else it can be."""
+    from src.gimap.features.assistant.presentation.guided_angle import comparison_lines
+
+    record = {"specular": {"deg": .467, "error_deg": .027}, "deg": .467, "error_deg": .027,
+              "used_estimators": ["specular"], "reference_deg": .4, "reference_source": "profile",
+              "decision": "agreement", "specular_on_band": {"deg": .467, "error_deg": .027, "used": True}}
+    shown = "\n".join(comparison_lines(record, .4))
+    assert ("specular-like spot 0.467 ± 0.027° (on the Yoneda band's row: the band's crest unless αi equals its αc)"
+            in shown)
 
 
 def test_an_open_angle_review_follows_the_frame_shown_again(tmp_path) -> None:

@@ -311,11 +311,12 @@ class FitRunMixin:
             result, remaining = stopped_result(result), ()
         self._finish()
         self._fit_notes = dict(result=result, actions=list(actions), remaining=list(remaining))
+        # the step Undo takes back first, with the fit before it (``Snapshot.fit``); then this fit
+        self.session.set_model(result.model, label=("the fit ({method})", {"method": METHOD_NAMES[result.method]
+                                                                             if result.method in METHOD_NAMES else "Refine"}))
         self.session.result = result
         self.session.result_selection = self.session.selection() if selection is None else selection
         self.session.refined_from = getattr(self, "_refining_from", None)
-        self.session.set_model(result.model, label=("the fit ({method})", {"method": METHOD_NAMES[result.method]
-                                                                             if result.method in METHOD_NAMES else "Refine"}))
         self._model_changed(editor=True)
         if getattr(result, "restarts", 0):
             self._log(trf(RESTARTED, count=result.restarts, share=f"{100 * RESTART_TOLERANCE:g}"))

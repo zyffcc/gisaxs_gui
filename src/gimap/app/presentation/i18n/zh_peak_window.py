@@ -147,6 +147,9 @@ PEAK_WINDOW_ZH = {
     "this curve is not a full ring: an error of the beam centre does not cancel on it as on the standard's rings, so "
     "the calibration's error can be larger":
         "这条曲线不是完整的环：光束中心的误差不像在标样的环上那样相互抵消，所以标定的误差可能更大",
+    "a sample 1 mm nearer to or farther from the detector than the standard was moves every q and d by up to "
+    "{per_mm} % (distance {distance} mm)":
+        "样品若比标样离探测器近或远 1 mm，所有 q 和 d 会移动最多 {per_mm} %（距离 {distance} mm）",
     "the footprint is not removed: {why}": "未去除光斑足迹：{why}",
     "the footprint removed at each frame's αi": "按每一帧的 αi 去除光斑足迹",
     "Peak positions: {text}": "峰位：{text}",

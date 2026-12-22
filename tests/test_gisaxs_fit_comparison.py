@@ -28,3 +28,19 @@ def test_one_solution_warns_before_reporting_radius(qt_application):
     panel = GuidedResultsPanel(lambda: None)
     panel.show_report(report)
     panel._dispose()
+
+
+def test_a_stopped_gisaxs_run_does_not_count_peaks_and_rings(qt_application):
+    """“(0 peaks, 0 rings analysed)” after a stopped GISAXS run read as nothing found: a GISAXS cut has no rings. A
+    GIWAXS run keeps its counts."""
+    from PyQt5.QtWidgets import QLabel
+
+    from src.gimap.features.assistant.presentation.guided_results import STOPPED, STOPPED_PEAKS
+
+    for procedure, said in (("gisaxs", STOPPED.format(done=4)),
+                            ("giwaxs", STOPPED_PEAKS.format(done=4, peaks=0, rings=0))):
+        panel = GuidedResultsPanel(lambda: None)
+        panel.show_report({"stopped": True, "procedure": procedure, "steps": [{"tool": "load", "summary": ""}] * 4,
+                            "needs_attention": []})
+        assert said in [label.text() for label in panel.findChildren(QLabel)]
+        panel._dispose()

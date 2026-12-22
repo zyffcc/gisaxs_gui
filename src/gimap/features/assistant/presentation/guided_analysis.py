@@ -77,6 +77,8 @@ from .guided_text import (
     saved_toast,
 )
 
+KEPT_STOPPED = "Given before the run was stopped: running again uses it."
+"""The particle shape or substrate answered before a stop that came before the fit: its field stays to change it."""
 KEPT_REPORTS = 24
 """Reports kept per file for this session (a file shown again gets its results back)."""
 _TOOL_NAME = re.compile(r"[a-z][a-z0-9_]*")
@@ -523,6 +525,11 @@ class GuidedAnalysis(GuidedInputsMixin, GuidedFoldersMixin, GuidedFramesMixin, Q
         named an ordered structure (no fit) offers the particle shape."""
         gisaxs = (report or {}).get("gisaxs") or {}
         fit = gisaxs.get("fit") or {}
+        if (report or {}).get("stopped") and not fit:  # stopped before the fit: the shape and substrate given stay
+            attention = list(attention) + [
+                {"item": option.replace("_", " "), "option": option, "hint": "", "why": KEPT_STOPPED}
+                for option in ("particle_shape", "substrate") if self._answers.get(option)
+                and not any(item.get("option") == option for item in attention)]
         self.questions.show_questions(attention, str(fit.get("shape") or ""), fit.get("substrate_level"),
                                       ordered=bool(gisaxs.get("structure")) and not fit)
         # Keep the choice and the action together, above the optional notes when a run is waiting.

@@ -69,6 +69,27 @@ def test_a_sphere_fit_says_how_it_was_fitted_and_what_it_gave_in_english_and_chi
     assert not any(word in chinese for word in ("The ", " was ", " with ", "fitted", "uncertaint"))
 
 
+def test_a_poor_fit_is_stated_in_the_results_and_what_to_check_comes_after_the_paragraphs():
+    """The paragraphs are written for a paper: a poor or systematically missing fit is stated there as a fact, and
+    the instruction to check residuals and model before quoting stands apart after them, in either language."""
+    from src.gimap.features.fitting.application.fit_quality import POOR_FIT, SYSTEMATIC_FIT
+
+    model = FitModel((new_component("sphere", radius=6.0, distance=25.0),))
+    data = _data(model)
+    errors = {(0, "R"): 0.1, (0, "D"): 0.5}
+    for chi2, systematic, stated, check in ((14.0, 0.3, fmt.POOR_STATED.format(limit="10"), POOR_FIT),
+                                            (9.1, 2.0, fmt.SYSTEMATIC_STATED, SYSTEMATIC_FIT)):
+        result = _result(model, errors, chi2=chi2)
+        result.systematic, result.systematic_relative, result.point_relative = systematic, 0.05, 0.05
+        methods, results, note = fit_methods_text(model, data, result).split("\n\n")
+        assert results.endswith(stated) and "before quoting" not in methods + results
+        assert note == fmt.CHECK_FIRST.format(caution=check)
+        chinese = fit_methods_text(model, data, result, translate=_zh).split("\n\n")
+        assert len(chinese) == 3 and chinese[2].startswith("引用这些数值之前") and "Before" not in chinese[2]
+    plain = fit_methods_text(model, data, _result(model, errors))
+    assert len(plain.split("\n\n")) == 2 and "quoting" not in plain
+
+
 def test_a_diffuse_term_held_at_h_1_is_named_by_its_debye_bueche_form():
     """With the Hurst exponent held at 1 the diffuse term is the Debye–Anderson–Brumberger form of a two-phase
     structure (a polymer blend, a bulk heterojunction): the paragraph names that form, not a rough interface."""

@@ -765,3 +765,19 @@ def test_locking_the_entered_angle_keeps_the_step_rail_in_place(monkeypatch, tmp
     finally:
         guided.inputs.close()
         apply_language(original)
+
+
+def test_a_stop_before_the_fit_keeps_the_shape_and_substrate_fields():
+    """The particle shape and substrate typed before a run that was stopped before its fit stayed in the answers but
+    their fields went, so they could not be checked or changed: they stay, with why."""
+    _app()
+    from src.gimap.features.assistant.presentation.guided_analysis import KEPT_STOPPED, GuidedAnalysis
+
+    guided = GuidedAnalysis(lambda: None)
+    guided.questions.show_questions([dict(option="particle_shape"), dict(option="substrate")])
+    guided._answers = {"particle_shape": "sphere", "substrate": "Si"}
+    guided._show_questions([], {"stopped": True, "procedure": "gisaxs"})
+    assert {"particle_shape", "substrate"} <= set(guided.question_fields)
+    guided._show_questions([], {"ok": True, "procedure": "giwaxs"})  # a finished run asks what it asks
+    assert "particle_shape" not in guided.question_fields
+    assert KEPT_STOPPED.endswith("uses it.")

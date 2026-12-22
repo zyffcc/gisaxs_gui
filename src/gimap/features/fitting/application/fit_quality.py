@@ -25,10 +25,10 @@ SYSTEMATIC_RELATIVE = 0.01
 """``misfit_share`` above 0 and at or below this: the deviations the noise does not explain are about 1 % of the
 intensity or less, the precision of the data (binning, q resolution, the shape of the size distribution), not a model that
 misses the curve: ``PRECISE_DATA`` instead of ``POOR_FIT`` or ``SYSTEMATIC_FIT``."""
-PRECISE_DATA = ("Where the model departs from the curve by more than the counting noise, it departs by about {percent} % "
-                "of the intensity: precise data show small effects the model leaves out (binning, q resolution, the "
-                "shape of the size distribution). The values are usable; their ± treat these deviations as noise, so "
-                "they may be too small.")
+PRECISE_DATA = ("Where the model departs from the curve by more than the counting noise, it departs by up to "
+                "{percent} % of the intensity: precise data show small effects the model leaves out (binning, "
+                "q resolution, the shape of the size distribution). The values are usable; their ± treat these "
+                "deviations as noise, so they may be too small.")
 MISFITS = (POOR_FIT, SYSTEMATIC_FIT)
 """The warnings that say the model does not describe the curve (a poor fit), as against a fit not finished."""
 

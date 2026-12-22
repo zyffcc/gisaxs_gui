@@ -30,4 +30,8 @@ SAMPLE_ROLL_ZH = {
     "Invalid sample roll measurement.": "样品滚转角测量记录无效。",
     "The frame estimate from {feature}, αi = {value}°, lies within three of its errors of 0°: too coarse to supply αi.":
         "帧上{feature}给出的估计 αi = {value}°，离 0° 不到其误差的三倍：太粗，不能用来给出 αi。",
+    "Applied: every frame is now cut and converted with this ψ (right-click ψ ▸ Use profile roll sets it back).":
+        "已采用：现在每一帧都按这个 ψ 切线和换算（右键 ψ ▸ 使用配置中的滚转角 可以恢复）。",
+    "ψ = {roll}° measured on this frame and applied to every frame; right-click ψ ▸ Use profile roll sets it back.":
+        "在这一帧上测得 ψ = {roll}°，已用于每一帧；右键 ψ ▸ 使用配置中的滚转角 可以恢复。",
 }

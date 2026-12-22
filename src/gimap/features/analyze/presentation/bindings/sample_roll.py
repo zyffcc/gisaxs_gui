@@ -11,6 +11,13 @@ from ...application.sample_roll import MATERIALS, critical_angle_deg, measure_fr
 from .incidence_text import incidence_text
 
 
+ROLL_APPLIED = ("Applied: every frame is now cut and converted with this ψ (right-click ψ ▸ Use profile roll sets it "
+                "back).")
+ROLL_APPLIED_STATUS = ("ψ = {roll}° measured on this frame and applied to every frame; right-click ψ ▸ Use profile "
+                       "roll sets it back.")
+"""Measure from frame applies a ψ beyond 3σ of 0° (as the automatic analysis does): said, since every cut moves."""
+
+
 def _estimate_text(estimate):
     if not estimate:
         return tr("Unavailable")
@@ -33,6 +40,8 @@ def _measurement_text(measured, kind):
             lines.append(tr("Below the automatic threshold."))
         elif not measured.get("significant"):
             lines.append(tr("Within 3σ of 0°: not applied. Enter ψ to use it."))
+        else:
+            lines.append(tr(ROLL_APPLIED))
     elif method == "unsupported fibre tilt":
         lines.append(tr(FIBRE_TILT))
     elif method == "disagreement":
@@ -176,6 +185,7 @@ class SampleRollMixin:
                               summed_frames=[[str(path), index] for path, index in analysis.summed_frames])
                 if result.significant:  # as the automatic analysis: a ψ within 3σ of 0° is not applied
                     model.set_sample_roll(result.deg, record)
+                    self._status(trf(ROLL_APPLIED_STATUS, roll=format_number(result.deg, result.error_deg)), "warning")
                 reference, source = nominal_incidence(analysis)
                 estimates = incidence.as_dict()
                 if estimates.get("critical_angle_deg") and not estimates.get("critical_angle_source"):

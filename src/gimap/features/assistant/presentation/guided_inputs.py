@@ -407,7 +407,8 @@ class GuidedInputsMixin:
             if _found_beside(geometry, status.get("path"), current or ref.get("path")):
                 # a profile matched by detector, read from the file beside the frame: that file
                 name = trf("Beside frame · {name}", name=_location(current or ref.get("path")))
-            elif geometry.get("resolved_by") == "matched" and not (self.report or {}).get("ok"):
+            elif (geometry.get("resolved_by") == "matched" and not (self.report or {}).get("ok")
+                  and not geometry.get("profile_saved_this_session")):  # (not one the person just saved)
                 name += tr(AUTOMATIC_MATCH if status.get("detector") else AUTOMATIC_MATCH_BY_SIZE)  # why it may not be
                 if source.partition(" [")[0].endswith(" keV used)") and geometry.get("wavelength_A"):
                     name += trf(" · Previous override λ {value} Å", value=f"{geometry['wavelength_A']:.7g}")

@@ -58,6 +58,7 @@ FIT_SERIES_ZH = {
         "没有可用的阶段：每一帧都从上一帧的结果开始。",
     "Model not set up yet: fit one frame in Single analysis": "模型还没有设置：请先在单条分析中拟合一帧",
     "{model} · set up on {name}, not a curve of this series": "{model} · 在 {name} 上设置，不是这个序列的曲线",
+    "{model} · as fitted on {name}": "{model} · 取自 {name} 的拟合",
     "frame {frames} differs most from its neighbours at an end of the series and is kept: an end is compared on one "
     "side only, and the first frames of a fast change differ most":
         "第 {frames} 帧在序列一端，与相邻帧差别最大，予以保留：端点只能与一侧比较，而快速变化的最初几帧本来差别就最大",
@@ -70,6 +71,8 @@ FIT_SERIES_ZH = {
     "Set Up on Frame {n} in Single Analysis": "在单条分析中用第 {n} 帧设置",
     # -- a frame: its line in the list, the plot and the note above it ----------------------------------
     "poor fit": "拟合差",
+    "Predict each frame, the solution nearest the frame before": "逐帧预测，取最接近上一帧的解",
+    "Predict each frame, its most probable solution": "逐帧预测，取每帧最可能的解",
     "q > 0 half only": "只有 q > 0 一半",
     "q < 0 half only": "只有 q < 0 一半",
     "{points} points": "{points} 个点",
@@ -87,10 +90,12 @@ FIT_SERIES_ZH = {
     "{count} of them are outside the chosen frames and are not fitted.": "其中 {count} 条不在所选的帧里，不拟合。",
     "Series stopped: {count} frames fitted, {failed} failed.": "序列已停止：拟合了 {count} 帧，失败 {failed} 帧。",
     # the end of a run with poor fits (single/series_page.END_SENTENCES)
-    "Series done: {count} frames fitted, {poor} of them poor fits (χ²ᵣ above {limit}), {failed} failed.":
-        "序列完成：拟合了 {count} 帧，其中 {poor} 帧拟合差（χ²ᵣ 大于 {limit}），失败 {failed} 帧。",
-    "Series stopped: {count} frames fitted, {poor} of them poor fits (χ²ᵣ above {limit}), {failed} failed.":
-        "序列已停止：拟合了 {count} 帧，其中 {poor} 帧拟合差（χ²ᵣ 大于 {limit}），失败 {failed} 帧。",
+    "Series done: {count} frames fitted, {poor} of them poor fits (χ²ᵣ above {limit} or one-sided residuals), "
+    "{failed} failed.":
+        "序列完成：拟合了 {count} 帧，其中 {poor} 帧拟合差（χ²ᵣ 大于 {limit} 或残差偏向一侧），失败 {failed} 帧。",
+    "Series stopped: {count} frames fitted, {poor} of them poor fits (χ²ᵣ above {limit} or one-sided residuals), "
+    "{failed} failed.":
+        "序列已停止：拟合了 {count} 帧，其中 {poor} 帧拟合差（χ²ᵣ 大于 {limit} 或残差偏向一侧），失败 {failed} 帧。",
     "The results of the last run are not saved.\nSave the table of every frame first?":
         "上一次运行的结果还没有保存。\n要先保存每一帧的结果表吗？",
     # -- the Results step (series_results.py) -------------------------------------------------------------
@@ -111,7 +116,8 @@ FIT_SERIES_ZH = {
     "Each frame is fitted at the exit angle of its own cut: frame {frame} at αf {exit}°, the model's is {model}°.":
         "每帧都在它自己切线的出射角处拟合：第 {frame} 帧的 αf 为 {exit}°，模型的为 {model}°。",
     "{count} poor fits": "拟合差 {count} 帧",
-    "Poor fit (χ²ᵣ above {limit}): frames {frames}": "拟合差（χ²ᵣ 大于 {limit}）：帧 {frames}",
+    "Poor fit (χ²ᵣ above {limit} or one-sided residuals): frames {frames}":
+        "拟合差（χ²ᵣ 大于 {limit} 或残差偏向一侧）：帧 {frames}",
     "{points} points per frame": "每帧 {points} 个点",
     "{low}–{high} points per frame": "每帧 {low}–{high} 个点",
     "Changed after the fit: Start again": "拟合之后有改动：请重新开始",

@@ -50,6 +50,8 @@ def test_a_frame_opened_in_single_analysis_keeps_the_settings_of_the_series(tmp_
     assert session.q_range == pytest.approx((0.5, 1.5)) and session.excluded == {left_out}
     assert session.model == series.fits[2].result.model and session.can_undo()
     assert "range and left-out points of the series are kept" in single.status_label.text()
+    series.refresh()  # the Start step says, for as long as it holds, that the next run starts from that frame's fit
+    assert "as fitted on run_00003_fit_input.dat" in series.step_rail.detail("start")
     series.start()  # the next run reads the same settings
     assert series._settings.q_range == pytest.approx((0.5, 1.5)) and series._settings.excluded == frozenset({left_out})
     series.stop()

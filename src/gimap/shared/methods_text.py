@@ -91,6 +91,10 @@ CALIBRATION_METHODS = {"ring jackknife": "leaving out one ring at a time",
                        "ring jackknife and least squares": "leaving out one ring at a time, and least squares",
                        "least squares": "least squares"}
 ROLL = "A sample roll of {roll}° about the beam was included in the conversion to q."
+CENTRE_SET = ("The beam centre was set to (x, y) = ({x}, {y}) px for this analysis (the saved instrument geometry "
+              "has ({x0}, {y0}) px).")
+"""A session centre (by hand, by the symmetry of a cut, by Run Automatic Analysis) more than 0.05 px from the
+profile's: every q depends on it, and a reader of the profile alone would use the other."""
 SUMMED_EXPOSURE = "{frames} frames were summed (total exposure {seconds} s)."
 SUMMED = "{frames} frames were summed."
 EXPOSURE = "The exposure time was {seconds} s."
@@ -276,7 +280,20 @@ def _recorded(record: Mapping[str, Any]) -> list:
     roll = _number(geometry.get("sample_roll_deg")) or 0.0
     if kind in ("giwaxs", "gisaxs") and abs(roll) >= TILT_SAID_DEG:
         sentences.append(Phrase(ROLL, {"roll": _g(roll, 3)}))
-    return sentences + _calibrated(record, distance, wavelength)
+    return sentences + _centre_set(record, geometry) + _calibrated(record, distance, wavelength)
+
+
+def _centre_set(record: Mapping[str, Any], geometry: Mapping[str, Any]) -> list:
+    """``CENTRE_SET`` when the record's centre is a session's and lies more than 0.05 px from its profile's."""
+    if (record.get("geometry_resolution") or {}).get("beam_center_source") != "session":
+        return []
+    profile = (record.get("instrument_profile") or {}).get("geometry") or {}
+    used = [_number(geometry.get(key)) for key in ("beam_center_x_px", "beam_center_y_px")]
+    given = [_number(profile.get(key)) for key in ("beam_center_x_px", "beam_center_y_px")]
+    if None in used or None in given or max(abs(a - b) for a, b in zip(used, given)) <= 0.05:
+        return []
+    return [Phrase(CENTRE_SET, {"x": f"{used[0]:.1f}", "y": f"{used[1]:.1f}", "x0": f"{given[0]:.1f}",
+                                "y0": f"{given[1]:.1f}"})]
 
 
 def standard_in_sentence(standard: str) -> str:

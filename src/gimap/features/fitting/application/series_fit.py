@@ -29,7 +29,7 @@ from ..domain.fit_engine import FitResult
 from ..domain.fit_model import FAMILIES, INFO, FitModel, model_to_dict
 from .fit_uncertainty import TAIL_CAUTION
 from .series_incidence import EXIT_TOLERANCE_DEG, at_frame_exit, exit_used, model_exit
-from .fit_quality import POOR_CHI2
+from .fit_quality import MISFITS, POOR_CHI2, SYSTEMATIC_FIT, SYSTEMATIC_LIMIT, SYSTEMATIC_RELATIVE, caution
 from .single_fit import Curve, PreparedCurve, fit_resolving, prepare_points, tail_for_curve
 from .models import InSituSourceFrame
 from .fit_reproduction import fit_recipe, with_prediction
@@ -169,12 +169,20 @@ class FrameFit:
 
 
 def poor_fit(frame) -> bool:
-    """Whether a frame's fit ended as a result (``ok``) that does not describe its curve: weighted by σ, with
-    χ²ᵣ above ``POOR_CHI2``. Without σ in the file χ²ᵣ is the scatter of ln I and says nothing of this."""
+    """Whether a frame's fit ended as a result (``ok``) that does not describe its curve, by the rule of a single
+    fit's Results (``fit_quality.caution``): weighted by σ from the file, χ²ᵣ above ``POOR_CHI2`` or residuals on one
+    side along stretches of the curve, unless the deviations are within the data's precision. Without σ in the file
+    χ²ᵣ is the scatter of ln I and says nothing of this. (Before, χ²ᵣ alone: a frame of χ²ᵣ 9 whose single fit said
+    "poor fit" for its systematic residuals was a clean frame of the series.)"""
     result = frame.result if frame.ok else None
-    if result is None or not result.converged or getattr(result, "weighting", "") != "sigma":
+    if result is None or not result.converged:
         return False
-    return bool(math.isfinite(result.chi2_reduced) and result.chi2_reduced > POOR_CHI2)
+    return caution(result) in MISFITS
+
+
+def systematic_fit(frame) -> bool:
+    """``poor_fit`` for the residuals on one side along stretches of the curve rather than for χ²ᵣ."""
+    return poor_fit(frame) and caution(frame.result) == SYSTEMATIC_FIT
 
 
 def flagged_fit(frame) -> bool:
@@ -402,7 +410,9 @@ def series_table(frames: list[FrameFit], model: FitModel, *, details: bool = Fal
     """Header and rows: frame, file, χ²ᵣ, log RMSE, converged, then value and error of every free parameter.
 
     ``details``: with what each frame was fitted on after ``converged`` — ``points`` and ``halves_used``
-    (``MADE_OF_COLUMNS``) — for the table that is saved. A frame without a fit has NaN values.
+    (``MADE_OF_COLUMNS``) — for the table that is saved, and after the values, for every parameter with Predict's
+    posterior on some frame, its median and 68 % interval (``<name>_posterior_median``, ``_low68``, ``_high68``: what
+    the trend plot draws; the value and error are least squares). A frame without a fit has NaN values.
     ``folder``: the folder of the series, for the ``file`` column (``file_name``). ``flags``: then, after the values,
     ``FLAG_COLUMNS`` — what to know before trusting a frame (``series_chain.flags_text``), where its kept fit started
     (and from which frame's result), why the chain broke there, how Predict's solution was chosen and the pass that
@@ -421,6 +431,10 @@ def series_table(frames: list[FrameFit], model: FitModel, *, details: bool = Fal
         header += ["source_file", "q_column_1based", "intensity_column_1based", "sigma_column_1based", "sigma_source"]
     for _path, name in columns:
         header += [name, f"{name}_error"]
+    posterior = [(path, name) for path, name in columns if details and any(
+        _posterior(frame, path) for frame in frames)]
+    for _path, name in posterior:
+        header += [f"{name}_posterior_median", f"{name}_low68", f"{name}_high68"]
     if flags:
         from .series_chain import flags_text
     from .series_policy import PREDICT_COLUMNS, decision_cells
@@ -449,14 +463,24 @@ def series_table(frames: list[FrameFit], model: FitModel, *, details: bool = Fal
                          "none" if mapping.sigma is None else "column"] if mapping is not None else
                         [str(source.path), "", "", "", "legacy file layout"])
         if not frame.ok:
-            rows.append(row + [math.nan, math.nan, False] + made_of + [math.nan] * (2 * len(columns)) + tail)
+            rows.append(row + [math.nan, math.nan, False] + made_of + [math.nan] * (2 * len(columns))
+                        + [math.nan] * (3 * len(posterior)) + tail)
             continue
         result = frame.result
         row += [result.chi2_reduced, result.log_rmse, bool(result.converged)] + made_of
         for path, _name in columns:
             row += [result.model.get(path).value, result.errors.get(path, math.nan)]
+        for path, _name in posterior:
+            row += list(_posterior(frame, path) or (math.nan,) * 3)
         rows.append(row + tail)
     return header + (list(FLAG_COLUMNS) if flags else []), rows
+
+
+def _posterior(frame: FrameFit, path) -> tuple:
+    """Predict's posterior median and 68 % interval of ``path`` on ``frame``, or () (as the trend plot reads it)."""
+    interval = (frame.selection.interval(path) if frame.selection is not None else None) or ()
+    values = tuple(interval[1:4]) if len(interval) >= 4 else ()
+    return values if values and all(v is not None and math.isfinite(v) for v in values) else ()
 
 
 def several_exits(frames: Sequence[FrameFit], model: Optional[FitModel] = None) -> bool:
@@ -502,7 +526,9 @@ def series_record(model: FitModel, settings: SeriesSettings, folder: str, patter
         "not_converged": [frame.index + 1 for frame in ordered if frame.state == "not converged"],
         "stopped": [frame.index + 1 for frame in ordered if frame.state == "stopped"],
         "other_angle": [frame.index + 1 for frame in ordered if frame.state == "other angle"],
-        "poor_fit": {"chi2_reduced_above": POOR_CHI2, "frames": [frame.index + 1 for frame in ordered if poor_fit(frame)]},
+        "poor_fit": {"chi2_reduced_above": POOR_CHI2, "systematic_misfit_above": SYSTEMATIC_LIMIT,
+                     "unless_deviations_within": SYSTEMATIC_RELATIVE,
+                     "frames": [frame.index + 1 for frame in ordered if poor_fit(frame)]},
         "flagged": [{"frame": frame.index + 1, "values": flag_names(frame)} for frame in ordered if flagged_fit(frame)],
         "per_frame": [{"frame": frame.index + 1, "file": file_name(frame.path, folder), "state": frame.state,
                        "reason": frame.reason, "points": frame.points, "halves_used": frame.halves_used,
@@ -553,5 +579,5 @@ __all__ = [
     "FLAG_COLUMNS", "FrameFit", "FrameStages", "MADE_OF_COLUMNS", "POOR_CHI2", "STARTS", "STATES", "SeriesSettings",
     "TOO_FEW_POINTS", "UNREADABLE", "file_name", "fit_frame", "flag_names", "flag_paths", "flagged_fit",
     "next_start", "parameter_columns", "poor_fit", "prepare_frame", "series_counts", "series_record", "series_side",
-    "series_table", "several_exits", "stages_of_curves", "unusable_curves",
+    "series_table", "several_exits", "stages_of_curves", "systematic_fit", "unusable_curves",
 ]

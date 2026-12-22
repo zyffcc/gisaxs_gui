@@ -261,6 +261,7 @@ ANALYZE_RUNTIME_ZH = {
     "Beam centre ({x}, {y}) px for this session; Beam centre ▸ Save to Profile keeps it for good.":
         "本次会话的光束中心为 ({x}, {y}) px；光束中心 ▸ 保存到配置 可以长期保留。",
     "Could not refine the beam centre: {error}": "无法细化光束中心：{error}",
+    "Centre moved this session: x {x0} → {x1}, y {y0} → {y1} px": "本次会话中光束中心已移动：x {x0} → {x1}，y {y0} → {y1} px",
     "Too few structured measured pixels pair up to locate a symmetry axis.": "成对且有结构的实测像素太少，无法定位对称轴。",
     "The horizontal cut is not sufficiently mirror-symmetric to locate a centre.": "水平切线的左右对称性不足，无法定位中心。",
     "The horizontal cut has several similarly supported symmetry axes.": "水平切线存在多个可信程度相近的对称轴。",

@@ -59,7 +59,8 @@ def test_the_values_of_a_poor_or_unfinished_fit_carry_no_check_mark(qt_applicati
     from src.gimap.features.assistant.presentation.guided_glance import FIT_DOUBTS, gisaxs_rows
 
     def rows(**extra):
-        solution = {"model": "sphere (S)", "chi2": 1.1, "rank": 1, "flags": [], "at_bounds": [], "intervals": {},
+        solution = {"model": "sphere (S)", "chi2": 1.1, "rank": 1, "flags": [], "at_bounds": [],
+                    "intervals": {"D_1": {"low68": 17.0, "high68": 19.0}},
                     "components": [{"type": "sphere", "weight": 1.0, "amplitude": 1.0, "R": 4.7, "D": 18.0}]}
         solution.update(extra)
         report = {"gisaxs": {"fit": {"solutions": [solution], "chosen": 0}}}

@@ -70,6 +70,9 @@ GUARD_COMBINED = "· gap guard: {px} px on each frame before they were combined,
 GUARD_OFF = "· gap guard off (0 px, kept between sessions): pixels next to module gaps are used"
 GUARD_OTHER = "· gap guard {px} px (kept between sessions; usually {default} px)"
 """The gap guard, said when it is not the usual one (it is kept between sessions) or the frame is combined."""
+CENTRE_MOVED = "Centre moved this session: x {x0} → {x1}, y {y0} → {y1} px"
+"""The beam centre in use is not the profile's (moved by hand, by Refine x by Symmetry or by Run Automatic Analysis):
+every frame of this shape is reduced with it until Save to Profile or Back to Profile Centre."""
 GAPS_FILLED_BY = "· frames taken with the detector moved fill the gaps: Analyze ▸ Combine Detector Positions…"
 GAPS_SAID = 0.01
 """Detector gaps above this share of the pixels name the frames that can fill them."""
@@ -364,11 +367,25 @@ class WorkspaceMixin:
         notes = [tr("Check wavelength" if wave else "Check distance")] if wave or distance else []
         notes += [position] if position else []
         notes += [tr("Unverified calibration")] if unverified else []
+        moved = self._centre_moved_note()
+        notes += [moved] if moved and self.view_model.state.center_by_run else []  # (a run moved it: have a look)
         notes += [tr(carried)] if carried else []
         notes += [tr("αi missing · 0° used")] if getattr(analysis, "incidence_preview", False) else []
-        detail = " · ".join((*notes, detail))
+        said = moved and not self.view_model.state.center_by_run  # one the person set: said, nothing to check
+        detail = " · ".join((*notes, *([moved] if said else []), detail))
         review = bool(notes) or (flat is not None and flat.needs_attention)
         self.set_step_state("geometry", "warn" if review else "ok", detail)
+
+    def _centre_moved_note(self) -> str:
+        """``CENTRE_MOVED`` when this session's beam centre is not the profile's by more than 0.05 px, else ""."""
+        state = self.view_model.center_state()
+        before, after = state.get("profile_center"), state.get("center")
+        if not state.get("overridden") or before is None or after is None:
+            return ""
+        if not max(abs(after[0] - before[0]), abs(after[1] - before[1])) > 0.05:  # (NaN: not said)
+            return ""
+        return trf(CENTRE_MOVED, x0=f"{before[0]:.1f}", x1=f"{after[0]:.1f}", y0=f"{before[1]:.1f}",
+                   y1=f"{after[1]:.1f}")
 
     def _show_mask_state(self, analysis: FrameAnalysis) -> None:
         valid = np.asarray(analysis.valid, dtype=bool)

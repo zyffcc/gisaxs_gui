@@ -30,6 +30,14 @@ def test_series_path_probabilities_quantiles_and_least_squares_toggle(tmp_path, 
 
         monkeypatch.setattr(page, "predict_solutions", lambda: predict)
         page.method_predict.setChecked(True)
+        # Predict each frame continues no fit from the frame before: the Start step says how it chooses instead.
+        from src.gimap.features.fitting.presentation.single.series_page import PREDICT_EACH, PREDICT_EACH_PROBABLE
+        page.follow_check.setChecked(True)
+        page.refresh()
+        assert page.step_rail.detail("start").endswith(PREDICT_EACH)
+        page.follow_check.setChecked(False)
+        page.refresh()
+        assert page.step_rail.detail("start").endswith(PREDICT_EACH_PROBABLE)
         page.smooth_check.setChecked(True)
         page.skip_odd_check.setChecked(False)
         assert not page.follow_check.isChecked() and not page.backward_check.isEnabled()

@@ -30,19 +30,20 @@ from src.gimap.shared.orientation_notes import background_above, range_ends, wid
 from ..application import chosen_solution, rivals
 from ..application.giwaxs_summary import review_count
 from ..application.powder_procedure import STRUCTURE_WHY, structure_said, width_range
-from ..application.gisaxs_choice import (GIVEN_SHAPE_RADIUS_ERROR, NEGLIGIBLE_SHARE, main_population, misfit,
+from ..application.gisaxs_choice import (GIVEN_SHAPE_RADIUS_ERROR, NEGLIGIBLE_SHARE, interval, main_population, misfit,
                                          model_probability, model_spread, poor_fit, radius_error, undecided_values,
                                          weight_text)
 from ..application.peak_status import no_detection, search_problem
 from ..application.report_numbers import gisaxs_chi2
 from .guided_inputs import angle_note, incidence_line, transmission_geometry
 from .guided_populations import (MAY_BE_BIASED, SPAN, UNDETERMINED_FLAGS, WITHIN, left_aside, population_facts,
-                                 tentative_text)
+                                 span_text, tentative_text)
 from .guided_text import attention_title, label, ring_summary
 from .guided_words import why_words, words
 
 OK, CHECK, NONE, PARTIAL = "ok", "check", "none", "partial"
 D_TIP = "Mean centre-to-centre distance between neighbours (paracrystal; the gap is D − 2R)"
+NO_INTERVAL = "68 % interval unavailable"
 MARKS = {OK: ("✓", "success"), CHECK: ("!", "warning"), NONE: ("—", "muted"), PARTIAL: ("≈", "info")}
 """PARTIAL: a usable answer that is a range or lacks a part (a ring's f as its systematic range, no pole-fit width)."""
 """A row's mark and the role that colours it."""
@@ -193,7 +194,10 @@ def _radius(fact: dict, count: int) -> Row:
     return Row(name, value + (" — " + _joined(reasons) if reasons else ""), CHECK if unsure else OK, tip)
 
 
-def _distance(solution: dict, fact: dict, count: int, spacing: dict | None = None) -> Row | None:
+def _distance(solution: dict, fact: dict, count: int, spacing: dict | None = None,
+              spread: dict | None = None) -> Row | None:
+    """The D row; ``spread`` (``model_spread`` of D, for the main population): the range over the probable models,
+    said after the value and before any reason, is its uncertainty when the fit gave no interval."""
     component = (solution.get("components") or [])[fact["index"]]
     if component.get("D") is None or _left_aside(fact, count):  # its R row says the population is left aside
         return None
@@ -214,8 +218,16 @@ def _distance(solution: dict, fact: dict, count: int, spacing: dict | None = Non
     shown = format_number(float(component['D']), digits=3)
     unsettled = _at_bound(solution, "D", index) or _kinds(solution, "D", number) & UNDETERMINED_FLAGS or disordered
     value = trf(UNSETTLED, value=shown) if unsettled else f"{shown} nm"
-    return Row(name, value + (" — " + _joined(reasons) if reasons else ""),
-               CHECK if reasons or unsettled else OK, tr(D_TIP))
+    bounds = None if unsettled else interval(solution, "D", index)
+    tip = tr(D_TIP)
+    if bounds:  # a ✓ says how well: the 68 % interval, as the radius row gives it
+        value += " · " + trf(SPAN, span=span_text(*bounds))
+    if spread and not unsettled:  # how far the model moves it
+        value += " · " + trf(OVER_MODELS, low=f"{spread['low']:.3g}", high=f"{spread['high']:.3g}")
+        tip = trf(OVER_MODELS_D_TIP, models=spread["models"], percent=f"{100 * spread['weight']:.0f}") + "\n" + tip
+    elif not bounds and not unsettled:  # a number without its uncertainty is no ✓ (the fit gave no interval for it)
+        reasons.append(tr(NO_INTERVAL))
+    return Row(name, value + (" — " + _joined(reasons) if reasons else ""), CHECK if reasons or unsettled else OK, tip)
 
 
 def _doubted(row: Row, best: dict) -> Row:
@@ -290,13 +302,7 @@ def gisaxs_rows(report: dict) -> list[Row]:
         rows.append(_doubted(row, best))
     spacing_spread = model_spread(solutions, best, "D")
     for fact in facts:
-        row = _distance(best, fact, len(facts), spacing)
-        if row is not None and spacing_spread and fact["index"] == main and row.value.endswith(" nm"):
-            between = trf(OVER_MODELS, low=f"{spacing_spread['low']:.3g}", high=f"{spacing_spread['high']:.3g}")
-            tip = trf(OVER_MODELS_D_TIP, models=spacing_spread["models"],
-                      percent=f"{100 * spacing_spread['weight']:.0f}")
-            row = Row(row.name, f"{row.value} · {between}", row.mark,
-                      "\n".join(part for part in (tip, row.tip) if part))
+        row = _distance(best, fact, len(facts), spacing, spacing_spread if fact["index"] == main else None)
         if row is not None:
             rows.append(_doubted(row, best))
     poor = poor_fit(best) or not best.get("converged", True)  # (as the Needs attention list and Fitting say it)

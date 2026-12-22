@@ -66,7 +66,10 @@ def series_report(record: dict) -> str:
     lines.extend(["", "## Frames", "",
                   "Rank starts at 1. The single-frame probabilities are the evidence weights from Predict. "
                   "The 68% intervals describe parameters within the selected solution. "
-                  "They exclude uncertainty about which solution to choose.", "",
+                  "They exclude uncertainty about which solution to choose. In the table, value and error are least "
+                  "squares (the error scaled by √χ²ᵣ); the trend plot draws the posterior median and its 68% interval "
+                  "(columns *_posterior_median, *_low68, *_high68). Where the two do not overlap, the curve pins the "
+                  "value down poorly: report the interval.", "",
                   _row("Frame", "File", "Fit state", "Pass", "Fit or restart", "Break or error", "Rule",
                        "Rank", "Kept or proposed p", "Maximum frame p", "Smoothed p", *reference_headers),
                   "|---|---|---|---|---|---|---|---:|---:|---:|---:|" + "---:|" * len(reference_headers)])

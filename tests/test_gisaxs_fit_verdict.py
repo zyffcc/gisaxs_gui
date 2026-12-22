@@ -85,13 +85,13 @@ def test_residuals_on_one_side_are_a_point_to_check_and_precise_data_a_decision(
     systematic = _report(WordFitter("systematic", 2.4, 4.2))
     point = next(item for item in systematic["needs_attention"] if item["item"] == "fit")
     assert point["why"].startswith("The reported solution (sphere) misses the curve systematically")
-    assert "by about 4.2 % of the intensity" in point["why"] and "check the residuals before quoting" in point["why"]
+    assert "by up to 4.2 % of the intensity" in point["why"] and "check the residuals before quoting" in point["why"]
     precise = _report(WordFitter("precise", 25.0, 0.6))
     assert not [item for item in precise["needs_attention"] if item["item"] == "fit"]
     caveat = next(item for item in precise["decisions"] if item["decision"].startswith("χ²ᵣ = 25"))
-    assert "about 0.6 % of the intensity" in caveat["decision"] and "1 % of the intensity or less" in caveat["why"]
+    assert "up to 0.6 % of the intensity" in caveat["decision"] and "1 % of the intensity or less" in caveat["why"]
     apply_language("zh")
     try:
-        assert "系统性地偏离曲线" in words(point["why"]) and "约为强度的 0.6 %" in words(caveat["decision"])
+        assert "系统性地偏离曲线" in words(point["why"]) and "最多达强度的 0.6 %" in words(caveat["decision"])
     finally:
         apply_language(DEFAULT_LANGUAGE)

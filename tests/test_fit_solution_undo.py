@@ -89,3 +89,35 @@ def test_return_crosses_only_consecutive_solution_switches_and_redo_still_works(
         assert not p.session.steps_to_fit()
     finally:
         p.dispose()
+
+
+def test_undo_of_a_second_fit_brings_back_the_first_fit_and_its_quality(tmp_path):
+    """A narrower range fitted worse, and Undo took that fit back: the box still gave the χ²ᵣ of the fit taken back
+    beside the values restored. Each Undo step keeps the fit of its state: back there, that fit and its quality hold
+    again; Redo brings the second fit back."""
+    from tests.test_fit_page import with_structure
+    from tests.test_wave2b_fitting_series_list import _close
+
+    page = _page()
+    page.open_curve(_curve_file(tmp_path))
+    page.set_model(with_structure(page.session.model))
+    page.set_method("local")
+    page.run_fit()
+    _wait(page)
+    first = page.session.result
+    full = page.session.all_points().q
+    page.set_range((float(full[40]), float(full[160])))
+    page.run_fit()
+    _wait(page)
+    second = page.session.result
+    assert second is not first and page.session.result_is_current()
+    page.undo()  # the second fit: its model goes, and so does its χ²ᵣ
+    assert page.session.result is first and not page.session.result_is_current()  # (the narrower range is still set)
+    page.undo()  # the range: the first fit holds again
+    assert page.session.result is first and page.session.result_is_current()
+    shown = page.quality_label.text()
+    assert f"{first.chi2_reduced:.3g}" in shown and "Changed after the fit" not in shown
+    page.redo()
+    page.redo()
+    assert page.session.result is second and page.session.result_is_current()
+    _close(page)

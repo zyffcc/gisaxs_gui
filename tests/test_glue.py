@@ -417,12 +417,14 @@ def test_an_in_situ_series_with_poor_fits_ends_with_a_warning_that_counts_them(t
         _wait(series)
         poor = len(series._poor_frames())
         assert poor == 2
-        done = "Series done: {count} frames fitted, {poor} of them poor fits (χ²ᵣ above {limit}), {failed} failed."
+        done = ("Series done: {count} frames fitted, {poor} of them poor fits (χ²ᵣ above {limit} or one-sided "
+                   "residuals), {failed} failed.")
         assert series.status_label.text() == done.format(count=5, poor=2, limit=f"{POOR_CHI2:g}", failed=0)
         assert said[-1] == (series.status_label.text(), "warning")
         series._stop.set()
         series._finish()
-        stopped = "Series stopped: {count} frames fitted, {poor} of them poor fits (χ²ᵣ above {limit}), {failed} failed."
+        stopped = ("Series stopped: {count} frames fitted, {poor} of them poor fits (χ²ᵣ above {limit} or one-sided "
+                   "residuals), {failed} failed.")
         assert series.status_label.text() == stopped.format(count=5, poor=2, limit="10", failed=0)
         apply_language("zh", [series])
         series.refresh_language()

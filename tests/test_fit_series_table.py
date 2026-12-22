@@ -194,7 +194,7 @@ def _ripple(folder, name: str, radius: float = 5.4) -> None:
 
 
 def test_a_fit_with_chi2_far_from_one_is_not_a_green_tick(tmp_path) -> None:
-    from src.gimap.features.fitting.application.series_fit import POOR_CHI2, poor_fit
+    from src.gimap.features.fitting.application.series_fit import POOR_CHI2, poor_fit, systematic_fit
 
     single, series = _pages()
     folder = _series(tmp_path)
@@ -217,15 +217,25 @@ def test_a_fit_with_chi2_far_from_one_is_not_a_green_tick(tmp_path) -> None:
     assert row.foreground().color().name() == theme_manager().color("warning").name() and "poor fit" in row.toolTip()
     assert series.step_rail.state("results") == "warn"
     summary = series.results_summary.text()
-    assert "1 poor fits" in summary and "Poor fit (χ²ᵣ above 10): frames 4" in summary
+    assert "1 poor fits" in summary and "Poor fit (χ²ᵣ above 10 or one-sided residuals): frames 4" in summary
     # (the end of the run counts it: no sentence of a success — tests/test_glue.py)
-    assert series.status_label.text() == "Series done: 5 frames fitted, 1 of them poor fits (χ²ᵣ above 10), 0 failed."
+    assert series.status_label.text() == ("Series done: 5 frames fitted, 1 of them poor fits (χ²ᵣ above 10 or "
+                                          "one-sided residuals), 0 failed.")
     path = series.save_table(str(tmp_path / "series.csv"))
     record = json.loads((tmp_path / "series.json").read_text(encoding="utf-8"))
-    assert path and record["poor_fit"] == {"chi2_reduced_above": POOR_CHI2, "frames": [4]}
+    assert path and record["poor_fit"] == {"chi2_reduced_above": POOR_CHI2, "systematic_misfit_above": 1.0,
+                                           "unless_deviations_within": 0.01, "frames": [4]}
     # Without σ in the file χ²ᵣ is the scatter of ln I: it says nothing of this.
     relative = replace(poor, result=replace(poor.result, weighting="relative"))
     assert not poor_fit(relative) and not poor_fit(replace(poor, result=None, error="no fit"))
+    # The rule of a single fit's Results: residuals on one side along stretches of the curve make a poor fit below
+    # χ²ᵣ 10 too (Single analysis said "poor fit" of a frame the series counted as clean), unless the deviations are
+    # within the data's precision.
+    one_sided = replace(poor, result=replace(poor.result, chi2_reduced=9.1, systematic=2.0, systematic_relative=0.05,
+                                             point_relative=0.05))
+    assert poor_fit(one_sided) and systematic_fit(one_sided)
+    assert not poor_fit(replace(one_sided, result=replace(one_sided.result, systematic_relative=0.005,
+                                                          point_relative=0.005)))
     series.dispose()
     single.dispose()
 

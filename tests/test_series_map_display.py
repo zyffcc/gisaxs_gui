@@ -709,6 +709,7 @@ def test_empty_peak_window_explains_the_limit_and_can_be_edited(tmp_path: Path, 
             for field in (dialog.low_edit, dialog.high_edit):
                 QTest.mouseDClick(field, Qt.LeftButton)
                 assert field.selectedText() == field.text()
+                assert len(field.text().replace(".", "").lstrip("0")) <= 7  # six digits, not the float's repr
             for low in ("", "2", "NaN", "1.0,5"):
                 dialog.low_edit.setText(low)
                 dialog.high_edit.setText("1.2")

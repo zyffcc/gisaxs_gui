@@ -36,6 +36,7 @@ class Setup:
     incidence_locked: bool = False
     yoneda_critical_deg: Optional[float] = None
     yoneda_material: Optional[str] = None
+    center_by_run: bool = False
 
 
 def snapshot(view_model) -> Setup:
@@ -47,7 +48,7 @@ def snapshot(view_model) -> Setup:
         sample_roll_deg=state.sample_roll_deg, sample_roll_measurement=state.sample_roll_measurement,
         incidence_measurement=state.incidence_measurement, incidence_locked=state.incidence_locked,
         yoneda_critical_deg=state.yoneda_critical_deg,
-        yoneda_material=state.yoneda_material,
+        yoneda_material=state.yoneda_material, center_by_run=state.center_by_run,
     )
 
 
@@ -62,6 +63,7 @@ def restore(view_model, setup: Setup) -> None:
     view_model.set_incidence_measurement(setup.incidence_measurement)
     view_model.set_sample_roll(setup.sample_roll_deg, setup.sample_roll_measurement)
     state.beam_center = setup.beam_center
+    state.center_by_run = setup.center_by_run
     state.corrections = setup.corrections
     state.giwaxs = setup.giwaxs
     state.gisaxs = setup.gisaxs

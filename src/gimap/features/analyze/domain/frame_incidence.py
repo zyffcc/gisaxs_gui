@@ -37,6 +37,11 @@ class IncidenceMeasurement:
     yoneda_material: str | None = None
     material_wavelength_angstrom: float | None = None
     material_optics_error: str | None = None
+    specular_on_band: dict | None = None
+    """A spot that passed as the specular beam at the row of the Yoneda band (``_on_band``); ``used``: with no αc
+    given it stays the specular estimate (it is the reflected beam when αi = αc), with one the band gives that row."""
+    yoneda_alternatives: dict | None = None
+    """αi from the Yoneda band for each critical angle given (``alternatives``): which layer makes the band decides."""
 
     def as_dict(self):
         record = asdict(self)
@@ -224,6 +229,17 @@ def _incidence_at_band(g, row, critical_deg):
     return math.degrees(math.atan2(up, along)-math.asin(sine))
 
 
+def _on_band(spot: IncidenceEstimate, band, g) -> bool:
+    """A spot on the specular axis at the row of the Yoneda band found beside the axis, within two of their combined
+    row errors: the band's crest at qy = 0 (a film with long lateral correlations is brightest there) can pass every
+    test of a reflected beam, and a beamstop that hides the true specular spot leaves it the brightest thing on the
+    axis. With αc known it gives no αi of its own: where the specular beam does fall on the band (αi = αc), the band
+    gives the same angle, and the one row would count as two features."""
+    spot_rows = math.radians(2*spot.error_deg)*g.distance_m/g.pixel_size_y_m  # (its error is in αi: half the angle)
+    band_rows = band.error_rows if band.error_rows is not None and math.isfinite(band.error_rows) else 1.
+    return abs(spot.position_px[1]-band.row) <= 2*math.hypot(band_rows, spot_rows)
+
+
 def _combine(estimates):
     present = [(name, e) for name, e in estimates.items() if e is not None and e.deg > 0.]
     if not present:
@@ -254,8 +270,11 @@ def _combine(estimates):
         return deg, error, names[0] if size == 1 else "combined", names
 
 
-def measure_incidence(data, geometry, *, valid, technique="giwaxs", roll_deg=None, critical_angle_deg=None):
-    """Measure independently of the typed incidence, using positive αc only when specified."""
+def measure_incidence(data, geometry, *, valid, technique="giwaxs", roll_deg=None, critical_angle_deg=None,
+                      alternatives=None):
+    """Measure independently of the typed incidence, using positive αc only when specified. ``alternatives``:
+    ``{name: αc}``, for each of which the αi the Yoneda band would give is reported (the layer is the person's
+    choice)."""
     frame = np.asarray(data)
     if frame.ndim != 2 or np.shape(valid) != frame.shape:
         raise ValueError("Incidence measurement needs a two-dimensional frame and matching validity mask.")
@@ -272,11 +291,24 @@ def measure_incidence(data, geometry, *, valid, technique="giwaxs", roll_deg=Non
                                      "near_beam_deg": trace.near_beam_incidence_deg,
                                      "strip_edges_px": trace.strip_edges_px})
     specular = _specular(frame, keep, g)
-    yoneda = None
+    yoneda = on_band = options = None
     if technique == "gisaxs" and min(frame.shape) >= 32:
         band = locate_yoneda(frame, keep, g, search_max_deg=3.+critical, require_peak=True)
         if band is not None:
             row = band.row
+            if specular is not None and not band.at_end and _on_band(specular, band, g):
+                on_band = {"deg": specular.deg, "error_deg": specular.error_deg, "position_px": specular.position_px,
+                           "band_row_px": float(row), "used": not critical > 0}
+                if critical > 0:
+                    specular = None
+            options = {}
+            for name, angle in (alternatives or {}).items():
+                if 0. < float(angle) < 90. and band.error_rows is not None and not band.at_end:
+                    value = _incidence_at_band(g, row, float(angle))
+                    spread = abs(_incidence_at_band(g, row+band.error_rows, float(angle))-value)
+                    if math.isfinite(value) and math.isfinite(spread) and value > 0.:  # (αc above the band: not it)
+                        options[name] = {"deg": value, "error_deg": spread, "critical_angle_deg": float(angle)}
+            options = options or None
             if horizon is not None:
                 # A Yoneda peak's illuminated flank supplies a roll direction but does
                 # not locate the surface. Exclude edges within the peak and its smoothing span.
@@ -291,4 +323,5 @@ def measure_incidence(data, geometry, *, valid, technique="giwaxs", roll_deg=Non
                         {"critical_angle_deg": critical, "row_error_px": band.error_rows,
                          "side_columns": band.side_columns, "search_rows": band.search_rows})
     result = _combine(dict(horizon=horizon, specular=specular, yoneda=yoneda))
-    return IncidenceMeasurement(horizon, specular, yoneda, *result, g.sample_roll_deg, critical or None)
+    return IncidenceMeasurement(horizon, specular, yoneda, *result, g.sample_roll_deg, critical or None,
+                                specular_on_band=on_band, yoneda_alternatives=options)

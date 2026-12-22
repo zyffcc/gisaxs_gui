@@ -987,8 +987,9 @@ edge, the Yoneda band or the specular rod gives the direction of the surface. A 
 rings is kept as a fibre measurement; a significant ring tilt is taken as ψ only when an edge shows the
 same surface tilt independently. **Measure from frame** applies the measured ψ only when |ψ| reaches
 three standard errors, as Run Automatic Analysis does; otherwise it shows the estimate with *Within 3σ of
-0°: not applied. Enter ψ to use it.* and keeps the current ψ. The αi it measures at the same time uses the
-ψ that is applied. When the estimates disagree, the current setting stays. Right-click
+0°: not applied. Enter ψ to use it.* and keeps the current ψ. When it applies ψ, the line under the button and the
+status bar say so (*Applied: every frame is now cut and converted with this ψ …*): every cut of every frame moves with
+it. The αi it measures at the same time uses the ψ that is applied. When the estimates disagree, the current setting stays. Right-click
 the angle ▸ **Use profile roll** to go back to the profile value. Check the detector calibration, rot3
 in particular, before you read ψ as a misalignment of the sample.
 
@@ -1014,7 +1015,11 @@ agrees with that angle; check that the circle sits on a reflected beam, not on a
 stop. In GISAXS, set **Yoneda critical angle** to the film or substrate that makes the band:
 Si, SiO₂, plate glass or Au (αc is calculated at the frame's wavelength), **Enter angle** for a known
 αc, or **From film** for the film critical angle set for refraction. This choice does not change the
-refraction setting for q.
+refraction setting for q. Because the layer decides the angle, the review lists the αi the band gives for every
+material (*The Yoneda band gives αi by the layer that makes it: Si …, Au …*); a film that covers the substrate
+makes its own band. A bright spot on the band's own row is not taken as the specular beam once an αc is chosen
+(*A bright spot on the Yoneda band's row: not taken as the specular beam*); without one it is kept and marked, since
+it is the reflected beam only when αi equals the band's αc.
 
 **Run Automatic Analysis** compares the measured αi with the nominal one. Without a positive nominal
 angle it uses the measurement; when a single feature supports it, *Needs attention* asks you to check it
@@ -1064,7 +1069,8 @@ calibration…**, a geometry you entered or calibrated); or `automatic_search` (
 or a calibration the automatic analysis found). Above the image, Results names the calibration the same
 way (*Opened with frames · …*, *Chosen · …*, *Found automatically · …*; a `.poni` beside the frame reads
 *Beside frame · …*; a saved profile picked for the frame's detector reads *Saved profile · …* with *Picked from the
-saved profiles by detector: check it is this experiment's*). A profile that Geometry Calibration saved reads
+saved profiles by detector: check it is this experiment's*, except for a profile you saved in this session). A
+profile that Geometry Calibration saved reads
 *Saved profile · Pilatus 1M 1043×981 · calibrated in GIMaP with silver behenate (AgBH) on 2026-12-21*, with the standard and the day of the
 calibration. Only a calibration of the automatic search is reported as found by the search;
 a calibration opened with the frames is used without a search.
@@ -1498,7 +1504,10 @@ The profile's beam centre is used unless you change it. The step **Geometry** sh
 You can also drag the cyan cross on the image. A centre set in any of these ways holds for this
 session and for every frame of the same detector size (rows × columns); frames of another size go
 back to their profile's centre (or the header centre, when the setting above is on), and a note says
-so. Settings files and projects keep it too. **Save to Profile** keeps it for good.
+so. Settings files and projects keep it too. **Save to Profile** keeps it for good. While the centre in use is not
+the profile's, the Geometry step in the step list gives both positions (*Centre moved this session: x 798.0 → 793.0,
+y 1308.0 → 1308.0 px*), so that curves exported before and after the change are not mixed up; when **Run Automatic
+Analysis** moved it (to the symmetry axis of a GISAXS cut, for example), the step also shows **!**.
 
 **Geometry…** and **Enter Coordinates…** open small windows that stay open while you work, so you
 can adjust the centre and watch the curves:
@@ -2395,7 +2404,10 @@ line under the plot gives that check (*calibration: this geometry places the 5 l
 0.108–0.538 Å⁻¹) within 0.077 % of their q, so no q or d here is known better than that, and another peak
 shape, fit window or sample position adds to it; a shift between frames with this geometry is not limited by it* on
 the public silver behenate frame), and says so when a peak lies beyond the standard's lines or the curve is not a
-full ring. When χ²ᵣ
+full ring. The next line gives how much a sample that does not sit where the standard did moves every q and d: up
+to 100/D % per millimetre for a distance D in mm (*a sample 1 mm nearer to or farther from the detector than the
+standard was moves every q and d by up to 0.5 % (distance 200 mm)*). At a short distance this is often larger than
+the line check, so make sure the sample sits where the standard did, or report it. When χ²ᵣ
 is above 10 the line under the plot says so: the points scatter about the fit far more than their σ (for a strong
 peak the σ of its counts are small), the ± are scaled by √χ²ᵣ, and each peak's note says how far q (and d) moves
 with the window 10 % narrower or wider at each edge (*q moves by up to 1.4e-05 Å⁻¹ (d by 0.0077 Å) …* on the first
@@ -2889,7 +2901,9 @@ composition, 9 of 10 such radii lay within 23 % of the truth, while their 68 % i
 (*Physics and Methods* 8.5). When the fit's own 68 % interval is wider than that, the row gives the interval instead
 (*5.6 nm · 68 % interval 3.0–10.4 nm*). The flag is a *fit caveat* under *Decisions*; a radius that reads *not
 determined* is also a point to check, whose next step is to give the particle shape and run again. At levels 3 and 4, an upright cylinder with q_z·R above 2 is flagged `cyl_sphere`, a
-possible sphere of similar radius, also when its height is unknown.
+possible sphere of similar radius, also when its height is unknown. A distance D that the curve determines gives its
+68 % interval beside it (*18 nm · 68 % interval 17–19 nm*); without one, its row carries **!** with *68 % interval
+unavailable*, unless the range over the probable models follows it.
 
 The Results tab asks you to choose a model only when another composition has a probability (or BIC weight) of at
 least 0.2. It names the competing models with the total probability or weight of each, and marks models whose most
@@ -2988,7 +3002,8 @@ says what the fit is doing — the network suggesting particle models, fitting t
 solutions — with the composition or solution under way, and the leading model so far. **Stop** (in the panel and the command bar) ends the run before
 its next step. The geometry fit and the model fit of a GISAXS cut end at their next round, within
 seconds; other steps are short and finish first. The panel says which. What was found is kept:
-**Save Report…** or **Discard**.
+**Save Report…** or **Discard**. A particle shape or substrate you gave keeps its field after a stop before the fit,
+and running again uses it.
 
 **The Results tab, from the top:** the outcome line and **Save Report…**; one row per answer, with its mark —
 ✓ determined, ! to check, — not available — and its value (GISAXS: the length scale 2π/q\*, the model, R and D of
@@ -4387,9 +4402,10 @@ The page is laid out like Analyze: the steps on the left, each saying where it s
 - **The command bar**: **Open Curve…** (its menu: **Load Model…**), **Undo / Redo** (`Ctrl+Z` / `Ctrl+Shift+Z`),
   the selected fit method (`Ctrl+Return`), **Stop** and **Save** (**Save Curve and Parameters…**, **Plot…**,
   **Model…**, **Solutions…**). Every change of the model, the fitting range or the left-out points is one undo step,
-  and so is every fit, solution used and model loaded. After Undo or Redo the status line names the step
-  (*Undone: the fit (Refine).*), and the buttons' tooltips name the step they would take (*Undo: solution 2 in Model
-  (Ctrl+Z)*).
+  and so is every fit, solution used and model loaded. Undo brings back the fit of the state it returns to, with its
+  χ²ᵣ and errors (or none, before the first fit); Redo brings the later fit back. After Undo or Redo the status line
+  names the step (*Undone: the fit (Refine).*), and the buttons' tooltips name the step they would take (*Undo:
+  solution 2 in Model (Ctrl+Z)*).
 
 Showing or hiding contributions keeps the current x/y limits, including a manual zoom. By default, automatic limits
 and **Reset** use only the data and the total model, so small component tails can lie below the visible range. To
@@ -4727,8 +4743,10 @@ The results, from the top:
   αi, αf and λ), the q resolution, the weighting and method, that the errors are 1σ from the covariance scaled by χ²ᵣ,
   the values held with their values and the links. The second gives what the fit found: each population's values
   with their 1σ errors, 2R of cylinders, H = (H/R)·R of islands, χ²ᵣ (log RMSE for a curve without point errors)
-  with the points and free parameters, and the
-  fit's caution when it has one. A value the curve does not determine reads *not determined*, without a number in
+  with the points and free parameters, and, for a poor fit, the fact as a sentence for the paper (*With χ²ᵣ above 10
+  the model does not describe the curve within its uncertainties.*, or that the residuals stay on one side). What to
+  check before quoting follows the two paragraphs on a line of its own, *Before quoting these values (not part of the
+  paragraphs): …*. A value the curve does not determine reads *not determined*, without a number in
   front: for rods longer than the curve shows, with 2π/q_min; after a χ² profile of that value, with the profile's
   limit and its confidence. Scales, background and tail values are not said, and no file name or folder is written.
   The arrow copies the text in English or Chinese; **Show** in the notice opens what was copied. **Save Curve and
@@ -5131,8 +5149,10 @@ counted as a failed fit. **Pause** lets the current frame finish first. Complete
   from** says where the frame's kept fit started: *continued from frame n* (the frame before; in the *backward
   pass*, the frame after), *restarted from Predict (why the chain broke)* — with the rule that chose Predict's
   solution on hover —, *… (the chain broke: why)* when the continued fit was still the better one, or *from the
-  model in Single analysis*. **Flags** says what to know before trusting the row: failed, not converged, a poor fit,
-  values at a bound of their range, the beam tail at an edge, a value the curve does not determine.
+  model in Single analysis*. **Flags** says what to know before trusting the row: failed, not converged, a poor fit
+  (by the rule of a single fit's Results: χ²ᵣ above 10, or residuals on one side along stretches of the curve, unless
+  the deviations are within about 1 % of the intensity), values at a bound of their range, the beam tail at an edge,
+  a value the curve does not determine.
 - For a Predict run or restart, **Chosen by** gives the rule and the reference frame. **Rank**, **p chosen** and
   **p max** refer to the single-frame evidence (rank 1 is the most probable). **p smoothed** is the probability of
   the path's state given the series. Discarded restarts are labelled. The line below the table gives the run's
@@ -5140,7 +5160,9 @@ counted as a failed fit. **Pause** lets the current frame finish first. Complete
 - The trend shows posterior medians and central 68 % intervals for parameters with a Predict posterior.
   Select **Least squares** to add the selected solution's least-squares value as a small open symbol.
   The interval leaves out the uncertainty of which solution was kept. Parameters fitted only by least squares show
-  their fitted values and standard errors.
+  their fitted values and standard errors. The table's value and error are least squares (the error scaled by √χ²ᵣ);
+  where the posterior's interval and the least-squares value ± error do not overlap, the curve pins the value down
+  poorly: report the interval.
   The plot is titled with the name of the series. When the curves record when their frames were measured (curves
   for Fitting that Analyze wrote from frames with a time stamp, or text curves whose header has a line such as
   `# time 80 s`, `# t = 1.5 min` or `# elapsed time: 12 s` — with its unit; exposure and counting times are not
@@ -5149,15 +5171,18 @@ counted as a failed fit. **Pause** lets the current frame finish first. Complete
   flagged). A saved trend is titled with the model, the value and the series, as *Sphere: R (nm) · sampleA*.
 - Select **Radius and spacing (nm)** to plot R and D for the same particle on one axis. The legend names the
   estimates and the error bars. **Save Trend…** writes the displayed trend. **Save Table…** writes all fitted
-  parameters and their errors. When detector times are available on a common clock, the CSV includes
+  parameters and their errors, and for every parameter with a Predict posterior its median and 68 % interval, the
+  values the trend draws (`<name>_posterior_median`, `<name>_low68`, `<name>_high68`). When detector times are available on a common clock, the CSV includes
   `elapsed_time_s` relative to the earliest timed fitted frame. The JSON keeps the recorded detector times.
 - **Review frame n** selects the first result marked for review in the Results table; the note above its measured
   curve gives the reason. A flagged frame can still have a converged fit.
-- **Open Frame in Single Analysis** takes a frame and its fitted model back to Single analysis to look closer.
+- **Open Frame in Single Analysis** takes a frame and its fitted model back to Single analysis to look closer. That
+  model is then the one the next **Start** begins from: the Start step reads *… · as fitted on <file>* while it is
+  (Undo in Single analysis brings the previous model back).
 - **Save ▸ Table of Every Frame…** writes a CSV (frame, file, χ²ᵣ, log RMSE, converged, points, halves used, every
   value and its error) with a JSON record next to it. The record holds the start model, the halves and where they
   came from, range, left-out points, method, every frame's state, reason and the unit its q was read in (`q_unit`,
-  `q_unit_from`; `q_unit_of_files` is the setting for files without one), the poor fits (χ²ᵣ above 10) and the
+  `q_unit_from`; `q_unit_of_files` is the setting for files without one), the poor fits (the rule above) and the
   curves or frames listed. The table includes `flags`, `start_from` (previous, next, single or predict),
   `start_frame`, `chain_break`, `predict_choice`, `fit_pass`, `chain_reference_frame` and `chain_reference_chi2`.
   The record also gives the start method and whether a backward pass was requested.

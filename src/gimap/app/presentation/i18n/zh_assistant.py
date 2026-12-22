@@ -360,6 +360,8 @@ ASSISTANT_ZH = {
     "Results are for frames {a}–{b}; run again for this frame": "这些结果属于第 {a}–{b} 帧；请为这一帧再运行一次",
     "Stopped by you after {done} steps: what was found so far is below ({peaks} peaks, {rings} rings analysed).":
         "你在 {done} 步后停止了运行：目前找到的内容在下方（{peaks} 个峰，分析了 {rings} 个环）。",
+    "Stopped by you after {done} steps: what was found so far is below.": "你在 {done} 步后停止了运行：目前找到的内容在下方。",
+    "Given before the run was stopped: running again uses it.": "在停止运行之前给出：再次运行时会使用它。",
     "At the Yoneda band (αf = {alpha}°), rows {rows}.": "在 Yoneda 带处（αf = {alpha}°），第 {rows} 行。",
     "Set by hand: rows {rows}.": "手动设置：第 {rows} 行。",
     "Peaks without a phase": "没有物相的峰",
@@ -476,6 +478,7 @@ ASSISTANT_ZH = {
     " · no series without refraction": " · 不计折射时不构成序列",
     " · no series with αc {critical}°": " · αc 为 {critical}° 时不构成序列",
     " · αc is the field's starting value": " · αc 是输入框的初始值",
+    "(on the Yoneda band's row: the band's crest unless αi equals its αc)": "（位于 Yoneda 带所在行：除非 αi 等于其 αc，否则是该带的峰顶）",
 }
 
 __all__ = ["ASSISTANT_ZH"]

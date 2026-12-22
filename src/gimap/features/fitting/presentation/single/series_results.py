@@ -47,6 +47,9 @@ from .series_text import HALF_TEXT, STATE_COLOR, STATE_MARK
 from .session import path_name
 from .start_texts import START, START_TIP, start_text, start_tip
 
+POOR_FRAMES = "Poor fit (χ²ᵣ above {limit} or one-sided residuals): frames {frames}"
+"""The frames whose fit a single fit's Results would call poor (``series_fit.poor_fit``)."""
+
 FLAGGED_LINE = "Flagged (a value not determined, or the beam tail at an edge of its range): frames {frames}"
 FLAGGED_FRAME = "Flagged: {values}"
 FLAG_WHY = {"bound": "at an edge of its range", "undetermined": "not determined"}
@@ -385,7 +388,7 @@ class FitSeriesResultsMixin:
         poor, stale = self._poor_frames(), self._results_stale()
         lines = [self._counts_text(), self._fitted_on_text()]
         if poor:
-            lines.append(trf("Poor fit (χ²ᵣ above {limit}): frames {frames}", limit=f"{POOR_CHI2:g}", frames=frame_numbers(poor)))
+            lines.append(trf(POOR_FRAMES, limit=f"{POOR_CHI2:g}", frames=frame_numbers(poor)))
         flagged = self._flagged_frames()
         if flagged:
             lines.append(trf(FLAGGED_LINE, frames=frame_numbers(flagged)))

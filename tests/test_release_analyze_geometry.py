@@ -53,6 +53,25 @@ def test_a_geometry_saved_after_a_session_centre_is_the_one_used(tmp_path: Path)
     assert not state["overridden"] and state["source"] == "profile" and state["profile_center"] == (201.25, 111.5)
 
 
+def test_a_profile_saved_in_this_session_is_not_called_picked_by_detector(tmp_path: Path) -> None:
+    """Right after saving a profile the automatic analysis said it was "picked from the saved profiles by detector:
+    check it is this experiment's": the person had just made it for these frames. The status says it was saved in
+    this session, and the line under the geometry leaves that note out."""
+    from types import SimpleNamespace
+
+    from src.gimap.features.analyze.presentation.automation_origin import GeometryOriginAutomationMixin
+
+    model = _shown(tmp_path)
+    origin = GeometryOriginAutomationMixin()
+    origin._page = SimpleNamespace(view_model=model)
+    model.accept(model.analyze(model.request()))
+    assert origin.geometry_origin(model.state.analysis)["profile_saved_this_session"] is False
+    model.save_profile("Test", _geometry().with_beam_center(201.25, 111.5), source="entered by hand")
+    model.accept(model.analyze(model.request()))
+    assert model.state.profiles_saved == ("Test",)
+    assert origin.geometry_origin(model.state.analysis)["profile_saved_this_session"] is True
+
+
 def test_a_centre_set_on_another_detector_survives_a_geometry_saved_for_this_one(tmp_path: Path) -> None:
     model = _shown(tmp_path)
     model.set_beam_center(545.5, 1826.9, shape=(2048, 2048))  # set on frames of another detector

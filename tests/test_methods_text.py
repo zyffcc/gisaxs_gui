@@ -308,6 +308,24 @@ def test_a_gisaxs_preview_says_the_incidence_is_not_known_and_names_its_cuts():
     assert "vacuum approximation" not in text  # no incidence angle: the sentence before says what to make of q_z
 
 
+def test_a_beam_centre_set_for_the_analysis_is_said_with_the_profile_s():
+    """A centre moved for the session (here by 5 px, as Run Automatic Analysis can on the symmetry of a cut) moves
+    every q: the paragraph gives the centre used and the profile's; a centre within 0.05 px, or the profile's own,
+    is not said."""
+    record = copy.deepcopy(GISAXS)
+    record["geometry"].update(beam_center_x_px=793.02, beam_center_y_px=1308.0)
+    record["instrument_profile"] = {"geometry": {"beam_center_x_px": 798.0, "beam_center_y_px": 1308.0}}
+    record["geometry_resolution"]["beam_center_source"] = "session"
+    said = ("The beam centre was set to (x, y) = (793.0, 1308.0) px for this analysis (the saved instrument "
+            "geometry has (798.0, 1308.0) px).")
+    assert said in methods_text(record)
+    record["geometry"]["beam_center_x_px"] = 798.02
+    assert "beam centre was set" not in methods_text(record)
+    record["geometry"]["beam_center_x_px"] = 793.02
+    record["geometry_resolution"]["beam_center_source"] = "profile"
+    assert "beam centre was set" not in methods_text(record)
+
+
 def test_a_transmission_record_averages_the_full_ring_and_says_nothing_of_grazing_incidence():
     record = {"software_version": "GIMaP v0.2.0", "measurement": "transmission", "frame_shape": [1043, 981],
               "geometry": {"pixel_size_x_m": 75e-6, "pixel_size_y_m": 172e-6, "distance_m": 1.5833,

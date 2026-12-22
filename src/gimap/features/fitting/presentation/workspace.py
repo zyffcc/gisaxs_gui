@@ -53,9 +53,9 @@ NOTE_RUN = ("Start fitted a particle form factor to every frame ({fitted} fitted
             "diffraction peaks: read these values with care. To follow the peaks through the series use "
             "Analyze ▸ Batch Export ▸ Peaks of the ring regions.")
 NOTE_RUN_POOR = ("Start fitted a particle form factor to every frame: {poor} of the {fitted} frames fitted are poor "
-                 "fits (χ²ᵣ above {limit}). Such models do not describe diffraction peaks: these values are no "
-                 "result. To follow the peaks through the series use Analyze ▸ Batch Export ▸ Peaks of the ring "
-                 "regions.")
+                 "fits (χ²ᵣ above {limit} or one-sided residuals). Such models do not describe diffraction peaks: "
+                 "these values are no result. To follow the peaks through the series use Analyze ▸ Batch Export ▸ "
+                 "Peaks of the ring regions.")
 """… and above such a series once a run on it has ended (``limit``: ``POOR_CHI2``)."""
 GIWAXS_OPENED = "{name} is a GIWAXS I(q): no particle-shape search was set up."
 
@@ -299,6 +299,7 @@ class FittingWorkspace(CurveImportMixin, JointFitMixin):
         page.session.excluded = set(settings.excluded)
         page.set_range(settings.q_range, record=False)  # with the curve: Undo then brings back the model
         if model is not None:
+            self.series_page.frame_model = (model, Path(path).name)  # the Start step names it while it is the model
             page.set_model(model)
             page._status(lambda: tr("The range and left-out points of the series are kept; the series now starts from "
                                     "this frame's model (Undo brings the previous one back)."))

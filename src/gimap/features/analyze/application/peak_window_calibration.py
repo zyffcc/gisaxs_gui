@@ -9,6 +9,7 @@ as on a full ring, it can be worse.
 from __future__ import annotations
 
 from dataclasses import asdict
+import math
 from typing import Any, Optional, Sequence
 
 from src.gimap.shared.methods_text import calibration_in_use
@@ -25,14 +26,17 @@ BEYOND_LINES = ("peaks above {high} Å⁻¹ lie beyond the standard's lines, whe
                 "larger")
 ON_AN_ARC = ("this curve is not a full ring: an error of the beam centre does not cancel on it as on the standard's "
              "rings, so the calibration's error can be larger")
-TEMPLATES = (CALIBRATION_LINES, CALIBRATION_LINES_PLAIN, BEYOND_LINES, ON_AN_ARC)
+SAMPLE_OFFSET = ("a sample 1 mm nearer to or farther from the detector than the standard was moves every q and d by up "
+                 "to {per_mm} % (distance {distance} mm)")
+"""|Δq/q| = cos²θ·cos 2θ·ΔD/D on a flat detector normal to the beam (Physics and Methods 7.14): at most ΔD/D."""
+TEMPLATES = (CALIBRATION_LINES, CALIBRATION_LINES_PLAIN, BEYOND_LINES, ON_AN_ARC, SAMPLE_OFFSET)
 """What the dialog, the table's ``#`` lines and the record say about the calibration (``calibration_lines``)."""
 
 
 def calibration_of(analysis: Any) -> dict:
     """The line check of the fitted calibration the frame's geometry still is (``calibration_in_use``): ``lines``,
-    ``max_relative`` and, for calibrations saved with it, ``q_min_A^-1`` and ``q_max_A^-1``; empty when the geometry
-    is not a fitted calibration's, was changed after it, or has no line check."""
+    ``max_relative``, ``distance_mm`` and, for calibrations saved with it, ``q_min_A^-1`` and ``q_max_A^-1``; empty
+    when the geometry is not a fitted calibration's, was changed after it, or has no line check."""
     geometry = getattr(analysis, "geometry", None)
     resolution = getattr(analysis, "resolution", None)
     profile = getattr(resolution, "profile", None) if resolution is not None else None
@@ -46,7 +50,11 @@ def calibration_of(analysis: Any) -> dict:
     check = found.get("line_check") or {}
     if not check.get("lines") or check.get("max_relative") is None:
         return {}
-    return {key: check[key] for key in ("lines", "max_relative", "q_min_A^-1", "q_max_A^-1") if key in check}
+    found = {key: check[key] for key in ("lines", "max_relative", "q_min_A^-1", "q_max_A^-1") if key in check}
+    distance = getattr(geometry, "distance_m", None)
+    if isinstance(distance, (int, float)) and math.isfinite(distance) and distance > 0:
+        found["distance_mm"] = 1000.0 * float(distance)
+    return found
 
 
 def calibration_lines(calibration: dict, peaks_q: Sequence[float], full_ring: bool) -> list[tuple[str, dict]]:
@@ -66,6 +74,9 @@ def calibration_lines(calibration: dict, peaks_q: Sequence[float], full_ring: bo
         lines.append((BEYOND_LINES, {"high": f"{float(high):.3g}"}))
     if not full_ring:
         lines.append((ON_AN_ARC, {}))
+    if calibration.get("distance_mm"):  # the sample need not sit where the standard did (a capillary, a stage)
+        distance = float(calibration["distance_mm"])
+        lines.append((SAMPLE_OFFSET, {"per_mm": f"{100.0 / distance:.2g}", "distance": f"{distance:.4g}"}))
     return lines
 
 
@@ -78,5 +89,5 @@ def calibration_record(calibration: dict, full_ring: bool) -> Optional[dict]:
                        "better than that (on a full ring within the lines' q range; more beyond it or on an arc)"}
 
 
-__all__ = ["BEYOND_LINES", "CALIBRATION_LINES", "CALIBRATION_LINES_PLAIN", "ON_AN_ARC", "TEMPLATES",
+__all__ = ["BEYOND_LINES", "CALIBRATION_LINES", "CALIBRATION_LINES_PLAIN", "ON_AN_ARC", "SAMPLE_OFFSET", "TEMPLATES",
            "calibration_lines", "calibration_of", "calibration_record"]

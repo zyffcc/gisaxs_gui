@@ -54,6 +54,9 @@ class Snapshot:
     label: tuple = field(default=(), compare=False)
     """The change that came after this state: ``(template, values)`` in English (``"the fit ({method})"``), what
     Undo takes back and Redo brings again; ``()``: a change not named."""
+    fit: Optional[tuple] = field(default=None, compare=False, repr=False)
+    """``(result, result_selection, refined_from)`` then: Undo back to this state on this curve brings its fit back
+    with it (after Undo of a fit that made it worse, the box showed the χ²ᵣ of the fit taken back)."""
 
 
 @dataclass(frozen=True)
@@ -228,7 +231,8 @@ class FitSession:
     def snapshot(self, label: tuple = (), *, switching=False) -> Snapshot:
         state = (SolutionState(self.solutions, self.side, self.result, self.result_selection,
                                self.refined_from, self.model_from) if switching else None)
-        return Snapshot(self.model, self.q_range, frozenset(self.excluded), self.curve, switch=state, label=label)
+        return Snapshot(self.model, self.q_range, frozenset(self.excluded), self.curve, switch=state, label=label,
+                        fit=(self.result, self.result_selection, self.refined_from))
 
     def use_solution(self, index: int) -> None:
         model = self.solutions[index].model
@@ -290,6 +294,8 @@ class FitSession:
             state = snapshot.switch
             self.result, self.result_selection = state.result, state.selection
             self.refined_from, self.model_from = state.refined_from, state.model_from
+        elif snapshot.fit is not None and snapshot.curve is self.curve:  # the fit of that state (or none yet)
+            self.result, self.result_selection, self.refined_from = snapshot.fit
         self.model = snapshot.model
         if snapshot.curve is self.curve:  # the range and points of another curve mean nothing for this one
             self.q_range = snapshot.q_range

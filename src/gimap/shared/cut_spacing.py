@@ -2,9 +2,10 @@
 
 Run Automatic Analysis and Analyze's numbers without a model read the cut the same way: the half (or the mean of both
 halves) a fit would take (``signed_cut``), the peak search of ``radial_peaks`` with a background window of 0.02 Å⁻¹,
-maxima at least ten bins from qy = 0. The strongest resolved side maximum (SNR ≥ 5) gives 2π/q*; without one, the most
-significant maximum of the cut itself (``broad_maximum``): the correlation peak of particles is broad, and the search,
-which looks at the cut minus a background, can take it for background or for a change of slope; without one, the
+maxima at least ten bins from qy = 0. The strongest resolved side maximum (SNR ≥ 5) gives 2π/q*, unless the most
+significant maximum of the cut itself (``broad_maximum``) is more significant and elsewhere: the correlation peak of
+particles is broad, and the search, which looks at the cut minus a background, can take it for background or for a
+change of slope (or fail to fit it over a gap), and keep only a weak maximum far out; without either, the
 strongest shoulder (SNR ≥ 5) where the log-log slope of the cut flattens between two steeper stretches
 (``slope_flattening``): a change of slope, a hint rather than a measurement. The search finds a "shoulder" on the
 bend of any central peak too (a third of its width out, wherever the cut starts); there the slope only steepens.
@@ -83,6 +84,13 @@ def _strongest(peaks):
     the central peak where the search starts is strong in counts but has no position of its own (``at_edge``)."""
     inside = [peak for peak in peaks if "at_edge" not in peak.flags]
     return max(inside or peaks, key=lambda peak: peak.snr)
+
+
+def _same_maximum(peak, q_found: float) -> bool:
+    """Whether the cut's own maximum at ``q_found`` lies on ``peak`` (within its FWHM, or 2 % of q without one)."""
+    width = float(getattr(peak, "fwhm", math.nan))
+    reach = width if math.isfinite(width) and width > 0 else 0.02 * abs(float(peak.q))
+    return abs(abs(float(peak.q)) - abs(float(q_found))) <= reach
 
 
 def broad_maximum(q, intensity, error, q_min: float) -> Optional[tuple[float, float]]:
@@ -218,16 +226,19 @@ def slope_flattening(q, intensity, error, q_shoulder: float, q_min: float) -> Op
 
 
 def spacing_from_peaks(peaks, *, q_min: float, cut=None) -> Optional[Spacing]:
-    """The strongest resolved side maximum (SNR ≥ 5) away from qy = 0 as a length 2π/q*; else the most significant maximum of
-    the cut itself; else the strongest shoulder where the slope of the cut flattens (``cut``: its q, intensity and
-    standard errors; without it no broad maximum is looked for and shoulders are not checked). A broad maximum's
-    ``snr`` is its significance (``broad_maximum``)."""
+    """The strongest resolved side maximum (SNR ≥ 5) away from qy = 0 as a length 2π/q*, unless the most significant
+    maximum of the cut itself is more significant and not on it; else that maximum; else the strongest shoulder where
+    the slope of the cut flattens (``cut``: its q, intensity and standard errors; without it no broad maximum is looked
+    for and shoulders are not checked). A broad maximum's ``snr`` is its significance (``broad_maximum``)."""
     side = [peak for peak in peaks if abs(peak.q) >= q_min and "spike" not in peak.flags]
     resolved = [peak for peak in side if "broad" not in peak.flags and "fit_failed" not in peak.flags
                 and peak.snr >= SHOULDER_MIN_SNR]  # the search keeps maxima from 3 σ ("weak"): one in many is noise
-    found = None if resolved or cut is None else broad_maximum(*cut, q_min)
-    if resolved:
-        best, kind = _strongest(resolved), "maximum"
+    found = None if cut is None else broad_maximum(*cut, q_min)
+    best = _strongest(resolved) if resolved else None
+    if best is not None and found is not None and found[1] > best.snr and not _same_maximum(best, found[0]):
+        best = None  # a weak maximum far out, while the cut's own maximum is the correlation peak
+    if best is not None:
+        kind = "maximum"
     elif found is not None:
         return Spacing(found[0], 2.0 * math.pi / found[0] / 10.0, found[1], "broad_maximum")
     else:

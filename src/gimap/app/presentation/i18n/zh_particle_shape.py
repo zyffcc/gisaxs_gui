@@ -70,6 +70,7 @@ PARTICLE_SHAPE_ZH = {
         "写在该颗粒群的一行中；区间只含统计误差，在这里比实际误差窄",
     "within about {percent} % (9 in 10 fits of simulated cuts like this)": "误差约在 {percent} % 以内（同类模拟切线的拟合 10 次中有 9 次在此范围内）",
     "68 % interval {span} nm": "68 % 区间 {span} nm",
+    "68 % interval unavailable": "没有 68 % 区间",
     "At this q_z·R, on simulated cuts on Si fitted with the right shape, 9 of 10 radii lay within about {percent} % of "
     "the truth. This fit's 68 % interval is wider than that, so it is the error given.":
         "在此 q_z·R 下，用正确形状拟合的 Si 上的模拟切线中，10 个半径有 9 个与真值相差约在 {percent} % 以内。"

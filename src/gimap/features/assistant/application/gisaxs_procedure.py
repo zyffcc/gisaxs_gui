@@ -103,12 +103,14 @@ SYSTEMATIC_MISFIT = (
 )
 SYSTEMATIC_SIZE = (
     "The reported solution ({model}) misses the curve systematically: the residuals stay on one side along stretches "
-    "of it, by about {percent} % of the intensity where they exceed the noise, so the model leaves out something the "
+    "of it, by up to {percent} % of the intensity where they exceed the noise, so the model leaves out something the "
     "curve shows: check the residuals before quoting its R and D."
 )
-"""A converged reported solution whose residuals Fitting calls systematic (``gisaxs_choice.misfit``)."""
+"""A converged reported solution whose residuals Fitting calls systematic (``gisaxs_choice.misfit``). ``percent``:
+the larger of the typical stretch beyond the noise and the worst single point (``fit_quality.misfit_share``): "up
+to", since one point near the beam stop or a gap edge can set it."""
 PRECISE_FIT = ("χ²ᵣ = {chi2}: where the reported solution departs from the curve by more than the counting noise, it "
-               "departs by about {percent} % of the intensity")
+               "departs by up to {percent} % of the intensity")
 PRECISE_WHY = ("deviations of {limit} % of the intensity or less are the precision of the data (binning, q resolution, "
                "the shape of the size distribution), not a poor fit; R and D are usable, and their ± treat these "
                "deviations as noise, so they may be too small")

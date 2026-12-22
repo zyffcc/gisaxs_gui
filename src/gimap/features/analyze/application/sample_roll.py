@@ -41,6 +41,19 @@ def _material_angle(material, wavelength_angstrom):
         return 0., "The photon energy is outside the tabulated material range of 4.9–30 keV."
 
 
+def _material_angles(wavelength_angstrom) -> dict:
+    """αc of every material of the table at this wavelength (none outside the table's energies)."""
+    found = {}
+    if not wavelength_angstrom or not wavelength_angstrom > 0:
+        return found
+    for key in MATERIALS:
+        try:
+            found[key] = critical_angle_deg(key, wavelength_angstrom / 10.)
+        except ValueError:
+            continue
+    return found
+
+
 def measure_frame_angles(analysis, frame_source, *, critical_angle_deg=None, roll_deg=None,
                          use_resolved_roll=False, fallback_roll_deg=None, yoneda_material=None, assume_fibre_normal=False):
     """Absolute roll and incidence with the same measured pixels, dark, flat and mask."""
@@ -57,7 +70,8 @@ def measure_frame_angles(analysis, frame_source, *, critical_angle_deg=None, rol
     if material:
         critical_angle_deg, material_error = _material_angle(material, wavelength)
     incidence = measure_incidence(data, analysis.geometry, valid=valid, technique=analysis.kind,
-                                  roll_deg=roll_deg, critical_angle_deg=critical_angle_deg)
+                                  roll_deg=roll_deg, critical_angle_deg=critical_angle_deg,
+                                  alternatives=_material_angles(wavelength) if analysis.kind == "gisaxs" else None)
     if material:
         incidence = replace(incidence, yoneda_material=material, material_wavelength_angstrom=wavelength,
                             material_optics_error=material_error)

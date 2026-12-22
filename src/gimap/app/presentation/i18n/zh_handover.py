@@ -57,10 +57,10 @@ HANDOVER_ZH = {
         "“开始”用颗粒形状因子拟合了每一帧（拟合了 {fitted} 帧）。这类模型不能描述衍射峰：请谨慎看待这些数值。"
         "要跟踪整个序列中的峰，请用“分析 ▸ 批量导出 ▸ 环区域中的峰”。",
     "Start fitted a particle form factor to every frame: {poor} of the {fitted} frames fitted are poor "
-    "fits (χ²ᵣ above {limit}). Such models do not describe diffraction peaks: these values are no "
-    "result. To follow the peaks through the series use Analyze ▸ Batch Export ▸ Peaks of the ring "
-    "regions.":
-        "“开始”用颗粒形状因子拟合了每一帧：拟合的 {fitted} 帧中有 {poor} 帧拟合很差（χ²ᵣ 大于 {limit}）。"
+    "fits (χ²ᵣ above {limit} or one-sided residuals). Such models do not describe diffraction peaks: "
+    "these values are no result. To follow the peaks through the series use Analyze ▸ Batch Export ▸ Peaks of the "
+    "ring regions.":
+        "“开始”用颗粒形状因子拟合了每一帧：拟合的 {fitted} 帧中有 {poor} 帧拟合很差（χ²ᵣ 大于 {limit} 或残差偏向一侧）。"
         "这类模型不能描述衍射峰：这些数值不是结果。要跟踪整个序列中的峰，请用“分析 ▸ 批量导出 ▸ 环区域中的峰”。",
     "Close this note": "关闭这条提示",
     # -- Analyze to Fitting: where the file went ---------------------------------------------------------

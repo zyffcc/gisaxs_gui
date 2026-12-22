@@ -20,6 +20,8 @@ from src.gimap.shared.numbers import format_number
 from .guided_text import label
 
 FEATURE_LABELS = {"specular": "specular-like spot", "horizon": "shadow edge", "yoneda": "Yoneda band"}
+SPOT_ON_BAND = "(on the Yoneda band's row: the band's crest unless αi equals its αc)"
+"""A specular-like spot kept at the band's row for want of an αc (``frame_incidence._on_band``)."""
 SOURCE_LABELS = {"entered": "Entered", "Analyze command bar": "Entered", "given": "Your answer", "the notes": "Notes",
                  "profile": "Instrument profile"}
 """Where a nominal αi came from (Analyze's ``nominal_incidence``, the run's sources); any other source is the image
@@ -83,6 +85,8 @@ def _feature_values(record: dict) -> str:
         value = format_number(estimate["deg"], estimate["error_deg"]) + "°"
         if not estimate["deg"] > 3 * estimate["error_deg"]:
             value += " " + tr("(not resolved)")
+        if name == "specular" and record.get("specular_on_band"):
+            value += " " + tr(SPOT_ON_BAND)
         shown.append(f"{tr(FEATURE_LABELS[name])} {value}")
     return " · ".join(shown)
 

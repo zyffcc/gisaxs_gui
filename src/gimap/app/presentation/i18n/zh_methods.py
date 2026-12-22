@@ -58,6 +58,9 @@ METHODS_ZH = {
     "taken from the geometry in use": "取自正在使用的几何",
     "A sample roll of {roll}° about the beam was included in the conversion to q.":
         "换算 q 时计入了样品绕光束 {roll}° 的滚转。",
+    "The beam centre was set to (x, y) = ({x}, {y}) px for this analysis (the saved instrument geometry "
+    "has ({x0}, {y0}) px).":
+        "这次分析把光束中心设为 (x, y) = ({x}, {y}) px（保存的仪器几何中为 ({x0}, {y0}) px）。",
     "{frames} frames were summed (total exposure {seconds} s).": "{frames} 帧求和（总曝光 {seconds} s）。",
     "{frames} frames were summed.": "{frames} 帧求和。",
     "The frame was combined from {frames} frames taken with the detector at different positions (moved by {shifts} "
@@ -333,6 +336,11 @@ METHODS_ZH = {
         "拟合得到 {values}（χ²ᵣ = {chi2}，{points} 个点，{free} 个自由参数）。",
     "Population {n} ({family}): {values}.": "第 {n} 组粒子（{family}）：{values}。",
     "χ²ᵣ = {chi2} ({points} points, {free} free parameters).": "χ²ᵣ = {chi2}（{points} 个点，{free} 个自由参数）。",
+    "With χ²ᵣ above {limit} the model does not describe the curve within its uncertainties.":
+        "χ²ᵣ 大于 {limit}：模型在不确定度范围内描述不了这条曲线。",
+    "The residuals stay on one side along stretches of the curve: the model misses it systematically.":
+        "残差在曲线的一段段上持续偏向一侧：模型系统性地偏离曲线。",
+    "Before quoting these values (not part of the paragraphs): {caution}": "引用这些数值之前（不属于上面的段落）：{caution}",
     "The fit gave {values} (log RMSE = {rmse}, {points} points, {free} free parameters).":
         "拟合得到 {values}（log RMSE = {rmse}，{points} 个点，{free} 个自由参数）。",
     "log RMSE = {rmse} ({points} points, {free} free parameters).": "log RMSE = {rmse}（{points} 个点，{free} 个自由参数）。",

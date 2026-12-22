@@ -272,3 +272,41 @@ def test_the_spot_found_lies_where_the_angle_it_gives_puts_the_specular_beam_and
     weight = data[row - 4:row + 5, column - 4:column + 5] - 6.0  # (the simulated background is 6)
     centroid = ((weight * (columns + 0.5)).sum() / weight.sum(), (weight * (rows + 0.5)).sum() / weight.sum())
     assert np.hypot(*np.subtract(centroid, specular_point(g.with_incidence(.43)))) < 0.15
+
+
+def test_a_spot_on_the_yoneda_band_s_row_is_not_taken_as_the_specular_beam():
+    """The crest of a Yoneda band on the axis passed as the specular spot while a beamstop hid the real one: it gave
+    αi = half the band's elevation. With αc given, a spot at the band's row gives no αi (the band gives that row);
+    with none it stays the estimate and is marked (it is the reflected beam when αi = αc). The band gives αi for
+    each critical angle offered, since which layer makes it decides; a reflected beam clear of the band is still
+    the specular spot."""
+    options = {"film": .21, "substrate": .15}
+    data, valid, g = _frame(band=(.38, .21), spot=.295, roll=0.)
+    known = measure_incidence(data, g, valid=valid, technique="gisaxs", critical_angle_deg=.21, alternatives=options)
+    assert known.specular is None and abs(known.specular_on_band["deg"] - .295) < .02
+    assert known.specular_on_band["used"] is False and known.method == "yoneda"
+    assert abs(known.deg - .38) <= known.error_deg
+    film, substrate = known.yoneda_alternatives["film"], known.yoneda_alternatives["substrate"]
+    assert abs(film["deg"] - .38) <= 2 * film["error_deg"]
+    assert substrate["deg"] - film["deg"] == pytest.approx(.06, abs=.005)
+    unknown = measure_incidence(data, g, valid=valid, technique="gisaxs")
+    assert abs(unknown.specular.deg - .295) < .02 and unknown.specular_on_band["used"] is True
+    data, valid, g = _frame(band=(.38, .21), spot=.38, roll=0.)
+    clear = measure_incidence(data, g, valid=valid, technique="gisaxs", critical_angle_deg=.21)
+    assert clear.specular_on_band is None and clear.method == "combined" and abs(clear.deg - .38) < .01
+
+
+def test_the_review_says_why_a_spot_is_left_out_and_gives_the_band_s_angle_by_material():
+    from src.gimap.features.analyze.presentation.bindings.incidence_text import incidence_text
+
+    record = {"specular": None, "horizon": None, "yoneda": None, "deg": None, "method": "unavailable",
+              "specular_on_band": {"deg": .467, "error_deg": .027, "position_px": (808.0, 1169.85)},
+              "yoneda_alternatives": {"Si": {"deg": .788, "error_deg": .088}, "Au": {"deg": .55, "error_deg": .088}}}
+    text = incidence_text(record, "gisaxs")
+    assert "Specular spot  A bright spot on the Yoneda band's row: not taken as the specular beam" in text
+    assert "The Yoneda band gives αi by the layer that makes it: Si 0.788 ± 0.088°, Au 0.550 ± 0.088°." in text
+    assert "Yoneda band gives αi by the layer" not in incidence_text(record, "giwaxs")
+    record.update(specular={"deg": .467, "error_deg": .027},
+                  specular_on_band=dict(record["specular_on_band"], used=True))
+    assert ("Specular spot  0.467 ± 0.027° — on the Yoneda band's row: it is the specular beam only if αi equals the "
+            "band's αc, else the band's crest") in incidence_text(record, "gisaxs")

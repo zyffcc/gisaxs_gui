@@ -26,7 +26,7 @@ from ..domain.fit_engine import log_rmse
 from ..domain.fit_model import grazing, parameter_info
 from ..domain.fit_profile import ONE_SIDED_95
 from ..domain.vertical_cut import VerticalCut
-from .fit_quality import PRECISE_DATA, caution, precise_data
+from .fit_quality import MISFITS, POOR_CHI2, POOR_FIT, PRECISE_DATA, SYSTEMATIC_FIT, caution, precise_data
 from .fit_uncertainty import describe_links, disordered_distances, island_heights, rod_lengths
 
 FITTED = "The curve ({points} points, |q| = {low}–{high} nm⁻¹) was fitted with {software} ({url})."
@@ -102,6 +102,11 @@ NAMED_VALUE = "{name} = {value}{unit}"
 RESULTS_ONE = "The fit gave {values} (χ²ᵣ = {chi2}, {points} points, {free} free parameters)."
 RESULTS_POPULATION = "Population {n} ({family}): {values}."
 RESULTS_QUALITY = "χ²ᵣ = {chi2} ({points} points, {free} free parameters)."
+POOR_STATED = "With χ²ᵣ above {limit} the model does not describe the curve within its uncertainties."
+SYSTEMATIC_STATED = "The residuals stay on one side along stretches of the curve: the model misses it systematically."
+"""What the Results paragraph, written for a paper, says of a poor fit; what to do about it follows the paragraphs
+(``CHECK_FIRST``), not inside them."""
+CHECK_FIRST = "Before quoting these values (not part of the paragraphs): {caution}"
 RESULTS_ONE_LOG = "The fit gave {values} (log RMSE = {rmse}, {points} points, {free} free parameters)."
 RESULTS_QUALITY_LOG = "log RMSE = {rmse} ({points} points, {free} free parameters)."
 RESULTS_ONE_HELD = "Every value of the particles was held fixed or linked ({quality})."
@@ -417,8 +422,13 @@ def results_sentences(model, data, result, *, profile=None) -> list:
                                                          "values": _listed(values)}) if values else
                              Phrase(RESULTS_POPULATION_HELD, {"n": index + 1, "family": family}))
         sentences.append(Phrase(RESULTS_QUALITY_LOG if logarithmic else RESULTS_QUALITY, quality))
-    if caution(result):
-        sentences.append(Phrase(caution(result)))
+    said = caution(result)
+    if said == POOR_FIT:
+        sentences.append(Phrase(POOR_STATED, {"limit": f"{POOR_CHI2:g}"}))
+    elif said == SYSTEMATIC_FIT:
+        sentences.append(Phrase(SYSTEMATIC_STATED))
+    elif said:  # a fit that did not converge: its values are provisional, as the paper must say
+        sentences.append(Phrase(said))
     percent = precise_data(result)
     if math.isfinite(percent):
         sentences.append(Phrase(PRECISE_DATA, {"percent": f"{percent:.2g}"}))
@@ -435,12 +445,15 @@ def _joined(sentences, translate) -> str:
 
 def fit_methods_text(model, data, result, *, curve=None, side: str = "mean", excluded=(), profile=None,
                      translate: Callable[[str], str] = str) -> str:
-    """The Methods paragraph and, after a blank line, the Results paragraph (``""`` without a fit result)."""
+    """The Methods paragraph and, after a blank line, the Results paragraph (``""`` without a fit result); after a
+    poor fit, a line apart says what to check before quoting (``CHECK_FIRST``)."""
     methods = methods_sentences(model, data, result, curve=curve, side=side, excluded=excluded, profile=profile)
     if not methods:
         return ""
-    return _joined(methods, translate) + "\n\n" + _joined(results_sentences(model, data, result, profile=profile),
-                                                          translate)
+    said = caution(result) if result is not None else ""
+    note = "\n\n" + render(Phrase(CHECK_FIRST, {"caution": Phrase(said)}), translate) if said in MISFITS else ""
+    return (_joined(methods, translate) + "\n\n"
+            + _joined(results_sentences(model, data, result, profile=profile), translate) + note)
 
 
 NEUTRAL = (NAMED_VALUE, HEIGHT, DIAMETER)

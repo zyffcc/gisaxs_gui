@@ -691,7 +691,8 @@ class PeakWindowView:
         note.setWordWrap(True)
         layout.addWidget(note)
         form = QFormLayout()
-        self.low_edit, self.high_edit = [NumberEdit(repr(float(value)), self) for value in bounds]
+        # Six digits on screen (not 0.0003492643125355244); the dialog keeps the exact edges (``_edge``).
+        self.low_edit, self.high_edit = [NumberEdit(f"{float(value):.6g}", self) for value in bounds]
         form.addRow("Lower edge", self.low_edit)
         form.addRow("Upper edge", self.high_edit)
         layout.addLayout(form)

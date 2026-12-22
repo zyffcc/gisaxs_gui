@@ -35,13 +35,17 @@ def _curve(calibration, key="radial", **extra):
 
 def test_the_calibration_line_check_bounds_every_q_and_says_where():
     found = calibration_of(_analysis())
-    assert found == {"lines": 5, "max_relative": 0.00077, "q_min_A^-1": 0.1075, "q_max_A^-1": 0.5376}
+    assert found == {"lines": 5, "max_relative": 0.00077, "q_min_A^-1": 0.1075, "q_max_A^-1": 0.5376,
+                     "distance_mm": 1500.0}
     result = fit_peaks_in_window(_curve(found), WindowSetup((0.092, 0.122), (0.1075,), curve="radial"))
     lines = table_comments(result)
     said = ("calibration: this geometry places the 5 lines of its standard (q = 0.107–0.538 Å⁻¹) within 0.077 % of "
             "their q, so no q or d here is known better than that, and another peak shape, fit window or sample "
             "position adds to it; a shift between frames with this geometry is not limited by it")
     assert said in lines and not any("beyond the standard" in line or "not a full ring" in line for line in lines)
+    # |Δq/q| ≤ ΔD/D: 1 mm at 1500 mm is 0.067 %, often more than the line check
+    assert ("a sample 1 mm nearer to or farther from the detector than the standard was moves every q and d by up to "
+            "0.067 % (distance 1500 mm)") in lines
     assert result.record()["calibration_line_check"]["max_relative"] == 0.00077
     # a half ring of a grazing-incidence frame: the beam centre's error does not cancel there
     arc = fit_peaks_in_window(_curve(found, grazing=True), WindowSetup((0.092, 0.122), (0.1075,), curve="radial"))

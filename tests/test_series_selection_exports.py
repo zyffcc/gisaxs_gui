@@ -33,6 +33,10 @@ def test_save_menu_exports_the_path_probability_and_raw_rank(tmp_path, monkeypat
         assert [fitted[k] for k in ("predict_rank", "predict_probability", "predict_max_probability",
                                     "predict_rule", "predict_smoothed_probability")] == ["2", "0.4", "0.6", "HMM", "0.85"]
         assert failed["predict_rank"] == failed["predict_probability"] == ""
+        # What the trend plot draws is in the table too, beside the least-squares value it may disagree with.
+        radius = next(name for name in fitted if name.endswith("_posterior_median"))[:-len("_posterior_median")]
+        assert [float(fitted[radius + end]) for end in ("_posterior_median", "_low68", "_high68")] == [4.2, 3.9, 4.4]
+        assert failed[radius + "_low68"] == "nan" and radius + "_error" in fitted
         record = json.loads(table.with_suffix(".json").read_text(encoding="utf-8"))
         assert record["series_policy"]["selection"]["scale"] == settings.smooth_scale
         assert record["per_frame"][0]["selected_solution"]["smoothed_probabilities"] == [0.15, 0.85]
@@ -43,6 +47,7 @@ def test_save_menu_exports_the_path_probability_and_raw_rank(tmp_path, monkeypat
         text = report.read_text(encoding="utf-8")
         assert "s = 0.2" in text and "| HMM | 2 | 0.4 | 0.6 | 0.85 |" in text
         assert "missing.dat" in text and "no data" in text and "within the selected solution" in text
+        assert "value and error are least squares" in text and "report the interval" in text
     finally:
         series.dispose()
         single.dispose()

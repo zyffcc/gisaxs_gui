@@ -183,3 +183,17 @@ def test_a_fibre_tilt_says_what_to_do():
     text = _measurement_text(measured, "giwaxs")
     assert "Ring symmetry  2.5" in text and text.endswith(FIBRE_TILT)
     assert "type the Ring symmetry angle as the sample roll ψ" in FIBRE_TILT
+
+
+def test_an_applied_roll_says_that_every_frame_moves_with_it():
+    """Measure from frame applies a ψ beyond 3σ to every frame: a person who pressed it to check αi did not notice
+    that every cut had moved. The line says it was applied and how to set it back; one within 3σ says it was not."""
+    from src.gimap.features.analyze.presentation.bindings.sample_roll import ROLL_APPLIED, _measurement_text
+
+    applied = {"method": "horizon", "deg": -0.42, "error_deg": 0.10, "significant": True, "origin": "measured",
+               "horizon": {"deg": -0.42, "error_deg": 0.10}, "symmetry": None}
+    assert _measurement_text(applied, "gisaxs").endswith(ROLL_APPLIED)
+    assert "Use profile roll" in ROLL_APPLIED
+    kept = dict(applied, deg=0.2, significant=False)
+    text = _measurement_text(kept, "gisaxs")
+    assert ROLL_APPLIED not in text and text.endswith("Within 3σ of 0°: not applied. Enter ψ to use it.")
