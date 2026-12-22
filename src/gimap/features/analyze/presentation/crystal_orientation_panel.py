@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import weakref
 from threading import Event
 from typing import Optional
 
@@ -13,13 +14,13 @@ from PyQt5.QtWidgets import QApplication
 from src.gimap.app.presentation.components.curve_plot import LineStyle
 from src.gimap.app.presentation.components.toast import show_toast
 from src.gimap.app.presentation.i18n import current_language, tr, trf
-from src.gimap.shared.numbers import format_number
+from src.gimap.shared.numbers import format_number, fraction_at_bound, fraction_reach, fraction_text
 from src.gimap.shared.orientation_methods import orientation_methods_text
 
 from ..application.crystal_orientation import BAND_WINDOW
 from ..application.export_record import export_stem
 from .bindings.methods_copy import COPIED, in_chinese
-from .indexing_texts import percent_text, ring_text
+from .indexing_texts import ring_text
 
 CRYSTAL_MODE = "crystal_orientation"
 CRYSTAL_LABEL = "Crystal orientation (from phase)"
@@ -41,6 +42,20 @@ def _axes(directions):
     if directions is None:
         return "—"
     return " + ".join("(" + " ".join(str(i) for i in axis) + ")" for axis in directions) or tr("Isotropic")
+
+
+RUNNER_UP_WIDTHS = {1: "Runner-up {axes} with one mosaic width · ΔBIC {delta}",
+                    2: "Runner-up {axes} with two mosaic widths · ΔBIC {delta}"}
+"""The runner-up about the same axis as the best model, with another number of widths: said, so that the two do not
+read as one model."""
+
+
+def same_axes_widths(best, runner_up) -> int:
+    """The number of widths of a runner-up about the same axes as ``best`` but with another count (0: not so)."""
+    if not best or not runner_up:
+        return 0
+    same = {tuple(axis) for axis in best} == {tuple(axis) for axis in runner_up} and len(best) != len(runner_up)
+    return len(runner_up) if same and len(runner_up) in RUNNER_UP_WIDTHS else 0
 
 
 def _film_summary(optics):
@@ -84,28 +99,48 @@ def _ring_reach(ring) -> str:
     return f"{reach:.0f}" if math.isfinite(reach) else ""
 
 
+AT_LOWER = "{value} % (at its lower bound, 1σ up to {reach} %)"
+AT_UPPER = "{value} % (at its upper bound, 1σ down to {reach} %)"
+AT_LOWER_ONLY, AT_UPPER_ONLY = "{value} % (at its lower bound)", "{value} % (at its upper bound)"
+
+
+def _percent(value, error) -> str:
+    """A fitted fraction in per cent with its error; on a bound, the bound, that it is one and how far 1σ reaches
+    from it (no ± across the bound)."""
+    text, bound = fraction_text(value, error, scale=100), fraction_at_bound(value, error)
+    if bound is None:
+        return f"{text} %"
+    reach = fraction_reach(value, error, scale=100)
+    if reach is None:
+        return trf(AT_LOWER_ONLY if bound == 0 else AT_UPPER_ONLY, value=text)
+    return trf(AT_LOWER if bound == 0 else AT_UPPER, value=text, reach=reach)
+
+
 def _summary(phase, ring):
     status = tr("Orientation determined") if phase["determined"] else tr("Orientation not determined")
     reasons = [tr(reason) for reason in phase.get("reasons", [])]
     populations = [
-        trf("{plane} ∥ substrate · mosaic FWHM {width}° · {fraction}% of phase",
+        trf("{plane} ∥ substrate · mosaic FWHM {width}° · {fraction} of phase",
             plane=_axes([p["axis"]]), width=format_number(p["fwhm_deg"], p["fwhm_err_deg"]),
-            fraction=percent_text(p["fraction"], p["fraction_err"]))
+            fraction=_percent(p["fraction"], p["fraction_err"]))
         + ("" if p.get("share_determined", True) else " · " + trf(SPLIT_OPEN, plane=_axes([p["axis"]])))
         for p in phase["populations"]
     ]
     weights = tr("Free reflection weights") if phase.get("family_weights") == "free" else tr("Kinematic reflection weights")
     near_random, reach = phase.get("near_random", []), _ring_reach(ring)
-    fraction_label = ("Resolved oriented {oriented}% · isotropic including near-random {isotropic}%"
-                      if near_random else "Total oriented {oriented}% · isotropic {isotropic}%")
+    fraction_label = ("Resolved oriented {oriented} · isotropic including near-random {isotropic}"
+                      if near_random else "Total oriented {oriented} · isotropic {isotropic}")
     stats = dict(delta=format_number(phase.get("delta_bic")), joint=format_number(phase["reduced_chi2"]),
                  ring=format_number(ring["reduced_chi2"]))
     # (the χ² are this fit's, not the runner-up's: a line of their own)
     if near_random:
         comparison = trf("Profile-model ΔBIC {delta}", delta=stats["delta"])
     else:
-        comparison = trf("Runner-up {axes} · ΔBIC {delta}", axes=_axes(phase.get("runner_up_axes")),
-                         delta=stats["delta"])
+        widths = same_axes_widths(phase.get("axes"), phase.get("runner_up_axes"))
+        runner_up = phase.get("runner_up_axes")
+        comparison = (trf(RUNNER_UP_WIDTHS[widths], axes=_axes(list(dict.fromkeys(map(tuple, runner_up)))),
+                          delta=stats["delta"]) if widths else
+                      trf("Runner-up {axes} · ΔBIC {delta}", axes=_axes(runner_up), delta=stats["delta"]))
     comparison += "\n" + trf("This fit: joint χ²red {joint} · ring χ²red {ring}", joint=stats["joint"],
                               ring=stats["ring"])
     lines = [
@@ -114,8 +149,8 @@ def _summary(phase, ring):
         *populations,
         *[trf("Near-random · {reason}", reason=tr(p["reason"])) for p in near_random],
         trf(fraction_label,
-            oriented=percent_text(phase["oriented_fraction"], phase["oriented_fraction_err"]),
-            isotropic=percent_text(phase["fraction_iso"], phase["fraction_iso_err"])),
+            oriented=_percent(phase["oriented_fraction"], phase["oriented_fraction_err"]),
+            isotropic=_percent(phase["fraction_iso"], phase["fraction_iso_err"])),
         comparison,
         _window_text(ring),
         (trf(CRYSTAL_F if reach else CRYSTAL_F_REACH_UNKNOWN, crystal=format_number(phase["herman_crystal"]),
@@ -182,7 +217,19 @@ class CrystalOrientationMixin:
         return self.model_combo.currentData() == CRYSTAL_MODE
 
     def _crystal_source(self):
-        return (id(self._page.view_model.state.analysis), tuple(self.model.phases), self.chi_max_spin.value())
+        """What the fit shown was made on: the analysis (a weak reference: a new analysis can take the id of one
+        freed), the phases and Fit up to χ (``_same_source``)."""
+        analysis = self._page.view_model.state.analysis
+        reference = None if analysis is None else weakref.ref(analysis)
+        return reference, tuple(self.model.phases), self.chi_max_spin.value()
+
+    def _same_source(self) -> bool:
+        if self._crystal_key is None:
+            return False
+        reference, phases, chi = self._crystal_key
+        analysis = None if reference is None else reference()
+        return (analysis is self._page.view_model.state.analysis
+                and (phases, chi) == (tuple(self.model.phases), self.chi_max_spin.value()))
 
     def _refresh_crystal_options(self, *_args):
         index = self.model_combo.findData(CRYSTAL_MODE)
@@ -192,7 +239,7 @@ class CrystalOrientationMixin:
             if self._crystal_mode():
                 self.model_combo.setCurrentIndex(0)
             self.model_combo.removeItem(index)
-        if self._crystal_key is not None and self._crystal_key != self._crystal_source():
+        if self._crystal_key is not None and not self._same_source():
             self._cancel_crystal()
             self._crystal_key = None
             self._crystal_result = []
@@ -271,7 +318,7 @@ class CrystalOrientationMixin:
             return
         QApplication.clipboard().setText(text)
         name = f"{export_stem(self._page.view_model.state.analysis)}_orientation_methods.txt"
-        show_toast(self._page, tr(COPIED["zh" if language == "zh" else "en"]), level="ok",
+        show_toast(self, tr(COPIED["zh" if language == "zh" else "en"]), level="ok",
                    action=(tr("Show"), lambda: self._page.show_methods_text(text, name)))
 
     def _fit_crystal_orientation(self):
@@ -319,7 +366,7 @@ class CrystalOrientationMixin:
 
     def _crystal_ready(self, records):
         self._crystal_cancel = None
-        if self._crystal_key != self._crystal_source():
+        if not self._same_source():
             self._refresh_crystal_options()
             return
         self._crystal_result = records

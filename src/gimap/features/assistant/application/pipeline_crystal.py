@@ -1,6 +1,17 @@
 """Crystal orientation estimates, competing models and measured ring moments in the report."""
 
-from src.gimap.shared.numbers import format_number
+from src.gimap.shared.numbers import format_number, fraction_at_bound, fraction_reach, fraction_text
+
+
+def _fraction(value, error) -> str:
+    """A fitted fraction with its error; on a bound, the bound, that it is one and how far 1σ reaches from it."""
+    bound = fraction_at_bound(value, error)
+    text = fraction_text(value, error)
+    if bound is None:
+        return text
+    reach = fraction_reach(value, error)
+    side = ("lower", "up") if bound == 0 else ("upper", "down")
+    return f"{text} (at its {side[0]} bound" + (f", 1σ {side[1]} to {reach})" if reach else ")")
 
 
 def compact_crystal(phase):
@@ -33,7 +44,12 @@ def crystal_lines(phases: list[dict], word=str) -> list[str]:
             if near_random:
                 lines.append(f"The two best profile models differ by ΔBIC = {format_number(phase.get('delta_bic'))}.")
             else:
-                lines.append(f"Best model {axes_text(phase['axes'])}, runner-up {axes_text(phase['runner_up_axes'])}, "
+                runner_up = phase["runner_up_axes"]
+                same = bool(phase["axes"]) and bool(runner_up) and len(runner_up) != len(phase["axes"]) and \
+                    {tuple(a) for a in runner_up} == {tuple(a) for a in phase["axes"]}
+                runner = (f"the same axis with {'one width' if len(runner_up) == 1 else 'two widths'}" if same
+                          else axes_text(runner_up))
+                lines.append(f"Best model {axes_text(phase['axes'])}, runner-up {runner}, "
                              f"ΔBIC = {format_number(phase.get('delta_bic'))}.")
             if phase.get("runner_up_tied_axes"):
                 tied = ", ".join(axes_text(axes) for axes in phase["runner_up_tied_axes"])
@@ -71,11 +87,13 @@ def crystal_lines(phases: list[dict], word=str) -> list[str]:
                                  f"({p['reason']}, ΔBIC for replacing it with isotropic material "
                                  f"{format_number(p['delta_bic_vs_isotropic_replacement'])}).")
                 category = "isotropic including near-random" if near_random else "isotropic fraction"
-                lines.append(f"Total oriented fraction {format_number(phase['oriented_fraction'], phase['oriented_fraction_err'])}, "
-                             f"{category} {format_number(phase['fraction_iso'], phase['fraction_iso_err'])}. "
+                oriented, isotropic = (_fraction(phase[name], phase[name + "_err"])
+                                       for name in ("oriented_fraction", "fraction_iso"))
+                lines.append(f"Total oriented fraction {oriented}, {category} {isotropic}. "
                              f"The fit uses {phase['family_weights']} reflection-family weights.")
-            lines += [f"Crystal f = {format_number(phase.get('herman_crystal'))}, "
-                      f"joint χ²_red = {format_number(phase.get('reduced_chi2'))}.", ""]
+            crystal = (f"Crystal f = {format_number(phase.get('herman_crystal'))}" if phase["determined"] else
+                       "Crystal f not determined (the orientation is not)")
+            lines += [f"{crystal}, joint χ²_red = {format_number(phase.get('reduced_chi2'))}.", ""]
             optics = phase.get("film_optics")
             if optics:
                 if any(r.get("profile_settings", {}).get("pole_angle_coordinate") == "inside film" for r in phase["rings"]):

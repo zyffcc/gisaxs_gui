@@ -73,6 +73,10 @@ class IncidenceMixin:
     """The instrument profile in use when the αi in the field was set (remembered with it)."""
     _incidence_suggestion: Optional[float] = None
     """The last session's αi that was not used for this session's frames (another profile's)."""
+    _frame_entered: Optional[tuple] = None
+    """(αi, file, frame index): the αi Use frame αi entered (the frame estimate to 3 decimals) and the frame it was
+    measured on; the run names that source while the field holds it on that frame. Any other change of the field
+    forgets it."""
 
     _editing_incidence = ""
     _incidence_folder: Optional[Path] = None
@@ -281,6 +285,7 @@ class IncidenceMixin:
             return
         value = round(float(record["deg"]), 3)
         self._use_incidence(value)
+        self._frame_entered = (value, analysis.path, analysis.frame_index)
         self._status(trf(FRAME_ENTERED, value=f"{value:g}", estimate=format_number(record["deg"], record["error_deg"])),
                      "ok")
 
@@ -308,6 +313,7 @@ class IncidenceMixin:
         return True
 
     def _incidence_changed(self, value: float) -> None:
+        self._frame_entered = None  # (typed or set otherwise: not the frame's estimate; Use frame αi sets it after)
         self._set_incidence_pending(False)
         if value <= 1e-9 and self.view_model.state.analysis is not None:
             # 0 or a deleted field: no grazing angle is given (0° is not a measurement), as Back to Profile αi

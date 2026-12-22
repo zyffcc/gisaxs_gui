@@ -172,6 +172,7 @@ _WRITER = """
         sys.stdin.readline()   # holds the file until the test says so
         if mode != "swmr":
             data.resize(9, axis=0)
+            data[6:] = 7  # (a frame counts once its pixels are written)
 """
 
 

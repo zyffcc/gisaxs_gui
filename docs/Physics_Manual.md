@@ -552,6 +552,12 @@ q_y and q_∥ do not change; |q| of (2.10) and χ of (2.13) use the q_z of (2.18
   corrected for refraction in the film (α_c = …)*. Example (a synthetic lamellar film, λ = 1 Å, α_i = 0.15°,
   α_c = 0.12°, d = 15.0 Å along the normal): with α_c the out-of-plane peak gives d = 15.000 Å; without, 14.763 Å
   (1.6 % too small), and the line gives the bound for α_c up to 0.25°: up to 0.017 Å⁻¹, 4.1 % at q = 0.43 Å⁻¹.
+  When α_i was kept as entered against the frame's estimate (more than 3σ apart), Run Automatic Analysis also gives
+  the shift at the estimate and asks to settle α_i first.
+- **α_i below the α_c given.** Then the incident term of (2.18) is 0: the beam is evanescent in the film (1/e depth
+  λ/(4π√(α_c² − α_i²)): a few nm well below α_c, tens of nm just below it) and q_z keeps only the exit term. Run
+  Automatic Analysis lists it as a point to check (*Incidence below αc*) with that depth, and with the frame's estimate of α_i when that lies more than 3σ above α_c: rings of the
+  whole film at such an α_i more often mean an α_i that is off than a surface layer.
 
 Implementation: `src/gimap/shared/geometry/q_mapping.py` (`refracted_qz`), `src/gimap/features/analyze/domain/giwaxs.py`,
 `src/gimap/features/analyze/domain/gisaxs.py`, `src/gimap/shared/refraction_notes.py`,
@@ -2915,8 +2921,9 @@ phases ranked together, one reaches p at random with probability p_N (7.42f, Ši
 comparisons); a phase with p_N > 0.05 is marked as possibly a coincidence, and the table gives both p and p_N. Every phase after the first phase that is no coincidence is also
 scored against the peaks that first phase leaves (with C and p over those peaks alone), as if it were added and the
 ranking run again: a minor phase's few peaks lie among many, and most of what rings as dense as its own match by
-chance are the first phase's peaks. A phase that could be chance among all the peaks but not among those left is
-said so, with both p. The strong rings (P_r at least 10 % of the strongest in the range)
+chance are the first phase's peaks. The line gives p over those peaks and, for the N_ph − 1 phases scored so, p_N
+(7.42f): a small p there can still be chance among them. A phase that could be chance among all the peaks but not
+among those left is said so, with both p. The strong rings (P_r at least 10 % of the strongest in the range)
 without a peak are listed, and the median Δd/d of the explained peaks is given. A cell with more than 2 × 10⁵
 reciprocal lattice points up to the largest q, (4/3)π q³ V/(2π)³, is not ranked; at most 2000 CIFs of a folder are
 read, and the count of the rest is reported. Even with p_N, a phase high in the ranking is a lead, not a result. Texture lowers S (rings whose poles lie
@@ -8267,6 +8274,29 @@ q_z = 0) is not said; a population whose values are all held or linked says so. 
   Δχ² stays below 1. The Methods paragraph then names the profiled value. A stopped profile is not used.
 - The same fit gives the same paragraphs; no file name or folder is written.
 
+**A solution of Predict parameters.** Before any Refine, while Model holds a solution of Predict parameters
+unchanged and the points are those it was searched on, **Copy Methods Text** gives that solution's paragraphs; the
+report of Run Automatic Analysis on a GISAXS cut gives those of the solution it reports, after the frame's paragraph.
+The points, model, geometry and resolution sentences are those above (with, at level 3, that r was fitted because no
+substrate was given); then how the solution was found (9.13): a neural network (a conditional normalising flow)
+trained on simulated cuts proposed the compositions and starting values (or starting values for one population of the
+shape, or for the model, the user gave), each was refined by bounded least squares against the curve, minimising χ²
+with the points' σ (or the σ estimated from the scatter of ln I), the network giving the starting points, not the
+values; when the reported values are those of the fit with the model error added to σ, it says so; the posterior was
+sampled around the best solutions by importance sampling and the solutions compared by their evidence, or, when that
+sampling did not converge, by BIC, the uncertainties then being the least-squares 1σ errors (scaled by χ²_red when it
+is above 1); the values held, with their values, and the links close the paragraph. The Results
+paragraph gives each population's free values as the Results table does: the refined value with its 68 % interval
+(the central 68 % of the posterior extended to include the refined value; approximate when the posterior had few
+effective samples), or ± the least-squares error after the BIC comparison; *not determined* for a value at an end of
+its range, for one whose interval spans most of its range, and for D when σnn/D is at its upper end; χ²_red with the
+points and the free parameters; the fit's verdict of 9.8 (poor, systematic, or the precision of the data; not given
+when σ was estimated from the curve). It says when the solution is not the most probable one, and the shares of the
+other models, and of the other solutions of the same model (other values), with at least 5 % of the weight. When the
+fit misses the curve, or another model or solution has at least 20 % of the weight, what to check before quoting
+follows on a line of its own (choose the model; compare the two solutions). A solution without a finite χ²_red gives
+no paragraphs. The network's file, its SHA-256 and the seed are in the records, not in the paragraphs.
+
 **In-situ series.** *Save ▸ Copy Methods Text* of a series fitted in Fitting, and the head of its series report, give
 the same two paragraphs for the series: the number of curves fitted, their points (and the |q| range when one was
 set), the start model as above, the range of α_f when each curve was calculated at its own cut's exit angle, where each
@@ -8306,7 +8336,8 @@ Implementation: `src/gimap/features/analyze/application/window_methods.py`.
 phases (§7.11): for each phase, its rings with their q, the window (±max(0.75 FWHM, 2 bins) about the fitted peak,
 or the band chosen on I(q)) and the local background (varying with χ where the sectors differed); the pole density
 N(χ) = I(χ) sin χ in 1° bins with the polarisation correction when it was made and the exit angles used (every one
-above the horizon with film optics, else those above the threshold of §7.7); the film optics (δ, β from the CIF
+above the horizon with film optics, else those above the threshold of §7.7), and, when **Fit up to χ** was below
+90°, the |χ| up to which the fit and each ring's Hermans factor used the bins; the film optics (δ, β from the CIF
 at λ, thick-film limit, thickness or fitted depth; χ inside the film) or that they were not available; the model
 (an isotropic part and up to two Gaussian mosaic populations within the width bounds, |h|, |k|, |l| ≤ 2, the
 reflection weights: |F|² from the CIF, equal per reflection without atom sites, or fitted per family); the BIC

@@ -398,6 +398,8 @@ class GisaxsToolsMixin:
             "chosen": 0,
             # What made the solutions: the proposal network by name and the SHA-256 of its weights, and the seed.
             "method": {"name": "Predict parameters", "network": rows[0].get("network"), "seed": rows[0].get("seed")},
+            # The Methods and Results paragraphs of the reported solution, for a paper (English; "" when not given).
+            "methods": str(rows[0].get("methods") or ""),
             "best_curve": _curve(rows[0]),  # the reported (most probable) solution's curve: fit_curve.csv's I_fit
             "curves": [_curve(row) for row in rows],
             "native": [_native(row) for row in rows],

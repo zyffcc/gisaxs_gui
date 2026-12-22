@@ -438,6 +438,68 @@ METHODS_ZH = {
         "{name} 未由协方差确定；其 χ² 剖面给出 {name} < {high}{unit}（1σ，单侧 84 %），单侧 95 % 时 < {strict}{unit}",
     "{name} not determined (its χ² profile stays within Δχ² = 1 over {low}–{high}{unit})":
         "{name} 未确定（其 χ² 剖面在 {low}–{high}{unit} 内都不超过 Δχ² = 1）",
+    # Fitting ▸ Copy Methods Text of a solution of Predict parameters (``features/fitting/application/predict_methods.py``)
+    "A neural network (a conditional normalising flow) trained on simulated cuts proposed particle compositions (how "
+    "many populations, of which shape, each with or without a one-dimensional paracrystal structure factor) and their "
+    "starting values.":
+        "一个在模拟切线上训练的神经网络（条件归一化流）给出了粒子组合（几组粒子、各是什么形状、每组带或不带一维次晶结构因子）"
+        "及其初始值。",
+    "A neural network (a conditional normalising flow) trained on simulated cuts proposed starting values for one "
+    "population of {shape} (the particle shape given by the user), with and without a one-dimensional paracrystal "
+    "structure factor.":
+        "一个在模拟切线上训练的神经网络（条件归一化流）给出了一组{shape}（用户给定的粒子形状）带和不带一维次晶结构因子时的"
+        "初始值。",
+    "A neural network (a conditional normalising flow) trained on simulated cuts proposed starting values for this "
+    "model (given by the user).":
+        "一个在模拟切线上训练的神经网络（条件归一化流）给出了这个模型（用户给定）的初始值。",
+    "No substrate was given: the reflection coefficient r was fitted.": "没有给定基底：反射系数 r 作为参数拟合。",
+    "The reported values are those of the same fit with the posterior's smooth model error added to σ, as the fit "
+    "with the curve's σ alone lay outside the posterior.":
+        "给出的数值来自同一拟合在 σ 中加上后验的平滑模型误差后的结果，因为只用曲线自身 σ 的拟合落在后验之外。",
+    "Each proposal was refined against the measured curve by bounded least squares (trust-region reflective), "
+    "minimising {objective}; the network gave the starting points, not the values.":
+        "每个初始值都用有界最小二乘（信赖域反射法）对实测曲线精修，使{objective}最小；网络只给出起点，不决定数值。",
+    "χ² = Σ((I − M)/σ)², M the model and σ a relative error estimated from the scatter of ln I (the curve has no "
+    "point errors)":
+        "χ² = Σ((I − M)/σ)²（M 为模型，σ 为由 ln I 的离散估计的相对误差；曲线没有逐点误差）",
+    "Around the best solutions the posterior of the parameters was sampled by importance sampling, and the solutions "
+    "were compared by their evidence.":
+        "在最好的几个解附近用重要性抽样对参数的后验抽样，并按证据（evidence）比较各个解。",
+    "Around the solution the posterior of the parameters was sampled by importance sampling.":
+        "在这个解附近用重要性抽样对参数的后验抽样。",
+    "The values are the refined values; their intervals are the central 68 % of the posterior, extended to include "
+    "the refined value.":
+        "数值为精修值；区间为后验的中间 68 %，并扩展到包含精修值。",
+    "The values are the refined values; their intervals are the central 68 % of the posterior, extended to include "
+    "the refined value, and are approximate: the posterior had few effective samples.":
+        "数值为精修值；区间为后验的中间 68 %，并扩展到包含精修值；后验的有效样本少，区间只是近似。",
+    "The posterior sampling did not converge: the solutions were compared by the Bayesian information criterion "
+    "(BIC), and the uncertainties are 1σ errors from the covariance matrix of the least-squares fit, scaled by χ²ᵣ "
+    "when it is above 1.":
+        "后验抽样没有收敛：各个解按贝叶斯信息准则（BIC）比较，不确定度是最小二乘拟合的协方差矩阵给出的 1σ 误差"
+        "（χ²ᵣ 大于 1 时按 χ²ᵣ 缩放）。",
+    "The posterior sampling did not converge: the uncertainties are 1σ errors from the covariance matrix of the "
+    "least-squares fit, scaled by χ²ᵣ when it is above 1.":
+        "后验抽样没有收敛：不确定度是最小二乘拟合的协方差矩阵给出的 1σ 误差（χ²ᵣ 大于 1 时按 χ²ᵣ 缩放）。",
+    "These uncertainties do not include the choice of model (shape, size distribution, structure factor).":
+        "这些不确定度不包含模型选择（形状、尺寸分布、结构因子）带来的差别。",
+    "{name} = {value}{unit} (68 % interval {low}–{high}{unit})": "{name} = {value}{unit}（68 % 区间 {low}–{high}{unit}）",
+    "{name} not determined by the curve (its 68 % interval spans most of its range)":
+        "{name} 未由曲线确定（其 68 % 区间覆盖了取值范围的大部分）",
+    "2R = {value} nm (68 % interval {low}–{high} nm)": "2R = {value} nm（68 % 区间 {low}–{high} nm）",
+    "Other models keep {weights} of the weight (this solution {weight}): the curve alone does not single out this "
+    "model.":
+        "其他模型分别占权重的 {weights}（这个解占 {weight}）：单凭这条曲线不能确定就是这个模型。",
+    "Other solutions of the same model, with other values, keep {weights} of the weight (this one {weight}).":
+        "同一模型取其他数值的解分别占权重的 {weights}（这个解占 {weight}）。",
+    "This is not the most probable solution: that one has {weight} of the weight.":
+        "这不是最可能的解：最可能的解占权重的 {weight}。",
+    "Other models keep a comparable share of the weight: choose the model that agrees with what is known of the "
+    "sample before quoting one set of values.":
+        "其他模型占有相当的权重：先选出与样品已知情况相符的模型，再引用其中一组数值。",
+    "Another solution of the same model, with other values, keeps a comparable share of the weight: compare the two "
+    "before quoting one set of values.":
+        "同一模型取其他数值的另一个解占有相当的权重：先比较这两个解，再引用其中一组数值。",
     # Fit Peaks in a Window ▸ Copy Methods Text (``features/analyze/application/window_methods.py``)
     "The curve averages |χ| = {low}–{high}° on both sides of the surface normal (χ = 0° along the normal).":
         "该曲线平均了表面法线两侧 |χ| = {low}–{high}° 的范围（χ = 0° 沿法线）。",
@@ -556,6 +618,10 @@ METHODS_ZH = {
     "from the surface normal{polarisation}, {exits}.":
         "极密度 N(χ) = I(χ) sin|χ| 按 1° 的 χ 格点求得（χ 是晶面法线与表面法线的夹角{polarisation}），{exits}。",
     "from every exit angle above the sample horizon": "用样品地平线以上所有出射角的数据",
+    "The fit, and the Hermans factor of each ring, used the bins up to |χ| = {chi}°.":
+        "拟合和每个环的 Hermans 因子只用了 |χ| ≤ {chi}° 的格点。",
+    "For {phases} the fit, and the Hermans factor of each ring, used the bins up to |χ| = {chi}°.":
+        "{phases}的拟合和每个环的 Hermans 因子只用了 |χ| ≤ {chi}° 的格点。",
     "from exit angles of at least {limit}° ({source})": "只用出射角至少 {limit}°（{source}）的数据",
     "from exit angles of at least {limit}°": "只用出射角至少 {limit}° 的数据",
     "twice the critical angle": "临界角的两倍",

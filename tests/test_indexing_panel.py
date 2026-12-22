@@ -89,6 +89,13 @@ def test_phases_are_drawn_listed_fitted_and_exported(tmp_path: Path, monkeypatch
         panel.export_button.click()
         text = target.read_text(encoding="utf-8")
         assert "# columns: chi_deg  N  sigma  measured  model" in text and len(text.splitlines()) > 90
+        # Save ▸ Plot as Figure… writes the pole figure as shown (light colours), named for the frame.
+        figure = tmp_path / "out" / "film_pole_figure.png"
+        monkeypatch.setattr(QFileDialog, "getSaveFileName", staticmethod(lambda *_args, **_kw: (str(figure), "")))
+        assert panel.pole_plot.save_button.isEnabled()
+        panel.pole_plot.saveFigureRequested.emit()
+        assert figure.exists() and figure.stat().st_size > 1000
+        monkeypatch.setattr(QFileDialog, "getSaveFileName", staticmethod(lambda *_args, **_kw: (str(target), "")))
         summary = next(line for line in text.splitlines() if line.startswith("# pole figure summary:"))
         assert "measured f =" in summary
         assert float(summary.split("f_iso = ")[1].replace("−", "-")) == pytest.approx(reference, rel=.005)
@@ -108,6 +115,12 @@ def test_phases_are_drawn_listed_fitted_and_exported(tmp_path: Path, monkeypatch
             assert ZH[pole.systematics["range_sources"][end]["scenario"]] in panel.result_label.text()
         panel.refresh()
         assert panel.phase_table.item(0, 4).text() == "(1 1 1) 平行于衬底"
+        apply_language("en", [panel])
+        # The frame analysed again (here at another αi): the figure of the analysis before goes, and Export has none.
+        page._use_incidence(0.3)
+        _done(page)
+        assert page.indexing.last_pole is None and panel.pole_plot.curve_count() == 0
+        assert panel.result_label.text() == "The frame was analysed again: press Fit Pole Figure for its pole figure."
     finally:
         apply_language("en")
         _close(page)

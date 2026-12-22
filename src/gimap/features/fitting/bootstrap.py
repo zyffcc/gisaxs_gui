@@ -152,11 +152,16 @@ def create_curve_fit(*, predict_settings=None):
     ``CURVE_FIT_MIN_POINTS`` points (``TOO_FEW_FOR_CURVE_FIT``, by the half), a σ that is not finite and positive
     (``shared/signed_cut.BAD_SIGMA``, also when points are merged), the network missing.
     """
+    from types import SimpleNamespace
+
     import numpy as np
 
     from src.gimap.shared.signed_cut import PreparedCut, fit_halves, merge_points, prepare_cut
 
+    from .application.predict_methods import predict_methods_text
     from .application.single_fit import CURVE_FIT_MIN_POINTS, TOO_FEW_FOR_CURVE_FIT
+    from .application.single_predict import predicted
+    from .domain.fit_engine import FitData
     from .application.fit_reproduction import prediction_record
     from .application.workflow_v5 import default_options
     from .domain.posterior import encoding, network, parallel, refine
@@ -233,6 +238,25 @@ def create_curve_fit(*, predict_settings=None):
         for row in rows:
             row.update(prepared=cut.note, preparation=dict(made_of), network=dict(used), seed=settings["seed"],
                        curve_notes=side_notes(item, {}))  # an estimated σ, negative and zero intensities
+        rows[0]["methods"] = reported_methods(item, solutions[:5], rows[0].get("points"), cut, shape,
+                                              tried=1 if components else None)
         return rows
+
+    def reported_methods(item, solutions, points, cut, shape, *, tried) -> str:
+        """The Methods and Results paragraphs (English, ``predict_methods``) of the most probable solution, the one
+        the analyses report; ``""`` when they cannot be made (they never stop the fit)."""
+        try:
+            found = predicted({"solutions": [encode(s, points) for s in solutions], "tried": tried})
+        except (AttributeError, KeyError, TypeError, ValueError):
+            return ""
+        if not found:
+            return ""
+        data = FitData(np.asarray(item["q"], float), np.asarray(item["observed"], float),
+                       np.asarray(item["sigma"], float))
+        signed = SimpleNamespace(q=np.array([-1.0, 1.0])) if cut.halves_used in ("mean", "positive", "negative") \
+            else None  # (a cut through the beam: which halves were fitted is said)
+        return predict_methods_text(found[0], data, solutions=found, shape=shape or "",
+                                    sigma_estimated=item.get("sigma_level") is not None, curve=signed,
+                                    side=cut.halves_used or "mean")
 
     return curve_fit

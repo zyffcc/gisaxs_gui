@@ -136,7 +136,7 @@ PROFILE_FLAT = "{name} not determined (its χ² profile stays within Δχ² = 1 
 HEIGHT = "H = (H/R)·R = {value} nm"
 DIAMETER = "2R = {value} nm"
 DIAMETER_FAMILIES = ("cylinder", "vertical_cylinder", "lying_cylinder")
-NO_RESULT = "No methods text yet: refine the fit first (Refine or Search)."
+NO_RESULT = "No methods text yet: fit the curve first (Predict parameters, Refine or Search)."
 
 NOT_SAID = frozenset({"Int"})
 """Component values not reported: the scale of each population (its intensity) is a nuisance of the fit."""

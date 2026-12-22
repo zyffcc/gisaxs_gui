@@ -44,9 +44,14 @@ GUIDED_INPUTS_ZH = {
     "Open a detector frame to start.": "请先打开一张探测器图像。",
     "Transmission curves update automatically. See Curves for the current frame.":
         "透射曲线会自动更新。请在“曲线”中查看当前帧。",
-    "Opening a frame updates the curves. Run analysis to find GIWAXS peaks or "
+    "Opening a frame updates the curves. Run Automatic Analysis to find GIWAXS peaks or "
     "estimate GISAXS particle sizes. No AI needed.":
-        "打开图像只会更新曲线。运行分析可查找 GIWAXS 衍射峰或估算 GISAXS 粒径，无需 AI。",
+        "打开图像只会更新曲线。点“运行自动分析”可查找 GIWAXS 衍射峰或估算 GISAXS 粒径，无需 AI。",
+    "Export saves the curves and their analysis record. Run Automatic Analysis only if "
+    "you need GIWAXS peaks or a GISAXS size estimate.":
+        "“导出”保存曲线和分析记录。需要查找 GIWAXS 衍射峰或估算 GISAXS 粒径时，再点“运行自动分析”。",
+    "No frame estimate yet · Run Automatic Analysis, or Measure from frame in the Geometry step":
+        "尚无帧估计值 · 请运行自动分析，或在“几何”步骤中点“从当前帧测量”",
     "Used αi = {value}°": "采用 αi = {value}°",
     " · Frame estimate conflicts with {reference}°": " · 帧估计值与参考值 {reference}° 冲突",
     " · Frame estimate — check the measurement log": " · 由图像估计，请核对实验记录",
@@ -64,6 +69,10 @@ GUIDED_INPUTS_ZH = {
     "Previous results expired": "上次结果已过期",
     "Notes": "笔记",
     "Entered": "手动输入",
+    "Frame estimate, entered": "帧估计（已填入）",
+    "αi kept as entered: the point to check on the frame's αi is answered, and the results stand. Run again to "
+    "record it in the report.":
+        "已按输入保留 αi：关于帧上 αi 的待查看项已回答，结果不变。重新运行即可把它记入报告。",
     "Image header": "图像头",
     "File name": "文件名",
     " · The file name says {angle}°. Check the log.": " · 文件名给出的是 {angle}°，与采用值不同。请核对实验日志。",
@@ -73,7 +82,7 @@ GUIDED_INPUTS_ZH = {
     "Enter αi from 0 to 10° with up to 3 decimal places.": "请填写 0 至 10° 的 αi，最多 3 位小数。",
     "New αi not applied. Press Enter to update the curves.": "新 αi 尚未生效。请按回车更新曲线。",
     "αi unknown · Check the frame estimate against the log": "αi 未知 · 请用实验记录核对帧估计值",
-    "Peak search has not run. Select Run Analysis to find peaks.": "尚未寻峰。点击“运行分析”查找衍射峰。",
+    "Peak search has not run. Select Run Automatic Analysis to find peaks.": "尚未寻峰。点击“运行自动分析”查找衍射峰。",
     "Choose calibration…": "选择标定…",
     "Review αi": "核对 αi",
     "Check the log and choose a calibration": "核对实验记录，选择标定",

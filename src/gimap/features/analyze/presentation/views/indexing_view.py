@@ -365,6 +365,7 @@ class IndexingView:
         self.pole_plot.setMinimumHeight(240)
         self.pole_plot.legend.anchor((0, 0), (0, 0), offset=(10, 10))
         self.pole_plot.set_labels("χ (°)", "N(χ) ∝ crystallites per degree")
+        self.pole_plot.add_save_menu()  # the figure as shown, or (Curves as Data) the Export of the fit
         layout.addWidget(self.pole_plot, 1)
         self.result_label = QLabel(tab)
         self.result_label.setWordWrap(True)

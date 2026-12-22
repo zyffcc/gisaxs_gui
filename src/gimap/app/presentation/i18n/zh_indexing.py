@@ -188,6 +188,12 @@ INDEXING_ZH = {
     "given {first}: explains {n} of the {left} peaks it leaves ({p})":
         "在 {first} 之外：解释它剩下的 {left} 个峰中的 {n} 个（{p}）",
     "given {first}: explains none of the {left} peaks it leaves": "在 {first} 之外：它剩下的 {left} 个峰一个也解释不了",
+    "given {first}: explains {n} of the {left} peaks it leaves ({p}; {family} among the {trials} phases)":
+        "在 {first} 之外：解释它剩下的 {left} 个峰中的 {n} 个（{p}；在 {trials} 个物相中为 {family}）",
+    "alone it could be chance ({p}), but it explains {n} of the {left} peaks {first} leaves ({after}; {family} among "
+    "the {trials} phases): add {first} and rank again to check":
+        "单独看可能是偶然吻合（{p}），但它解释了 {first} 剩下的 {left} 个峰中的 {n} 个（{after}；在 {trials} 个物相中为 "
+        "{family}）：添加 {first} 后再排序以确认",
     "alone it could be chance ({p}), but it explains {n} of the {left} peaks {first} leaves ({after}): "
     "add {first} and rank again to check":
         "单独看可能是偶然吻合（{p}），但它解释了 {first} 剩下的 {left} 个峰中的 {n} 个（{after}）：添加 {first} 后再排序以确认",

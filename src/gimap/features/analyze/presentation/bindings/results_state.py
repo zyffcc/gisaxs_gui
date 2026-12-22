@@ -117,13 +117,14 @@ class ResultsPrompt(QObject):
         elif transmission:
             message = tr("Transmission curves update automatically. See Curves for the current frame.")
         else:
-            message = (tr("Export saves the curves and their analysis record. Run analysis only if "
+            message = (tr("Export saves the curves and their analysis record. Run Automatic Analysis only if "
                           "you need GIWAXS peaks or a GISAXS size estimate.") if curves else
-                       tr("Opening a frame updates the curves. Run analysis to find GIWAXS peaks or "
+                       tr("Opening a frame updates the curves. Run Automatic Analysis to find GIWAXS peaks or "
                           "estimate GISAXS particle sizes. No AI needed."))
             if self.summary:
                 message += "\n\n" + self.summary
-        action = tr("Run Analysis") if ready and (apply_geometry or not transmission) and page._run_pipeline is not None else ""
+        runnable = ready and (apply_geometry or not transmission) and page._run_pipeline is not None
+        action = tr("Run Automatic Analysis") if runnable else ""
         self.card.set_content(title, message, action)
         self.card.action_button.setEnabled(bool(action) and page.run_pipeline_button.isEnabled())
         self.card.show()

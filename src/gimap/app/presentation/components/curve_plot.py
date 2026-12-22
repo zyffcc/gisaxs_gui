@@ -587,10 +587,13 @@ class CurvePlot(QWidget):
         return list(self._source_line_colors)
 
     def figure_state(self) -> dict:
-        """The curves and labels shown, for exporting the plot as a figure."""
+        """The curves and labels shown, for exporting the plot as a figure: the curves named as the legend names them
+        (in the interface language), so that a figure does not mix languages with its axis titles."""
+        from ..i18n import tr
+
         marks, names = self.figure_marks() if self.figure_marks is not None else ((), ())
         return {
-            "curves": list(self._curves),
+            "curves": [(tr(name) if name else name, x, y) for name, x, y in self._curves],
             "colors": list(self._colors),
             "x_label": self.plot.getAxis("bottom").labelText,
             "y_label": self.plot.getAxis("left").labelText,

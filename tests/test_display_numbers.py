@@ -45,3 +45,14 @@ def test_zero_uncertainty_and_unavailable_measurements():
         assert format_number(1.23456, error, digits=4) == "1.235"
     for value in (None, float("nan"), float("-inf")):
         assert format_number(value, 1) == "—"
+
+
+def test_a_fraction_on_its_bound_is_the_bound_with_how_far_one_sigma_reaches() -> None:
+    """A fit that stops on a bound returns it only to rounding; the error is no interval across the bound."""
+    from src.gimap.shared.numbers import fraction_reach, fraction_text
+
+    assert (fraction_text(1.4e-14, 0.28, scale=100), fraction_reach(1.4e-14, 0.28, scale=100)) == ("0", "28")
+    assert (fraction_text(1 - 1e-14, 0.28), fraction_reach(1 - 1e-14, 0.28)) == ("1", "0.72")
+    assert fraction_reach(0.0, 1.5, scale=100) == "100"  # 1σ spans the whole range
+    assert fraction_text(0.3, 0.04, scale=100) == "30.0 ± 4.0" and fraction_reach(0.3, 0.04) is None
+    assert fraction_text("not a number", 0.1) == "—" and fraction_reach(0.0, None) is None

@@ -82,6 +82,8 @@ EDGE_NOTE = ("The peak lies within 1.5 widths of the end of the measured q range
              "cut off. Look at I(q) before using it.")
 NOT_SIZED = ("Not computed here: the automatic run sizes only the rings it analyses. Analyze ▸ Fit Peaks in a Window "
              "gives L for this peak.")
+LOWER_BOUND = ("Scherrer lower bound: the instrument's width and any strain broaden the peak too, so the crystallites "
+               "are at least this size. Its digits follow the error of the width.")
 TRUST_WORDS = (("a spike", "artefact (spike)", "spike"), ("a broad halo", "halo, not a crystal peak", "halo"),
                ("weak", "weak, tentative", "weak"), ("its shape could not", "fit failed: check the image", "no fit"))
 """(start of the caveat, the verdict, the short verdict of the compact table)."""
@@ -176,7 +178,8 @@ def _peak_rows(peaks):
         yield [
             *(peak_value(peak, key, compact=True) for key in ("q", "d_A", "fwhm")),
             review,
-            (size_text, tr(str(peak.get("size_note") or (NOT_SIZED if size is None else "")))),
+            (size_text, tr(str(peak.get("size_note") or (NOT_SIZED if size is None else
+                                                          LOWER_BOUND if peak.get("size_is_lower_bound") else "")))),
             (short_orientation(orientation), tr(orientation)),
         ], short
 

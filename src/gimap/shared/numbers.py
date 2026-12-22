@@ -1,6 +1,7 @@
 """Display numbers in reports and result widgets. Keep the original numbers for calculations and exports."""
 
 from decimal import ROUND_HALF_EVEN, Decimal, InvalidOperation, localcontext
+from typing import Optional
 
 
 def _finite(value):
@@ -124,6 +125,44 @@ def change_text(change, format_text=str.format) -> str:
     if change < 1.0:
         return f"{100.0 * change:.0f} %"
     return str(format_text(FACTOR, value=f"{1.0 + change:.1f}" if change < 9.0 else f"{1.0 + change:.0f}"))
+
+
+def fraction_at_bound(value, error=None) -> Optional[float]:
+    """The bound (0 or 1) a fitted fraction lies on, to within a millionth of its error or 10⁻⁹; ``None`` inside.
+    A fit that stops on a bound returns the bound only to rounding (``1.4e-14``): shown so, the value reads as a
+    measured trace rather than the bound."""
+    number, sigma = _finite(value), _finite(error)
+    if number is None:
+        return None
+    tolerance = max(1e-9, 1e-6 * float(sigma)) if sigma is not None and sigma > 0 else 1e-9
+    for bound in (0.0, 1.0):
+        if abs(float(number) - bound) <= tolerance:
+            return bound
+    return None
+
+
+def fraction_text(value, error=None, *, scale: float = 1.0) -> str:
+    """A fraction (times ``scale``, 100 for per cent) with its error; on a bound, the bound itself without ± (an
+    error across a bound the fraction cannot pass is no interval): the caller says it is a bound and gives
+    ``fraction_reach``."""
+    bound = fraction_at_bound(value, error)
+    if bound is not None:
+        return f"{bound * scale:g}"
+    number, sigma = _finite(value), _finite(error)
+    return format_number(None if number is None else float(number) * scale,
+                         None if sigma is None else float(sigma) * scale)
+
+
+def fraction_reach(value, error=None, *, scale: float = 1.0) -> Optional[str]:
+    """For a fraction on a bound, how far 1σ (the linearised error) reaches into the range: ``28`` for 0 ± 0.28 in
+    per cent, ``72`` for 1 ± 0.28; ``None`` inside the range or without a finite error."""
+    bound, sigma = fraction_at_bound(value, error), _finite(error)
+    if bound is None or sigma is None or sigma <= 0:
+        return None
+    if sigma >= 1:
+        return f"{(1.0 if bound == 0 else 0.0) * scale:g}"  # (1σ spans the whole range)
+    reach = float(sigma) if bound == 0 else 1.0 - float(sigma)
+    return format_number(reach * scale, float(sigma) * scale, value_only=True)
 
 
 def size_text(value, error=None, lower_bound: bool = False, *, compact: bool = False) -> str:

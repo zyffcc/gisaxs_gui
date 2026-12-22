@@ -284,6 +284,23 @@ def test_one_feature_keeps_the_entered_angle_until_the_frame_value_is_used(page,
     assert model.state.incidence_deg == pytest.approx(.5) and model.state.incidence_locked
     assert model.state.analysis.geometry.incidence_deg == pytest.approx(.5)
     assert model.state.analysis.incidence_measurement["decision"] == "user_override"
+    # The run names the frame estimate as the source of the αi entered, until another value is typed.
+    assert page.automation().status()["incidence_override_source"] == "frame estimate"
+    page._use_incidence(.3)
+    assert page.tasks.wait(10)
+    assert page.automation().status()["incidence_override_source"] == "entered"
+    page._use_incidence(.5)  # the same value typed back by hand is the user's own
+    assert page.tasks.wait(10)
+    assert page.automation().status()["incidence_override_source"] == "entered"
+    # Another frame open with the field unchanged: not that frame's estimate.
+    from pathlib import Path
+
+    from src.gimap.features.analyze.presentation.automation import _override_source
+
+    measured_on = (.5, Path("a.tif"), 0)
+    assert _override_source(.5, measured_on, SimpleNamespace(path=Path("a.tif"), frame_index=0)) == "frame estimate"
+    assert _override_source(.5, measured_on, SimpleNamespace(path=Path("b.tif"), frame_index=0)) == "entered"
+    assert _override_source(.5, measured_on, SimpleNamespace(path=Path("a.tif"), frame_index=1)) == "entered"
 
 
 def test_measure_from_frame_applies_only_a_psi_beyond_three_sigma(page, monkeypatch):

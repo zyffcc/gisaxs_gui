@@ -230,6 +230,28 @@ def test_the_button_copies_after_a_fit_in_either_language_and_the_saved_table_ge
     assert (tmp_path / "out" / "fit_methods.txt").read_text(encoding="utf-8").strip() == both.strip()
 
 
+def test_a_solution_of_predict_parameters_in_model_gets_its_own_paragraphs_until_it_is_edited(fitted):
+    """Before any Refine, Copy Methods Text says the solution of Predict parameters in Model
+    (``predict_methods``); an edit of Model leaves nothing to say until the next fit. An invented solution."""
+    from src.gimap.features.fitting.application import predict_methods as pm
+    from src.gimap.features.fitting.presentation.single.session import Solution
+
+    page, _wait = fitted
+    session = page.session
+    count = session.data(predict=True).q.size
+    values = (("R_1", (5.5, 5.5, 5.3, 5.7, 5.1, 5.9, 0.2)), ("D_1", (42.0, 42.0, 40.0, 44.0, 38.0, 46.0, 2.0)))
+    session.solutions = [Solution(session.model, 1.2, "Predict parameters · sphere (S)", probability=1.0,
+                                  intervals=values, points=(count, count, 0, 0), composition="sphere (S)")]
+    session.solutions_selection = session.selection()
+    session.use_solution(0)
+    english = page.methods_text("en")
+    assert english.startswith("The curve (") and pm.PROPOSED in english and pm.SAMPLED_ALONE in english
+    assert "R = 5.50 nm (68 % interval 5.30–5.70 nm)" in english
+    assert page.methods_text("zh").startswith("曲线（")
+    page.set_model(session.model.with_values({(0, "R"): 6.0}))
+    assert page.methods_text("en") == ""
+
+
 def test_review_points_heights_at_a_bound_log_fits_global_profiles_held_populations_and_unused_values():
     si = Substrate("Si")
     component = new_component("hemispheroid", radius=6.0, structure=False)

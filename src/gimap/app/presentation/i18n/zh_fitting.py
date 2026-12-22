@@ -549,7 +549,8 @@ FITTING_ZH = {
     "Predict parameters gives each candidate's probability and the posterior intervals of its values. logRMSE and RMS/σ include the measurement noise.":
         '预测参数给出每个候选的概率及其数值的后验区间。logRMSE 和 RMS/σ 包含测量噪声。',
     # Results ▸ Copy Methods Text (methods_copy.py)
-    "No methods text yet: refine the fit first (Refine or Search).": "还没有方法段落：请先拟合（精修或在范围内搜索）。",
+    "No methods text yet: fit the curve first (Predict parameters, Refine or Search).":
+        "还没有方法段落：请先拟合曲线（预测参数、精修或在范围内搜索）。",
     "Copied to the clipboard. Save Curve and Parameters… also writes it beside the table as <name>_methods.txt.":
         "已复制到剪贴板。保存曲线和参数（Save Curve and Parameters…）也会把它写在表格旁边，名为 <name>_methods.txt。",
     "Saved {name}, its record {record} and the methods text {methods}.": "已保存 {name}、它的记录 {record} 和方法段落 {methods}。",

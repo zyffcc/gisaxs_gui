@@ -42,6 +42,12 @@ def test_both_angles_without_a_substrate_fit_the_exit_reflected_path_and_the_fit
     assert all(0 <= item["done"] <= item["total"] for item in heard if "stage" in item)
     best = [item for item in heard if "best" in item]
     assert best and best[-1]["best"] == "sphere (S)" and best[-1]["chi2"] > 0
+    # The reported solution carries its Methods and Results paragraphs (``predict_methods``), the others none.
+    methods = rows[0]["methods"]
+    assert methods.startswith("The curve (")
+    assert "proposed starting values for this model (given by the user)" in methods
+    assert "substrate-reflected exit beam" in methods and "\n\nThe fit gave " in methods
+    assert all("methods" not in row for row in rows[1:])
 
 
 def test_a_replayed_record_of_the_born_term_alone_is_fitted_so_again() -> None:

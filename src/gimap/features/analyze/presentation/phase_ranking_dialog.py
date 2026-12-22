@@ -42,9 +42,13 @@ COINCIDENCE = "could be chance: rings at random explain as many peaks with proba
 COINCIDENCE_AMONG = ("could be chance: among the {trials} phases ranked, one explains as many peaks at random with "
                      "probability {family} ({p} for this phase alone)")
 GIVEN = "given {first}: explains {n} of the {left} peaks it leaves ({p})"
+GIVEN_AMONG = "given {first}: explains {n} of the {left} peaks it leaves ({p}; {family} among the {trials} phases)"
+"""With p_N over the peaks left (the phases ranked after the first): a small p there can still be chance."""
 GIVEN_NONE = "given {first}: explains none of the {left} peaks it leaves"
 CHANCE_ALONE = ("alone it could be chance ({p}), but it explains {n} of the {left} peaks {first} leaves "
                 "({after}): add {first} and rank again to check")
+CHANCE_ALONE_AMONG = ("alone it could be chance ({p}), but it explains {n} of the {left} peaks {first} leaves "
+                      "({after}; {family} among the {trials} phases): add {first} and rank again to check")
 COMMON_PHASE = "common phase"
 ADDED = "Added {names} to the phases."
 ALREADY = "Already in the phases: {names}."
@@ -93,11 +97,18 @@ def _given_notes(entry) -> list[str]:
     if given is None:
         return [_chance_note(score)] if score.coincidence else []
     values = dict(first=entry.given, n=len(given.explained), left=entry.given_peaks)
+    trials = getattr(given, "trials", 1)
+    among = trials > 1 and getattr(given, "family_p", 1.0) >= 0.001  # (p_N over the peaks left, ``GIVEN_AMONG``)
     if score.coincidence and given.explained and not given.coincidence:
+        if among:
+            return [trf(CHANCE_ALONE_AMONG, p=_p(score.chance_p), after=_p(given.chance_p),
+                        family=_probability(given.family_p), trials=trials, **values)]
         return [trf(CHANCE_ALONE, p=_p(score.chance_p), after=_p(given.chance_p), **values)]
     notes = [_chance_note(score)] if score.coincidence else []
     if given.explained:
-        notes.append(trf(GIVEN, p=_p(given.chance_p), **values))
+        notes.append(trf(GIVEN_AMONG, p=_p(given.chance_p), family=_probability(given.family_p), trials=trials,
+                         **values) if among else
+                     trf(GIVEN, p=_p(given.chance_p), **values))
     elif score.explained:
         notes.append(trf(GIVEN_NONE, first=entry.given, left=entry.given_peaks))
     return notes

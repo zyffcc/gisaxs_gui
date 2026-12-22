@@ -106,7 +106,7 @@ def comparison_lines(record: Optional[dict], used: Optional[float], given=(None,
     lines = [trf("Nominal αi {value}° · {source}", value=f"{value:g}", source=source) if value is not None
              else tr("No αi given")]
     if not record:
-        lines.append(tr("No frame estimate yet · Run Analysis, or Measure from frame in the Geometry step"))
+        lines.append(tr("No frame estimate yet · Run Automatic Analysis, or Measure from frame in the Geometry step"))
     elif record.get("deg") is not None:
         lines.append(trf("Frame estimate {value}° · {features}", value=format_number(record["deg"], record["error_deg"]),
                          features=features_text(record)))

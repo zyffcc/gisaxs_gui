@@ -7,9 +7,10 @@ import pytest
 from PyQt5.QtCore import Qt
 from PyQt5.QtWidgets import QComboBox, QLabel
 
+from src.gimap.app.presentation.i18n import tr
 from src.gimap.features.assistant.application import PipelineOptions, StandardPipeline
 from src.gimap.features.assistant.bootstrap import create_guided_analysis
-from src.gimap.features.assistant.presentation.guided_inputs import applied_inputs, check_angle
+from src.gimap.features.assistant.presentation.guided_inputs import ANGLE_KEPT_NOTE, applied_inputs, check_angle
 from tests.test_assistant_gui import (
     AnalyzePage, AppContext, InMemoryInstrumentProfileRepository, InMemorySessionRepository,
     InMemorySettingsRepository, InMemoryUserPreferencesRepository, _app, _wait, create_analyze_view_model,
@@ -707,7 +708,7 @@ def test_reference_angle_explains_the_choice_only_before_an_unlocked_run():
         assert "unknown" in reference_angle({}, "", None, before_run=True)
         apply_language("zh")
         hint = reference_angle({}, "alpha_i = 0.08 deg", None, before_run=True)
-        assert "0.08°" in hint and "运行分析会保留此 αi" in hint and "两个特征（镜面反射点" in hint
+        assert "0.08°" in hint and "运行自动分析会保留此 αi" in hint and "两个特征（镜面反射点" in hint
     finally:
         apply_language(language)
 
@@ -729,7 +730,7 @@ def test_locking_the_entered_angle_keeps_the_step_rail_in_place(monkeypatch, tmp
         app.processEvents()
         # Before a run, one line says what Run Analysis does: it finds the peaks and keeps αi unless the frame
         # contradicts it twice; Keep entered αi has the whole rule in its tooltip.
-        assert ("finds the peaks and keeps this αi" if language == "en" else "运行分析会寻峰") in guided.input_summary.text()
+        assert ("finds the peaks and keeps this αi" if language == "en" else "运行自动分析会寻峰") in guided.input_summary.text()
         assert ("尚未寻峰" if language == "zh" else "Peak search has not run") not in guided.input_summary.text()
         assert ("only if two features" if language == "en" else "两个特征各自") in guided.keep_angle.toolTip()
         assert not guided.keep_angle.isHidden() and not guided.keep_angle.isChecked()
@@ -754,6 +755,19 @@ def test_locking_the_entered_angle_keeps_the_step_rail_in_place(monkeypatch, tmp
         status["incidence_locked"] = False  # (the last run's request)
         guided._refresh_inputs()
         assert guided.keep_angle.isChecked()
+        # Results that asked about the frame's αi: ticking says the point is answered and the results stand.
+        shown, guided.report = guided.report, {"ok": True, "needs_attention": [{"item": "frame estimate of αi"}]}
+        guided._for_this_frame = lambda: True  # (results of the frame shown)
+        guided.show_angle_kept(True)
+        assert guided.status_label.text() == tr(ANGLE_KEPT_NOTE)
+        # Expired results (or another frame's) are not said to stand.
+        guided.status_label.setText("")
+        guided._expired = True
+        guided.show_angle_kept(True)
+        assert guided.status_label.text() != tr(ANGLE_KEPT_NOTE)
+        guided._expired = False
+        del guided._for_this_frame
+        guided.report = shown
         guided.angle_kept = None
         status["mode"] = "transmission"
         guided._refresh_inputs()

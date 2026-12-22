@@ -338,8 +338,9 @@ def pipeline_markdown(report: dict, *, title: Optional[str] = None, language: st
     if methods:  # a paragraph for a paper's Methods, from the frame's record (``shared/methods_text``)
         orientation = orientation_methods_text(report.get("crystal_orientation") or [])
         layers = layer_methods_text(report.get("layer_periods") or [])
+        fitted = str(((report.get("gisaxs") or {}).get("fit") or {}).get("methods") or "") if gisaxs else ""
         lines += [section("Methods", language), "", methods, "", *([orientation, ""] if orientation else []),
-                  *([layers, ""] if layers else [])]
+                  *([layers, ""] if layers else []), *([fitted, ""] if fitted else [])]
     if frames.get("total") and frames["total"] > 1:
         lines += [
             section("Frames", language), "",

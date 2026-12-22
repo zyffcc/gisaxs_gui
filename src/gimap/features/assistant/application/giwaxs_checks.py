@@ -17,6 +17,7 @@ translates (``guided_words.SENTENCES``).
 
 from __future__ import annotations
 
+import math
 from typing import Optional
 
 from src.gimap.shared.numbers import format_number
@@ -48,6 +49,13 @@ REFRACTION_WHY = ("q_z is not corrected for refraction: for a film critical angl
 REFRACTION_WHY_NO_PEAK = ("q_z is not corrected for refraction: for a film critical angle up to {critical}° (common at "
                           "this wavelength) q_z can be too large by up to {shift} Å⁻¹ at αi = {angle}°; in-plane peaks "
                           "barely move.")
+REFRACTION_WHY_KEPT = REFRACTION_WHY + (" This rests on the αi kept as entered: the frame gives αi = {measured}°, "
+                                        "where the shift is up to {measured_shift} Å⁻¹. Settle αi first.")
+REFRACTION_WHY_NO_PEAK_KEPT = REFRACTION_WHY_NO_PEAK + (" This rests on the αi kept as entered: the frame gives "
+                                                        "αi = {measured}°, where the shift is up to {measured_shift} "
+                                                        "Å⁻¹. Settle αi first.")
+"""The refraction point when αi was kept against the frame's estimate (Keep entered αi): correcting q_z at an αi the
+frame contradicts can make the indexing worse, not better."""
 REFRACTION_HINT = ("Give the film's critical angle αc in degrees to correct q_z (typically {low}–{high}° at this "
                    "wavelength, from organic films to lead-halide perovskites): in Analyze under Mask & corrections ▸ "
                    "Corrections ▸ Refraction in the film, αc, where From composition… computes it from the film's "
@@ -101,8 +109,63 @@ def default_critical_check(geometry: Optional[dict]) -> Optional[str]:
     return CRITICAL_DEFAULT_WHY.format(critical=f"{float(geometry['critical_angle_deg']):g}")
 
 
-def refraction_check(geometry: Optional[dict], lowest_q: Optional[float]) -> Optional[str]:
-    """The point to check of a run without a critical angle at an αi where refraction can matter."""
+BELOW_CRITICAL_ITEM = "incidence below αc"
+BELOW_CRITICAL_WHY = ("αi = {angle}° is below the film's critical angle αc = {critical}°: the beam enters the film "
+                      "only as an evanescent wave whose intensity falls to 1/e within about {depth} nm, and q_z inside "
+                      "the film keeps only the exit term. Rings of the whole film at this αi point to an αi that is "
+                      "off.")
+BELOW_CRITICAL_MEASURED = ("αi = {angle}° is below the film's critical angle αc = {critical}°: the beam enters the "
+                           "film only as an evanescent wave whose intensity falls to 1/e within about {depth} nm, and "
+                           "q_z inside the film keeps only the exit term. The frame gives αi = {measured}°, above αc, "
+                           "where the beam passes through the film.")
+BELOW_CRITICAL_HINT = ("Check αi against the logbook and the frame's estimate (Review αi). If αi is right, the film's "
+                       "rings come from its surface layer; if not, set the right αi and run again before quoting the "
+                       "out-of-plane d.")
+
+
+def below_critical_check(geometry: Optional[dict], measurement: Optional[dict] = None) -> Optional[str]:
+    """The point to check of a run whose αi lies below the film's critical angle given (``refracted_qz`` drops the
+    incident term there); with the frame's own estimate of αi when that lies above αc."""
+    geometry = geometry or {}
+    try:
+        incidence, critical = float(geometry.get("incidence_deg")), float(geometry.get("critical_angle_deg"))
+    except (TypeError, ValueError):
+        return None
+    if not (0.0 < incidence < critical < 90.0):
+        return None
+    try:
+        wavelength = float(geometry.get("wavelength_A"))
+    except (TypeError, ValueError):
+        wavelength = math.nan
+    if not (math.isfinite(wavelength) and wavelength > 0):
+        return None
+    # The 1/e depth of the evanescent intensity, λ / (4π √(αc² − αi²)) (Physics and Methods 2.6).
+    depth = 0.1 * wavelength / (4.0 * math.pi * math.sqrt(math.radians(critical) ** 2 - math.radians(incidence) ** 2))
+    values = {"angle": f"{incidence:g}", "critical": f"{critical:.3g}", "depth": f"{depth:.2g}"}
+    measured, error = (measurement or {}).get("deg"), (measurement or {}).get("error_deg")
+    if _number(measured) and _number(error) and error > 0 and measured - 3 * error > critical:
+        return BELOW_CRITICAL_MEASURED.format(**values, measured=format_number(measured, error))
+    return BELOW_CRITICAL_WHY.format(**values)
+
+
+def _number(value) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+
+
+def _kept_against(measurement: Optional[dict], incidence: float) -> Optional[tuple[float, float]]:
+    """The frame's estimate of αi (value, error) when αi was kept as entered against it (more than 3σ apart)."""
+    record = measurement or {}
+    value, error = record.get("deg"), record.get("error_deg")
+    if record.get("decision") != "user_override" or not _number(value) or not _number(error) or error <= 0 \
+            or abs(value - incidence) <= 3 * error:
+        return None
+    return float(value), float(error)
+
+
+def refraction_check(geometry: Optional[dict], lowest_q: Optional[float],
+                     measurement: Optional[dict] = None) -> Optional[str]:
+    """The point to check of a run without a critical angle at an αi where refraction can matter; when αi was kept
+    as entered against the frame's estimate (``measurement``), the shift at that estimate too."""
     geometry = geometry or {}
     wavelength, incidence = geometry.get("wavelength_A"), geometry.get("incidence_deg")
     if not refraction_matters(wavelength, incidence, geometry.get("critical_angle_deg")):
@@ -110,11 +173,17 @@ def refraction_check(geometry: Optional[dict], lowest_q: Optional[float]) -> Opt
     wavelength, incidence = float(wavelength), float(incidence)
     critical = assumed_critical(wavelength)
     values = {"angle": f"{incidence:g}", "critical": f"{critical:.2g}"}
-    if not lowest_q or lowest_q <= 0:
-        return REFRACTION_WHY_NO_PEAK.format(**values, shift=f"{refraction_shift(wavelength, incidence, critical):.2g}")
-    shift = refraction_shift(wavelength, incidence, critical, lowest_q)
-    return REFRACTION_WHY.format(**values, shift=f"{shift:.2g}", percent=f"{100.0 * shift / lowest_q:.2g}",
-                                 q=f"{lowest_q:.4g}")
+    q = lowest_q if lowest_q and lowest_q > 0 else None
+    kept = _kept_against(measurement, incidence)
+    if kept is not None:
+        values.update(measured=format_number(*kept),
+                      measured_shift=f"{refraction_shift(wavelength, kept[0], critical, q):.2g}")
+    if q is None:
+        template = REFRACTION_WHY_NO_PEAK_KEPT if kept else REFRACTION_WHY_NO_PEAK
+        return template.format(**values, shift=f"{refraction_shift(wavelength, incidence, critical):.2g}")
+    shift = refraction_shift(wavelength, incidence, critical, q)
+    return (REFRACTION_WHY_KEPT if kept else REFRACTION_WHY).format(
+        **values, shift=f"{shift:.2g}", percent=f"{100.0 * shift / q:.2g}", q=f"{q:.4g}")
 
 
 def saturation_check(row: dict) -> Optional[str]:

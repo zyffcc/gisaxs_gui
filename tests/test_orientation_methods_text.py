@@ -64,6 +64,18 @@ def test_what_a_record_holds_changes_only_its_sentences() -> None:
     assert orientation_methods_text([]) == "" and orientation_methods_text([{"ok": False}]) == ""
 
 
+
+def test_a_fit_up_to_a_chi_below_90_degrees_is_said() -> None:
+    assert "up to |χ|" not in orientation_methods_text([_phase(fitted_up_to_chi_deg=90.0)])
+    text = orientation_methods_text([_phase(fitted_up_to_chi_deg=75.0)])
+    assert ("every exit angle above the sample horizon. The fit, and the Hermans factor of each ring, used the bins up "
+            "to |χ| = 75°.") in text
+    two = orientation_methods_text([_phase(fitted_up_to_chi_deg=75.0), _phase(phase="Invented iodide")])
+    assert "For Invented perovskite the fit, and the Hermans factor of each ring, used the bins up to |χ| = 75°." in two
+    zh = orientation_methods_text([_phase(fitted_up_to_chi_deg=75.0)], lambda text: translate(text, "zh") or text)
+    assert "拟合和每个环的 Hermans 因子只用了 |χ| ≤ 75° 的格点。" in zh
+
+
 def test_every_sentence_has_its_chinese() -> None:
     assert [template for template in TEMPLATES if not translate(template, "zh")] == []
     zh = orientation_methods_text([_phase()], lambda text: translate(text, "zh") or text)
@@ -123,5 +135,8 @@ def test_the_crystal_orientation_tab_copies_the_frame_and_the_orientation_paragr
         assert frame and copied.startswith(frame + "\n\n")
         assert "The crystal orientation of Invented perovskite was fitted to the azimuthal profile" in copied
         assert "晶体取向" in panel.orientation_methods("zh")
+        # The notice shows on the Phases window, not behind it on the main window.
+        from src.gimap.app.presentation.components.toast import Toast
+        assert panel.findChildren(Toast) and not [t for t in app.findChildren(Toast) if t.window() is app.window()]
     finally:
         _close(app)

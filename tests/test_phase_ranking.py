@@ -272,6 +272,18 @@ def test_a_minor_phase_that_is_chance_among_all_peaks_says_what_it_explains_of_t
     assert _given_notes(other)[1] == "given MAPbI3: explains none of the 3 peaks it leaves"
     first = SimpleNamespace(score=score(1e-5, (0, 1, 2)), given_score=None, given="", given_peaks=0)
     assert _given_notes(first) == []
+    # Scored again over the peaks left with the other 13 phases: p_N there too, so a small p is not read alone.
+    import math
+    family = -math.expm1(13 * math.log1p(-0.015))
+    leftover = SimpleNamespace(chance_p=0.015, explained=(0,), coincidence=True, trials=13, family_p=family)
+    pbi2 = SimpleNamespace(score=score(0.24, (1, 3)), given_score=leftover, given="MAPbI3", given_peaks=3)
+    assert _given_notes(pbi2)[1] == ("given MAPbI3: explains 1 of the 3 peaks it leaves (p = 0.015; 0.18 among the "
+                                     "13 phases)")
+    strong = SimpleNamespace(chance_p=0.001, explained=(0,), coincidence=False, trials=13,
+                             family_p=-math.expm1(13 * math.log1p(-0.001)))
+    alone = SimpleNamespace(score=score(0.24, (1, 3)), given_score=strong, given="MAPbI3", given_peaks=3)
+    assert _given_notes(alone) == ["alone it could be chance (p = 0.24), but it explains 1 of the 3 peaks MAPbI3 "
+                                   "leaves (p = 0.001; 0.013 among the 13 phases): add MAPbI3 and rank again to check"]
 
 
 

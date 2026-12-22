@@ -400,7 +400,7 @@ def test_export_curves_writes_the_paragraph_beside_the_record(tmp_path):
     assert len(plain) == len(written)
 
 
-def test_the_batch_readme_and_the_automatic_report_carry_the_paragraph(tmp_path):
+def test_the_batch_readme_and_the_automatic_report_carry_the_paragraph(tmp_path, monkeypatch):
     from src.gimap.features.analyze.application.batch_export import BatchChoices
     from src.gimap.features.analyze.application.batch_report import BatchRun, readme_text
     from src.gimap.features.assistant.application.pipeline_report import pipeline_markdown
@@ -416,6 +416,13 @@ def test_the_batch_readme_and_the_automatic_report_carry_the_paragraph(tmp_path)
     assert "## Methods\n\n" + GIWAXS_TEXT in markdown
     assert "## 方法\n\n" + GIWAXS_TEXT in pipeline_markdown(report, language="zh")  # the report's sentences stay English
     assert "## Methods" not in pipeline_markdown({**report, "ok": False})
+    # A GISAXS run: the paragraphs of the fit it reports follow (``predict_methods``, made with the fit).
+    import src.gimap.features.assistant.application.pipeline_report as pipeline_report
+
+    fitted = "The curve (180 points, |q| = 0.05–1.2 nm⁻¹) was fitted with GIMaP.\n\nThe fit gave R = 6.0 nm."
+    gisaxs = {**report, "procedure": "gisaxs", "gisaxs": {"fit": {"methods": fitted}}}
+    monkeypatch.setattr(pipeline_report, "gisaxs_sections", lambda *_args, **_kw: [])  # (the cuts, the fit: not here)
+    assert "## Methods\n\n" + GIWAXS_TEXT + "\n\n" + fitted + "\n" in pipeline_markdown(gisaxs)
     # A window fitted in every frame: as the first frame fitted was (its record), from where each frame started, how
     # many failed, and a time step entered.
     from src.gimap.features.analyze.application.peak_window import WindowSetup

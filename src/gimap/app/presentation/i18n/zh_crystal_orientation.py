@@ -21,6 +21,9 @@ CRYSTAL_ORIENTATION_ZH = {
     "Mosaic FWHM {width}° · oriented {oriented}% · isotropic {isotropic}%":
         "镶嵌展宽（半高宽）{width}° · 取向晶粒 {oriented}% · 各向同性晶粒 {isotropic}%",
     "Runner-up {axes} · ΔBIC {delta}": "次优轴 {axes} · ΔBIC {delta}",
+    "The frame was analysed again: press Fit Pole Figure for its pole figure.": "图像已重新分析：请按“拟合极图”得到它的极图。",
+    "Runner-up {axes} with one mosaic width · ΔBIC {delta}": "次优模型：同一轴 {axes}，只有一个镶嵌宽度 · ΔBIC {delta}",
+    "Runner-up {axes} with two mosaic widths · ΔBIC {delta}": "次优模型：同一轴 {axes}，有两个镶嵌宽度 · ΔBIC {delta}",
     "This fit: joint χ²red {joint} · ring χ²red {ring}": "本次拟合：联合拟合约化 χ² {joint} · 此环约化 χ² {ring}",
     "Crystal Hermans f {crystal} (of {plane}) · measured ring f {ring} (of this ring's own poles, from the bins "
     "fitted, up to |χ| = {chi}°)":

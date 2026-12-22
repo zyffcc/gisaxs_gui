@@ -72,8 +72,47 @@ class ImageStack:
     chunks: tuple[tuple[str, int], ...] = ()   # ((dataset path, frames), …) in frame order: a chunk family
     files: tuple[str, ...] = ()     # other files the pixels are in (external link targets, virtual sources)
     missing: tuple[str, ...] = ()   # data files that are not there
-    frames: int = 0                 # frames that can be read (they stop before a missing data file)
+    frames: int = 0                 # frames that can be read (they stop before a missing data file, and before
+                                    # the last frames of a stack whose pixels are not written yet: ``written_frames``)
     behind: tuple[str, ...] = ()    # data files that are there behind a missing one: linked to, but out of reach
+
+
+UNWRITTEN_CHECKED = 64
+"""Frames checked one by one from the end of a stack for pixels not written yet (``written_frames``); past them,
+a binary search."""
+
+
+def written_frames(dataset, frames: int) -> int:
+    """``frames`` without the last frames of a chunked stack whose pixels are not in the file yet: a writer can
+    make the stack longer before it writes the frame (a detector writing as it measures), or size it ahead for the
+    whole scan, and reading such a frame gives the fill value in place of its pixels. A frame counts as written when
+    the chunk holding its last pixel is allocated. The last ``UNWRITTEN_CHECKED`` frames are checked one by one (a
+    frame left out in the middle stays); when none of them is written, the stack was sized ahead and the end of the
+    frames written in order is found by a binary search. Contiguous and virtual datasets, and chunks allocated at
+    once, are taken as they are."""
+    chunks = getattr(dataset, "chunks", None)
+    if frames <= 0 or getattr(dataset, "ndim", 0) != 3 or not chunks or chunks[0] != 1:
+        return frames
+    try:
+        rows, columns = (int(size) for size in dataset.shape[-2:])
+        last = ((rows - 1) // chunks[1] * chunks[1], (columns - 1) // chunks[2] * chunks[2])
+        dataset_id = dataset.id
+
+        def written(index: int) -> bool:  # (one lookup in the chunk index: no walk over every chunk)
+            return dataset_id.get_chunk_info_by_coord((index, *last)).byte_offset is not None
+
+        count = frames
+        while count > 0 and frames - count < UNWRITTEN_CHECKED:
+            if written(count - 1):
+                return count
+            count -= 1
+        low, high = 0, count  # (frames below ``low`` written, from ``high`` on not)
+        while low < high:
+            middle = (low + high) // 2
+            low, high = (middle + 1, high) if written(middle) else (low, middle)
+        return low
+    except Exception:  # noqa: BLE001 - an HDF5 library without chunk queries: the stack as it says
+        return frames
 
 
 @dataclass
@@ -379,6 +418,8 @@ def image_stacks(handle: h5py.File, wanted: Optional[str] = None) -> tuple[list[
             files += [name for name in virtual if name != root and name not in files]
             if virtual or missing:
                 how += f", a virtual dataset over {len(virtual) + len(missing)} data files"
+        else:
+            frames = written_frames(dataset, frames)
         stacks.append(ImageStack(
             path, lead, tuple(int(size) for size in dataset.shape[-2:]), str(dataset.dtype), rank, how,
             _detector_group(handle, aliases, found.detectors, entry), entry,

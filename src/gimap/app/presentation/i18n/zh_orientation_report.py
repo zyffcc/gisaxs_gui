@@ -121,6 +121,34 @@ ORIENTATION_REPORT_ZH = {
     "can be too large by up to {shift} Å⁻¹ at αi = {angle}°; in-plane peaks barely move.":
         "q_z 未做折射校正：薄膜临界角最大取 {critical}°（这个波长下常见的上限）时，αi = {angle}° 的 q_z 最多可能偏大 "
         "{shift} Å⁻¹；面内的峰几乎不动。",
+    "q_z is not corrected for refraction: for a film critical angle up to {critical}° (common at this wavelength) q_z "
+    "can be too large by up to {shift} Å⁻¹ at αi = {angle}°, about {percent} % of q for the lowest peak (q = {q} Å⁻¹) "
+    "if it lies along the surface normal; in-plane peaks barely move. This rests on the αi kept as entered: the frame "
+    "gives αi = {measured}°, where the shift is up to {measured_shift} Å⁻¹. Settle αi first.":
+        "q_z 未做折射校正：薄膜临界角最大取 {critical}°（这个波长下常见的上限）时，αi = {angle}° 的 q_z 最多可能偏大 "
+        "{shift} Å⁻¹；最低的峰（q = {q} Å⁻¹）若沿表面法线，约为其 q 的 {percent} %；面内的峰几乎不动。这一点依据的是按输入"
+        "保留的 αi：帧上估计的 αi = {measured}°，在那里偏差最多 {measured_shift} Å⁻¹。请先确定 αi。",
+    "q_z is not corrected for refraction: for a film critical angle up to {critical}° (common at this wavelength) q_z "
+    "can be too large by up to {shift} Å⁻¹ at αi = {angle}°; in-plane peaks barely move. This rests on the αi kept as "
+    "entered: the frame gives αi = {measured}°, where the shift is up to {measured_shift} Å⁻¹. Settle αi first.":
+        "q_z 未做折射校正：薄膜临界角最大取 {critical}°（这个波长下常见的上限）时，αi = {angle}° 的 q_z 最多可能偏大 "
+        "{shift} Å⁻¹；面内的峰几乎不动。这一点依据的是按输入保留的 αi：帧上估计的 αi = {measured}°，在那里偏差最多 "
+        "{measured_shift} Å⁻¹。请先确定 αi。",
+    "Incidence below αc": "αi 低于 αc",
+    "αi = {angle}° is below the film's critical angle αc = {critical}°: the beam enters the film only as an evanescent "
+    "wave whose intensity falls to 1/e within about {depth} nm, and q_z inside the film keeps only the exit term. "
+    "Rings of the whole film at this αi point to an αi that is off.":
+        "αi = {angle}° 低于薄膜的临界角 αc = {critical}°：光束只以倏逝波进入薄膜，强度在约 {depth} nm 内降到 1/e，"
+        "薄膜内的 q_z 只剩出射项。在这个 αi 下看到整层薄膜的衍射环，说明 αi 很可能有偏差。",
+    "αi = {angle}° is below the film's critical angle αc = {critical}°: the beam enters the film only as an evanescent "
+    "wave whose intensity falls to 1/e within about {depth} nm, and q_z inside the film keeps only the exit term. The "
+    "frame gives αi = {measured}°, above αc, where the beam passes through the film.":
+        "αi = {angle}° 低于薄膜的临界角 αc = {critical}°：光束只以倏逝波进入薄膜，强度在约 {depth} nm 内降到 1/e，"
+        "薄膜内的 q_z 只剩出射项。帧上估计的 αi = {measured}°，高于 αc，在那里光束会穿过薄膜。",
+    "Check αi against the logbook and the frame's estimate (Review αi). If αi is right, the film's rings come from its "
+    "surface layer; if not, set the right αi and run again before quoting the out-of-plane d.":
+        "请把 αi 与实验记录和帧上的估计（核对 αi）对照。αi 若没错，薄膜的衍射环来自表面层；若有错，请设好正确的 αi 并重新"
+        "运行，再引用面外的 d。",
     "q_z is calculated inside a film of αc = {critical}°, the starting value of the field, ticked but not entered: it "
     "belongs to no film, and the out-of-plane d and a layer period rest on it.":
         "q_z 按 αc = {critical}° 的薄膜内计算，这是输入框的初始值：勾选了但没有输入，它不属于任何薄膜，面外的 d 和层周期都依赖它。",

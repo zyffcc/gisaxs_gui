@@ -32,9 +32,6 @@ FIX_1_ZH = {
     "Export writes next to the data again ({folder}): the folder chosen was for the frames in {data}.":
         "导出又写到数据旁边（{folder}）：之前选的文件夹只用于 {data} 里的帧。",
     "Write CSV curves and a JSON record to {folder} — Ctrl+E": "把 CSV 曲线和 JSON 记录写到 {folder} — Ctrl+E",
-    "Export saves the curves and their analysis record. Run analysis only if "
-    "you need GIWAXS peaks or a GISAXS size estimate.":
-        "“导出”保存曲线和分析记录。需要查找 GIWAXS 衍射峰或估算 GISAXS 粒径时，再点“运行分析”。",
     "Your transmission results are in Curves. Use Export to save the curves and analysis record.":
         "透射结果显示在“曲线”中。用“导出”保存曲线和分析记录。",
     # Export Curves: one command (the command bar, Analyze ▸ Export Curves, the Export step, Ctrl+E)

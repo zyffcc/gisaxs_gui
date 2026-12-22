@@ -87,6 +87,16 @@ def _calibrated_in_gimap(profile) -> dict:
                                     "date": str(found.get("date") or "")[:10]}}
 
 
+
+def _override_source(entered, frame_entered, analysis) -> str:
+    """``"frame estimate"`` while the entered αi is the one Use frame αi entered on the frame open, else
+    ``"entered"`` (another frame open, or the field changed since)."""
+    if entered is None or not frame_entered or analysis is None:
+        return "entered"
+    value, path, index = frame_entered
+    same_frame = (getattr(analysis, "path", None), getattr(analysis, "frame_index", None)) == (path, index)
+    return "frame estimate" if same_frame and abs(float(entered) - float(value)) < 5e-4 else "entered"
+
 class AnalyzeAutomation(IndexingAutomationMixin, SampleRollAutomationMixin, GeometryOriginAutomationMixin):
     def __init__(self, page):
         self._page = page
@@ -146,6 +156,8 @@ class AnalyzeAutomation(IndexingAutomationMixin, SampleRollAutomationMixin, Geom
             "files_listed": len(state.files),
             "mode": state.mode,
             "incidence_override": state.incidence_deg,
+            "incidence_override_source": _override_source(
+                state.incidence_deg, getattr(self._page, "_frame_entered", None), state.analysis),
             "incidence_suggestion": getattr(self._page, "_incidence_suggestion", None),  # last session's, not used
         }
         analysis = state.analysis

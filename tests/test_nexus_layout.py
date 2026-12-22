@@ -617,6 +617,7 @@ def test_a_growing_file_invalidates_the_cached_layout(tmp_path: Path, monkeypatc
     for count, path in ((8, paths[0]), (5, paths[1])):  # the modules are not written at the same moment
         with h5py.File(path, "a") as handle:
             handle[f"{DET}/data"].resize(count, axis=0)
+            handle[f"{DET}/data"][3:] = 1  # (a frame counts once its pixels are written)
     grown = cached_layout(paths[0])
     assert grown is not first and grown.frames == 5 and grown.member_frames == (8, 5) and not grown.complete, _growth_state(paths, first)
     assert detect_nxs_frame_count(paths[1]) == 5
@@ -629,15 +630,18 @@ def test_a_growing_file_invalidates_the_cached_layout(tmp_path: Path, monkeypatc
 
 
 @pytest.mark.parametrize("after_settling", [False, True])
-def test_growing_modules_are_seen_with_unchanged_timestamps_and_sizes(tmp_path: Path, monkeypatch, after_settling) -> None:
+def test_growing_modules_are_seen_with_unchanged_timestamps(tmp_path: Path, monkeypatch, after_settling) -> None:
+    """The writer leaves the timestamps as they were (a share's cache, a clock tick). The size grows with the
+    pixels: a frame announced without them is not counted (``written_frames``)."""
     paths = [_module(tmp_path / f"growing_m{module:02d}.nxs", module, frames=3) for module in (1, 2)]
     frozen = {path: path.stat().st_mtime_ns for path in paths}
     first = cached_layout(paths[0])
     for count, path in zip((8, 5), paths, strict=True):
         with h5py.File(path, "a") as handle:
             handle[f"{DET}/data"].resize(count, axis=0)
+            handle[f"{DET}/data"][3:] = 1  # (a frame counts once its pixels are written)
         os.utime(path, ns=(frozen[path], frozen[path]))
-    assert tuple(nexus_files._stamp(path) for path in paths) == first.signature
+    assert [nexus_files._stamp(path)[1] for path in paths] == [stamp[1] for stamp in first.signature]
     if after_settling:
         # The last metadata update in a clock tick must still be seen when monitoring resumes later.
         later = time.time_ns() + 3_000_000_000

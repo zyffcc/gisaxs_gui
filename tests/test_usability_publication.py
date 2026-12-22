@@ -102,17 +102,22 @@ def test_replace_can_reset_sample_without_discarding_phase_definitions(tmp_path)
 def test_summary_precedes_checks_and_preserves_uncertain_assignments():
     report = dict(ok=True, procedure="giwaxs", peaks=[
         {"phase": "Alpha", "hkl": "(100)", "q": 1.25},
-        {"phase": "Beta", "hkl": "(010)", "q": 2.5, "ambiguous": True}, {"q": 3.2}],
-        rings=[{"q": 1.25, "herman": 0.21, "texture": "tilted"}, {"q": 2.5, "herman": 0.55, "texture": "tilted"}],
+        {"phase": "Beta", "hkl": "(010)", "q": 2.5, "ambiguous": True,
+         "alternatives": [{"phase": "Alpha", "hkl": "(111)"}]},
+        {"phase": "Gamma", "hkl": "(110)", "q": 1.0, "ambiguous": True}, {"q": 3.2}],
+        rings=[{"q": 1.25, "herman": 0.21, "texture": "tilted"}, {"q": 2.5, "herman": 0.55, "texture": "tilted"},
+               {"q": 1.0, "herman": 0.13, "texture": "tilted"}],
         needs_attention=[{"item": "distance", "why": "Check the calibration."}])
     text = pipeline_markdown(report)
     summary, _ = text.split("## Needs attention", 1)
-    assert "2 of 3 peaks" in summary and "1 ambiguous" in summary and "Check distance" in summary
+    assert "3 of 4 peaks" in summary and "2 ambiguous" in summary and "Check distance" in summary
     assert "Alpha — (100) · 1.25 Å⁻¹ · tilted (f = 0.21)" in summary
     assert "Beta — (010) · 2.5 Å⁻¹ · phase assignment uncertain" in summary
     assert "0.55" not in summary
+    # Several reflections of one phase at the q: the phase is certain, and the ring's answer stands.
+    assert "Gamma — (110) · 1 Å⁻¹ · tilted (f = 0.13) · several reflections of this phase at this q" in summary
     page = report_html(report, text, q_map=b"example")
-    assert page.index("2 of 3 peaks") < page.index("<figure>") < page.index("Check the calibration.")
+    assert page.index("3 of 4 peaks") < page.index("<figure>") < page.index("Check the calibration.")
 
 
 def test_open_cif_message_and_save_toast_switch_in_place(tmp_path, monkeypatch):

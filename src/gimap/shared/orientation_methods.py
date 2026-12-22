@@ -32,6 +32,9 @@ BAND = "The ring at q = {q} Å⁻¹ was integrated over the band q = {low}–{hi
 VARYING = "Where the background differed between sectors of the ring, it was taken to vary with χ."
 POLE_DENSITY = ("Pole densities N(χ) = I(χ) sin|χ| were formed in 1° bins of χ, the polar angle of the plane normal "
                 "from the surface normal{polarisation}, {exits}.")
+REACH = "The fit, and the Hermans factor of each ring, used the bins up to |χ| = {chi}°."
+REACH_PHASES = "For {phases} the fit, and the Hermans factor of each ring, used the bins up to |χ| = {chi}°."
+"""Said when Fit up to χ was below 90° (``fitted_up_to_chi_deg``): the orientation, its verdict and f depend on it."""
 POLARISED = ", after correction for polarisation"
 EXIT_HORIZON = "from every exit angle above the sample horizon"
 EXIT_LIMIT = "from exit angles of at least {limit}° ({source})"
@@ -98,6 +101,24 @@ def _exits(settings: list[Mapping[str, Any]]) -> Phrase:
     return Phrase(EXIT_LIMIT, {"limit": _number(limit), "source": Phrase(source)})
 
 
+def _reach(phases: list[Mapping[str, Any]]) -> list[Phrase]:
+    """The |χ| up to which each phase was fitted, when below 90° (one sentence when all phases share it)."""
+    reaches = {}
+    for phase in phases:
+        try:
+            chi = float(phase.get("fitted_up_to_chi_deg"))
+        except (TypeError, ValueError):
+            continue
+        if math.isfinite(chi) and chi < 90.0 - 1e-9:
+            reaches.setdefault(_number(chi), []).append(str(phase.get("phase") or ""))
+    if not reaches:
+        return []
+    named = len(phases) > 1 and (len(reaches) > 1 or sum(len(v) for v in reaches.values()) < len(phases))
+    if not named or not all(all(names) for names in reaches.values()):  # (a phase without a name: not "For  and …")
+        return [Phrase(REACH, {"chi": chi}) for chi in reaches]
+    return [Phrase(REACH_PHASES, {"chi": chi, "phases": Listing(tuple(names))}) for chi, names in reaches.items()]
+
+
 def _phase_sentences(phase: Mapping[str, Any]) -> list[Phrase]:
     rings = phase["rings"]
     qs = Listing(tuple(_number(ring.get("q"), ".4g") for ring in rings))
@@ -146,6 +167,7 @@ def orientation_methods_sentences(phases: Iterable[Mapping[str, Any]]) -> list[P
     polarised = any(item.get("polarization") is not None for item in settings)
     sentences.append(Phrase(POLE_DENSITY, {"polarisation": Phrase(POLARISED) if polarised else "",
                                            "exits": _exits(settings)}))
+    sentences += _reach(usable)
     first = usable[0]
     low, high = (first.get("width_bounds_deg") or (2.0, 120.0))[:2]
     search = first.get("search_settings") or {}

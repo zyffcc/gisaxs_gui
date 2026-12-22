@@ -188,10 +188,13 @@ def result_lines(report, word=str):
                          and isclose(r["q"], peak["q"], rel_tol=1e-6, abs_tol=1e-9)), None)
             if ring is None:
                 continue
-            if peak.get("ambiguous") or peak.get("alternatives") or peak.get("tentative"):
+            other_phase = any(item.get("phase") != peak.get("phase") for item in peak.get("alternatives") or ())
+            if peak.get("tentative") or other_phase:
                 orientation = word("phase assignment uncertain")
-            else:
+            else:  # (reflections of this phase alone at this q: the phase is certain, the ring's answer stands)
                 orientation = orientation_text(ring, word)
+                if peak.get("ambiguous"):
+                    orientation += " · " + word("several reflections of this phase at this q")
             results.append(f"{peak.get('hkl') or ''} · {peak_value(peak, 'q', value_only=True)} Å⁻¹ · {orientation}")
         if len(results) == bool(crystal):
             results.append(word("no ring orientation measured"))

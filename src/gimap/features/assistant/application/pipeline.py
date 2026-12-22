@@ -59,8 +59,9 @@ from .powder_procedure import PowderProcedureMixin
 from .pipeline_rows import peak_rows as _peak_rows
 from .pipeline_rows import header_values, peak_search as _peak_search
 from .pipeline_rows import ring_row as _ring_row
-from .giwaxs_checks import (ABSORPTION_HINT, ABSORPTION_ITEM, PEAK_EDGE_HINT, PEAK_EDGE_ITEM, REFRACTION_ITEM,
-                            REFRACTION_OPTION, SATURATION_HINT, SATURATION_ITEM, absorption_check, peak_edge_checks,
+from .giwaxs_checks import (ABSORPTION_HINT, ABSORPTION_ITEM, BELOW_CRITICAL_HINT, BELOW_CRITICAL_ITEM,
+                            PEAK_EDGE_HINT, PEAK_EDGE_ITEM, REFRACTION_ITEM, REFRACTION_OPTION, SATURATION_HINT,
+                            SATURATION_ITEM, absorption_check, below_critical_check, peak_edge_checks,
                             refraction_check, refraction_hint, saturation_check, saturation_decision,
                             default_critical_check)
 from .ring_frames import transmission_rings
@@ -582,8 +583,13 @@ class StandardPipeline(GeometryStepsMixin, GisaxsProcedureMixin, LayerStepsMixin
             if any(abs(peak.q - q) <= 0.5 * peak.fwhm for peak in reliable):
                 self._call("crystallite_size", {"q_center": q})
         self._ring_on_screen(asked)
+        measurement = status.get("incidence_measurement")
+        below = below_critical_check(status.get("geometry"), measurement)
+        if below:  # (αc given above αi: the incident term is gone, which an αi that is off explains better)
+            self._attention(BELOW_CRITICAL_ITEM, below, None, BELOW_CRITICAL_HINT)
         refraction = (default_critical_check(status.get("geometry"))
-                      or refraction_check(status.get("geometry"), min((peak.q for peak in reliable), default=None)))
+                      or refraction_check(status.get("geometry"), min((peak.q for peak in reliable), default=None),
+                                          measurement))
         if refraction:
             self._attention(REFRACTION_ITEM, refraction, REFRACTION_OPTION, refraction_hint(status.get("geometry")))
         rings = self.catalog.results.rings

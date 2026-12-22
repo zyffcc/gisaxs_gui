@@ -69,8 +69,8 @@ def test_phase_model_shows_joint_fit_and_reflection_curves(tmp_path, monkeypatch
         assert "Orientation determined" in panel.result_label.text()
         text = panel.result_label.text()
         for width, fraction in (("25.00 ± 0.40", "56.0 ± 3.0"), ("6.00 ± 0.20", "14.0 ± 2.0")):
-            assert f"(1 1 0) ∥ substrate · mosaic FWHM {width}° · {fraction}% of phase" in text
-        assert "Total oriented 70.0 ± 4.0%" in text
+            assert f"(1 1 0) ∥ substrate · mosaic FWHM {width}° · {fraction} % of phase" in text
+        assert "Total oriented 70.0 ± 4.0 %" in text
         assert "Refracted film waves · δ 3.1e-06 · β 4.3e-07" in text
         assert "This ring holds 110, 002: reflections at nearly the same q" in text  # (kinematic weights)
         assert "structure factors and multiplicities" in text
@@ -116,7 +116,7 @@ def test_phase_model_shows_joint_fit_and_reflection_curves(tmp_path, monkeypatch
         apply_language("zh", [panel])
         assert "已确定取向" in panel.result_label.text() and "晶体取向（依据物相）" == combo.currentText()
         assert "薄膜内的折射波" in panel.result_label.text()
-        assert "镶嵌展宽（半高宽）6.00 ± 0.20° · 占该物相 14.0 ± 2.0%" in panel.result_label.text()
+        assert "镶嵌展宽（半高宽）6.00 ± 0.20° · 占该物相 14.0 ± 2.0 %" in panel.result_label.text()
         panel.chi_max_spin.setValue(75.)
         assert not panel.export_button.isEnabled() and not panel.crystal_ring_combo.count()
         cat.set_phases([])
@@ -135,3 +135,46 @@ def test_the_measured_ring_f_names_its_largest_chi_only_when_the_record_has_it()
     assert _ring_reach({"herman_measured_chi_max_deg": 74.6, "chi_deg": [-88.0, 88.0]}) == "75"
     assert _ring_reach({"chi_deg": [-88.0, 88.0]}) == "" and _ring_reach({"herman_measured_chi_max_deg": None}) == ""
     assert _ring_reach({"herman_measured_chi_max_deg": float("nan")}) == ""
+
+
+def _record(determined: bool) -> dict:
+    """An invented phase record whose isotropic fraction stopped on its bound 0 (to rounding)."""
+    ring = {"q": 1.0, "q_window": [0.98, 1.02], "reduced_chi2": 2.0, "herman_measured": 0.128,
+            "herman_measured_err": 0.0028, "herman_measured_chi_max_deg": 90.0}
+    population = {"axis": [1, 1, 0], "fwhm_deg": 30.0, "fwhm_err_deg": 4.0, "fraction": 1.0 - 1.4e-14,
+                  "fraction_err": 0.28}
+    return {"phase": "Invented perovskite", "ok": True, "determined": determined,
+            "reasons": [] if determined else ["the runner-up lies within 6 BIC units"], "axes": [[1, 1, 0]],
+            "runner_up_axes": [[0, 0, 1]], "delta_bic": 3.0, "populations": [population], "near_random": [],
+            "oriented_fraction": 1.0 - 1.4e-14, "oriented_fraction_err": 0.28, "fraction_iso": 1.4e-14,
+            "fraction_iso_err": 0.28, "family_weights": "kinematic", "herman_crystal": 0.618, "reduced_chi2": 2.1,
+            "max_reduced_chi2": 5.0, "rings": [ring]}
+
+
+def test_an_undetermined_orientation_gives_no_crystal_f_and_a_fraction_on_its_bound_reads_as_the_bound() -> None:
+    from src.gimap.features.analyze.presentation.crystal_orientation_panel import _summary
+    from src.gimap.features.assistant.application.pipeline_crystal import crystal_lines
+
+    report = "\n".join(crystal_lines([_record(False)]))
+    assert "Crystal f not determined (the orientation is not), joint χ²_red = 2.1." in report
+    assert "0.618" not in report and "e-14" not in report
+    # The bound and how far 1σ reaches from it: no ± across a bound the fraction cannot pass.
+    assert "isotropic fraction 0 (at its lower bound, 1σ up to 0.28)" in report
+    assert "Total oriented fraction 1 (at its upper bound, 1σ down to 0.72)" in report
+    assert "Crystal f = 0.618" in "\n".join(crystal_lines([_record(True)]))
+    record = _record(False)
+    panel = _summary(record, record["rings"][0])
+    assert "isotropic 0 % (at its lower bound, 1σ up to 28 %)" in panel and "e-12" not in panel
+    assert "· 100 % (at its upper bound, 1σ down to 72 %) of phase" in panel and "100 ±" not in panel
+    assert "Crystal Hermans f not determined" in panel
+
+
+def test_a_runner_up_about_the_same_axis_is_said_with_its_widths() -> None:
+    from src.gimap.features.analyze.presentation.crystal_orientation_panel import _summary
+    from src.gimap.features.assistant.application.pipeline_crystal import crystal_lines
+
+    record = dict(_record(True), axes=[[0, 0, 1], [0, 0, 1]], runner_up_axes=[[0, 0, 1]])
+    assert "Runner-up (0 0 1) with one mosaic width · ΔBIC 3" in _summary(record, record["rings"][0])
+    assert "runner-up the same axis with one width, ΔBIC = 3." in "\n".join(crystal_lines([record]))
+    other = dict(_record(True), runner_up_axes=[[0, 0, 1]])
+    assert "Runner-up (0 0 1) · ΔBIC 3" in _summary(other, other["rings"][0])

@@ -42,8 +42,9 @@ from ..application.transmission_procedure import (BEAM_STOP_FAILED, BEAM_STOP_LA
 from ..application.pipeline_roll import (
     COARSE_WHY, COMBINED_ONLY_WHY, SINGLE_FEATURE_WHY, SUPPORTED, UNCORROBORATED_HINT, UNCORROBORATED_WHY,
 )
-from ..application.giwaxs_checks import (ABSORPTION_WHY, PEAK_EDGE_WHY, REFRACTION_HINT, REFRACTION_WHY,
-                                         REFRACTION_WHY_NO_PEAK, SATURATION_WHY)
+from ..application.giwaxs_checks import (ABSORPTION_WHY, BELOW_CRITICAL_MEASURED, BELOW_CRITICAL_WHY, PEAK_EDGE_WHY,
+                                         REFRACTION_HINT, REFRACTION_WHY, REFRACTION_WHY_KEPT, REFRACTION_WHY_NO_PEAK,
+                                         REFRACTION_WHY_NO_PEAK_KEPT, SATURATION_WHY)
 
 SENTENCES = (
     "Peak search skipped · {points} of {minimum} required points",
@@ -67,6 +68,7 @@ SENTENCES = (
     UNCORROBORATED_WHY, COMBINED_ONLY_WHY, UNCORROBORATED_HINT, SINGLE_FEATURE_WHY, SUPPORTED,
     "q = {q} Å⁻¹.", COVERAGE_WARNING, NO_EXCESS,  # (NO_RING has no value: translated as it is)
     ABSORPTION_WHY, REFRACTION_WHY, REFRACTION_WHY_NO_PEAK, REFRACTION_HINT, SATURATION_WHY,  # giwaxs_checks:
+    REFRACTION_WHY_KEPT, REFRACTION_WHY_NO_PEAK_KEPT, BELOW_CRITICAL_WHY, BELOW_CRITICAL_MEASURED,
     PEAK_EDGE_WHY,  # the points to check of a GIWAXS run
     "Exclude pixels with αf < {angle}° ({source}). Polarisation: {factor}.",
     UNAFFECTED, ASSUMED_POLARIZATION, FACTOR,  # solid angle and polarisation left off (giwaxs_decisions)
@@ -80,6 +82,8 @@ SENTENCES = (
     "no single preferred orientation: maxima of similar height at |χ| ≈ {a}° and {b}°",
     "tilted: maximum at χ ≈ ±{chi}°",
     "The radial background under the ring ({background} counts/pixel) was subtracted.",
+    "The background under the ring changes with χ ({low}–{high} counts/pixel, measured beside the ring in q); it was "
+    "subtracted at each χ.",
     "|χ| {where} is shadowed: the intensity there is below {fraction} of the diffuse background at this q (a shadow, "
     "absorber or insensitive detector area), so it counts as unmeasured.",
     "The missing wedge covers |χ| < {angle}°. The measured f excludes these orientations.",

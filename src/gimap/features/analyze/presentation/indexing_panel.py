@@ -7,6 +7,7 @@ Analyze's I(χ) window (points, unmeasured bins left out) and the fitted distrib
 from __future__ import annotations
 
 from functools import partial
+import weakref
 from pathlib import Path
 from typing import Optional
 
@@ -67,6 +68,8 @@ STRUCTURE_FROM = "Structure: {reference}"
 """A phase of GIMaP's library: where its cell and atoms come from."""
 
 
+POLE_STALE = "The frame was analysed again: press Fit Pole Figure for its pole figure."
+
 class IndexingPanel(QDialog, IndexingView, CrystalOrientationMixin, CellRefinementMixin):
     def __init__(self, page: QWidget):
         super().__init__(page)
@@ -97,10 +100,14 @@ class IndexingPanel(QDialog, IndexingView, CrystalOrientationMixin, CellRefineme
         self.use_reflection_button.clicked.connect(self._use_reflection)
         self.fit_button.clicked.connect(self.fit_pole)
         self.export_button.clicked.connect(self._export)
+        self.pole_plot.saveFigureRequested.connect(lambda: self._page.save_plot(
+            self.pole_plot, "crystal_orientation" if self._crystal_mode() else "pole_figure"))
+        self.pole_plot.saveDataRequested.connect(self._export)
         self.background_check.toggled.connect(lambda on: self.background_spin.setEnabled(not on))
         self.direction_combo.currentIndexChanged.connect(self._direction_chosen)
         self._direction_chosen()
         self._displayed_pole = None
+        self._pole_source = None  # (a weak reference to the analysis the pole figure shown was fitted on)
         self._setup_crystal_orientation()
         self._setup_cell()
         language_changed().connect(self._refresh_language)
@@ -378,6 +385,7 @@ class IndexingPanel(QDialog, IndexingView, CrystalOrientationMixin, CellRefineme
         self._fill_editor()
         self._fill_reflections()
         self.ring_label.setText(ring_text(self._page.view_model.state.analysis))
+        self._forget_stale_pole()
         self._refresh_crystal_options()
         self._refresh_cell()
         self.reflected_check.setEnabled(self.refraction_check.isChecked())
@@ -443,18 +451,33 @@ class IndexingPanel(QDialog, IndexingView, CrystalOrientationMixin, CellRefineme
         model, direction = self.model_combo.currentData(), self._direction()
         chi_max = self.chi_max_spin.value()
         self.result_label.setText(tr("Fitting the pole figure …"))
+        source = weakref.ref(analysis)  # (not id(): a new analysis can take the id of one freed)
         self._page.tasks.submit(
             "pole_figure",
             lambda: pole_figure(analysis, model=model, chi0_deg=direction, background=background, chi_max=chi_max),
-            on_done=self._pole_ready,
+            on_done=lambda result: self._pole_ready(result, source),
             on_error=lambda message, _details: self.result_label.setText(tr(str(message))),
         )
 
-    def _pole_ready(self, result) -> None:
+    def _pole_ready(self, result, source=None) -> None:
+        if source is not None and source() is not self._page.view_model.state.analysis:
+            return  # (the frame was analysed again meanwhile: not its pole figure)
         self.model.last_pole = result
-        self._displayed_pole = result
+        self._displayed_pole, self._pole_source = result, source
         if not self._crystal_mode():
             self._show_pole(result)
+
+    def _forget_stale_pole(self) -> None:
+        """A pole figure of an analysis no longer on screen (the frame analysed again: another αi, mask …) goes, so
+        that it is neither shown nor exported with the new analysis; the line says to fit again."""
+        if self._displayed_pole is None or self._pole_source is None \
+                or self._pole_source() is self._page.view_model.state.analysis:
+            return
+        self.model.last_pole = self._displayed_pole = self._pole_source = None
+        if not self._crystal_mode():
+            self.pole_plot.set_title("")
+            self.pole_plot.set_curves([])
+            self.result_label.setText(tr(POLE_STALE))
 
     def _show_pole(self, result) -> None:
         self.pole_plot.set_labels("χ (°)", tr("N(χ) ∝ crystallites per degree"))
@@ -507,7 +530,7 @@ class IndexingPanel(QDialog, IndexingView, CrystalOrientationMixin, CellRefineme
             written = write_crystal_export(Path(path), analysis, indexing, self._crystal_result, phase, ring)
         else:
             written = write_pole_export(Path(path), analysis, result, indexing)
-        show_toast(self._page, trf("Wrote {name} and its record", name=written[0].name), level="ok",
+        show_toast(self, trf("Wrote {name} and its record", name=written[0].name), level="ok",
                    action=(tr("Open Folder"), lambda: _open_folder(written[0].parent)))
         self.status_label.setText(trf("Wrote {files}.", files=", ".join(str(item) for item in written)))
 

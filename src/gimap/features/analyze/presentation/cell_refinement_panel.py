@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import weakref
 from pathlib import Path
 from threading import Event
 from typing import Optional
@@ -140,16 +141,26 @@ class CellRefinementMixin:
         self._show_cell()
 
     def _cell_source(self):
+        """What the cells shown were refined from, compared by ``_same_cell``: the analysis by a weak reference and
+        the assignment and orientations themselves (by identity; their ids alone could be those of objects freed)."""
         analysis = self._page.view_model.state.analysis
         assignment, orientations = self.model.cell_inputs(analysis)
-        return (id(analysis), tuple(self.model.phases), self.model.settings,
-                id(self._crystal_result or orientations), id(assignment))
+        return (None if analysis is None else weakref.ref(analysis), tuple(self.model.phases), self.model.settings,
+                self._crystal_result or orientations, assignment)
+
+    def _same_cell(self, key) -> bool:
+        if self._cell_key is None or key is None:
+            return False
+        (old, *same, old_orientations, old_assignment), (new, *now, orientations, assignment) = self._cell_key, key
+        if (old is None) != (new is None) or (old is not None and (old() is None or old() is not new())):
+            return False  # (an analysis freed since is never the one now, nor is none)
+        return same == now and old_orientations is orientations and old_assignment is assignment
 
     def _refresh_cell(self, *_args):
         if self.tabs.currentWidget() is not self.cell_tab:
             return
         key = self._cell_source()
-        if key == self._cell_key:
+        if self._same_cell(key):
             self._show_cell()
             return
         self._cancel_cell()
@@ -180,7 +191,7 @@ class CellRefinementMixin:
 
     def _cell_ready(self, results):
         self._cell_cancel = None
-        if self._cell_key != self._cell_source():
+        if not self._same_cell(self._cell_source()):
             self._refresh_cell()
             return
         self._cells = results
@@ -269,7 +280,7 @@ class CellRefinementMixin:
             return
         QApplication.clipboard().setText(text)
         name = f"{export_stem(self._page.view_model.state.analysis)}_cell_methods.txt"
-        show_toast(self._page, tr(COPIED["zh" if language == "zh" else "en"]), level="ok",
+        show_toast(self, tr(COPIED["zh" if language == "zh" else "en"]), level="ok",
                    action=(tr("Show"), lambda: self._page.show_methods_text(text, name)))
 
     def _cell_provenance(self):
@@ -299,5 +310,5 @@ class CellRefinementMixin:
         except OSError as error:
             self.cell_summary.setText(trf("Could not write {file}. {error}", file=path.name, error=str(error)))
             return
-        show_toast(self._page, trf("Wrote {files}.", files=path.name), level="ok",
+        show_toast(self, trf("Wrote {files}.", files=path.name), level="ok",
                    action=(tr("Open Folder"), lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(path.parent)))))

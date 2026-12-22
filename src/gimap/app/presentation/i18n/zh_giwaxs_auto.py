@@ -27,6 +27,8 @@ GIWAXS_AUTO_ZH = {
     "Poisson (counting) error": "泊松（计数）误差",
     "pixel-scatter error (statistical, not counting noise)": "像素离散误差（统计误差，不是计数噪声）",
     "statistical error": "统计误差",
+    # The summary line of a phase's rings (assistant/application/giwaxs_summary.py)
+    "several reflections of this phase at this q": "这个 q 处有这个物相的多个衍射",
 }
 
 __all__ = ["GIWAXS_AUTO_ZH"]

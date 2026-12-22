@@ -42,6 +42,9 @@ ASSISTANT_RUNTIME_ZH = {
     "2θ = {two_theta}° for Cu Kα (λ = 1.5406 Å)": "Cu Kα（λ = 1.5406 Å）下 2θ = {two_theta}°",
     "Not computed here: the automatic run sizes only the rings it analyses. Analyze ▸ Fit Peaks in a Window gives L "
     "for this peak.": "此处未计算：自动分析只计算它所分析的环的尺寸。Analyze ▸ 窗口内拟合峰可给出这个峰的 L。",
+    "Scherrer lower bound: the instrument's width and any strain broaden the peak too, so the crystallites are at "
+    "least this size. Its digits follow the error of the width.":
+        "Scherrer 下限：仪器宽度和应变也会展宽峰，因此晶粒至少有这么大。所给的位数取决于宽度的误差。",
     "The width of the fitted peak (full width at half maximum). It includes the instrument's broadening.":
         "拟合峰的宽度（半高全宽），其中包含仪器展宽。",
     "Scherrer: L = 2π·0.9 / FWHM. The instrument's broadening and the beam footprint are not removed, so it is a "
@@ -246,6 +249,9 @@ ASSISTANT_RUNTIME_ZH = {
         "Hermans 取向因子 f 以 sin χ 加权：它假定薄膜在其平面内各向同性（纤维织构）。",
     "The radial background under the ring ({background} counts/pixel) was subtracted.":
         "已扣除环下方的径向背景（{background} counts/pixel）。",
+    "The background under the ring changes with χ ({low}–{high} counts/pixel, measured beside the ring in q); it was "
+    "subtracted at each χ.":
+        "环下方的背景随 χ 变化（{low}–{high} counts/pixel，在环两侧的 q 上测得），已在每个 χ 处扣除。",
     "|χ| {where} is shadowed: the intensity there is below {fraction} of the diffuse background at this q (a shadow, absorber or insensitive detector area), so it counts as unmeasured.":
         "|χ| {where} 在阴影中：那里的强度低于此 q 处漫散射背景的 {fraction}（阴影、吸收体或探测器的不灵敏区域），因此按未测量处理。",
     "|χ| < {angle}° is not measured (missing wedge); f then leaves out the orientations closest to the surface normal and is biased low.":

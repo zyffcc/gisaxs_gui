@@ -368,8 +368,11 @@ def draw_curves(axes, curves, *, log_y: bool = True, log_x: bool = False, sides=
             _draw_marks(axes, marks, legend_pt)
         handles = handles + [Line2D([], [], color=color, lw=0.8, linestyle="--", label=name)
                              for name, color in mark_names]
-    if handles:
-        axes.legend(handles=handles, fontsize=legend_pt, frameon=False)
+    if handles:  # (on a light ground: over dense reflection lines a frameless legend cannot be read)
+        legend = axes.legend(handles=handles, fontsize=legend_pt, frameon=True, framealpha=0.85, fancybox=False,
+                             borderpad=0.3, handlelength=1.6)
+        legend.get_frame().set_linewidth(0.0)
+        legend.set_zorder(5)
 
 
 def draw_error_bars(axes, bars, *, log_y: bool = False) -> None:
@@ -428,9 +431,11 @@ def _draw_marks(axes, marks, font_pt: float) -> None:
                          for above in range(level))
         span = (at - width, at) if side < 0 else (at, at + width)
         rows[level].append((*span, len(str(text))))
-        axes.annotate(text, xy=(float(x), 1.0), xycoords=("data", "axes fraction"), xytext=(1.5 * side, -drop),
-                      textcoords="offset points", rotation=90, ha="right" if side < 0 else "left", va="top",
-                      color=color, fontsize=size)
+        label = axes.annotate(text, xy=(float(x), 1.0), xycoords=("data", "axes fraction"),
+                              xytext=(1.5 * side, -drop), textcoords="offset points", rotation=90,
+                              ha="right" if side < 0 else "left", va="top", color=color, fontsize=size,
+                              annotation_clip=True, clip_on=True)
+        label.set_in_layout(False)  # (a label longer than a short panel is cut at its frame, not shrinking the panel)
     axes.set_xlim(limits)
 
 

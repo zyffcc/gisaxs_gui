@@ -1058,6 +1058,10 @@ the end of this version before you update.
 - **Fitting exports.** **Save Curve and Parameters** writes `#` lines (source, model, χ²ᵣ, columns, software) above
   the table; the methods file holds the paragraph in English and then in Chinese; the methods window has **Save
   As…**.
+- **Methods text of a Predict solution.** Before any Refine, **Copy Methods Text** in Fitting gives the paragraphs of
+  the solution of **Predict parameters** in Model: how it was found, its values with their 68 % intervals and the
+  share of the weight the other solutions keep. The report of Run Automatic Analysis on a GISAXS cut carries the same
+  paragraphs for the solution it reports. *Physics and Methods* 14.12.
 - **Words.** The fit levels are 第一级 … 第四级 in Chinese; the note on more than 400 fitted points and the flag of an
   unconverged sampling no longer lead with BIC; save dialogs of Run Automatic Analysis start in the export folder
   from the first save on.
@@ -1919,9 +1923,19 @@ the end of this version before you update.
   tetragonal MAPbI₃), the pole figure says so and where their shares in the legend come from.
 - **Fit Peaks in a Window: a value can be deleted.** Deleting **Beam height**, **Sample length** or **Instrument
   FWHM** leaves it out (*not given*, *not known*) instead of putting the number back.
+- **Phases ▸ Pole Figure.** The pole-figure and crystal-orientation plots have a **Save** menu (image or data). A pole
+  figure fitted before the frame was analysed again is removed, with a note to fit it again. **Copy Methods Text**
+  states the χ cutoff when **Fit up to χ** is below 90°. Messages of the Phases window appear on that window.
+- **Rank Phases: the peaks the first phase leaves.** The note gives, beside *p* over those peaks, the probability that
+  one of the phases ranked after the first explains as many of them at random.
+- **Save Image and Plots.** Reflection labels no longer shrink the I(q) panel to a strip, the legend lies on a light
+  ground over the reflection lines, and the curves are named as on screen, in the program's language.
 
 ### NeXus / HDF5 files
 
+- **Frames added to a stack before their pixels are written are not counted.** A detector writing as it measures can
+  make its HDF5 stack longer before the frame's pixels are in the file; until they are, the frame is not counted,
+  so a watched folder never hands out a frame with an empty module.
 - Every NeXus/HDF5 suffix is read: `.nxs`, `.nx`, `.nx5`, `.h5`, `.hdf5`, `.hdf`, and every frame of a file. The
   content decides what a source is, a file name only proposes: one frame per file, a whole series in one file,
   one file per detector module (P03 Lambda 9M: `…_m01.nxs` … `…_m11.nxs` are a set only when they hold the same
@@ -2266,6 +2280,19 @@ the end of this version before you update.
   size along the surface normal (a platelet's thickness) are not in that frame, and their size is not a thickness.
 - **A size of — says why.** When only some peaks of the report's peak table have a size, a note under the table says
   that the size is computed for the rings analysed and that **Fit Peaks in a Window** gives L for any peak.
+- **αi below the film's critical angle.** When the αi in use lies below the αc given, *To check* lists *Incidence
+  below αc*: the beam enters the film only as an evanescent wave, whose 1/e depth the item gives, so the pattern
+  shows the top of the film. When the frame's own estimate lies above αc, the item says so. *Physics and Methods* 2.6.
+- **Refraction with an αi kept against the frame.** When the αi kept as entered disagrees with the frame's estimate,
+  the *Refraction* point says that its shift rests on the kept αi and gives the shift at the frame's αi.
+- **Source of αi.** After **Use frame αi** the αi line reads *Frame estimate, entered*. Ticking **Keep entered αi**
+  after a run says that the point to check on the frame's αi is answered and that the next run records it.
+- **Crystal orientation in the report and the summary.** A crystal f is given only when the orientation is
+  determined; a fraction on its bound reads 0 or 100 % (at its bound) and how far 1σ reaches from it, not ± across the bound; a runner-up on the same axis
+  with one mosaic width says so; a ring whose hkl is ambiguous within one phase shows its orientation and that
+  several reflections of this phase lie at this q, rather than an uncertain phase assignment.
+- **Words.** The note on a background that changes around the ring is in the program's language; messages name the
+  button **Run Automatic Analysis** as it reads; the tooltip of a Scherrer size says why it is a lower bound.
 
 ### Analyze: series
 

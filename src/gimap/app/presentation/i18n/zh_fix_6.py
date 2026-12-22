@@ -26,8 +26,6 @@ FIX_6_ZH = {
     "(not resolved)": "（未解析）",
     "Nominal αi {value}° · {source}": "参考 αi {value}° · {source}",
     "No αi given": "未给出 αi",
-    "No frame estimate yet · Run Analysis, or Measure from frame in the Geometry step":
-        "尚无帧估计值 · 请运行分析，或在“几何”步骤中点“从当前帧测量”",
     "Frame estimate {value}° · {features}": "帧估计值 {value}° · {features}",
     "Frame estimate: no feature resolves the angle": "帧估计值：没有特征能确定该角度",
     "In use: αi {value}° · {why}": "当前采用：αi {value}° · {why}",

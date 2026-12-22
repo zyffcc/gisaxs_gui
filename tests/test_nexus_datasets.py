@@ -432,3 +432,34 @@ def test_one_chunk_asked_for_by_its_path_is_read_on_its_own(tmp_path: Path) -> N
         0, 2, 100, 101]
     with open_nexus(path) as handle:
         assert select_nxs_dataset(handle) == first
+
+
+def test_frames_announced_and_not_written_yet_are_not_counted(tmp_path: Path) -> None:
+    """A detector writing as it measures can make its stack longer before it writes the frame: until the frame's
+    pixels are in the file it is not counted (reading it would give the fill value). A frame missing in the middle
+    stays counted, and a contiguous stack is taken as it is."""
+    path = tmp_path / "growing.h5"
+    with h5py.File(path, "w") as handle:
+        data = handle.create_dataset("/entry/instrument/detector/data", shape=(3, 8, 10), maxshape=(None, 8, 10),
+                                     dtype="i4", chunks=(1, 4, 5))
+        data[0] = 1
+        data[1] = 2
+        assert nexus_datasets.written_frames(data, 3) == 2  # frame 2 announced only
+        data[2, :4, :5] = 3
+        assert nexus_datasets.written_frames(data, 3) == 2  # its last chunk not yet there
+        data[2] = 3
+        assert nexus_datasets.written_frames(data, 3) == 3
+        data.resize(5, axis=0)
+        data[4] = 5
+        assert nexus_datasets.written_frames(data, 5) == 5  # frame 3 left out in the middle: still counted
+        flat = handle.create_dataset("flat", shape=(4, 8, 10), dtype="i4")
+        assert nexus_datasets.written_frames(flat, 4) == 4
+        ahead = handle.create_dataset("ahead", shape=(500, 8, 10), dtype="i4", chunks=(1, 8, 10))  # sized for the scan
+        ahead[:11] = 1
+        assert nexus_datasets.written_frames(ahead, 500) == 11  # (past the frames checked one by one: a search)
+        ahead[11:480] = 1
+        assert nexus_datasets.written_frames(ahead, 500) == 480
+    forget_layout(path)
+    with h5py.File(path, "a") as handle:
+        handle["/entry/instrument/detector/data"].resize(7, axis=0)
+    assert detect_nxs_frame_count(path) == 5

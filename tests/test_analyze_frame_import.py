@@ -38,10 +38,12 @@ def _clean_layout_and_language():
 
 
 def _sparse(path: Path, count=MILLION) -> Path:
+    """A stack of ``count`` frames in a small file: only a few are written, the last among them (frames not
+    written at the end of a stack are not counted; those in between are)."""
     with h5py.File(path, "w") as handle:
         data = handle.create_dataset(DATASET, shape=(count,) + SHAPE, dtype="i4", chunks=(1,) + SHAPE,
                                      compression="gzip", fillvalue=0)
-        for index in (value for value in (0, 499_999, 999_999) if value < count):
+        for index in sorted({value for value in (0, 499_999, 999_999) if value < count} | {count - 1}):
             data[index] = np.full(SHAPE, index + 1, dtype=np.int32)
         exposure = handle.create_dataset("/entry/instrument/detector/count_time", data=0.25)
         exposure.attrs["units"] = "s"

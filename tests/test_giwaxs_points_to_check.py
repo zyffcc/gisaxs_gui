@@ -14,7 +14,9 @@ import pytest
 from src.gimap.features.analyze.domain.corrections import Corrections
 from src.gimap.features.analyze.domain.giwaxs import giwaxs_maps, reduce_giwaxs
 from src.gimap.features.analyze.domain.models import GiwaxsSettings
-from src.gimap.features.assistant.application.giwaxs_checks import (absorption_check, refraction_check, refraction_hint,
+from src.gimap.features.assistant.application.giwaxs_checks import (BELOW_CRITICAL_MEASURED, BELOW_CRITICAL_WHY,
+                                                                    absorption_check, below_critical_check,
+                                                                    refraction_check, refraction_hint,
                                                                     refraction_shift)
 from src.gimap.shared.geometry import DetectorGeometry
 
@@ -106,6 +108,30 @@ def test_refraction_is_a_point_to_check_near_the_critical_angle_of_common_films(
     assert refraction_check({"wavelength_A": 1.0, "incidence_deg": 0.6}, 1.0) is None  # far above common αc
     assert refraction_check({"wavelength_A": 1.6, "incidence_deg": 0.6}, 1.0) is not None  # αc grows with λ
     assert refraction_check({"wavelength_A": 1.0, "incidence_deg": 0.0}, 1.0) is None  # no αi: no size to give
+
+
+def test_an_angle_kept_against_the_frame_and_an_angle_below_the_critical_angle_given_are_said():
+    geometry = {"wavelength_A": 1.0, "incidence_deg": 0.075}
+    kept = {"decision": "user_override", "deg": 0.5, "error_deg": 0.01}
+    said = refraction_check(geometry, 1.0, kept)
+    assert said.startswith("q_z is not corrected for refraction") and "kept as entered" in said
+    assert f"where the shift is up to {refraction_shift(1.0, 0.5, 0.25, 1.0):.2g} Å⁻¹. Settle αi first." in said
+    assert "kept as entered" in refraction_check(geometry, None, kept)
+    agreeing = {"decision": "user_override", "deg": 0.08, "error_deg": 0.01}  # within 3σ: nothing to settle
+    assert "kept as entered" not in refraction_check(geometry, 1.0, agreeing)
+    assert "kept as entered" not in refraction_check(geometry, 1.0, {**kept, "decision": "agreement"})
+    # An αc given above αi: the incident term is gone (q_z keeps the exit term) — said, with the frame's αi.
+    below = {**geometry, "critical_angle_deg": 0.1197}
+    # The 1/e depth λ / (4π √(αc² − αi²)): 4.9 nm for λ = 1 Å, αc = 0.1197°, αi = 0.075°.
+    assert below_critical_check(below) == BELOW_CRITICAL_WHY.format(angle="0.075", critical="0.12", depth="4.9")
+    measured = below_critical_check(below, kept)
+    assert measured == BELOW_CRITICAL_MEASURED.format(angle="0.075", critical="0.12", depth="4.9",
+                                                      measured="0.500 ± 0.010")
+    for bad in ({**kept, "error_deg": 0.0}, {**kept, "deg": float("inf")}, {**kept, "deg": True}):
+        assert below_critical_check(below, bad) == below_critical_check(below)  # no frame estimate to quote
+    assert "1/e within about 42 nm" in below_critical_check({**below, "incidence_deg": 0.1192})
+    assert below_critical_check({**geometry, "critical_angle_deg": 0.06}) is None
+    assert below_critical_check(geometry) is None  # no αc given: the refraction point speaks instead
 
 
 # -- the pixels under a peak ------------------------------------------------------------------------------------

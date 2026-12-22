@@ -97,3 +97,24 @@ def test_reflections_of_one_phase_at_one_peak_share_one_label_at_the_strongest()
 def test_a_phase_without_atom_sites_draws_sticks_of_one_height() -> None:
     """Without atoms its reflections have no intensities: the multiplicity is no height to read."""
     assert {line[3] for line in _lines(with_atoms=False)} == {0.5}
+
+
+def test_labels_hanging_below_a_short_panel_do_not_squeeze_it_and_the_legend_has_a_ground() -> None:
+    """Many labelled reflections over a short panel (the I(q) of Save Image and Plots): labels that reach below
+    the frame are cut there; the layout keeps the panel's height (it once shrank it to a strip)."""
+    import numpy as np
+
+    from src.gimap.features.analyze.infrastructure.adapters.figures import curve_axes, draw_curves
+    from src.gimap.shared.figures import publication_figure
+
+    figure = publication_figure(8.5, 4.1)
+    labels = ("002, 110", "114, 204", "006, 314", "330, 116")
+    marks = [("#d4a017", float(x), labels[index % 4], 0.5) for index, x in enumerate(np.linspace(1.0, 3.4, 30))]
+    axes, sticks = curve_axes(figure, None, marks)
+    q = np.linspace(0.05, 4.7, 400)
+    draw_curves(axes, [("full ring", q, 20 + np.exp(-q)), ("in plane", q, 15 + np.exp(-q))], marks=marks,
+                mark_names=[("Invented phase", "#d4a017")], sticks=sticks)
+    figure.canvas.draw()
+    assert axes.get_position().height > 0.5  # (0.39 when the labels were in the layout)
+    assert all(not text.get_in_layout() for text in axes.texts)
+    assert axes.get_legend().get_frame().get_alpha() == 0.85

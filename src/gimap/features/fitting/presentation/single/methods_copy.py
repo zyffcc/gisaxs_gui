@@ -1,5 +1,6 @@
 """Results ▸ Copy Methods Text: the Methods and Results paragraphs of the last Refine or Search to the clipboard
-(``application.fit_methods``).
+(``application.fit_methods``), or, before any Refine, of the solution of Predict parameters in Model
+(``application.predict_methods``).
 
 The button copies them in the program's language; its menu copies them in English or in Chinese. Without a fit of the
 curve on screen it says what to do first. The toast's Show opens the text copied, to read before pasting it; Save
@@ -18,6 +19,7 @@ from src.gimap.app.presentation.components import show_toast
 from src.gimap.app.presentation.i18n import current_language, tr, trf, translate
 
 from ...application.fit_methods import NO_RESULT, fit_methods_text
+from ...application.predict_methods import predict_methods_text
 
 COPIED = {"en": "Methods text copied in English", "zh": "Methods text copied in Chinese"}
 TITLE = "Methods Text"
@@ -86,17 +88,44 @@ class FitMethodsCopyMixin:
         return profile if profile is not None and context is not None and context[1] is result else None
 
     def methods_text(self, language: Optional[str] = None) -> str:
-        """The paragraphs of the fit on screen in ``language`` (``en``, ``zh``; ``None``: the program's); ``""``
-        without a current fit."""
+        """The paragraphs of the fit on screen in ``language`` (``en``, ``zh``; ``None``: the program's): of the
+        last Refine or Search, else of the solution of Predict parameters in Model; ``""`` without either."""
         session = self.session
         result = session.result if session.result is not None and session.result_is_current() else None
-        data = self._data()
-        if result is None or data is None or not data.q.size:
-            return ""
         language = language or current_language()
+        said = _in_chinese if language == "zh" else str
+        if result is None:
+            return self._predict_methods_text(said)
+        data = self._data()
+        if data is None or not data.q.size:
+            return ""
         return fit_methods_text(result.model, data, result, curve=session.curve, side=session.side,
-                                excluded=session.excluded, profile=self._methods_profile(result),
-                                translate=_in_chinese if language == "zh" else str)
+                                excluded=session.excluded, profile=self._methods_profile(result), translate=said)
+
+    def _predict_solution(self):
+        """The solution of Predict parameters in Model, unchanged, searched on the points now fitted; else None."""
+        session = self.session
+        index = session.model_from
+        if session.result is not None or index is None or not 0 <= index < len(session.solutions):
+            return None
+        solution = session.solutions[index]
+        if (not str(solution.source).startswith("Predict parameters") or session.model != solution.model
+                or not session.solutions_are_current()):
+            return None
+        return solution
+
+    def _predict_methods_text(self, translate) -> str:
+        solution = self._predict_solution()
+        session = self.session
+        try:
+            data = session.data(predict=True) if solution is not None else None
+        except ValueError:
+            data = None
+        if data is None or not data.q.size:
+            return ""
+        return predict_methods_text(solution, data, solutions=session.solutions, sigma_estimated=data.sigma is None,
+                                    curve=session.curve, side=session.side, excluded=session.excluded,
+                                    translate=translate)
 
     def copy_methods_text(self, language: Optional[str] = None) -> None:
         language = language or current_language()

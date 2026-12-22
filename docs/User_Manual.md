@@ -104,7 +104,7 @@ and where it came from, the frame estimate and each feature, the angle in use, *
 
 ![The reference angle and the option to keep it before analysis](manual_images/en/02b_incidence_choice.png)
 
-**3. Run the automatic analysis.** Press **Run Analysis** in the command bar or **Run Automatic Analysis** in Results. The **Results** tab
+**3. Run the automatic analysis.** Press **Run Automatic Analysis** in the command bar (*Run Analysis* when the window is narrow) or in Results. The **Results** tab
 shows the peaks and ring orientations. The run compares the entered 0.075° with the angle measured on
 the frame, 0.501 ± 0.012°. Only the specular spot gives that value; the shadow edge does not resolve the
 angle. The run therefore keeps 0.075° and lists *frame estimate of αi* under *Needs attention*; the **Results**
@@ -113,10 +113,12 @@ specular spot, the shadow edge and the Yoneda band, so it reports that no second
 which it does not count, are a check of your own, and they favour the frame value: the ring near 1.00 Å⁻¹ loses its
 intensity at |χ| ≈ 84–86°, where the
 sample horizon lies for αi ≈ 0.50° (for 0.075° it would lie near 89°), and the orientation fit of the rings
-is closer to the data at 0.501° than at 0.075°. If the experiment log gives 0.5°, choose **Review αi ▸ Use frame αi**.
+is closer to the data at 0.501° than at 0.075°. If the experiment log gives 0.5°, choose **Review αi ▸ Use frame αi**:
+it enters 0.501° in the αi field, and the αi line above **Run** then gives its source as *Frame estimate, entered*.
 With **Keep entered αi** selected, the run uses 0.075° without asking, and the bar above the image says
-that the entered αi was kept and what the frame suggests. The typed value stays in the set-up for the next
-frames.
+that the entered αi was kept and what the frame suggests. Ticked after the run, the line under **Run** says that the
+point on the frame's αi is answered and the results stand; the next run records it in the report. The typed value
+stays in the set-up for the next frames.
 
 **4. Read the results.** The Results tab begins with a line such as
 *GIWAXS — 12 peaks (6 with a warning) · 3 rings analysed*. Each peak with a warning counts once; the **To check**
@@ -725,7 +727,7 @@ A project (`.gimap`, a JSON file) reopens a sample as it was left:
 - the frames and the whole set-up of Analyze (mode, profile, masks and drawn regions, corrections,
   cuts), the frames chosen for import (section 5.1) and whether one cut is held for a series. The profile is
   saved with its geometry, so the project opens the same on a computer without that profile. The results of
-  **Run Analysis** are not saved: run it again after opening, and the same settings give the same numbers;
+  **Run Automatic Analysis** are not saved: run it again after opening, and the same settings give the same numbers;
 - the phases of **Phases** (section 5.9) with their orientation, cell and whether each is shown, and the overlay
   settings. A CIF is kept by its path, a common phase by its name, a typed cell by its values. If a CIF has moved,
   the phase is left out; if it has changed (another SHA-256), its cell is read from the file again. The project's
@@ -1730,7 +1732,8 @@ one at a time (the frames between are listed, and added to the map, but not show
 - A file, or a set of module files, that grows frame by frame while the detector writes is followed,
   even when its size and timestamp stay the same. Files written recently or still held by their writer
   are checked at every look. Each look takes the frames that were there at the look before, so the
-  newest frame, which may still be written, waits for the next look. The Data step says *Still growing:
+  newest frame, which may still be written, waits for the next look. A frame the writer has added to an HDF5
+  stack but whose pixels are not in the file yet is not counted at all (reading it would give empty pixels). The Data step says *Still growing:
   frame N is the newest complete one*. A Series map or Batch Export started meanwhile takes only these
   frames. A program on the same Windows PC that writes the file with HDF5 file locking blocks reading:
   the file is listed as being written and read once it is closed.
@@ -2681,7 +2684,7 @@ itself. At wide angles, choose **SAXS** in the top bar: a polycrystalline film a
 rings, so Auto keeps GIWAXS there.
 
 Opening a frame updates the curves. To find GIWAXS peaks or estimate GISAXS particle sizes,
-open **Results**, review the calibration and angle shown there and select **Run Analysis**.
+open **Results**, review the calibration and angle shown there and select **Run Automatic Analysis**.
 If you chose **Send to Fitting** on a GIWAXS frame, **Go to Peaks** takes you to the same results
 without writing any files or starting a new analysis.
 You can also start the same analysis from the command bar.
@@ -3111,7 +3114,14 @@ Some GIWAXS defaults can make a number wrong without showing it in the number. T
   that upper end, if the peak lies along the surface normal; in-plane peaks barely move. The size shrinks as αi rises
   above αc. Type the film's critical angle in the field the run offers (from the film's density, e.g. CXRO tables, or
   from the Yoneda band) and run again, or tick **Refraction in the film, αc** under **Corrections**. On the command
-  line: `--critical-angle-deg`.
+  line: `--critical-angle-deg`. When αi was kept as entered (**Keep entered αi**) although the frame gives another
+  angle, the line also gives the shift at the frame's angle and asks to settle αi first: correcting q_z at an angle
+  the frame contradicts can make the indexing worse.
+- **Incidence below αc**: a critical angle was given and αi lies below it. The beam then enters the film only as an
+  evanescent wave, and q_z inside the film keeps only the exit term; the line gives the depth within which its
+  intensity falls to 1/e (a few nanometres well below αc, tens of nanometres just below it). When the frame's
+  estimate of αi lies above αc, the line gives it. Check αi against the logbook and **Review αi**; if αi is right, the
+  rings come from the surface layer, otherwise set the right αi and run again before quoting the out-of-plane d.
 - **Film absorption**: no film absorption was entered, so f uses the intensities as measured (the thin-film limit).
   The run also computes f with the absorption of a film much thicker than its attenuation length × sin αi divided
   out (the thick-film limit), from the pixels with αf ≥ αi; the two are compared over the same |χ| bins. When they
@@ -3142,6 +3152,9 @@ Both readable formats carry a section **Mask** and a section **Record**: the GIM
 SHA-256, the calibration file with its path and SHA-256 when the run took the geometry from one, the
 instrument profile with its source (a profile made from a file names that file's path), and the
 corrections (background, gap guard, bad pixels, intensity corrections).
+Their section **Methods** holds the frame's paragraph (as **Copy Methods Text** in Export gives it) and, after a fit
+of a GISAXS cut, the Methods and Results paragraphs of the solution the run reports, as Fitting's **Copy Methods
+Text** gives them for a solution of **Predict parameters**.
 If the instrument profile has a single recorded calibration file, the input list also includes
 the path and SHA-256 captured with the frame.
 
@@ -3987,7 +4000,8 @@ the next. **Add Selected** adds the selected phases (a phase already listed is
 not added twice); **Save…** writes the table as CSV with a JSON record of the frame, the peaks and what was ranked
 (each phase with the q of the peaks it explains, `explained_q`).
 The **Note** of every phase after the first also says how many of the peaks the first phase leaves it explains,
-with their *p*: a minor phase can look like chance among all the peaks (most of what its rings match are the main
+with their *p* and the probability that one of the phases ranked after the first explains as many of them at
+random (the second number to quote: with a dozen phases a *p* of 0.015 is about 0.2 among them): a minor phase can look like chance among all the peaks (most of what its rings match are the main
 phase's) and stand out among those left, and the note then says to add the first phase and rank again.
 Once phases are listed, **Only the peaks the listed phases leave unexplained** ranks against the rest: add the main
 phase, then rank again to find a second one. At most 2000 CIFs of a folder are read; the status line says when there
@@ -4090,7 +4104,8 @@ structure factor and multiplicity. [Physics and Methods, section
 **Export…** writes the pole figure as CSV (`<frame>_pole_figure.csv`, in
 `gimap_analysis/` next to the data by default) and `<frame>_indexing.json` beside it: the phases (with the CIF and its
 SHA-256), the reflection table, the settings and the fit. The CSV header and JSON record include measured f, f_iso, the scenarios at the systematic limits and the relative
-crystallinity.
+crystallinity. **Save** above the plot writes the plot as shown as a figure (**Plot as Figure…**, light colours,
+`<frame>_pole_figure.png` or `<frame>_crystal_orientation.png`), or its data as **Export…** does.
 
 **Crystal orientation (from phase).** Show the phases to be tested in **Phases**. In **Pole Figure**, select
 **Crystal orientation (from phase)** under **Model**, then choose **Fit Crystal Orientation**. GIMaP searches I(q)
@@ -4117,11 +4132,18 @@ tetragonal MAPbI₃), one ring holds them and a line under the fit names them; w
 Read **Orientation determined** or **Orientation not determined** first. For each oriented population the panel
 gives the fitted substrate-parallel plane (h k l), mosaic FWHM in degrees, and percentage of all crystallites of
 that phase. The ± values are statistical standard errors. The component percentages sum to **Total oriented**.
+A share the fit stops at 0 or 100 % is given as that bound and how far one standard error reaches from it, for
+example *0 % (at its lower bound, 1σ up to 28 %)*: the frame does not tell that share more closely.
 **Near-random** marks a component whose inclusion has weak support or whose weak angular modulation leaves its fraction poorly separated from random material. The panel pools these crystallites under **isotropic including near-random**. Only resolved components have a plane label. The exported JSON records the fitted width, fraction uncertainty and change in BIC when the component is replaced with random material.
 Check ΔBIC and the reduced χ² for the joint fit and the displayed ring; above 5 (with the 2 % systematic error per bin) the orientation is not determined.
 The phase's line in the automatic analysis's results then says where the fit misses most: at 60° or more from the
 surface normal, near the horizon where refraction, absorption and the sample's edge bend the measured pole figure, it
 suggests a **Fit up to χ** about 10° below that angle; elsewhere, to look at the pole figure there.
+The verdict and the measured ring f depend on **Fit up to χ**: leaving out the bins near the plane raises f. Quote an
+orientation found with a cutoff only when it also holds with the cutoff 5° either side; **Copy Methods Text** states
+the cutoff. A fit in this window is its own: the results and report of **Run Automatic Analysis** keep the fit of the
+run (with every χ), and **Export** and **Copy Methods Text** here carry this one. When the frame is analysed again
+(another αi, mask or correction), a pole figure fitted before goes, and the line asks to fit again.
 When the orientation is undetermined, all listed planes, widths and fractions are conditional on the preferred candidate. A broad fraction below three standard errors with absolute correlation above 0.99 with the isotropic fraction is pooled in a two-population fit.
 Two populations about the same plane describe one mosaic distribution with a sharp core and broad wings. The plane and
 their total share are then judged together: when one of the two shares is below three standard errors, that line says
@@ -4807,6 +4829,12 @@ The results, from the top:
   limit and its confidence. Scales, background and tail values are not said, and no file name or folder is written.
   The arrow copies the text in English or Chinese; **Show** in the notice opens what was copied. **Save Curve and
   Parameters…** writes the same text beside the table as `<name>_methods.txt`.
+  Before any Refine, with a solution of **Predict parameters** in Model (unchanged), the paragraphs are that
+  solution's: how the network proposed starting values, least squares refined them and the posterior compared the
+  solutions, then the values as the Results table gives them, with their 68 % intervals (or ± the least-squares error
+  when the sampling did not converge), and the share of the weight other models, and other solutions of the same
+  model, keep. When another model keeps at least 20 % of the weight, the line after the paragraphs asks to choose the
+  model before quoting; when another solution of the same model does, to compare the two.
   [Physics and Methods 14.12](Physics_Manual.md#1412-the-methods-paragraph)
 - For a curve read from mapped columns, **Curve** lists the columns used and those left out. An exported plot names
   the intensity column and the state of the model: a model not fitted yet, or changed since the fit, is drawn

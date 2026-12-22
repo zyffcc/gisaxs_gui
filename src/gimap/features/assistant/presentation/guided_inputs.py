@@ -13,6 +13,7 @@ from src.gimap.shared.methods_text import standard_in_sentence
 
 from ..application import conflicting_energies, energy_from_notes, incidence_from_notes
 from ..application.peak_export import reported_incidence
+from ..application.pipeline_roll import FRAME_INCIDENCE_ITEM
 from .guided_angle import AngleReview, features_text, kept_line
 from .guided_expiry import changed_parts
 from .guided_frames import frame_key
@@ -23,15 +24,16 @@ AUTOMATIC_MATCH = " · Picked from the saved profiles by detector: check it is t
 AUTOMATIC_MATCH_BY_SIZE = (" · Picked from the saved profiles by frame size (the file names no detector): check it is "
                            "this experiment's")
 """The same when the frame's file names no detector: a profile of another experiment of the same size matches too."""
-KEEPS_ANGLE = ("Run Analysis keeps this αi unless two features of the frame (the specular spot, the Yoneda band, the "
-               "horizon) agree on another angle; Keep entered αi keeps it in any case.")
-KEEPS_ANGLE_PEAKS = ("Run Analysis finds the peaks and keeps this αi unless two features of the frame (the specular "
-                     "spot, the Yoneda band, the horizon) agree on another angle; Keep entered αi keeps it in any case.")
+KEEPS_ANGLE = ("Run Automatic Analysis keeps this αi unless two features of the frame (the specular spot, the Yoneda "
+               "band, the horizon) agree on another angle; Keep entered αi keeps it in any case.")
+KEEPS_ANGLE_PEAKS = ("Run Automatic Analysis finds the peaks and keeps this αi unless two features of the frame (the "
+                     "specular spot, the Yoneda band, the horizon) agree on another angle; Keep entered αi keeps it in "
+                     "any case.")
 """Before a run, in one line: what the automatic analysis does with the αi shown (and, in GIWAXS, that it finds the
 peaks). Keep entered αi beside it says the whole rule in its tooltip."""
 KEEP_ANGLE_TIP = ("Use the entered αi for the automatic analysis whatever the frame shows. Without it, the analysis "
                   "replaces this αi only if two features of the frame each contradict it.")
-PEAKS_NOT_RUN = "Peak search has not run. Select Run Analysis to find peaks."
+PEAKS_NOT_RUN = "Peak search has not run. Select Run Automatic Analysis to find peaks."
 
 
 def locked_conflict(measurement):
@@ -222,7 +224,9 @@ def _angle_source(status, notes, answer):
     measured = status.get("incidence_measurement") or {}
     header = status.get("header") or {}
     values = [(answer, tr("Your answer")), (incidence_from_notes(notes), tr("Notes")),
-              (status.get("incidence_override"), tr("Entered")),
+              (status.get("incidence_override"),
+               tr("Frame estimate, entered") if status.get("incidence_override_source") == "frame estimate"
+               else tr("Entered")),
               (header.get("incidence_deg"),
                tr("File name") if _from_file_name(header.get("incidence_source")) else tr("Image header"))]
     if measured:
@@ -245,6 +249,9 @@ def reference_angle(status, notes, answer, *, before_run=False, peaks=False):
         reference += "\n" + tr(KEEPS_ANGLE_PEAKS if peaks else KEEPS_ANGLE)
     return reference
 
+
+ANGLE_KEPT_NOTE = ("αi kept as entered: the point to check on the frame's αi is answered, and the results stand. "
+                   "Run again to record it in the report.")
 
 QUESTION_PARTS = ("the geometry", "the calibration", "αi", "the measurement type")
 """Changed since a run that stopped at a question, these expire it (``changed_parts``): what its questions are of (the
@@ -301,10 +308,17 @@ class GuidedInputsMixin:
         self.angle_review.setVisible(bool(shown))
 
     def show_angle_kept(self, kept: bool) -> None:
-        """The box follows Keep entered αi of the Geometry step when that is ticked or unticked there."""
+        """The box follows Keep entered αi of the Geometry step when that is ticked or unticked there. Results that
+        asked about the frame's αi stay (the αi applied did not change), and the line under Run says the point is
+        answered and that a new run records it."""
         self.keep_angle.setChecked(bool(kept))
         if kept:
             self.keep_angle.setEnabled(True)
+        report = self.report or {}
+        current = self._for_this_frame() and not self._expired  # (not results of another frame or expired ones)
+        if kept and current and report.get("ok") and any(item.get("item") == FRAME_INCIDENCE_ITEM
+                                                         for item in report.get("needs_attention") or ()):
+            self._say(lambda: tr(ANGLE_KEPT_NOTE))
 
     def _refresh_angle_review(self):
         status = self._status()
