@@ -13,7 +13,7 @@ import math
 from typing import Mapping, Optional
 
 from ..domain.fit_model import FitModel, grazing
-from ..domain.substrates import CUSTOM, ENERGY_RANGE_KEV, HC_KEV_NM, MATERIALS, Substrate
+from ..domain.substrates import CUSTOM, ENERGY_RANGE_KEV, HC_KEV_NM, MATERIALS, SUBSTRATES, Substrate
 
 LEVELS = {
     "eia": "Effective interface (q_z = 0)",
@@ -21,9 +21,11 @@ LEVELS = {
     "two_path": "Two paths, free r",
     "dwba": "Four-term DWBA, substrate known",
 }
-SUBSTRATE_CHOICES = (("", "Unknown"),) + tuple((key, m.label) for key, m in MATERIALS.items()) + (
+SUBSTRATE_CHOICES = (("", "Unknown"),) + tuple((key, MATERIALS[key].label) for key in SUBSTRATES) + (
     (CUSTOM, "Typed δ, β"),)
-"""The substrate combo of Model: none (the levels without it), a material of the table, or δ and β typed."""
+"""The substrate combo of Model: none (the levels without it), a substrate of the table, or δ and β typed."""
+LAYER_CHOICES = tuple((key, material.label) for key, material in MATERIALS.items()) + ((CUSTOM, "Typed δ, β"),)
+"""The top layer's material: any material of the table (a polymer film, an oxide), or δ and β typed."""
 
 
 @dataclass(frozen=True)
@@ -135,6 +137,7 @@ def with_cut_geometry(model: FitModel, geometry: Mapping) -> FitModel:
                                     "substrate": support})
 
 
-__all__ = ["CUSTOM", "CUT_KEYS", "ENERGY_RANGE_KEV", "HC_KEV_NM", "LEVELS", "Level", "MATERIALS", "SUBSTRATE_CHOICES",
+__all__ = ["CUSTOM", "CUT_KEYS", "ENERGY_RANGE_KEV", "HC_KEV_NM", "LAYER_CHOICES", "LEVELS", "Level", "MATERIALS",
+           "SUBSTRATE_CHOICES",
            "Substrate", "batch_geometry", "cut_geometry_of", "level", "prediction_model", "recorded_cut_geometry",
            "same_geometry", "with_cut_geometry", "with_substrate"]

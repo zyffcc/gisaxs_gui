@@ -28,7 +28,7 @@ from src.gimap.shared.numbers import format_number
 from ...application.fit_quality import MISFITS, caution, solution_caution
 from ...application.fit_uncertainty import NO_ORDER, disordered_distances, island_heights, rod_lengths
 from ...application.solution_export import (at_bound_paths, intervals_by_path, posterior_by_path,
-                                              second_search_paths, unconstrained_paths)
+                                              second_search_paths, sizeless_paths, unconstrained_paths)
 from ...application.single_fit import (
     GRAZING,
     SIDES,
@@ -110,6 +110,7 @@ LENGTH_AT_LEAST = "not determined (longer than ~{limit} nm)"
 LENGTH_LOOSE_VALUE = "not determined ({value} nm)"
 LENGTH_PROFILED = "not determined (> {limit} nm, χ² profile)"
 NO_ORDER_VALUE = "not determined ({value} nm)"
+"""D of a population whose σnn/D ended at its upper limit (``fit_uncertainty.disordered_distances``)."""
 SEARCHED_VALUE = "not determined (this fit {value} nm; second search {other} nm)"
 SEARCHED_TIP = ("{name}: a second search of the same model found a solution that fits about as well with {other} nm "
                 "(BIC {difference} higher): the curve does not decide between the two values.")
@@ -117,7 +118,11 @@ SEARCHED_BETTER_TIP = ("{name}: a second search of the same model found a soluti
                        "(BIC {difference} lower): the curve does not decide between the two values.")
 """A value the second search places elsewhere (``solution_export.second_search_paths``, Physics and Methods 9.13):
 not determined first, both values in the cell, the narrow interval of this fit not shown."""
-"""D of a population whose σnn/D ended at its upper limit (``fit_uncertainty.disordered_distances``)."""
+SIZELESS_VALUE = "not determined (this fit {value} nm)"
+SIZELESS_TIP = ("{name} belongs to particles whose radius {radius} is not determined (see its row): their distance is "
+                "not determined either. Next: fix {radius} at a value you know (TEM, SEM) and refine again.")
+"""The D of particles whose R is not determined (``solution_export.sizeless_paths``): said when D has no reason
+of its own (another value, no neighbour order, a bound, a spread over its range: those first, as Methods)."""
 SPREAD_HELD_CELL = "{plus} (σL/L {spread} held)"
 AT_BOUND_CELL = "{name} stopped at a bound of its range: widen the range or fix it."
 
@@ -651,6 +656,7 @@ class FitResultsMixin:
         loose = unconstrained_paths(predicted) if predicted else set()
         ended = at_bound_paths(predicted) if predicted else set()  # said beside the value, as after Refine
         searched = second_search_paths(predicted) if predicted else {}
+        sizeless = sizeless_paths(predicted) if predicted else {}
         self.parameters_table.setColumnHidden(3, predicted is None)
         self.parameters_table.horizontalHeader().setSectionResizeMode(3, QHeaderView.ResizeToContents)
         self.parameters_table.horizontalHeaderItem(1).setText(tr("least-squares\nvalue") if predicted else tr("value"))
@@ -688,9 +694,17 @@ class FitResultsMixin:
                 tip = SEARCHED_BETTER_TIP if difference < 0 else SEARCHED_TIP
                 plus, why = "⚠", trf(tip, name=self._path_name(path), other=f"{other:.3g}",
                                      difference=f"{abs(difference):.1f}")
+            hidden = path in searched
+            if (path in sizeless and parameter.free and not hidden and path not in unordered and path not in ended
+                    and path not in loose):  # D of particles of no determined size: not determined first
+                value = trf(SIZELESS_VALUE, value=f"{parameter.value:.3g}")
+                plus, why = "⚠", trf(SIZELESS_TIP, name=self._path_name(path),
+                                     radius=self._path_name(sizeless[path]))
+                hidden = True
             if path in unordered:  # D without neighbour order: not determined first (Physics and Methods 9.5)
                 value = trf(NO_ORDER_VALUE, value=f"{parameter.value:.3g}")
                 plus, why = "⚠", trf(NO_ORDER, name=self._path_name(path)) + ("\n" + why if why else "")
+                hidden = True  # (its median and interval would read as a measured precision)
             if path in ended and parameter.free and path not in unordered:  # Predict: the value ended on a bound
                 plus = plus + " ⚠" if plus.startswith("±") else "⚠ " + tr("at a bound")
                 bound = self.zero_term_text(path, self.session.model) or trf(AT_BOUND_CELL, name=self._path_name(path))
@@ -698,7 +712,7 @@ class FitResultsMixin:
             elif path in loose and parameter.free and plus and path not in unordered and path not in searched:
                 plus, why = plus + " ⚠", trf(LOOSE_TIP, name=self._path_name(path)) + ("\n" + why if why else "")
             rows.append(((self._path_name(path), full), value, (plus, why),
-                         None if path in searched else posterior.get(path)))  # (its narrow interval would mislead)
+                         None if hidden else posterior.get(path)))  # (its narrow interval would mislead)
         self.parameters_table.setRowCount(len(rows))
         self._row_paths = [path for path, parameter in self.session.model.parameters()
                            if not self._unused(path, parameter)]

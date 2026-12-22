@@ -14,13 +14,22 @@ from src.gimap.app.presentation.i18n import tr, trf
 from src.gimap.shared import fit_names
 from src.gimap.shared.numbers import format_number
 
-from ...application.solution_export import intervals_by_path
+from ...application.fit_uncertainty import disordered_distances
+from ...application.solution_export import at_bound_paths, interval_path, intervals_by_path, sizeless_paths
 from .solution_texts import numbered_labels
 
 SHOWN = ("R", "sigma_R", "h", "sigma_h", "D", "sigma_nn")
 """The populations' values listed in Fit details."""
 SEARCHED_PART = "{name} not determined ({value} {unit} here, {other} {unit} in a second search)"
 """A value of the Values line that the second search places elsewhere (Physics and Methods 9.13)."""
+NO_ORDER_PART = "{name} not determined ({value} {unit} here; σnn/D is at its upper limit: no neighbour order)"
+"""A D whose σnn/D ended at its upper limit (``fit_uncertainty.disordered_distances``; Physics and Methods 9.5)."""
+SIZELESS_PART = "{name} not determined ({value} {unit} here; the radius of these particles is not determined)"
+"""A D whose particles' radius is not determined (``solution_export.sizeless_paths``)."""
+OWN_PARTS = {"at_bound": "{name} not determined ({value} here; at a bound of its range)",
+             "unconstrained": "{name} not determined ({value} here; its 68 % interval spans most of its range)"}
+"""A value at a bound of its range, or spread over most of it: not determined first, as the Methods paragraph says it
+(the value with its unit, if it has one); a value with both flags is said at its bound."""
 VALUES = "Values in Model with their 68 % intervals, extended to include the least-squares value — {values}."
 MEDIANS = "Median of the probable values [central 68 % interval] — {values}."
 SAMPLING_HEAD = "Sampling details — how thoroughly the probable values were sampled (for a methods section):"
@@ -175,10 +184,28 @@ def solution_lines(solution, solutions, many: bool) -> list[str]:
     elsewhere = {name: float(other["value"]) for name, other in (searched.get("values") or {}).items()
                  if isinstance((other or {}).get("value"), (int, float)) and np.isfinite(other["value"])
                  and any(flag.startswith("second_search:") and name in fit_names.flag_names(flag)[1] for flag in flags)}
+    model = getattr(solution, "model", None)
+    unordered = (set(disordered_distances(model, None, ended=tuple(at_bound_paths(solution))))
+                 if model is not None else set())
+    unordered = {name for name, *_rest in shown if unordered and interval_path(name, model) in unordered
+                 and name not in elsewhere}
+    own = {}
+    for flag in flags:  # (at a bound before spread over the range, as the Methods paragraph and the table say it)
+        kind, names = fit_names.flag_names(flag)
+        for name in names if kind in OWN_PARTS else ():
+            if name not in elsewhere and name not in unordered and own.get(name) != "at_bound":
+                own[name] = kind
+    sizeless = set(sizeless_paths(solution)) if model is not None else set()
+    unsized = {name for name, *_rest in shown
+               if sizeless and name not in own and name not in unordered and interval_path(name, model) in sizeless}
     lines = []
     if shown:
         parts = [trf(SEARCHED_PART, name=label, value=f"{best:.3g}", other=f"{elsewhere[name]:.3g}", unit=unit)
                  if name in elsewhere else
+                 trf(NO_ORDER_PART, name=label, value=f"{best:.3g}", unit=unit) if name in unordered else
+                 trf(SIZELESS_PART, name=label, value=f"{best:.3g}", unit=unit) if name in unsized else
+                 trf(OWN_PARTS[own[name]], name=label, value=f"{best:.3g}" + (f" {unit}" if unit else ""))
+                 if name in own else
                  f"{label} {fit_names.interval_text(best, low, high, unit)}"
                  for name, label, unit, best, low, high in shown]
         template = VALUES_BIC if by_errors else VALUES
@@ -187,7 +214,7 @@ def solution_lines(solution, solutions, many: bool) -> list[str]:
         lines.append(trf(template, values="; ".join(parts)))
     medians = []
     for name, sampled in getattr(solution, "posterior_summary", {}).items():
-        if name in elsewhere:  # (said with both values above)
+        if name in elsewhere or name in unsized or name in own or name in unordered:  # (said above, not determined)
             continue
         label = fit_names.display_name(name, many, tr)
         interval = fit_names.interval_text(sampled["median"], sampled["low68"], sampled["high68"], fit_names.unit_of(name))
@@ -206,7 +233,8 @@ def solution_lines(solution, solutions, many: bool) -> list[str]:
         bounded = {name for flag in flags if flag.startswith(("at_bound:", "unconstrained:", "second_search:"))
                    for name in fit_names.flag_names(flag)[1]}
         edged = [label for name, label, _u, best, low, high in shown
-                 if name not in bounded and fit_names.at_edge(best, low, high)]
+                 if name not in bounded and name not in unsized and name not in unordered
+                 and fit_names.at_edge(best, low, high)]
         if edged:
             lines.append("⚠ " + trf(fit_names.EDGE, names=", ".join(edged)))
     first, second = fit_names.split_flags(flags)

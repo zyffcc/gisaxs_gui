@@ -217,6 +217,11 @@ def test_corrections_left_off_and_q_z_in_vacuum_are_said():
     assert ("Solid-angle and polarisation corrections were not applied to the curves; they would change the relative "
             "intensities over q = 0.05–3.2 Å⁻¹ by up to 71 %.") in text
     assert "q_z was calculated in the vacuum approximation, without refraction in the film." in text
+    record["measurement"] = "gisaxs"  # (particles often on a bare substrate: no film is named)
+    gisaxs = methods_text(record)
+    assert "q_z was calculated in the vacuum approximation, without a refraction correction." in gisaxs
+    assert "refraction in the film" not in gisaxs
+    record["measurement"] = "giwaxs"
     record["intensity_corrections"] = {"solid_angle": "(D/r)^3"}
     del record["correction_spread"]
     assert "Polarisation corrections were not applied to the curves." in methods_text(record)

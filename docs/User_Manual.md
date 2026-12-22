@@ -1050,11 +1050,12 @@ and the report name it. The report also gives the feature positions and the shad
 direct beam. On the Detector view an orange circle marks the specular-like spot found and a cross where the specular
 beam falls for the αi in use (**Marks ▸ Specular spot (found and expected)**; hover for both positions): where they coincide, the frame
 agrees with that angle; check that the circle sits on a reflected beam, not on a hot pixel or the edge of the beam
-stop. In GISAXS, set **Yoneda critical angle** to the film or substrate that makes the band:
-Si, SiO₂, plate glass or Au (αc is calculated at the frame's wavelength), **Enter angle** for a known
+stop. In GISAXS, set **Yoneda critical angle** to the film or substrate that makes the band: a substrate
+(Si, SiO₂, plate glass, Au, Kapton) or a polymer film (polystyrene, PMMA, cellulose, at bulk density; αc is calculated
+at the frame's wavelength), **Enter angle** for a known
 αc, or **From film** for the film critical angle set for refraction. This choice does not change the
 refraction setting for q. Because the layer decides the angle, the review lists the αi the band gives for every
-material (*The Yoneda band gives αi by the layer that makes it: Si …, Au …*); a film that covers the substrate
+substrate of the table (*The Yoneda band gives αi by the layer that makes it: Si …, Au …*); a film that covers the substrate
 makes its own band. A bright spot on the band's own row is not taken as the specular beam once an αc is chosen
 (*A bright spot on the Yoneda band's row: not taken as the specular beam*); without one it is kept and marked, since
 it is the reflected beam only when αi equals the band's αc.
@@ -2877,7 +2878,7 @@ reason under *Decisions*:
 - either angle unknown: the effective interface at q_z = 0 (level 1).
 
 **Substrate.** When the fit ran at the third level (both angles known, no substrate), the Results step offers the
-optional field **Substrate (GISAXS)** (*Si*, *SiO₂*, *Glass (plate)*, *Au*): choose the substrate and press **Run
+optional field **Substrate (GISAXS)** (*Si*, *SiO₂*, *Glass (plate)*, *Au*, *Kapton (polyimide)*): choose the substrate and press **Run
 Again with These Answers** to fit at the fourth level; the row **Fit quality χ²ᵣ** then gives the χ²ᵣ of the run
 before on this frame beside the new one (*the run before on this frame: 1.195 (no substrate)*), to compare the two
 fits. The field keeps your answer for the next runs of the session;
@@ -2885,8 +2886,11 @@ fits. The field keeps your answer for the next runs of the session;
 notes, or use `--substrate Si` on the command line; *Decisions* say where the substrate came from (*as given*, *from
 the notes*, *from the file's header*). `--substrate` sets the reflecting substrate of the fit. If you also use the Yoneda band to measure
 αi, give the material that makes the band with `--yoneda-material` (section 4.1); the two materials can differ for
-a coated wafer. The command-line material keys are `Si`, `SiO2`, `glass` and `Au`. File headers and notes also
-accept `SiO₂`, silicon, silicon dioxide, fused silica, plate glass and gold, in any letter case. In the current
+a coated wafer. The command-line substrate keys are `Si`, `SiO2`, `glass`, `Au` and `kapton`; `--yoneda-material`
+also takes the film materials `PS`, `PMMA` and `cellulose`. File headers and notes also accept `SiO₂`, silicon,
+silicon dioxide, fused silica, fused quartz, quartz glass, plate glass, gold, Kapton and polyimide, in any letter case.
+A polymer film given as the substrate (polystyrene, PMMA, cellulose) is not fitted as one: the model fit waits, and
+*Needs attention* asks for the wafer or slide under the film, with the film as its top layer. In the current
 NeXus entry, `sample/substrate` holds the material name, or is a group with `material` or the dimensionless
 datasets `delta` and `beta`. A film on this substrate goes in its `top_layer` subgroup with `delta`, `beta`, and
 either `thickness_nm` or `thickness` with length units. All optical constants are at the measured wavelength.
@@ -2987,7 +2991,11 @@ first search only.
 
 The report gives the refined R, h and D of the reported solution with their 68 % intervals (*fit intervals: R (1)
 3.17 [3.04, 3.26] nm …*: the refined value, then its interval). When the posterior's sampling did not converge,
-the intervals come from the least-squares errors. The table, the notes, Fit details and the report use the names
+the intervals come from the least-squares errors. A value the Results card calls not determined is not determined in
+the report either: *fit intervals* and the posterior table leave out its interval (the table reads *not determined
+(this fit … nm)*), the solutions table and the summaries of the solutions write it *not determined (…)* with the
+fitted value to three digits, and the D of a population whose R is not determined reads *not determined (this fit … nm; R (2) not
+determined)* there and *the radius of these particles is not determined* in the Methods paragraph. The table, the notes, Fit details and the report use the names
 of Fitting's Model table: Tail A, Tail w and Tail ν for the beam tail, Diffuse A, w and H for the diffuse term, σ_q,
 Scale, and with several populations the
 population's number in brackets (R (2), σR/R (1)). The report lists the keys of its CSV and JSON files with these
@@ -3045,7 +3053,8 @@ open for later reports) follows the selected row.
   each sector’s background. A ratio above one indicates stronger out-of-plane scattering.
   To assess orientation, check the angular coverage and the uncertainty in the ring analysis.
   The **Fit details** tooltip explains how peaks were found and fitted, including the thresholds used.
-- a model solution: every parameter (R, σR/R, h, D, σD/D, weight, Scale, Background, Tail A, Tail w, Tail ν,
+- a model solution: every parameter (R, σR/R, h, D, σD/D, the share of the intensity as the Results card gives it
+  — the weight, the normalised Scale, in a record without the share —, Scale, Background, Tail A, Tail w, Tail ν,
   Diffuse A, Diffuse w, Diffuse H, σ_q),
   with the 68 % interval of R, h and D, its probability, χ²ᵣ with the points it is of, log RMSE, convergence and time, the points and q range, whether
   you gave the composition or the network chose it, its warnings and values at a bound, and **Show in Fitting**,
@@ -3073,8 +3082,9 @@ and running again uses it.
 ✓ determined, ! to check, — not available — and its value (GISAXS: the length scale 2π/q\*, the model, R and D of
 each population, the fit's χ²ᵣ and αi; GIWAXS: the peaks, the phases, f and the pole fit of each analysed ring,
 and αi), the details on hover. A value the curve does not determine begins with *not determined* and gives the
-value of the fit shown after it (*not determined (this fit 9.1 nm; others of this model 6.51, 29.7 nm)*); a 68 %
-interval in **Fit details** of such a radius holds for that model only. The D of a population whose R is not
+value of the fit shown after it (*not determined (this fit 9.1 nm; others of this model 6.51, 29.7 nm)*); **Fit
+details** and the solutions' tooltips give it the same way (*not determined (this fit 9.1 nm)*), without an interval
+or a median. The D of a population whose R is not
 determined is not determined either: its row gives no number (the fitted one, which holds only for the radius the fit
 assumed, is in the tooltip) and points to the length scale 2π/q\* above, which is not necessarily the spacing. A D whose σnn/D
 is at its upper bound is not determined either (the curve shows no neighbour order). A D that the second search of
@@ -4695,8 +4705,8 @@ Contributions are intensities that add up to the model, not particle fractions. 
   path, and free |r| and arg r to fit the reflection. The manual DA uses the same paths for upright cylinders with a
   height distribution, and hemispheroids and lying cylinders use them (and the four-term DWBA below) as spheres do. After a fit with the
   angles entered, the results show q₊R of every sphere.
-  **Substrate** (under the values): *Unknown* (the default, the levels above), a material of the table (**Si**,
-  **SiO₂**, **Glass (plate)**, **Au**: δ and β at the cut's λ, 4.9–30 keV) or **Typed δ, β**. With a substrate and
+  **Substrate** (under the values): *Unknown* (the default, the levels above), a substrate of the table (**Si**,
+  **SiO₂**, **Glass (plate)**, **Au**, **Kapton (polyimide)**: δ and β at the cut's λ, 4.9–30 keV) or **Typed δ, β**. With a substrate and
   both angles, spheres use the four-term DWBA, with Fresnel reflection for a bare interface or Parratt reflection
   for a specified film (|r| and arg r are then not used). The line below says which level is in use (*Level:
   Four-term DWBA, substrate known on Si (δ = …, β = …)*). Predict parameters uses the same substrate in the
@@ -4963,11 +4973,12 @@ simulated cuts ([README](../tools/benchmarks/README.md)).
    geometry, open **Cut geometry and substrate…** and enter the incidence and exit angles in degrees and the
    wavelength in nm or the photon energy in keV. The geometry recorded with the curve is shown above the form;
    **Copy αi, αf and λ to model fields** copies it (for a record without the exit angle, **Copy αi and λ to model
-   fields**; enter αf yourself). **OK** applies the values to the model. For a known substrate, select Si, SiO₂, plate glass or Au (4.9–30 keV), or select
+   fields**; enter αf yourself). **OK** applies the values to the model. For a known substrate, select Si, SiO₂, plate glass, Au or Kapton (4.9–30 keV), or select
    **Typed δ, β** and enter both optical constants at the cut's wavelength. For a coated substrate, tick **Top layer**
    and enter the film thickness in nm; under **Layer material** choose a material of the table — SiO₂ for a
-   thermally oxidised Si wafer — whose δ and β at the beam's wavelength fill the two fields, or **Typed δ, β** and
-   enter them. The Fit panel and Fit details name the substrate.
+   thermally oxidised Si wafer, **Polystyrene (PS)**, **PMMA** or **Cellulose** for a polymer film — whose δ and β at
+   the beam's wavelength fill the two fields, or **Typed δ, β** and enter them. The polymers are at their bulk density
+   (1.05, 1.18 and 1.50 g/cm³); a porous or less dense film needs its own δ and β. The Fit panel and Fit details name the substrate.
    The geometry sets the level of the scattering model:
    - level 1, the effective interface: both angles zero;
    - level 2, the Born term at the cut's q_z: a single angle;
@@ -5032,7 +5043,11 @@ its curve. A fixed value or a narrower range in the receiving Model can change t
   from other proposals of the network, without sampling (the last line of the progress, *Searching the leading model
   a second time*). An R or D that a solution of that search fitting about as well places elsewhere is not determined:
   the **Results** table shows *not determined (this fit …; second search …)* without a posterior median, Fit
-  details gives both values and no interval, and the selector marks the solution *second search: R (2)*. **Stop**
+  details gives both values and no interval, and the selector marks the solution *second search: R (2)*. The D of a
+  population whose R is not determined (at a bound, spread over its range or placed elsewhere by the second search)
+  is not determined either: Results shows *not determined (this fit … nm)* without a posterior median, and Fit
+  details and the Methods paragraph add *the radius of these particles is not determined*. Fit details also give a
+  value at a bound or spread over its range as *not determined (… here; …)* with its reason, and no median for it. **Stop**
   during the second search keeps every solution, sampled and complete, without that check.
   The order can differ from that of χ²ᵣ: the probability counts a model error (5 % of the intensity on every point
   and a smooth deviation along q) and the range of values around a solution that fit the curve, χ²ᵣ only its best
@@ -5387,7 +5402,7 @@ compare the vertical curves and residuals before quoting a height.
   selected curve's **Kind** — *Horizontal cut* (αi, αf, λ), *Vertical cut* (αi, λ, **q∥** of its columns and, when
   Analyze refracted its q_z, **αc of q_z**) or *Other curve (q_z = 0)* — and its values.
 - **Substrate** (all curves): a vertical cut is computed in the four-term DWBA and needs it (Si, SiO₂, Glass (plate),
-  Au or **Typed δ, β**); a horizontal cut with both angles is then in the four-term DWBA as well.
+  Au, Kapton (polyimide) or **Typed δ, β**); a horizontal cut with both angles is then in the four-term DWBA as well.
 - **Lowest exit angle of the vertical cut** defaults to 2 αc, where αc is the critical angle of the selected
   substrate at that cut’s wavelength. Set it to 0 to keep all valid exit angles. The plot, the point count in the
   summary and the fit use the same range.
@@ -7216,7 +7231,7 @@ These are the limitations of version 0.2.0. For the assumptions of each method, 
 | **GIMaP reads flat-detector `.poni` orientations 1–4.** | Load the frame in the same row and column order as the calibration (§4.2). |
 | **NeXus/HDF5 files written outside the Lambda server are read in their stored orientation.** A mask or geometry made for another orientation does not line up. | Check the beam centre and mask alignment and recalibrate if needed (§5.1). |
 | **Flat-field errors treat the measured flat mean as fixed.** | Supply a uniform exposure in counts or ADU to estimate Poisson noise. Account for shared uncertainty when comparing curves that use the same flat (§5.2). |
-| **GIMaP subtracts dark and background in frame units before normalisation.** | Set **Scale** and **Dark scale** from the exposure or monitor ratio of the sample to each reference (**Auto** beside **Scale** does it for the background in every frame). Enter the sample transmission and thickness (§5.2). |
+| **GIMaP subtracts dark and background in frame units before normalisation**, so a background measured with another exposure or flux needs its scale; the Mask step asks when the headers give another ratio. | Set **Scale** and **Dark scale** from the exposure or monitor ratio of the sample to each reference (**Auto** beside **Scale** does it for the background in every frame). Enter the sample transmission and thickness (§5.2). |
 | **A frame may give an ambiguous incidence angle.** A single feature (a compact diffraction spot on the specular axis, a spot at the edge of a beamstop shadow) can carry almost all the weight of the frame estimate. | Check the direct-beam calibration and the estimates from the shadow edge, specular spot and Yoneda band (**Review αi**). One feature alone does not replace a reference angle; compare its value with the logbook before **Use frame αi**. If a feature is missing or ambiguous, use a known reference and **Keep entered αi**. |
 
 ### 13.2 Analyze
@@ -7247,7 +7262,7 @@ These are the limitations of version 0.2.0. For the assumptions of each method, 
 | **Vertical cuts support spheres, upright cylinders, hemispheroids and lying cylinders only.** | Take the vertical cut beside the specular rod and use horizontal cuts for random cylinders and core–shell spheres. Fitting ▸ Fit Several Curves Together uses the columns’ q∥, omits q resolution and the rod, and fits each cut’s population scales separately (§6.6). |
 | **Joint refinement can converge at an incorrect cylinder height.** | Different starting values or SciPy builds can lead to different local minima, even on the same computer. Inspect the vertical fit, compare both ranges and repeat with **Search the ranges, then refine** (section 6.6). An unstable height can have a small reported fit error. |
 | **Correlated radii and heights can bias cylinder heights in both fit ranges.** | The joint fit assumes a dilute layer with independent radii and heights. Compare heights from the two ranges and check the vertical cut’s reduced χ² (§6.6). |
-| **The substrate table covers Si, SiO₂, plate glass and Au from 4.9 to 30 keV.** | Enter δ and β for other substrates. At level 4 (smooth interfaces, particles in air), enter a known oxide or polymer film’s thickness, δ and β under **Top layer** (§6.4). |
+| **The material table covers the substrates Si, SiO₂, plate glass, Au and Kapton and the polymer films polystyrene, PMMA and cellulose (at bulk density), from 4.9 to 30 keV.** | Enter δ and β for other substrates (sapphire, ITO, FTO) and for a porous film. At level 4 (smooth interfaces, particles in air), enter the film's thickness under **Top layer** and choose it under **Layer material** (or enter its δ and β) (§6.4). |
 | **A posterior check can miss a distant solution.** | Compare Predict’s other solutions even when both MCMC ensembles agree (§6.2). Allow hours for a check with random cylinders. |
 | **Predict results can differ between computers.** Another processor, operating system or NumPy/SciPy build changes the last digits. On a cut with several solutions of nearly the same probability this can change which solution comes first and whether the compositions are compared by evidence or by BIC; rarely, two runs on the same computer differ in that way. | Keep the cut and settings, record the operating system and the Python, NumPy and SciPy versions, and reproduce a result on the same kind of computer. |
 | **Surface reflection affects sphere radii above q₊R ≈ 1.7.** | Without both incidence and exit angles, Predict uses the Born term at the cut’s q_z or the effective interface. Give both angles above this threshold (R ≈ 3 nm at α_i = 0.4°, 12 keV) and use level 4 (four-term DWBA) for a known substrate. [Physics and Methods, section 9.13](Physics_Manual.md#913-predict-parameters) |

@@ -115,6 +115,36 @@ def at_bound_paths(solution) -> set:
     return found
 
 
+def open_radius_paths(solution, open_flags=frozenset()) -> dict:
+    """{path of an R: the kind of flag} for the radii a run calls not determined although Fitting calls them
+    approximate: those a flag of a kind in ``open_flags`` (``qzR_fail``, ``qzR_cov``) names (Run Automatic Analysis,
+    Physics and Methods 8.5). Empty without ``open_flags``."""
+    found = {}
+    for flag in getattr(solution, "flags", ()) or ():
+        kind, names = fit_names.flag_names(flag)
+        if kind in open_flags:
+            for name in names:
+                path = interval_path(name, solution.model)
+                if path is not None and path[1] == "R":
+                    found.setdefault(path, kind)
+    return found
+
+
+def sizeless_paths(solution, open_flags=frozenset()) -> dict:
+    """{path of a D: path of its R} for the distances of particles whose radius the solution leaves undetermined — an
+    R at a bound, unconstrained or placed elsewhere by the second search (or named by a flag of ``open_flags``:
+    ``open_radius_paths``): a D belongs to particles of a size, so it is not determined either (as Run Automatic
+    Analysis says it)."""
+    radii = (at_bound_paths(solution) | unconstrained_paths(solution) | set(second_search_paths(solution))
+             | set(open_radius_paths(solution, open_flags)))
+    components = solution.model.components
+    found = {}
+    for index, key in radii:
+        if key == "R" and isinstance(index, int) and 0 <= index < len(components) and "D" in components[index].params:
+            found[(index, "D")] = (index, "R")
+    return found
+
+
 def posterior_by_path(solution) -> dict:
     """Unextended sampled quantiles, including those distinct from the BIC fallback intervals."""
     summary = getattr(solution, "posterior_summary", {})
@@ -279,4 +309,5 @@ def table_text(names: Sequence[str], rows: Sequence[Sequence]) -> str:
 __all__ = ["GLOBAL_NAMES", "INTERVALS_NOTE", "INTERVAL_FIELDS", "PLUS_MINUS_NOTE", "TABLE_COLUMNS", "composition_of",
            "half_width", "interval_path", "intervals_by_path", "numbered_names", "parameter_rows", "points_record",
            "solution_record", "solutions_block", "solutions_curves", "solutions_table", "table_text",
-           "unconstrained_paths", "at_bound_paths", "second_search_paths"]
+           "unconstrained_paths", "at_bound_paths", "second_search_paths", "sizeless_paths",
+           "open_radius_paths"]

@@ -148,7 +148,9 @@ def test_the_methods_and_fit_details_give_both_values_and_not_the_narrow_interva
     assert "with a BIC at most 9.21 higher, or lower, places more than 25 % away" in methods
     assert ("R not determined (this fit 6 nm; a second search of the same model that fits about as well gives 11 nm)"
             in results) and "5.90–6.20" not in results
-    assert "D = 50.0 nm (68 % interval 48.0–52.0 nm)" in results  # the value it did not move: as before
+    # D belongs to particles of that radius: not determined either, without its narrow interval
+    assert "D not determined (this fit 50 nm; the radius of these particles is not determined)" in results
+    assert "48.0–52.0" not in results
     better = _sphere_predicted(("second_search:R_1",), {"second_search": {
         **SEARCHED, "values": {"R_1": {"value": 11.0, "bic_difference": -2.0}}}})
     assert "that fits better gives 11 nm" in pm.predict_methods_text(better, FitData(q, clean, 0.03 * clean))
@@ -157,6 +159,7 @@ def test_the_methods_and_fit_details_give_both_values_and_not_the_narrow_interva
     said = "\n".join(lines)
     assert "R not determined (6 nm here, 11 nm in a second search)" in said and "[5.90, 6.20]" not in said
     assert "Median of the probable values" not in said  # its only entry is R's: left out with the interval
+    assert "D not determined (50 nm here; the radius of these particles is not determined)" in said
     assert ("⚠ R: not determined by the curve; a second search of the same model found a solution that fits about "
             "as well or better with other values") in lines
     # (the search runs on two or more populations only: its line numbers them)

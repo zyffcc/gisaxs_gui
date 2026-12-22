@@ -7,7 +7,7 @@ from dataclasses import asdict, dataclass
 from typing import Mapping, Optional
 
 from src.gimap.shared.material_optics import (
-    ATOMIC_WEIGHT, AVOGADRO, ENERGY_RANGE_KEV, HC_KEV_NM, MATERIALS, R_E_NM, Material,
+    ATOMIC_WEIGHT, AVOGADRO, ENERGY_RANGE_KEV, HC_KEV_NM, MATERIALS, R_E_NM, SUBSTRATES, Material,
     optical_constants, scattering_factors,
 )
 from src.gimap.shared.numbers import format_number
@@ -78,5 +78,6 @@ class Substrate:
         return cls(material, layers=layers)
 
 
-__all__ = ["CUSTOM", "ENERGY_RANGE_KEV", "MATERIALS", "Layer", "Material", "Substrate", "optical_constants",
+__all__ = ["CUSTOM", "ENERGY_RANGE_KEV", "MATERIALS", "SUBSTRATES", "Layer", "Material", "Substrate",
+           "optical_constants",
            "scattering_factors"]

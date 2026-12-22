@@ -30,6 +30,7 @@ from PyQt5.QtWidgets import (
 
 from src.gimap.app.presentation.components.numeric_inputs import SafeWheelComboBox
 from src.gimap.app.presentation.i18n import tr, trf
+from src.gimap.shared.material_optics import MATERIALS, SUBSTRATES
 
 from ..application import READABLE_IMAGE_SUFFIXES, SUPPORTED_STANDARDS
 from .guided_text import OPTION_FIELDS, answerable, label, listed, required
@@ -39,7 +40,7 @@ STANDARD_LABELS = {"agbh": "AgBH", "lab6": "LaB6", "ceo2": "CeO2", "lab6_ceo2": 
                    "al2o3": "Al2O3", "cr2o3": "Cr2O3"}
 SHAPE_LABELS = {"sphere": "Spheres", "vertical_cylinder": "Upright cylinders"}
 """The particle shapes a GISAXS run can be given (``PipelineOptions.particle_shape``), as the choice names them."""
-SUBSTRATE_LABELS = {"Si": "Si", "SiO2": "SiO₂", "glass": "Glass (plate)", "Au": "Au"}
+SUBSTRATE_LABELS = {key: MATERIALS[key].label for key in SUBSTRATES}
 """The substrates a GISAXS fit can be given (``PipelineOptions.substrate``), as Fitting's Model ▸ Substrate names them."""
 CHOICES = {"standard": STANDARD_LABELS, "particle_shape": SHAPE_LABELS, "substrate": SUBSTRATE_LABELS}
 TRANSLATED_CHOICES = ("particle_shape", "substrate")

@@ -152,7 +152,7 @@ def test_bic_gisaxs_report_preserves_weights_and_flags_and_names_their_kind():
     assert "rank,model,chi2,bic_weight," in table and "R_posterior_median" in table and "ess," in table
     text = "\n".join(gisaxs_sections(report))
     assert "| BIC weight |" in text and "Effective sample size 24" in text
-    assert "| R_1 | 6 | 5.80 | 5.50–5.90 |" in text
+    assert "| R_1 | not determined (this fit 6 nm) | — | — |" in text  # (qzR_fail: as the answer card says it)
 
     procedure = GisaxsProcedureMixin()
     attention, decided = [], []

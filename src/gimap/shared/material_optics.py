@@ -10,8 +10,10 @@ fourth point of their tables from 4.9 to 30 keV (and every point between the L e
 is interpolated linearly in ln E and f₂ linearly in ln f₂ against ln E (within 0.15 % of f₁ and 0.35 % of f₂ of the
 full tables; the tables themselves are good to a few per cent near an absorption edge). Outside 4.9–30 keV the table
 refuses: δ and β are then typed. Materials (``MATERIALS``): Si (2.33 g/cm³), SiO₂ (2.20 g/cm³, thermal oxide or fused
-silica), plate glass (NIST's composition, 2.40 g/cm³) and Au (19.32 g/cm³). Each entry represents a homogeneous
-material. A layered surface needs the thickness and optical constants of each film.
+silica), plate glass (NIST's composition, 2.40 g/cm³), Au (19.32 g/cm³), and the polymers Kapton (polyimide PMDA-ODA,
+C₂₂H₁₀N₂O₅, 1.42 g/cm³), polystyrene (C₈H₈, 1.05 g/cm³), PMMA (C₅H₈O₂, 1.18 g/cm³) and cellulose (C₆H₁₀O₅,
+1.50 g/cm³) at their bulk densities. Each entry represents a homogeneous material. A layered surface needs the
+thickness and optical constants of each film.
 """
 
 from __future__ import annotations
@@ -23,12 +25,9 @@ from typing import Mapping
 
 import numpy as np
 
+from src.gimap.shared.material_formula import ATOMIC_WEIGHT, AVOGADRO, parse_formula
 from src.gimap.shared.xray_scattering import ENERGY_RANGE_KEV, HC_KEV_NM, R_E_NM
 from src.gimap.shared.xray_scattering import scattering_factors as _forward_factors
-
-AVOGADRO = 6.02214076e23
-
-ATOMIC_WEIGHT = {"O": 15.999, "Na": 22.98977, "Si": 28.0855, "Ca": 40.078, "Au": 196.96657}
 
 
 @dataclass(frozen=True)
@@ -39,14 +38,33 @@ class Material:
     mass_fractions: Mapping[str, float]
 
 
+def _of_formula(label: str, density: float, formula: str) -> Material:
+    """A material of a chemical formula: its mass fractions from the standard atomic weights."""
+    counts = parse_formula(formula)
+    mass = sum(count * ATOMIC_WEIGHT[element] for element, count in counts.items())
+    fractions = {element: count * ATOMIC_WEIGHT[element] / mass for element, count in counts.items()}
+    return Material(label, density, fractions)
+
+
 MATERIALS = {
     "Si": Material("Si", 2.33, {"Si": 1.0}),
     "SiO2": Material("SiO₂", 2.20, {"Si": 0.467435, "O": 0.532565}),
     "glass": Material("Glass (plate)", 2.40, {"O": 0.4598, "Na": 0.096441, "Si": 0.336553, "Ca": 0.107205}),
     "Au": Material("Au", 19.32, {"Au": 1.0}),
+    "kapton": _of_formula("Kapton (polyimide)", 1.42, "C22H10N2O5"),
+    "PS": _of_formula("Polystyrene (PS)", 1.05, "C8H8"),
+    "PMMA": _of_formula("PMMA", 1.18, "C5H8O2"),
+    "cellulose": _of_formula("Cellulose", 1.50, "C6H10O5"),
 }
 """The materials of the table (key: label, density, mass fractions). Plate glass: NIST's composition of “Glass,
-plate” (soda-lime)."""
+plate” (soda-lime). The polymers at their bulk densities: a spin-coated or porous film can be less dense (cellulose
+films 1.2–1.5 g/cm³), which lowers δ and αc; type δ and β for such a film."""
+SUBSTRATES = ("Si", "SiO2", "glass", "Au", "kapton")
+"""The materials offered as a substrate (a half-space: a wafer, a slide, a foil) and compared with a Yoneda band in the
+αi review. Polystyrene, PMMA and cellulose are film materials: a top layer, or the chosen Yoneda material (a substrate
+band read as a polymer's, or the reverse, gives a wrong αi)."""
+FILMS = tuple(key for key in MATERIALS if key not in SUBSTRATES)
+"""The film materials of the table (offered as a top layer and as the Yoneda material, not as a substrate)."""
 
 
 

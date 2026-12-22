@@ -53,6 +53,7 @@ from .gisaxs_choice import (
     poor_fit,
     rivals,
     sizes,
+    undetermined_values,
     weight_text,
     zero_terms,
 )
@@ -204,19 +205,22 @@ def _distance(solution: dict) -> Optional[float]:
     return float(components[0]["D"]) if components and components[0].get("D") is not None else None
 
 
-def _solution_text(solution: dict, solutions=()) -> str:
+def _solution_text(solution: dict, solutions=(), fit: Optional[dict] = None) -> str:
     """Formatted once, from the fit record (the tool's answer is rounded to 4 significant digits: 48.3484 → 48.35,
     which ``.3g`` then made 48.4 while the table said 48.3). D only for a solution with a paracrystal."""
     said = chance(solution, solutions)
-    return f"{solution['model']}: {sizes(solution)}, χ²ᵣ = {gisaxs_chi2(solution['chi2'])}" + (f", {said}" if said else "")
+    return (f"{solution['model']}: {sizes(solution, solutions=solutions, fit=fit)}, "
+            f"χ²ᵣ = {gisaxs_chi2(solution['chi2'])}" + (f", {said}" if said else ""))
 
 
-def _interval_text(solution: dict) -> str:
+def _interval_text(solution: dict, solutions=(), fit: Optional[dict] = None) -> str:
     """The refined R, h and D of every component with their 68 % intervals, named as everywhere else
     (``R (1) 3.06 [3.02, 3.23] nm, D (1) 49.4 [37.8, 65.0] nm``; one population: ``R 9.44 [9.12, 9.68] nm``; "" when
-    the fit gave no interval). A value a second search places elsewhere is left out: Needs attention gives both."""
+    the fit gave no interval). A value the curve does not determine is left out — one a second search places
+    elsewhere, a radius ``undetermined_radii`` names and the D of those particles: Needs attention and the answer card
+    say them, not determined first."""
     many = len(solution.get("components") or ()) > 1
-    elsewhere = {(key, index) for key, index, _value, _difference in second_search_values(solution)}
+    elsewhere = undetermined_values(solution, list(solutions or ()) or [solution], fit)
     parts = []
     for number, component in enumerate(solution.get("components") or ()):
         for key in INTERVAL_KEYS:
@@ -422,14 +426,14 @@ class GisaxsProcedureMixin:
         by_errors = fit_names.weight_key(best) == "bic_weight"
         reason = BIC_DECISION if by_errors else PREDICTED
         overlap, differences = compare_same_model(solutions, best)
-        decision = _solution_text(best, solutions)
+        decision = _solution_text(best, solutions, fit)
         if overlap > 1:
             decision += ". " + OVERLAP.format(n=overlap)
         self._decide("fit", decision, reason.format(curve=fit.get("curve"), points=f" ({over})" if over else ""))
         if any(component.get("type") == "vertical_cylinder" and "h" not in component
                for component in best.get("components") or ()):  # what the person most likely asks next
             self._decide("height", HEIGHT_NOT_SEEN, HEIGHT_NOT_SEEN_WHY)
-        ranges = _interval_text(best)
+        ranges = _interval_text(best, solutions, fit)
         if ranges:  # the refined values with their intervals; from the errors when the sampling did not converge
             self._decide("fit intervals", (INTERVALS_BIC if by_errors else INTERVALS).format(values=ranges),
                          "reported by the fit" if by_errors else INTERVALS_WHY)
@@ -529,6 +533,7 @@ class GisaxsProcedureMixin:
     def _model_question(self, probable: list[dict], solutions: list[dict], shape: Optional[str] = None) -> None:
         """Name the competing compositions and keep the spacing comparison tied to their representative fits."""
         spacing = self.catalog.results.gisaxs.get("spacing")
+        fit = self.catalog.results.gisaxs.get("fit")
         agree = [
             item for item in probable
             if spacing and _distance(item) and abs(_distance(item) - spacing["distance_nm"]) <= SAME_D * spacing["distance_nm"]
@@ -536,7 +541,7 @@ class GisaxsProcedureMixin:
         hint = ""
         if agree:
             hint += (f"Solutions whose D is within {SAME_D:.0%} of 2π/q* of the cut: "
-                     + "; ".join(_solution_text(item, solutions) for item in agree)
+                     + "; ".join(_solution_text(item, solutions, fit) for item in agree)
                      + " (2π/q* is a length scale, not necessarily the particle spacing). ")
         listed = ", ".join(f"{item['model']} ({weight_text(model_probability(item))})" for item in probable)
         template = BIC_RIVALS if fit_names.weight_key(probable[0]) == "bic_weight" else PROBABLE

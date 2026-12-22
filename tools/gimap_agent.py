@@ -309,6 +309,8 @@ def command_mcp(arguments) -> int:
 
 
 def parser() -> argparse.ArgumentParser:
+    from src.gimap.shared.material_optics import MATERIALS, SUBSTRATES
+
     main = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     notes_help = (
         "the person's notes, verbatim: αi, energy (keV) and pixel size (µm) when they give exactly one value; "
@@ -361,7 +363,7 @@ def parser() -> argparse.ArgumentParser:
     )
     auto.add_argument("--energy-kev", type=float, help="X-ray energy in keV (beats the header and the notes)")
     auto.add_argument("--incidence-deg", type=float, help="incidence angle αi in degrees, above 0 and below 90 (beats the notes and the profile)")
-    auto.add_argument("--substrate", choices=("Si", "SiO2", "glass", "Au"),
+    auto.add_argument("--substrate", choices=SUBSTRATES,
                       help="known GISAXS substrate for the four-term DWBA fit at the Yoneda band")
     auto.add_argument("--shape", choices=tuple(SHAPE_ARGUMENTS),
                       help="GISAXS: the particle shape, when you know it: the cut is fitted with one population of "
@@ -371,7 +373,7 @@ def parser() -> argparse.ArgumentParser:
     yoneda = auto.add_mutually_exclusive_group()
     yoneda.add_argument("--yoneda-critical-deg", type=float,
                       help="known critical angle of the material giving the GISAXS Yoneda band (degrees)")
-    yoneda.add_argument("--yoneda-material", choices=("Si", "SiO2", "glass", "Au"),
+    yoneda.add_argument("--yoneda-material", choices=tuple(MATERIALS),
                         help="material assigned to the GISAXS Yoneda band; calculate αc at the calibrated wavelength")
     auto.add_argument("--sample-roll-deg", type=float, help="sample normal roll ψ about the beam in degrees (overrides frame measurement)")
     auto.add_argument("--assume-fibre-normal", action="store_true",

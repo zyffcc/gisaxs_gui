@@ -652,8 +652,9 @@ def test_the_most_probable_solution_is_reported_and_its_values_at_a_bound_are_a_
     # the fit's own warning for D at its bound is said once, by at_bounds (which bound); the others pass on
     assert fit["solutions"][0]["warnings"] == [UNCONSTRAINED]
     decision = _decision(report, "fit")
-    assert decision["decision"] == ("random_cylinder: R = 8.60 nm, D = 500 nm, χ²ᵣ = 1.26, "
-                                    "model probability 0.80 (this solution 0.55)")
+    # R: the other mode of this model puts it at 6.0 nm; D at its bound: neither determined, as the card says
+    assert decision["decision"] == ("random_cylinder: R = not determined (8.6) nm, D = not determined (500) nm, "
+                                    "χ²ᵣ = 1.26, model probability 0.80 (this solution 0.55)")
     assert any(item["what"] == "fit caveat" and item["decision"] == "D at its upper bound, σh/h at its upper bound"
                for item in report["decisions"])
     assert any(item["what"] == "fit caveat" and item["decision"] == UNCONSTRAINED for item in report["decisions"])
@@ -670,9 +671,10 @@ def test_the_most_probable_solution_is_reported_and_its_values_at_a_bound_are_a_
     assert "| 3 | sphere | 0.15 | R 9.44 nm, σR/R 0.3, D 48.3 nm, σD/D 0.4 | 1.358 |  |" in text
     assert "| model probability (this solution) |" in text
     assert "| 1 (chosen) | random_cylinder | 0.80 (0.55) |" in text
-    assert "R 8.60 nm" in text and "D 500 nm" in text
+    assert "R not determined (8.6 nm)" in text and "D not determined (500 nm)" in text  # (the chosen solution's)
     assert gisaxs_batch_row(report)[2] == (
-        "random_cylinder R 8.60 nm, D 500 nm, χ²ᵣ 1.26, model probability 0.80 (this solution 0.55) "
+        "random_cylinder R not determined (8.6) nm, D not determined (500) nm, χ²ᵣ 1.26, model probability 0.80 "
+        "(this solution 0.55) "
         "⚠ D at its upper bound, σh/h at its upper bound")
     table = fit_solutions_csv(fit).splitlines()
     assert table[2].startswith("rank,model,chi2,probability,") and table[2].endswith(",at_bounds,chosen")
@@ -1432,7 +1434,8 @@ def test_the_solutions_table_marks_a_value_the_second_search_places_elsewhere():
     try:
         headers = [section.fit_table.horizontalHeaderItem(i).text() for i in range(section.fit_table.columnCount())]
         cells = {name: section.fit_table.item(0, i).text() for i, name in enumerate(headers)}
-        assert cells["R"] == "3.0 / 6.0 ⚠" and cells["D"] == "50 / – ⚠" and cells["h"] == "– / 8.0"
+        # (a value the curve does not determine: three digits, as the card's tooltip gives it)
+        assert cells["R"] == "3.0 / 6 ⚠" and cells["D"] == "50 / – ⚠" and cells["h"] == "– / 8.0"
         tip = section.fit_table.horizontalHeaderItem(0).toolTip()
         assert "a second search of the same model places it elsewhere" in tip
     finally:

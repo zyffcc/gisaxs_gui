@@ -3,7 +3,7 @@
 from dataclasses import replace
 
 from src.gimap.shared.geometry.sample_roll import measure_sample_roll
-from src.gimap.shared.material_optics import MATERIALS, critical_angle_deg
+from src.gimap.shared.material_optics import MATERIALS, SUBSTRATES, critical_angle_deg
 
 from ..domain.frame_incidence import measure_incidence
 from ..domain.intensity import film_absorption_on
@@ -42,11 +42,12 @@ def _material_angle(material, wavelength_angstrom):
 
 
 def _material_angles(wavelength_angstrom) -> dict:
-    """αc of every material of the table at this wavelength (none outside the table's energies)."""
+    """αc of every substrate of the table at this wavelength (none outside the table's energies); a polymer only
+    when it is the chosen material."""
     found = {}
     if not wavelength_angstrom or not wavelength_angstrom > 0:
         return found
-    for key in MATERIALS:
+    for key in SUBSTRATES:
         try:
             found[key] = critical_angle_deg(key, wavelength_angstrom / 10.)
         except ValueError:

@@ -158,14 +158,14 @@ def create_curve_fit(*, predict_settings=None):
 
     from src.gimap.shared.signed_cut import PreparedCut, fit_halves, merge_points, prepare_cut
 
-    from .application.predict_methods import predict_methods_text
+    from .application.predict_methods import predict_methods_text, run_open_flags
     from .application.single_fit import CURVE_FIT_MIN_POINTS, TOO_FEW_FOR_CURVE_FIT
     from .application.single_predict import predicted
     from .domain.fit_engine import FitData
     from .application.fit_reproduction import prediction_record
     from .application.workflow_v5 import default_options
     from .domain.posterior import encoding, network, parallel, refine
-    from .infrastructure.adapters.posterior_job import batch_compositions, curve_rows, encode
+    from .infrastructure.adapters.posterior_job import batch_compositions, curve_rows, encode, fitted_points
     from .infrastructure.reproduce_fit import predict_options, prediction_plan
     from .infrastructure.adapters.workflow_v5 import prepare_sides, side_notes
 
@@ -238,13 +238,19 @@ def create_curve_fit(*, predict_settings=None):
         for row in rows:
             row.update(prepared=cut.note, preparation=dict(made_of), network=dict(used), seed=settings["seed"],
                        curve_notes=side_notes(item, {}))  # an estimated σ, negative and zero intensities
-        rows[0]["methods"] = reported_methods(item, solutions[:5], rows[0].get("points"), cut, shape,
-                                              tried=1 if components else None)
+        # (the points with their lowest q, as the rows' verdicts take them: a row keeps the counts only, and on every
+        # point the Methods paragraph would count and judge points below the network's window it did not fit)
+        level = (rows[0].get("diagnostics") or {}).get("substrate_level")
+        rows[0]["methods"] = reported_methods(item, solutions[:5],
+                                              fitted_points(item["q"], item["observed"], item["sigma"]), cut, shape,
+                                              tried=1 if components else None, level=level)
         return rows
 
-    def reported_methods(item, solutions, points, cut, shape, *, tried) -> str:
+    def reported_methods(item, solutions, points, cut, shape, *, tried, level=None) -> str:
         """The Methods and Results paragraphs (English, ``predict_methods``) of the most probable solution, the one
-        the analyses report; ``""`` when they cannot be made (they never stop the fit)."""
+        the analyses report; ``""`` when they cannot be made (they never stop the fit). A radius the run's answer
+        calls not determined is so here too: flagged ``qzR_fail``, or ``qzR_cov`` unless the shape was given at level
+        3 (where the run states the error such radii have, Physics and Methods 8.5)."""
         try:
             found = predicted({"solutions": [encode(s, points) for s in solutions], "tried": tried})
         except (AttributeError, KeyError, TypeError, ValueError):
@@ -255,7 +261,8 @@ def create_curve_fit(*, predict_settings=None):
                        np.asarray(item["sigma"], float))
         signed = SimpleNamespace(q=np.array([-1.0, 1.0])) if cut.halves_used in ("mean", "positive", "negative") \
             else None  # (a cut through the beam: which halves were fitted is said)
-        return predict_methods_text(found[0], data, solutions=found, shape=shape or "",
+        opened = run_open_flags(shape, level)
+        return predict_methods_text(found[0], data, solutions=found, shape=shape or "", open_flags=opened,
                                     sigma_estimated=item.get("sigma_level") is not None, curve=signed,
                                     side=cut.halves_used or "mean")
 

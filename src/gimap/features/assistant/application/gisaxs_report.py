@@ -14,8 +14,8 @@ from .gisaxs_choice import (
     ASK_PROBABILITY, LENGTH_SCALE, ORDERED_NO_FIT, POOR_CHI2, PRECISE_SHARE, SAME_MODEL_DELTA_BIC, SAME_MODEL_POOR_BIC,
     RISE_REASON, SAME_MODEL_RATIO, SPREAD_RELATIVE, SPREAD_WEIGHT,
     bounds_text, chance, chosen, component_estimate, component_number, composition_modes, model_probability,
-    probability, second_search_values, sizes,
-    undecided_values, weight_text,
+    probability, second_search_values, sizeless_distances, sizes,
+    undecided_values, undetermined_values, flagged_values, weight_text,
 )
 from .report_table import batch_table, table_row
 from .report_language import ENGLISH, heading
@@ -83,24 +83,29 @@ def _pixel(value) -> str:
     return "—" if value is None else f"{float(value):.2f}"
 
 
-def _parameters(solution: dict, index: int) -> str:
+def _parameters(solution: dict, index: int, undetermined=()) -> str:
+    """The values of one component; one in ``undetermined`` (``undetermined_values``) not determined first, with the
+    fitted value to three digits (as the Results card's tooltip and the posterior table give it)."""
     component = solution["components"][index]
     # The disorder of the distance under the name of Fitting's Model table, σnn/D (a row of an earlier version has
     # only σD/D = σnn/D / √(2π), and keeps that name).
     disorder = ("sigma_nn", "σnn/D") if component.get("sigma_nn") is not None else ("sigma_D", "σD/D")
     names = (("R", "R"), ("sigma_R", "σR/R"), ("h", "h"), ("sigma_h", "σh/h"), ("D", "D"), disorder)
     units = {"R": " nm", "h": " nm", "D": " nm"}
-    return ", ".join(
-        f"{label} {component_number(solution, key, index)}{units.get(key, '')}" for key, label in names if component.get(key) is not None
-    )
+    def said(key):
+        if (key, index) in undetermined:
+            value = format_number(component_estimate(solution, key, index), digits=3)
+            return f"not determined ({value}{units.get(key, '')})"
+        return f"{component_number(solution, key, index)}{units.get(key, '')}"
+    return ", ".join(f"{label} {said(key)}" for key, label in names if component.get(key) is not None)
 
 
-def _all_parameters(solution: dict) -> str:
+def _all_parameters(solution: dict, undetermined=()) -> str:
     """The parameters of every component (``1: R …; 2: R …`` when there are two populations)."""
     components = solution.get("components") or []
     if len(components) == 1:
-        return _parameters(solution, 0)
-    return "; ".join(f"{i + 1}: {_parameters(solution, i)}" for i in range(len(components)))
+        return _parameters(solution, 0, undetermined)
+    return "; ".join(f"{i + 1}: {_parameters(solution, i, undetermined)}" for i in range(len(components)))
 
 
 def _probability(solution: dict, solutions) -> str:
@@ -151,7 +156,8 @@ def fit_rows(fit: dict) -> list[str]:
         if number == index:  # the values another fit of this model places elsewhere: the curve does not decide them
             notes += _undecided_notes(row, solutions)
         rank = f"{row['rank']} (chosen)" if number == index else row["rank"]
-        cells = [rank, row["model"], _probability(row, solutions), _all_parameters(row), gisaxs_chi2(row.get("chi2")),
+        cells = [rank, row["model"], _probability(row, solutions),
+                 _all_parameters(row, undetermined_values(row, solutions, fit)), gisaxs_chi2(row.get("chi2")),
                  "; ".join(note for note in notes if note)]
         lines.append(table_row(cells, footnotes, move_columns=(5, 3)))
     return lines + (["", *footnotes] if footnotes else [])
@@ -244,7 +250,7 @@ def gisaxs_sections(report: dict, language: str = ENGLISH) -> list[str]:
             "",
             *fit_rows(fit),
             *_more_lines(fit),
-            *_posterior_rows(selected or {}),
+            *_posterior_rows(selected or {}, fit),
             *[f"- {template.format(**values)}" for template, values in diagnostics],
             "",
             "Predict parameters: GIMaP's network proposes compositions — one or two populations of spheres and "
@@ -279,9 +285,13 @@ def gisaxs_sections(report: dict, language: str = ENGLISH) -> list[str]:
 
 SEARCHED_ROW = "not determined (this fit {value} nm; second search {other} nm)"
 """A value a second search of the same model places elsewhere (``gisaxs_choice.second_search_values``)."""
+OPEN_ROW = "not determined (this fit {value})"
+"""A value the curve does not determine (``gisaxs_choice.undetermined_values``), as the answer card says it."""
+SIZELESS_ROW = "not determined (this fit {value}; {radius} not determined)"
+"""The D of particles whose radius is not determined (``gisaxs_choice.sizeless_distances``)."""
 
 
-def _posterior_rows(solution):
+def _posterior_rows(solution, fit=None):
     medians = solution.get("posterior_summary") or {}
     if not medians:
         return []
@@ -293,11 +303,23 @@ def _posterior_rows(solution):
     lines = ["", f"| parameter | least-squares value | posterior median{rough} | posterior 68 %{rough} |",
              "|---|---|---|---|"]
     elsewhere = {f"{key}_{index + 1}": value for key, index, value, _difference in second_search_values(solution)}
+    solutions = (fit or {}).get("solutions") or [solution]
+    many = len(solution.get("components") or ()) > 1
+    sizeless = {f"D_{index + 1}": index for index in sizeless_distances(solution, solutions, fit)}
+    undetermined = {f"{key}_{index + 1}" for key, index in undetermined_values(solution, solutions, fit)}
+    own = {f"{key}_{index + 1}" for key, index in flagged_values(solution)}  # (its own reason first, as Methods)
     for name, row in medians.items():
         if name in elsewhere:  # (its narrow interval holds for this minimum only: both values, as in Needs attention)
             lines.append(f"| {name} | " + SEARCHED_ROW.format(value=format_number(refined.get(name), digits=3),
                                                              other=format_number(elsewhere[name], digits=3))
                          + " | — | — |")
+            continue
+        if name in undetermined:  # not determined first, as the answer card and Needs attention say
+            unit = fit_names.unit_of(name)
+            value = format_number(refined.get(name), digits=3) + (f" {unit}" if unit else "")
+            text = (SIZELESS_ROW.format(value=value, radius=fit_names.display_name(f"R_{sizeless[name] + 1}", many))
+                    if name in sizeless and name not in own else OPEN_ROW.format(value=value))
+            lines.append(f"| {name} | {text} | — | — |")
             continue
         median, low, high = fit_names.interval_values(row.get("median"), row.get("low68"), row.get("high68"))
         reported = intervals.get(name) or {}
@@ -344,7 +366,8 @@ def gisaxs_batch_row(report: dict) -> tuple[str, str, str]:
     if best is None:
         return halves, spacing_text, "—"
     said = chance(best, gisaxs["fit"]["solutions"])
-    text = (f"{best['model']} {sizes(best, ' ')}, χ²ᵣ {gisaxs_chi2(best.get('chi2'))}"
+    text = (f"{best['model']} {sizes(best, ' ', gisaxs['fit']['solutions'], gisaxs['fit'])}, "
+            f"χ²ᵣ {gisaxs_chi2(best.get('chi2'))}"
             + (f", {said}" if said else ""))
     return halves, spacing_text, text + (f" ⚠ {bounds_text(best)}" if bounds_text(best) else "")
 

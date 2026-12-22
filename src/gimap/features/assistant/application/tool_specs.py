@@ -10,6 +10,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from src.gimap.shared.material_optics import MATERIALS
+
 from ..domain import SUPPORTED_STANDARDS
 from .models import GOALS
 
@@ -62,7 +64,9 @@ REPORT_ITEM = _object(
 
 def tool_specs(*, allow_images: bool) -> tuple[ToolSpec, ...]:
     substrate = _object({
-        "material": {"type": "string", "description": "Si, SiO2, plate glass, Au, or custom δ and β."},
+        "material": {"type": "string",
+                     "description": "Si, SiO2, plate glass, Au, Kapton, or custom δ and β; a polymer film goes in "
+                                    "layers."},
         "delta": NUMBER, "beta": NUMBER,
         "layers": {"type": "array", "items": _object({"thickness_nm": NUMBER, "delta": NUMBER, "beta": NUMBER},
                                                      ("thickness_nm", "delta", "beta"))},
@@ -104,7 +108,7 @@ def tool_specs(*, allow_images: bool) -> tuple[ToolSpec, ...]:
                     "sample_roll_deg": NUMBER_OR_NULL,
                     "keep_incidence": {"type": "boolean"},
                     "yoneda_critical_deg": NUMBER_OR_NULL,
-                    "yoneda_material": {"type": ["string", "null"], "enum": ["Si", "SiO2", "glass", "Au", None]},
+                    "yoneda_material": {"type": ["string", "null"], "enum": [*MATERIALS, None]},
                     "assume_fibre_normal": {"type": "boolean", "description": "Use ring symmetry for roll only when the user states that the fibre axis is the surface normal."},
                     "pixel_size_um": NUMBER_OR_NULL,
                     "frame": {"type": ["integer", "null"]},

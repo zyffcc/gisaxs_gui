@@ -254,18 +254,34 @@ def component_number(solution, key, index):
     return plain_digits(format_number(value) if bounds is None else fit_names.interval_values(value, *bounds)[0])
 
 
-def population_values(solution, key):
-    """Parameter values in radius order, using each population's original interval."""
+OPEN_VALUE = "not determined ({value})"
+"""A value of the size summary the curve does not determine (``undetermined_values``): the refined value, three
+digits, after the words."""
+
+
+def population_values(solution, key, undetermined=(), mark=OPEN_VALUE):
+    """Parameter values in radius order, using each population's original interval; a value in ``undetermined``
+    (``(key, index)`` pairs: ``undetermined_values``) as ``mark`` says it, with the refined value to three digits
+    (its interval would round it to a precision it does not have)."""
     components = (solution or {}).get("components") or []
     ordered = sorted((i for i, c in enumerate(components) if c.get("R") is not None), key=lambda i: components[i]["R"])
     if not any(components[i].get(key) is not None for i in ordered):
         return "—"
-    return " / ".join(component_number(solution, key, i) if components[i].get(key) is not None else "–" for i in ordered)
+    def said(i):
+        if components[i].get(key) is None:
+            return "–"
+        if (key, i) in undetermined:
+            return mark.format(value=format_number(_finite(component_estimate(solution, key, i)), digits=3))
+        return component_number(solution, key, i)
+    return " / ".join(said(i) for i in ordered)
 
 
-def sizes(solution: Optional[dict], equals: str = " = ") -> str:
-    radii = population_values(solution, "R")
-    spacing = population_values(solution, "D")
+def sizes(solution: Optional[dict], equals: str = " = ", solutions=(), fit: Optional[dict] = None) -> str:
+    """``R = 3.06 / 6.02 nm, D = 49.4 / – nm``: every population's R and D, in radius order; a value the curve does
+    not determine (``undetermined_values`` with the run's ``solutions`` and ``fit``) not determined first."""
+    undetermined = undetermined_values(solution, solutions, fit)
+    radii = population_values(solution, "R", undetermined)
+    spacing = population_values(solution, "D", undetermined)
     return f"R{equals}{radii} nm" + ("" if spacing == "—" else f", D{equals}{spacing} nm")
 
 
@@ -521,6 +537,97 @@ def undecided_values(solutions: list[dict], reported: Optional[dict] = None) -> 
     return {name: sorted(values) for name, values in found.items()}
 
 
+UNDETERMINED_RADIUS_FLAGS = frozenset({"unconstrained", "qzR_cov", "qzR_fail", "second_search"})
+"""Flags that leave a radius undetermined (as does a radius at a bound of its range); ``qzR_cov`` only while the run
+states no ``radius_error``."""
+
+
+def undetermined_radii(solution: Optional[dict], undecided: Optional[dict] = None,
+                       error: Optional[float] = None) -> set[int]:
+    """Component indices (from 0) whose R the curve does not determine, as the answer card says: at a bound of its
+    range, placed elsewhere by another solution of the composition or by the second search (``undecided``:
+    ``undecided_values``), or flagged with one of ``UNDETERMINED_RADIUS_FLAGS`` (``qzR_cov`` not while ``error``, the
+    relative error the run states, is given). The flags number the populations by increasing radius."""
+    solution = solution or {}
+    components = list(solution.get("components") or ())
+    order = sorted((i for i, c in enumerate(components) if c.get("R") is not None),
+                   key=lambda i: float(components[i]["R"]))
+    flags = UNDETERMINED_RADIUS_FLAGS - ({"qzR_cov"} if error is not None else set())
+    kinds: dict[int, set] = {}
+    for flag in solution.get("flags") or ():
+        kind, names = fit_names.flag_names(flag)
+        for name in names:
+            key, slot = fit_names.split_name(name)
+            if key == "R" and slot is not None:
+                kinds.setdefault(slot, set()).add(kind)
+    ended = set()
+    for item in solution.get("at_bounds") or ():
+        index = item.get("component")
+        if str(item.get("parameter")) == "R" and index is not None and 0 <= int(index) < len(components):
+            ended.add(int(index))
+    return {index for number, index in enumerate(order, start=1)
+            if index in ended or ("R", number) in (undecided or {}) or kinds.get(number, set()) & flags}
+
+
+def sizeless_distances(solution: Optional[dict], solutions=(), fit: Optional[dict] = None) -> set[int]:
+    """Component indices whose D is not determined because their R is not (``undetermined_radii``): a D belongs to
+    particles of a size."""
+    solution = solution or {}
+    solutions = list(solutions or ())
+    undecided = undecided_values(solutions, solution) if solutions else {}
+    components = solution.get("components") or ()
+    return {index for index in undetermined_radii(solution, undecided, radius_error(fit))
+            if components[index].get("D") is not None}
+
+
+SIZE_KEYS = ("R", "h", "D")
+OPEN_FLAGS = frozenset({"at_bound", "unconstrained", "second_search"})
+"""Flags that leave the value they name undetermined: at a bound of its range, spread over most of it, placed
+elsewhere by the second search."""
+
+
+def flagged_values(solution: Optional[dict]) -> set[tuple[str, int]]:
+    """``(key, component index from 0)`` of the values a solution itself leaves undetermined: at a bound of its range,
+    spread over most of it or placed elsewhere by the second search (``OPEN_FLAGS``), and a D whose σnn/D ended at
+    its upper bound (no neighbour order). The flags number the populations by increasing radius (Predict writes them
+    in that order)."""
+    solution = solution or {}
+    components = list(solution.get("components") or ())
+    order = sorted((i for i, c in enumerate(components) if c.get("R") is not None),
+                   key=lambda i: float(components[i]["R"]))
+    found = set()
+    for flag in solution.get("flags") or ():
+        kind, names = fit_names.flag_names(flag)
+        if kind not in OPEN_FLAGS:
+            continue
+        for name in names:
+            key, slot = fit_names.split_name(name)
+            if slot is not None and 0 < slot <= len(order):
+                found.add((key, order[slot - 1]))
+    for item in solution.get("at_bounds") or ():
+        index = item.get("component")
+        if index is not None and 0 <= int(index) < len(components):
+            found.add((str(item.get("parameter")), int(index)))
+            if str(item.get("parameter")) == "sigma_nn" and item.get("bound") == "upper":
+                found.add(("D", int(index)))
+    found |= {(key, index) for key, index, _value, _difference in second_search_values(solution)}
+    return {(key, index) for key, index in found if 0 <= index < len(components)
+            and (components[index].get(key) is not None or key not in SIZE_KEYS)}
+
+
+def undetermined_values(solution: Optional[dict], solutions=(), fit: Optional[dict] = None) -> set[tuple[str, int]]:
+    """``(key, component index from 0)`` of the values of a solution the curve does not determine, as the answer card
+    and Fitting say them (not determined first): ``flagged_values``, an R ``undetermined_radii`` names (with the run's
+    other ``solutions`` and the ``radius_error`` of its ``fit``) and the D of those particles (``sizeless_distances``).
+    A D another solution of the composition places elsewhere is not among them: Needs attention compares those, as
+    the card does."""
+    solutions = list(solutions or ())
+    undecided = undecided_values(solutions, solution) if solutions else {}
+    return (flagged_values(solution)
+            | {("R", index) for index in undetermined_radii(solution, undecided, radius_error(fit))}
+            | {("D", index) for index in sizeless_distances(solution, solutions, fit)})
+
+
 def _bounds(found, level):
     if not found:
         return None
@@ -577,7 +684,9 @@ def interface_caveat(solution: Optional[dict], cut: Optional[dict]) -> str:
 __all__ = ["ASK_PROBABILITY", "AT_LOWER", "AT_UPPER", "BOUND_NAMES", "INTERVAL_KEYS", "LENGTH_SCALE", "RISE_REASON",
     "LINEAR_TERMS", "GIVEN_SHAPE_RADIUS_ERROR", "NEGLIGIBLE_SHARE", "ORDERED_NO_FIT", "POOR_CHI2", "PRECISE_SHARE",
     "SPREAD_RELATIVE", "SPREAD_WEIGHT", "negligible", "open_radii", "radius_error", "SAME_MODEL_DELTA_BIC",
-    "second_search_values",
+    "second_search_values", "sizeless_distances", "undetermined_radii", "undetermined_values", "flagged_values",
+    "OPEN_FLAGS",
+    "UNDETERMINED_RADIUS_FLAGS",
     "SAME_MODEL_POOR_BIC", "SAME_MODEL_RATIO", "undecided_values", "QZ_R", "QZ_R_HINT", "QZ_R_LIMIT",
     "bound_phrases", "bounds_text", "chance", "chosen", "compare_same_model", "composition_modes",
     "interface_caveat", "intensity_share", "interval", "main_population", "misfit", "model_spread",

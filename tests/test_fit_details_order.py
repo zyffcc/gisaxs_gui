@@ -8,9 +8,12 @@ from types import SimpleNamespace
 
 
 def _solution(diagnostics: dict, ess=None):
-    return SimpleNamespace(flags=("at_bound:R_1",), intervals=[("R_1", (5.0, 0.1, 4.8, 5.2, None, None, 0.1))],
-                           posterior_summary={"R_1": {"median": 5.01, "low68": 4.8, "high68": 5.2}}, probability=0.8,
-                           tried=2, diagnostics=diagnostics, ess=ess, points=None, label="Sphere")
+    # (σR/R a value with its interval and median; R at a bound, said not determined without them)
+    return SimpleNamespace(flags=("at_bound:R_1",), intervals=[("R_1", (5.0, 0.1, 4.8, 5.2, None, None, 0.1)),
+                                                               ("sigma_R_1", (0.2, 0.2, 0.18, 0.22, None, None, 0.01))],
+                           posterior_summary={"R_1": {"median": 5.01, "low68": 4.8, "high68": 5.2},
+                                              "sigma_R_1": {"median": 0.2, "low68": 0.18, "high68": 0.22}},
+                           probability=0.8, tried=2, diagnostics=diagnostics, ess=ess, points=None, label="Sphere")
 
 
 def test_every_sampling_template_is_one_diagnostic_lines_gives() -> None:
@@ -44,6 +47,7 @@ def test_the_answer_and_its_remarks_come_before_the_sampling_details() -> None:
         return next(index for index, line in enumerate(lines) if line.startswith(start))
 
     assert at("Values in Model with their 68 % intervals") < head and at("Median of the probable values") < head
+    assert "R not determined (5 nm here; at a bound of its range)" in lines[at("Values in Model")]
     assert at("four-term DWBA on Si") < head and at("⚠ R stopped at a bound") < head
     assert head < at("Effective sample size 120") and head < at("Mode log evidence") and head < at("This cut has 300")
     assert not any(line == SAMPLING_HEAD for line in solution_lines(_solution({}), [], False))  # none: no heading

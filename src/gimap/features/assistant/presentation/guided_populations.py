@@ -30,8 +30,9 @@ from src.gimap.app.presentation.i18n import current_language, tr, trf
 from src.gimap.shared import fit_names
 from src.gimap.shared.numbers import format_number
 
-from ..application.gisaxs_choice import (AT_LOWER, AT_UPPER, NEGLIGIBLE_SHARE, component_estimate, component_number,
-                                         intensity_share, interval, rivals)
+from ..application.gisaxs_choice import (AT_LOWER, AT_UPPER, NEGLIGIBLE_SHARE, UNDETERMINED_RADIUS_FLAGS,
+                                         component_estimate, component_number, intensity_share, interval, rivals,
+                                         undetermined_radii)
 from .guided_words import words
 
 FAMILY_NAMES = {"sphere": "sphere", "vertical_cylinder": "upright cylinder", "cylinder": "random cylinder",
@@ -60,7 +61,7 @@ WITHIN = "within about {percent} % (9 in 10 fits of simulated cuts like this)"
 """A radius whose 68 % interval is too narrow at its q_z·R, of a fit with the shape given: the error such radii have."""
 SPAN = "68 % interval {span} nm"
 """Such a radius whose 68 % interval is wider than that error: the interval is the larger error, and it is said."""
-UNDETERMINED_FLAGS = frozenset({"unconstrained", "qzR_cov", "qzR_fail", "second_search"})
+UNDETERMINED_FLAGS = UNDETERMINED_RADIUS_FLAGS
 """Flags that leave a radius undetermined (as does a radius at a bound of its range)."""
 TENTATIVE_TWO = "Two models fit comparably well: treat R as tentative"
 TENTATIVE_MANY = "{n} models fit comparably well: treat R as tentative"
@@ -131,7 +132,17 @@ def _weight(component: dict) -> str:
     return "< 0.001" if value <= 0.0 else f"{value:g}"
 
 
-def _scattered(component: dict):
+OPEN_DETAIL = "not determined (this fit {value})"
+"""A value the curve does not determine (``gisaxs_choice.undetermined_values``) in Fit details and the solutions'
+tooltips: the refined value to three digits, with its unit, after the words, as the table's cell and report.md say it
+(its interval would round it to a precision it does not have)."""
+SHARE_NAME = "share of the intensity"
+"""A population's ``intensity_share`` in Fit details and the solutions' tooltips, as the card says it (a record
+without it gives the weight, the normalised Scale, which says little: a population of small particles has a weight
+near 0 and can carry a tenth of the intensity)."""
+
+
+def scattered(component: dict):
     """The recorded share of the intensity (``intensity_share``), or None: an older record has only the weight."""
     try:
         value = float(component.get("intensity_share"))
@@ -178,7 +189,8 @@ def population_facts(solution: dict, undecided: dict | None = None, error: float
     components = list(solution.get("components") or ())
     names = _names(solution, len(components))
     flagged = _flagged(solution)
-    at_bound, others, _curve = _bounds(solution, len(components))
+    _at_bound, others, _curve = _bounds(solution, len(components))
+    open_radii = undetermined_radii(solution, undecided, error)
     zh = current_language() == "zh"
     kinds_of_solution = {fit_names.flag_names(flag)[0] for flag in solution.get("flags") or ()}
     # how the posterior's sampling ended (a least-squares fit that did not converge is the whole fit's doubt)
@@ -209,10 +221,9 @@ def population_facts(solution: dict, undecided: dict | None = None, error: float
             "absent": _absent(components[index], kinds),
             "weight": _weight(components[index]) if weighed else "",
             "share": share if share is not None and math.isfinite(share) else None,
-            "scattered": _scattered(components[index]),  # the share of the intensity itself, when recorded
+            "scattered": scattered(components[index]),  # the share of the intensity itself, when recorded
             "competing": shown,
-            "undetermined": not shown and bool(index in at_bound or ("R", number) in undecided
-                                               or kinds & (UNDETERMINED_FLAGS - ({"qzR_cov"} if error else set()))),
+            "undetermined": not shown and index in open_radii,  # (one rule with the report: ``undetermined_radii``)
             "within": within,
             "span": span,
             # the fit's own 68 % interval, said when neither error above is (``guided_glance._radius``)
@@ -274,6 +285,6 @@ def tentative_text(fit: dict, solution: dict) -> str:
 
 
 __all__ = ["COMPETING", "FAMILY_NAMES", "FIRST", "FIRST_OPEN", "MAY_BE_BIASED", "NEXT", "NEXT_OPEN",
-           "NOT_DETERMINED", "NOT_USED", "OTHER_FITS", "TENTATIVE_MANY", "left_aside", "SHARE", "SPAN",
+           "NOT_DETERMINED", "NOT_USED", "OPEN_DETAIL", "OTHER_FITS", "TENTATIVE_MANY", "left_aside", "SHARE", "SPAN",
            "TENTATIVE_TWO", "UNDETERMINED_FLAGS", "WEIGHT", "WITHIN", "population_facts", "population_text",
            "share_percent", "span_text", "tentative_text"]

@@ -31,7 +31,8 @@ from src.gimap.shared.orientation_notes import background_above, range_ends, wid
 from ..application import chosen_solution, rivals
 from ..application.giwaxs_summary import review_count
 from ..application.powder_procedure import STRUCTURE_WHY, structure_said, width_range
-from ..application.gisaxs_choice import (GIVEN_SHAPE_RADIUS_ERROR, NEGLIGIBLE_SHARE, interval, main_population, misfit,
+from ..application.gisaxs_choice import (GIVEN_SHAPE_RADIUS_ERROR, NEGLIGIBLE_SHARE, component_estimate, interval,
+                                         main_population, misfit,
                                          model_probability, model_spread, poor_fit, radius_error, second_search_values,
                                          undecided_values, weight_text)
 from ..application.peak_status import no_detection, search_problem
@@ -237,7 +238,7 @@ def _distance(solution: dict, fact: dict, count: int, spacing: dict | None = Non
         value = trf(NEEDS_RADIUS, name="R" if count == 1 else f"R ({number})")
         if spacing:
             value += ("；" if current_language() == "zh" else "; ") + trf(SEE_LENGTH, d=f"{spacing['distance_nm']:.3g}")
-        tip = trf(THIS_FIT_D, value=format_number(float(component["D"]), digits=3))
+        tip = trf(THIS_FIT_D, value=format_number(float(component_estimate(solution, "D", index)), digits=3))
         return Row(name, value, CHECK, tip + "\n" + tr(D_TIP))
     reasons = []
     disordered = _at_bound(solution, "sigma_nn", index, "upper")  # the largest disorder: no peak left to place D
@@ -245,7 +246,7 @@ def _distance(solution: dict, fact: dict, count: int, spacing: dict | None = Non
         reasons.append(tr(DISORDERED))
     elif _at_bound(solution, "sigma_nn", index) or _kinds(solution, "sigma_nn", number) & UNDETERMINED_FLAGS:
         reasons.append(trf("{name} not determined", name="σnn/D"))
-    shown = format_number(float(component['D']), digits=3)
+    shown = format_number(float(component_estimate(solution, "D", index)), digits=3)  # the refined value, as the table
     unsettled = _at_bound(solution, "D", index) or _kinds(solution, "D", number) & UNDETERMINED_FLAGS or disordered
     searched = [value for key, at, value, _difference in second_search_values(solution) if key == "D" and at == index]
     if searched:  # the other value, as a radius row gives the other fits' radii

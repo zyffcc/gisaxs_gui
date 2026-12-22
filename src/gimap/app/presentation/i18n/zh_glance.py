@@ -34,6 +34,8 @@ GLANCE_ZH = {
     "Not fitted here: Refine in Fitting fits a model you choose": "这里没有拟合：用“在拟合中精修”按你选的模型拟合",
     "Fit quality χ²ᵣ": "拟合质量 χ²ᵣ",
     "{percent} % of the intensity": "占强度 {percent} %",
+    "share of the intensity": "强度占比",
+    "not determined (this fit {value})": "未确定（此拟合 {value}）",
     "minor: {percent} % of the intensity": "次要：占强度 {percent} %",
     "— {family}: negligible ({percent} % of the intensity)": "— {family}：可忽略（占强度 {percent} %）",
     "— {family}: not used (Scale 0)": "— {family}：未使用（标度为 0）",

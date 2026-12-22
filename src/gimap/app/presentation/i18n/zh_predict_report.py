@@ -21,6 +21,13 @@ PREDICT_REPORT_ZH = {
     "± gives half the width of the reported 68 % interval.": "精修或搜索后，± 为最小二乘误差。预测参数后，± 为所报告的 68 % 区间宽度的一半。",
     "{name} not determined ({value} {unit} here, {other} {unit} in a second search)":
         "{name} 未确定（此处 {value} {unit}，第二次搜索 {other} {unit}）",
+    "{name} not determined ({value} {unit} here; the radius of these particles is not determined)":
+        "{name} 未确定（此处 {value} {unit}；这些颗粒的半径未确定）",
+    "{name} not determined ({value} {unit} here; σnn/D is at its upper limit: no neighbour order)":
+        "{name} 未确定（此处 {value} {unit}；σnn/D 停在上限：看不出近邻有序）",
+    "{name} not determined ({value} here; at a bound of its range)": "{name} 未确定（此处 {value}；处于其范围的边界）",
+    "{name} not determined ({value} here; its 68 % interval spans most of its range)":
+        "{name} 未确定（此处 {value}；其 68 % 区间几乎占满整个范围）",
     "Values in Model with their 68 % intervals, extended to include the least-squares value — {values}.":
         "模型中的数值及其 68 % 区间（区间已扩展至包含最小二乘值）：{values}。",
     "The particles in Model uses the families in radius order, with their paracrystals. "

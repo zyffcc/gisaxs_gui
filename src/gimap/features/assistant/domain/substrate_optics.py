@@ -5,8 +5,14 @@ from collections.abc import Mapping
 
 MATERIALS = {"si": "Si", "silicon": "Si", "sio2": "SiO2", "silica": "SiO2", "silicon dioxide": "SiO2",
              "fused silica": "SiO2", "glass": "glass", "plate glass": "glass", "glass (plate)": "glass",
-             "au": "Au", "gold": "Au"}
+             "fused quartz": "SiO2", "quartz glass": "SiO2", "au": "Au", "gold": "Au",
+             "kapton": "kapton", "polyimide": "kapton", "kapton (polyimide)": "kapton"}
+FILMS = {"ps": "Polystyrene", "polystyrene": "Polystyrene", "polystyrene (ps)": "Polystyrene", "pmma": "PMMA",
+         "poly(methyl methacrylate)": "PMMA", "cellulose": "Cellulose"}
+"""Film materials named as a substrate: the run asks for the wafer under the film."""
 UNKNOWN_MATERIAL = "Unsupported substrate material {material}."
+FILM_MATERIAL = ("{film} is a film material: give the wafer or slide under it as the substrate and the film as its "
+                 "top layer (thickness, δ and β), or fit the curve in Fitting with the film as Top layer.")
 BAD_BASE = "The substrate needs a known material or finite optical constants δ > 0 and β ≥ 0."
 BAD_FILM = "Each specified film needs its thickness in nm and finite optical constants δ and β."
 BAD_DESCRIPTION = "The substrate description contains unrecognized layer or optical fields."
@@ -14,6 +20,8 @@ BAD_DESCRIPTION = "The substrate description contains unrecognized layer or opti
 
 def material_name(value):
     key = " ".join(str(value).casefold().replace("₂", "2").split())
+    if key in FILMS:
+        raise ValueError(FILM_MATERIAL.format(film=FILMS[key]))
     if key not in MATERIALS:
         raise ValueError(UNKNOWN_MATERIAL.format(material=value))
     return MATERIALS[key]

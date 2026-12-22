@@ -196,6 +196,8 @@ CRITICAL_YONEDA = "from the Yoneda band"
 CRITICAL_OPTICS = "from tabulated optical constants of the material"
 CRITICAL_UNSET = "(the program's starting value, not one determined for this film)"
 VACUUM = "q_z was calculated in the vacuum approximation, without refraction in the film."
+VACUUM_GISAXS = "q_z was calculated in the vacuum approximation, without a refraction correction."
+"""GISAXS: the particles often sit on a bare substrate, where the vacuum q_z is the right one; no film is named."""
 GIWAXS_REDUCTION = ("The patterns were converted to q = (4π/λ) sin θ (2θ the scattering angle) and azimuthally averaged "
                     "above the sample horizon into {bins} bins between {low} and {high} Å⁻¹.")
 TRANSMISSION_REDUCTION = ("The patterns were converted to q = (4π/λ) sin θ (2θ the scattering angle) and azimuthally "
@@ -632,7 +634,7 @@ def _refraction(record: Mapping[str, Any]) -> list:
         return [Phrase(REFRACTED, {"critical": _g(critical, 3)})]
     preview = (record.get("geometry_resolution") or {}).get("incidence_preview")
     if not preview and refraction_matters(geometry.get("wavelength_angstrom"), geometry.get("incidence_deg")):
-        return [Phrase(VACUUM)]
+        return [Phrase(VACUUM if record.get("measurement") == "giwaxs" else VACUUM_GISAXS)]
     return []
 
 

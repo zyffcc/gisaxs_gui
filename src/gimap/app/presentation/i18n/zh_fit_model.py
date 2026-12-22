@@ -52,6 +52,10 @@ FIT_MODEL_ZH = {
     "number-mean length L":
         "平躺在衬底上、面内方向任意的棒或线：半径 R（厚度的一半）和按数目平均的长度 L",
     "not determined (this fit {value} nm; second search {other} nm)": "未确定（本次拟合 {value} nm；第二次搜索 {other} nm）",
+    "{name} belongs to particles whose radius {radius} is not determined (see its row): their distance is not "
+    "determined either. Next: fix {radius} at a value you know (TEM, SEM) and refine again.":
+        "{name} 属于半径 {radius} 未确定的颗粒（见其所在行）：它们的间距也未确定。下一步：把 {radius} 固定为已知的值"
+        "（TEM、SEM），再精修一次。",
     "{name}: a second search of the same model found a solution that fits about as well with {other} nm (BIC "
     "{difference} higher): the curve does not decide between the two values.":
         "{name}：对同一模型的第二次搜索找到一个拟合得差不多好的解，其值为 {other} nm（BIC 高 {difference}）："

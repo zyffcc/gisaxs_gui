@@ -28,10 +28,11 @@ from src.gimap.shared import fit_names
 from src.gimap.shared.numbers import format_number, size_text as bound_size
 
 from ..application import bound_phrases, probability
-from ..application.gisaxs_choice import composition_modes, displayed_estimate, model_probability, weight_text
+from ..application.gisaxs_choice import (component_estimate, composition_modes, displayed_estimate, model_probability,
+                                         undetermined_values, weight_text)
 from ..application.pipeline_report import FLAG_WORDS
 from ..application.report_numbers import gisaxs_chi2, peak_value
-from .guided_populations import FAMILY_NAMES
+from .guided_populations import FAMILY_NAMES, OPEN_DETAIL, SHARE_NAME, share_percent, scattered
 from .guided_text import ScaledPixmapLabel, label
 from .guided_words import words
 
@@ -302,14 +303,20 @@ class SolutionDetails(QWidget):
     def show_solution(self, fit: dict, index: int) -> None:
         self._fit, self._index = fit, int(index)
         solution = (fit.get("solutions") or [{}])[self._index]
+        undetermined = undetermined_values(solution, fit.get("solutions") or (), fit)  # (as its table cell says it)
         pairs = []
         for number, component in enumerate(solution.get("components") or (), start=1):
             kind = str(component.get("type", ""))
             prefix = FAMILY_NAMES.get(kind, kind.replace("_", " ")) + (
                 f" {number}" if len(solution["components"]) > 1 else "")  # (the names of the Results card)
             for key, name, unit in COMPONENT_VALUES:  # (σD/D only in a record without σnn/D: one name for it)
+                if key == "weight" and scattered(component) is not None:  # the card's share, not a normalised Scale
+                    pairs.append((SHARE_NAME, share_percent(scattered(component)) + " %"))
+                    continue
                 if component.get(key) is not None and not (key == "sigma_D" and component.get("sigma_nn") is not None):
-                    shown = _parameter_text(solution, key, unit, number - 1)
+                    shown = (trf(OPEN_DETAIL, value=(format_number(component_estimate(solution, key, number - 1),
+                                                                   digits=3) + f" {unit}").strip())
+                             if (key, number - 1) in undetermined else _parameter_text(solution, key, unit, number - 1))
                     pairs.append((f"{prefix}: {name}" if key == "R" else name, shown))
         for key, name, unit in GLOBAL_VALUES:
             if (solution.get("globals") or {}).get(key) is not None:
@@ -333,6 +340,8 @@ class SolutionDetails(QWidget):
                   ("converged", tr("yes") if solution.get("converged", True) else tr("no")),
                   ("time", "—" if solution.get("seconds") is None else f"{solution['seconds']:.1f} s")]
         for name, stat in (solution.get("posterior_summary") or {}).items():
+            if fit_names.split_name(name) in {(key, index + 1) for key, index in undetermined}:
+                continue  # (a median of a value the curve does not determine would read as a measured one)
             median, low, high = fit_names.interval_values(stat["median"], stat["low68"], stat["high68"])
             pairs.append((name, trf("Posterior median {value} (68 % {low}–{high})", value=median, low=low, high=high)))
         self.values.set_values(pairs)

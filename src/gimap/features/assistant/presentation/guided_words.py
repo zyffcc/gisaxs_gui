@@ -121,6 +121,8 @@ SENTENCES = (
     "two paths (direct + exit-reflected)",
     "four-term DWBA on {substrate}",
     "Unsupported substrate material {material}.",
+    "{film} is a film material: give the wafer or slide under it as the substrate and the film as its top layer "
+    "(thickness, δ and β), or fit the curve in Fitting with the film as Top layer.",
     PROBABLE, BIC_RIVALS, OVERLAP, DIFFERENT_VALUES, SEVERAL_VALUES, RADIUS_OPEN, SECOND_SEARCH_VALUE,
     SECOND_SEARCH_BETTER,
     "Model probabilities: {models}.",
@@ -250,9 +252,9 @@ The fixed sentences (no values) are plain keys of the table. The form with the m
 so a short form never takes a sentence of a longer one ("clear: … beats …")."""
 NESTED = frozenset({"texture", "agree", "extend", "now", "place", "feature", "method", "first_value", "second_value",
                     "fit_values", "fit_weight", "factor", "why", "change", "where", "own", "direction",
-                    "other_axis"})
+                    "other_axis", "film"})
 """Values that are sentences themselves (a texture, whether the halves agree, how far one goes on, "no frame",
-where the search found a file)."""
+where the search found a file, a film material's name)."""
 LISTS = frozenset({"bounds", "features", "reasons"})
 """Values that are lists of such sentences joined by ", " (the values of a fit solution at a search bound)."""
 _FIELD = re.compile(r"\{(\w+)\}")

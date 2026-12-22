@@ -4,6 +4,10 @@ PREDICT_SUBSTRATE_ZH = {
     "substrate": "基底",
     "file optics unused": "未采用文件中的基底光学参数",
     "Unsupported substrate material {material}.": "不支持基底材料 {material}。",
+    "{film} is a film material: give the wafer or slide under it as the substrate and the film as its top layer "
+    "(thickness, δ and β), or fit the curve in Fitting with the film as Top layer.":
+        "{film} 是薄膜材料：请把它下面的晶片或玻片作为基底，把这层薄膜作为表层（膜厚、δ 和 β）；"
+        "或在拟合中把这层薄膜设为表层薄膜后拟合这条曲线。",
     "The substrate needs a known material or finite optical constants δ > 0 and β ≥ 0.":
         "请提供支持的基底材料，或有限的光学常数 δ > 0 和 β ≥ 0。",
     "Each specified film needs its thickness in nm and finite optical constants δ and β.":
@@ -68,4 +72,8 @@ PREDICT_SUBSTRATE_ZH = {
     "not the Analyze record of this curve (αi {alpha_i}°, αf {alpha_f}°, λ {wavelength} nm): Cut geometry "
     "and substrate… copies it":
         "与这条曲线的分析记录不同（αi {alpha_i}°，αf {alpha_f}°，λ {wavelength} nm）：用“切线几何与基底…”可以复制过来",
+    "Kapton (polyimide)": "Kapton（聚酰亚胺）",
+    "Polystyrene (PS)": "聚苯乙烯（PS）",
+    "Cellulose": "纤维素",
+    "Polystyrene": "聚苯乙烯",
 }

@@ -50,6 +50,20 @@ def test_both_angles_without_a_substrate_fit_the_exit_reflected_path_and_the_fit
     assert all("methods" not in row for row in rows[1:])
 
 
+def test_the_methods_paragraph_counts_and_judges_the_points_the_fit_took() -> None:
+    """Two points below the network's q window (q_max / 300) are not fitted: the Methods paragraph gives χ²ᵣ over the
+    120 points fitted and judges the residuals there, as the row's verdict (what the Results card shows) does."""
+    q, y, sigma = _cut()
+    below = np.array([.0002, .0004])  # Å⁻¹, under the window; far above the model, as a beam tail would be
+    q, y = np.concatenate([below, q]), np.concatenate([[1e9, 1e9], y])
+    rows = create_curve_fit()(q, y, np.sqrt(y), components=(1,))
+    assert rows[0]["points"]["below_window"] == 2 and rows[0]["points"]["fitted"] == 120
+    methods = rows[0]["methods"]
+    assert ", 120 points, " in methods.split("\n\n")[1]
+    assert rows[0]["misfit"] in ("", "precise")
+    assert "Poor fit" not in methods and "systematically" not in methods
+
+
 def test_a_replayed_record_of_the_born_term_alone_is_fitted_so_again() -> None:
     q, y, sigma = _cut()
     plan = create_curve_fit()(q, y, sigma, components=(1,), cut_qz=_cut_qz())[0]["reproduction"]["options"]

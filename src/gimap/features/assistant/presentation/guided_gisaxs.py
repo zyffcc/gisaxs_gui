@@ -36,12 +36,14 @@ from ..application import (
 from ..application.report_numbers import gisaxs_chi2, spacing_number
 from ..application.gisaxs_report import FORM_FACTOR_LINE
 from ..application.gisaxs_choice import (
-    chance, component_number, model_probability, population_values, radius_error, second_search_values,
+    chance, component_estimate, component_number, model_probability, population_values, radius_error,
+    undetermined_values,
     undecided_values, weight_text,
 )
 from ..application.operations import halves_label
 from .guided_details import SolutionDetails, candidate_row
-from .guided_populations import population_text, tentative_text
+from .guided_populations import (OPEN_DETAIL, SHARE_NAME, population_text, scattered, share_percent,
+                                 tentative_text)
 from .guided_text import GOOD, NOTE, WARN, ask_save_path, badge, label, listed, save_failed_toast, saved_toast, table
 from .guided_words import parts, words
 
@@ -130,12 +132,20 @@ def model_name(model: str) -> str:
     return str(model or "").replace("_", " ")
 
 
-def _details(row: dict, solutions: list[dict]) -> str:
-    """Every parameter and warning of a solution (the row's tooltip), its words in the interface language."""
+def _details(row: dict, solutions: list[dict], undetermined=()) -> str:
+    """Every parameter and warning of a solution (the row's tooltip), its words in the interface language; a value in
+    ``undetermined`` (``undetermined_values``) not determined first, as its cell says it."""
     components = row.get("components") or [{}]
+
+    def value(key, index, unit):
+        if (key, index) in undetermined:
+            return trf(OPEN_DETAIL, value=format_number(component_estimate(row, key, index), digits=3) + unit)
+        return f"{component_number(row, key, index)}{unit}"
     values = "; ".join(
         (f"{number}: " if len(components) > 1 else "")
-        + ", ".join(f"{tr(name)} {component_number(row, key, number - 1)}{unit}" for key, name, unit in DETAILS
+        + ", ".join(f"{tr(SHARE_NAME)} {share_percent(scattered(component))} %" if key == "weight"
+                    and scattered(component) is not None else  # (the card's share, not a normalised Scale)
+                    f"{tr(name)} {value(key, number - 1, unit)}" for key, name, unit in DETAILS
                     if shown_value(component, key))
         for number, component in enumerate(components, start=1))
     notes = list(row.get("warnings") or ()) + ([] if row.get("converged", True) else ["not converged"])
@@ -361,14 +371,16 @@ class GisaxsResults(QWidget):
         heights = any(population_values(row, "h") != "—" for row in solutions)
         columns = [column for column in COLUMNS if heights or column[0] != "h"]
         for row in solutions:
-            details = _details(row, solutions)
+            undetermined = undetermined_values(row, solutions, self.fit)  # (as the card and report.md say them)
+            details = _details(row, solutions, undetermined)
             bounds = bound_words(row)  # a value at a bound is not determined by the curve: ⚠ on its cell too
             ended = {item.get("parameter") for item in row.get("at_bounds") or ()}
-            ended |= {key for key, _index, _value, _difference in second_search_values(row)}
+            ended |= {key for key, _index in undetermined}
             particle = bound_names(row, particles=True)  # (the background's, the tail's: said apart, not as ⚠)
             flagged = bool(row.get("warnings")) or not row.get("converged", True) or bool(particle)
             rows.append([(model_name(row["model"]) + (" ⚠" if flagged else ""), details), (_probability(row), details),
-                         *((population_values(row, key) + (" ⚠" if key in ended else ""), details)
+                         *((population_values(row, key, undetermined, "{value}") + (" ⚠" if key in ended else ""),
+                            details)
                            for key, _name in columns),
                          (gisaxs_chi2(row["chi2"]), details)])
             if bounds:

@@ -10,7 +10,7 @@ from PyQt5.QtWidgets import (
 
 from src.gimap.app.presentation.i18n import language_changed, tr, trf
 
-from ..application.substrate_level import CUSTOM, HC_KEV_NM, SUBSTRATE_CHOICES, Substrate
+from ..application.substrate_level import CUSTOM, HC_KEV_NM, LAYER_CHOICES, SUBSTRATE_CHOICES, Substrate
 
 EDIT_CUT = "Cut geometry and substrate…"
 ON_SUBSTRATE = "four-term DWBA on {substrate}"
@@ -57,9 +57,8 @@ class PredictSubstrateDialog(QDialog):
         self.coated.setChecked(bool(layers))
         self.thickness = self._field("Layer thickness (nm)", layer.get("thickness_nm"))
         self.layer_material = QComboBox()
-        for key, label in SUBSTRATE_CHOICES:
-            if key:  # (the typed constants last, as in the substrate combo)
-                self.layer_material.addItem(tr(label), key)
+        for key, label in LAYER_CHOICES:  # (the typed constants last, as in the substrate combo)
+            self.layer_material.addItem(tr(label), key)
         self.form.addRow(tr(LAYER_MATERIAL), self.layer_material)
         self.layer_material.setCurrentIndex(self.layer_material.findData(
             _table_material(layer, grazing.get("wavelength")) or CUSTOM))
@@ -268,8 +267,8 @@ def _table_material(layer, wavelength):
         delta, beta, wavelength = float(layer["delta"]), float(layer["beta"]), float(wavelength)
     except (KeyError, TypeError, ValueError):
         return None
-    for key, _label in SUBSTRATE_CHOICES:
-        if key in ("", CUSTOM):
+    for key, _label in LAYER_CHOICES:
+        if key == CUSTOM:
             continue
         try:
             known = Substrate(key).optical(wavelength)

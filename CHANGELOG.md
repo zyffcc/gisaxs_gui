@@ -2595,6 +2595,13 @@ the end of this version before you update.
 
 ### Fitting
 
+- **Polymer films and Kapton in the material table.** Kapton (polyimide) joins Si, SiO₂, plate glass and Au as a
+  substrate (Fitting ▸ **Substrate**, **Cut geometry and substrate…**, **Fit Several Curves Together**, Run Automatic
+  Analysis ▸ **Substrate (GISAXS)**, `--substrate kapton`); polystyrene, PMMA and cellulose, at bulk density, are
+  offered as **Top layer ▸ Layer material** and as the **Yoneda critical angle** material in Analyze
+  (`--yoneda-material`), with δ and β at the beam's energy (4.9–30 keV). A polymer named as the substrate in the notes
+  asks for the wafer under the film instead of fitting the film as a half-space. Physics and Methods 9.17 lists the
+  compositions, densities and δ, β.
 - **Two-population answers are checked by a second search.** When the most probable solution of **Predict
   parameters** has two or more populations, its composition is searched a second time from other proposals of the
   network. A radius or distance that a solution of that search, fitting about as well, places more than 25 % away
@@ -2602,6 +2609,13 @@ the end of this version before you update.
   the Methods paragraph) and in the automatic analysis (the Results card, Needs attention), rather than one of the two
   with a narrow interval that holds only for the minimum found (which one depends on the network's random draws). On synthetic two-population cuts it flagged 5 of the 8 wrong answers; the search adds
   roughly 10–60 % to such a run (Physics and Methods 9.13).
+- **A value the curve does not determine reads *not determined* everywhere.** The automatic analysis's report
+  (*fit intervals*, the posterior table, the solutions table and summaries), the Results step's solutions table, its
+  tooltips and Fit details now follow the Results card: a value at a bound, spread over its range or placed elsewhere
+  by the second search, and the D of a population whose R is not determined, give no interval or median, and their
+  fitted value has three digits (an interval spanning the whole range had rounded it to one). Fitting's Results
+  table, Fit details and the Methods paragraph say the same of such a D (*the radius of these particles is not
+  determined*), and Fit details say a D without neighbour order (σnn/D at its upper limit) not determined too.
 - **Predict parameters no longer shows a solution stuck in a poorer minimum.** Each start is fitted with the counting
   errors, then with the 5 % model error. When the second fit describes the counts better than the first, the
   counting-error fit is repeated from it, so the values and χ²ᵣ shown come from the better minimum (a solution had
@@ -3023,6 +3037,8 @@ the end of this version before you update.
   `2theta`, `alpha_i`, `sigma`, `+/-`); file and frame names and paths are kept as they are. A script should read
   them with `encoding="utf-8"`.
 - Curve tables can begin with more `#` lines (a preview note, the calibration file); read all leading `#` lines.
+- The GISAXS Methods paragraph says *q_z was calculated in the vacuum approximation, without a refraction
+  correction* (particles on a bare substrate need none); the GIWAXS one still names refraction in the film.
 
 ### Installation and updating
 

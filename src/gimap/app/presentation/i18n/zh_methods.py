@@ -165,6 +165,7 @@ METHODS_ZH = {
     "from the Yoneda band": "来自 Yoneda 峰",
     "from tabulated optical constants of the material": "来自材料的光学常数表",
     "(the program's starting value, not one determined for this film)": "程序的初始值，不是为这一薄膜确定的值",
+    "q_z was calculated in the vacuum approximation, without a refraction correction.": "q_z 按真空近似计算，未做折射校正。",
     "q_z was calculated in the vacuum approximation, without refraction in the film.":
         "q_z 按真空近似计算，未计入薄膜内的折射。",
     # reduction
@@ -488,6 +489,12 @@ METHODS_ZH = {
     "{other}{unit})": "{name} 未确定（本次拟合为 {value}{unit}；对同一模型的第二次搜索拟合得差不多好，给出 {other}{unit}）",
     "{name} not determined (this fit {value}{unit}; a second search of the same model that fits better gives "
     "{other}{unit})": "{name} 未确定（本次拟合为 {value}{unit}；对同一模型的第二次搜索拟合得更好，给出 {other}{unit}）",
+    "{name} not determined (this fit {value}{unit}; the radius of these particles is not determined)":
+        "{name} 未确定（本次拟合为 {value}{unit}；这些颗粒的半径未确定）",
+    "{name} not determined (this fit {value}{unit}; the model does not describe this q_z·R)":
+        "{name} 未确定（本次拟合为 {value}{unit}；该模型无法描述此 q_z·R）",
+    "{name} not determined (this fit {value}{unit}; its interval is not calibrated at this q_z·R)":
+        "{name} 未确定（本次拟合为 {value}{unit}；在此 q_z·R 下其区间未经校准）",
     "The composition of this solution was searched a second time from other network proposals: a radius or distance "
     "that a solution of that search with a BIC at most {limit} higher, or lower, places more than 25 % away and outside "
     "this solution's 95 % interval is reported as not determined.":

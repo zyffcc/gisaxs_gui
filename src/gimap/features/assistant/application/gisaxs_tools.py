@@ -165,10 +165,11 @@ def _solution(row: dict) -> dict:
     }
 
 
-def _brief(solution: dict, solutions=()) -> str:
+def _brief(solution: dict, solutions=(), fit: Optional[dict] = None) -> str:
     """Every population's R (and D), χ²ᵣ and the probability, as the report's decision says them."""
     said = chance(solution, solutions)
-    return f"{solution['model']}, {sizes(solution)}, χ²ᵣ = {gisaxs_chi2(solution['chi2'])}" + (f", {said}" if said else "")
+    return (f"{solution['model']}, {sizes(solution, solutions=solutions, fit=fit)}, "
+            f"χ²ᵣ = {gisaxs_chi2(solution['chi2'])}" + (f", {said}" if said else ""))
 
 
 def _curve(row: dict) -> dict:
@@ -412,11 +413,13 @@ class GisaxsToolsMixin:
             self.results.gisaxs["prediction"] = {key: plan[key] for key in ("options", "weights", "network_record")}
         by_bic = fit_names.weight_key(head) == "bic_weight"
         lead = "highest BIC weight" if by_bic else "most probable"
-        summary = f"{lead}: {_brief(head, solutions)}" + (f" ({bounds_text(head)})" if bounds_text(head) else "")
+        record = self.results.gisaxs["fit"]
+        summary = (f"{lead}: {_brief(head, solutions, record)}"
+                   + (f" ({bounds_text(head)})" if bounds_text(head) else ""))
         others = rivals(solutions)
         if others:
             summary += ("; alternatives: " if by_bic else "; also probable: ") + "; ".join(
-                f"rank {item['rank']}, {_brief(item, solutions)}" for item in others)
+                f"rank {item['rank']}, {_brief(item, solutions, record)}" for item in others)
         return self._ok({"side": side, "curve": note, "points": int(x.size),
                          **({"substrate_metadata_warning": fallback} if fallback else {}), "solutions": solutions[:TOP_SOLUTIONS],
                          "chosen": head}, summary)
