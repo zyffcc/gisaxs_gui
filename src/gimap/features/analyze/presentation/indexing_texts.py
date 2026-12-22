@@ -113,7 +113,7 @@ def _fit_lines(result):
                               "fraction_iso", fit.at_bound),
             fwhm=_bounded(format_number(values.get("fwhm_deg"), errors.get("fwhm_deg")), "width", fit.at_bound),
             chi0=_bounded(format_number(values.get("chi0_deg"), errors.get("chi0_deg")), "chi0_deg", fit.at_bound)),
-        trf("Fitted Hermans f = {f} (missing wedge filled, oriented part {f_oriented})",
+        trf("Fitted Hermans f = {f} (missing wedge filled; f of the oriented crystals alone {f_oriented})",
             f=format_number(values.get("herman"), errors.get("herman")),
             f_oriented=format_number(values.get("herman_oriented"), errors.get("herman_oriented"))),
         trf("2D order 2<cos²χ> − 1 = {order}; χ²_red = {chi2} over {points} bins up to χ = {chi_max}°; "

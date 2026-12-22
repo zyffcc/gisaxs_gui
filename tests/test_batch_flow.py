@@ -405,7 +405,7 @@ def test_the_fit_trend_is_drawn_against_the_frame_with_errors_and_without_empty_
                     "peak 2 area err": 0.1}, number)
     setup = WindowSetup((0.3, 1.1), (0.452, 0.997), labels=("PbI2 001", "MAPbI3 110/002"))
     shown = dict(_trend_panels(window, "window", setup))
-    shift = {name: values for name, _x, values, _error in shown["d change from each peak's first frame (%)"]}
+    shift = {name: values for name, _x, values, _error in shown["Δd/d₀ (%)"]}
     assert set(shift) == {"PbI2 001", "MAPbI3 110/002"} and shift["MAPbI3 110/002"][0] == 0.0
     assert shift["MAPbI3 110/002"][2] == pytest.approx(100 * (0.9972 / 0.9956 - 1))
     assert [name for name, *_ in shown["area (I·Å⁻¹)"]] == ["PbI2 001", "MAPbI3 110/002"]

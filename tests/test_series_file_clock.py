@@ -82,7 +82,7 @@ def test_time_chosen_before_first_frame_returns_when_a_clock_becomes_available(t
         _close(page)
 
 
-def test_time_chosen_for_frames_without_a_clock_says_why_the_axis_shows_frames(tmp_path):
+def test_time_chosen_for_frames_without_a_clock_says_why_the_axis_shows_frames(tmp_path, monkeypatch):
     """Time (s) chosen before the map and refused when the frames carry no time: the line under the axis says so
     and points to a log of the run, instead of the axis quietly going back to frame numbers."""
     from tests.test_series_map_display import _page, _context, _profiles, _done, _build, _close, _ring_stack
@@ -100,6 +100,22 @@ def test_time_chosen_for_frames_without_a_clock_says_why_the_axis_shows_frames(t
         assert page._series_map.times is None and combo.currentData() == "frame"
         assert page.series_clock_label.text() == TIME_UNAVAILABLE and not page.series_clock_label.isHidden()
         assert not combo.model().item(combo.findData("time")).isEnabled()
+        # Frames that state an exposure time: the line names it as no interval, and Time Step offers no step (a guess
+        # gives every rate wrong) but names the exposure as the least; no step entered changes nothing.
+        from dataclasses import replace
+        from src.gimap.features.analyze.presentation.bindings import series_log
+        series = page._series_map
+        page._series_map = replace(series, facts=tuple(replace(fact, exposure_s=10.0) for fact in series.facts))
+        page._series_draw_frame_axis(page._series_map)
+        assert page.series_clock_label.text().endswith("Their exposure time (10 s) is not the time from one frame to "
+                                                       "the next: read-out and pauses are not in the files.")
+        asked = []
+        monkeypatch.setattr(series_log.QInputDialog, "getDouble", lambda _parent, _title, text, value, low, *_a:
+                            asked.append((text, value, low)) or (0, True))
+        page.choose_series_time_step()
+        assert asked[-1][1:] == (0.0, 0.0) and "The frames state an exposure of 10 s" in asked[-1][0]
+        assert page.status_label.text() == series_log.STEP_NONE and combo.currentData() == "frame"
+        page._series_map = series
         # Frames taken every 150 s: the step gives the time axis, in minutes for a run of 10 min or more.
         assert page.use_series_time_step(150.0)
         assert combo.currentData() == "log:time (min)" and combo.findData("log:time (s)") >= 0

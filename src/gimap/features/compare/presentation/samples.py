@@ -88,7 +88,6 @@ class CompareSamplesMixin:
             widget.setVisible(not only and (widget is not self.details_section or comparison is not None))
         if only:
             self.window_frames.hide()
-            self.separate_button.hide()
         self.distance_combo.setVisible(not only)
         for column in SAMPLE_COLUMNS:
             self.results_table.setColumnHidden(column, only)

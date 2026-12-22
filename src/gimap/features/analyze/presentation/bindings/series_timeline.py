@@ -17,6 +17,7 @@ from PyQt5.QtCore import Qt
 from src.gimap.app.presentation.i18n import tr, trf
 
 from ...application import timeline_of
+from ...domain.series_timeline import noiseless
 
 TIMELINE_KINDS = ("neighbour", "reference")
 """The kinds of the trace plot that are the timeline (``views/series_view.TRACE_ITEMS``)."""
@@ -30,6 +31,10 @@ TIMELINE_FEW = "The timeline needs a map of two frames or more"
 TIMELINE_TIP = ("χ² of two frames: their difference in units of the noise of each x column (taken from the series), "
                 "about 1 for frames that differ by noise alone. Dashed lines: stage boundaries; ▲ jumps; × odd frames. "
                 "Click a point to show that frame.")
+NOISELESS_TITLE = "no noise from frame to frame: compare the shape, not the values"
+NOISELESS_TIP = ("The frames show no noise from one to the next (synthetic, interpolated or smoothed data), so χ² is "
+                 "not in units of noise and its values say nothing; where the line rises or jumps still shows where "
+                 "the series changes.")
 JUMP_COLOR = "#f59e0b"
 ODD_COLOR = "#ef4444"
 BOUNDARY_COLOR = "#64748b"
@@ -99,8 +104,9 @@ class SeriesTimelineMixin:
         values = timeline.neighbour if kind == "neighbour" else timeline.reference
         axis = self._series_axis_values(series)
         title = trf(TIMELINE_TITLES[kind], n=series.number(timeline.reference_row))
-        plot.set_title(title)
-        plot.title_label.setToolTip(tr(TIMELINE_TIP))
+        quiet = noiseless(timeline)
+        plot.set_title(" · ".join([title, tr(NOISELESS_TITLE)]) if quiet else title)
+        plot.title_label.setToolTip(tr(TIMELINE_TIP) + ("\n" + tr(NOISELESS_TIP) if quiet else ""))
         plot.set_labels(frame_axis, "χ²")
         curves, colors, markers = [(title, axis, values)], ["#2563eb"], [False]
         stages = self._series_stages if getattr(self, "_series_stages", None) is not None else None

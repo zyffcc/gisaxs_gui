@@ -478,6 +478,9 @@ SERIES_MAP_ZH = {
     "this step; the axis is in minutes when the run lasts 10 min or more.":
         "相邻两帧之间的秒数（以固定间隔采集的帧）。列表中的第 n 帧位于 (n − 1) × 步长；运行持续 10 min 或更长时，坐标轴以分钟计。",
     "a constant time step of {step} s per frame": "每帧 {step} s 的固定时间步长",
+    "The frames state an exposure of {exposure} s: the step is that or longer (read-out, pauses).":
+        "帧记录的曝光时间为 {exposure} s：步长等于或长于它（读出、停顿）。",
+    "No time step was entered: the frame axis is unchanged.": "没有输入时间步长：帧轴保持不变。",
     "Log clock − detector clock": "日志时钟 − 探测器时钟",
     "Divide frames by": "每帧除以",
     "Not divided": "不使用",
@@ -688,11 +691,32 @@ SERIES_MAP_ZH = {
          "请把它们从热图中去掉（“移除所选帧”；多帧文件用“选择帧…”），再用各自的 αi 单独分析"),
     "the specular spot": "镜面反射斑",
     "the specular spot and the shadow edge": "镜面反射斑和阴影边缘",
-    "Time (s) is not available: the frames of this map carry no time stamp and no exposure time. The axis shows "
-    "frame numbers. Frames taken at a constant interval: Time Step… (Options ▸ Logged quantity); else a log of the "
-    "run with a time column (Log File…).":
-        "无法使用时间 (s)：这张图的帧既没有时间戳，也没有曝光时间。坐标轴显示帧号。以固定间隔采集的帧：用时间步长…"
+    "Time (s) is not available: the frames of this map carry no time stamp. The axis shows frame numbers. Frames "
+    "taken at a constant interval: Time Step… (Options ▸ Logged quantity); else a log of the run with a time column "
+    "(Log File…).":
+        "无法使用时间 (s)：这张图的帧没有时间戳。坐标轴显示帧号。以固定间隔采集的帧：用时间步长…"
         "（选项 ▸ 记录的物理量）；否则用带时间列的运行日志（日志文件…）。",
+    "Their exposure time ({exposure} s) is not the time from one frame to the next: read-out and pauses are not in "
+    "the files.":
+        "帧的曝光时间（{exposure} s）不是相邻两帧之间的时间：读出和停顿不记在文件里。",
+    "Hermans f, measured": "Hermans f（实测）",
+    "Hermans f, lowest with other settings": "Hermans f（换用其他设置时的最低值）",
+    "Hermans f, highest with other settings": "Hermans f（换用其他设置时的最高值）",
+    "Hermans f of an isotropic ring": "各向同性环的 Hermans f",
+    "relative degree of crystallinity (rDoC)": "相对结晶度（rDoC）",
+    "rDoC with the unmeasured χ filled by the fit": "用拟合补上未测 χ 后的 rDoC",
+    "share of the filled rDoC the fit supplies": "补全后的 rDoC 中由拟合补上的份额",
+    "χ not measured (°)": "未测到的 χ (°)",
+    "Hermans f of the pole-figure model": "极图模型的 Hermans f",
+    "share of oriented crystals": "取向晶粒的份额",
+    "spread of the orientation, FWHM (°)": "取向的分布宽度 FWHM (°)",
+    "direction of the orientation, χ₀ (°)": "取向方向 χ₀ (°)",
+    "reduced χ²": "约化 χ²",
+    "share oriented along the normal": "沿法线取向的份额",
+    "share oriented in the plane": "面内取向的份额",
+    "share without orientation": "无取向的份额",
+    "incidence angle αi (°)": "入射角 αi (°)",
+    "exposure time (s)": "曝光时间 (s)",
 }
 
 __all__ = ["SERIES_MAP_ZH"]

@@ -31,7 +31,7 @@ def _in_chinese(text: str) -> str:
 class FitMethodsWindow(QDialog):
     """Read-only, selectable: the paragraphs as copied."""
 
-    def __init__(self, parent: QWidget, text: str):
+    def __init__(self, parent: QWidget, text: str, note: str = SAVED_TOO):
         super().__init__(parent)
         self.setObjectName("fitMethodsTextWindow")
         self.setWindowTitle(tr(TITLE))
@@ -40,10 +40,10 @@ class FitMethodsWindow(QDialog):
         self.text = QPlainTextEdit(text, self)
         self.text.setReadOnly(True)
         layout.addWidget(self.text, 1)
-        note = QLabel(tr(SAVED_TOO), self)
-        note.setProperty("gimapRole", "muted")
-        note.setWordWrap(True)
-        layout.addWidget(note)
+        label = QLabel(tr(note), self)
+        label.setProperty("gimapRole", "muted")
+        label.setWordWrap(True)
+        layout.addWidget(label)
         buttons = QDialogButtonBox(QDialogButtonBox.Close, self)
         buttons.button(QDialogButtonBox.Close).setText(tr("Close"))
         buttons.rejected.connect(self.close)

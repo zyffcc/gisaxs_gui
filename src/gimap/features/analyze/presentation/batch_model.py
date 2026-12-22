@@ -96,6 +96,8 @@ from ..application.peak_window import (
     clean_start,
     fit_peaks_in_window,
     window_comments,
+    peak_names,
+    seen_peaks,
     with_saturation,
     window_curve_of,
     window_fit_curve,
@@ -155,7 +157,7 @@ def _shift_trend(curves: list) -> list:
     return shifted
 
 
-SHIFT_PANEL = "d change from each peak's first frame (%)"
+SHIFT_PANEL = "Δd/d₀ (%)"  # (d₀: the peak's first frame fitted, as the README says)
 """The trend panel of the peaks' positions when there are several (``_shift_trend``)."""
 AREA_PANEL = "area (I·Å⁻¹)"
 """Of a peak: its intensity integrated over q, in the curve's intensity unit times Å⁻¹."""
@@ -473,7 +475,8 @@ class BatchModelMixin:
                                "xc_determined": bool(fitted and math.isfinite(values["Xc"])) if "Xc" in values else None,
                                "texture": result.texture.summary() if fitted and result.texture is not None else {},
                                "substrate": bool(fitted and result.substrate_note),
-                               "across": result.across_deg if fitted else None})
+                               "across": result.across_deg if fitted else None,
+                               "peaks": peak_names(setup) if fitted else [], "seen": seen_peaks(result)})
         run.fit_keys = run.fit_keys or [WINDOW_KEY]
         if not fitted:
             run.last_fit = reason

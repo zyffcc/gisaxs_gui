@@ -164,7 +164,10 @@ def _unsettled(fact: dict, count: int) -> bool:
     return not _left_aside(fact, count) and bool(fact["competing"] or fact["undetermined"])
 
 
-def _radius(fact: dict, count: int) -> Row:
+def _radius(fact: dict, count: int, spread: dict | None = None) -> Row:
+    """The R row; ``spread`` (``model_spread``, for the main population): the range over the probable models, said
+    after the value and its model and before any reason. A radius with no error stated, no interval and no such
+    range gets no ✓ (as the D row)."""
     name = "R" if count == 1 else f"R ({fact['number']})"
     family, share = fact["name"], fact["share"]
     if fact["absent"]:
@@ -175,11 +178,16 @@ def _radius(fact: dict, count: int) -> Row:
             return Row(name, trf(NEGLIGIBLE_SHARE, family=family, percent=_percent(share)), NONE)
         portion = trf(MINOR_SHARE if share < MINOR else SHARE, percent=_percent(share))
     reasons = [tr(MAY_BE_BIASED)] if fact["biased"] and not (fact["competing"] or fact["undetermined"]) else []
-    within = (trf(WITHIN, percent=f"{100 * fact['within']:.0f}") if fact["within"]
-              else trf(SPAN, span=fact["span"]) if fact.get("span") else "")
+    open_ = fact["competing"] or fact["undetermined"]
+    within = ("" if open_  # a radius not determined has no error to state
+              else trf(WITHIN, percent=f"{100 * fact['within']:.0f}") if fact["within"]
+              else trf(SPAN, span=fact["span"]) if fact.get("span")
+              else trf(SPAN, span=fact["interval"]) if fact.get("interval") else "")
     if fact["shape_open"]:
         reasons.append(tr(SPHERES_TOO))
     reasons += fact["others"]
+    if not within and not spread and not open_:  # a number without its uncertainty is no ✓
+        reasons.append(tr(NO_INTERVAL))
     if fact["competing"]:
         lead = trf(UNDECIDED, value=fact["radius"], values=fact["competing"])
     elif fact["undetermined"]:
@@ -187,10 +195,14 @@ def _radius(fact: dict, count: int) -> Row:
     else:
         lead = f"{fact['radius']} nm"
     value = " · ".join(part for part in (lead, within, family, portion) if part)
-    unsure = reasons or fact["competing"] or fact["undetermined"]  # a stated error is an answer, not a doubt
-    tip = (tr(WITHIN_TIP) if fact["within"]
-           else trf(SPAN_TIP, percent=f"{100 * GIVEN_SHAPE_RADIUS_ERROR:.0f}") if fact.get("span")
-           else tr(OPEN_RADIUS_TIP) if fact["competing"] or fact["undetermined"] else "")
+    unsure = reasons or open_  # a stated error is an answer, not a doubt
+    tip = (tr(OPEN_RADIUS_TIP) if open_
+           else tr(WITHIN_TIP) if fact["within"]
+           else trf(SPAN_TIP, percent=f"{100 * GIVEN_SHAPE_RADIUS_ERROR:.0f}") if fact.get("span") else "")
+    if spread and not open_:  # how far the model moves it
+        value += " · " + trf(OVER_MODELS, low=f"{spread['low']:.3g}", high=f"{spread['high']:.3g}")
+        tip = "\n".join(part for part in (trf(OVER_MODELS_TIP, models=spread["models"],
+                                               percent=f"{100 * spread['weight']:.0f}"), tip) if part)
     return Row(name, value + (" — " + _joined(reasons) if reasons else ""), CHECK if unsure else OK, tip)
 
 
@@ -239,8 +251,12 @@ def _doubted(row: Row, best: dict) -> Row:
     head, sep, rest = row.value.partition(" — ")
     first, dot, more = head.partition(" · ")
     if kind != "systematic" and first.endswith(" nm") and not first.startswith(tr("not determined")):
-        # not a measurement: “not determined” first, the number of this fit after it (``UNSETTLED``)
-        head = trf(UNSETTLED, value=first[:-3]) + dot + more
+        # not a measurement: “not determined” first, the number of this fit after it (``UNSETTLED``), and not
+        # the 68 % interval of a fit that does not describe the curve
+        said = [text for text in (trf(SPAN, span="\0").split("\0")[0], trf(WITHIN, percent="\0").split("\0")[0])
+                if text]  # (the error a calibration gives a good fit is no error of this one either)
+        more = " · ".join(part for part in more.split(" · ") if part and not part.startswith(tuple(said)))
+        head = trf(UNSETTLED, value=first[:-3]) + (dot if more else "") + more
     reasons = _joined([tr(reason), rest] if rest else [tr(reason)])
     return Row(row.name, f"{head} — {reasons}", CHECK, "\n".join(part for part in (tr(tip), row.tip) if part))
 
@@ -292,14 +308,7 @@ def gisaxs_rows(report: dict) -> list[Row]:
                        "\n".join(part for part in (tr(WITH_SPACING), rows[-1].tip) if part))
     spread, main = model_spread(solutions, best), main_population(best)
     for fact in facts:
-        row = _radius(fact, len(facts))
-        if spread and fact["index"] == main and not _unsettled(fact, len(facts)):  # how far the model moves it
-            between = trf(OVER_MODELS, low=f"{spread['low']:.3g}", high=f"{spread['high']:.3g}")
-            head, sep, rest = row.value.partition(" — ")  # (after the value and its model, before any reason)
-            tip = trf(OVER_MODELS_TIP, models=spread["models"], percent=f"{100 * spread['weight']:.0f}")
-            row = Row(row.name, f"{head} · {between}{sep}{rest}", row.mark,
-                      "\n".join(part for part in (tip, row.tip) if part))
-        rows.append(_doubted(row, best))
+        rows.append(_doubted(_radius(fact, len(facts), spread if fact["index"] == main else None), best))
     spacing_spread = model_spread(solutions, best, "D")
     for fact in facts:
         row = _distance(best, fact, len(facts), spacing, spacing_spread if fact["index"] == main else None)
@@ -327,8 +336,36 @@ def _ordered_row(ordered: dict) -> Row:
     return Row(tr("Ordered structure"), value, CHECK if ordered.get("also") else OK, tip)
 
 
+MISFIT_REASON = "joint or ring reduced χ² exceeds 5"
+"""The reason (``domain/crystal/texture.py``) whose next step is where the fit misses (features do not import each
+other: the English text)."""
+MISFIT_HORIZON = ("the fit misses most at χ = {chi}°, near the horizon: set Fit up to χ to about {limit}° in Pole "
+                  "Figure with Crystal orientation (from phase), and fit again")
+MISFIT_AT = "the fit misses most at χ = {chi}° ({sigma}σ): look at the pole figure there (Pole Figure)"
+HORIZON_DEG = 60.0
+"""A largest misfit at |χ| this far from the normal or farther lies near the horizon, where refraction, absorption
+and the sample's edge bend the measured pole figure: the next step leaves it out."""
+
+
+def _misfit_step(fit: dict) -> str:
+    """Where the orientation fit misses most, as the next step, when a χ² above its limit is why it is not
+    determined; ``""`` otherwise."""
+    if MISFIT_REASON not in (fit.get("reasons") or ()):
+        return ""
+    limit = fit.get("max_reduced_chi2") or 5.0
+    misses = [ring["largest_residual"] for ring in fit.get("rings") or ()
+              if ring.get("largest_residual") and (ring.get("reduced_chi2") is None or ring["reduced_chi2"] > limit)]
+    if not misses:
+        return ""
+    worst = max(misses, key=lambda item: abs(float(item["observed_minus_fit_sigma"])))
+    chi = abs(float(worst["chi_deg"]))
+    if chi >= HORIZON_DEG:
+        return trf(MISFIT_HORIZON, chi=f"{chi:.0f}", limit=f"{5 * int((chi - 10.0) // 5):d}")
+    return trf(MISFIT_AT, chi=f"{chi:.0f}", sigma=f"{float(worst['observed_minus_fit_sigma']):+.0f}")
+
+
 def _phase_row(fit: dict) -> Row:
-    """The orientation fitted for one phase over all its rings."""
+    """The orientation fitted for one phase over all its rings (not determined: why, and where the fit misses)."""
     name = trf("Orientation of {phase}", phase=fit.get("phase") or "?")
     populations = []
     for pop in fit.get("populations") or ():
@@ -342,7 +379,8 @@ def _phase_row(fit: dict) -> Row:
     if fit.get("determined"):
         return Row(name, found, OK)
     reasons = _joined(words(str(reason)) for reason in fit.get("reasons") or ())
-    value = tr("not determined") + _bracketed(reasons)
+    step = _misfit_step(fit)
+    value = tr("not determined") + _bracketed(reasons) + (" · " + step if step else "")
     return Row(name, value, CHECK, trf("Values of the preferred candidate, for diagnosis only: {values}", values=found))
 
 

@@ -54,6 +54,7 @@ PEAK_WINDOW_ZH = {
     "This frame has no I(q) curve to fit.": "这一帧没有可拟合的 I(q) 曲线。",
     "Peak": "峰号",
     "Area": "面积",
+    "Area (I·Å⁻¹)": "面积 (I·Å⁻¹)",
     "Fit the peaks and the halo in the window (Ctrl+Return)": "拟合窗口内的峰和非晶峰（Ctrl+Return）",
     "The peaks as a CSV table with its settings, and a JSON record beside it": "把峰保存为带设置的 CSV 表格，旁边附 JSON 记录",
     "Use in Batch Export": "用于批量导出",
@@ -212,7 +213,8 @@ PEAK_WINDOW_ZH = {
     # what it says
     "No peaks yet: Find Peaks, or click the plot.": "还没有峰：点击“找峰”，或在图上点击。",
     "A paragraph for a paper's Methods: how the curve was made and how its peaks were fitted, in the program's "
-    "language": "供论文方法部分使用的段落：曲线是怎样得到的，峰是怎样拟合的；使用程序当前的语言",
+    "language (the arrow: in English or Chinese)":
+        "供论文方法部分使用的段落：曲线是怎样得到的，峰是怎样拟合的；使用程序当前的语言（箭头：英文或中文）",
     "Find Peaks found no peak above the background of this window. A peak needs background on both sides: "
     "widen the window, or click the plot at the peak.":
         "“找峰”在这个窗口里没有找到高于背景的峰。峰的两侧都需要有背景：请加宽窗口，或在图上点击峰的位置。",
@@ -411,4 +413,8 @@ PEAK_WINDOW_ZH = {
         '沿 {axis} 的相干长度 2πK / 半高宽（不给仪器展宽时是下限；切线远离 |q| 时每个 L 也都是下限）',
     "The phases' reflections are positions in |q|: they are not drawn on a cut along {axis}, nor assigned (fit q box I(q) to assign the peaks).":
         '物相的反射是 |q| 上的位置：在沿 {axis} 的切线上不画出，也不指认（要指认峰，请拟合 q 框 I(q)）。',
+    "{peak} first stands out (area at least {times} × its error) in {frame}":
+        "{peak} 首次显著（面积至少为其误差的 {times} 倍）是在 {frame}",
+    "{peak} stands out in no frame (area below {times} × its error)":
+        "{peak} 在任何一帧都不显著（面积低于其误差的 {times} 倍）",
 }

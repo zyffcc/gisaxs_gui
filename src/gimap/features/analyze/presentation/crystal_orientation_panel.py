@@ -62,9 +62,18 @@ def _window_text(ring) -> str:
     return trf(template, low=f"{low:.4f}", high=f"{high:.4f}") + ". " + tr(WINDOW_NOTE)
 
 
-CRYSTAL_F = "Crystal Hermans f {crystal} (of {plane}) · measured ring f {ring} (of this ring's own poles)"
+CRYSTAL_F = ("Crystal Hermans f {crystal} (of {plane}) · measured ring f {ring} (of this ring's own poles, from the "
+             "bins fitted, up to |χ| = {chi}°)")
 CRYSTAL_F_OPEN = ("Crystal Hermans f not determined (the orientation is not) · measured ring f {ring} (of this "
-                  "ring's own poles, without a model)")
+                  "ring's own poles, without a model, from the bins fitted, up to |χ| = {chi}°)")
+
+
+def _ring_reach(ring) -> str:
+    """The largest |χ| of the bins the ring's measured f comes from (those fitted: Fit up to χ changes it)."""
+    reach = ring.get("herman_measured_chi_max_deg")
+    if reach is None and ring.get("chi_deg"):  # (a record from before it was kept: the whole profile)
+        reach = max(abs(float(value)) for value in ring["chi_deg"])
+    return f"{float(reach):.0f}" if reach is not None else "—"
 
 
 def _summary(phase, ring):
@@ -103,9 +112,10 @@ def _summary(phase, ring):
         _window_text(ring),
         (trf(CRYSTAL_F, crystal=format_number(phase["herman_crystal"]),
              plane=_axes([phase["populations"][0]["axis"]]) if phase.get("populations") else "—",
-             ring=format_number(ring["herman_measured"], ring.get("herman_measured_err")))
+             ring=format_number(ring["herman_measured"], ring.get("herman_measured_err")), chi=_ring_reach(ring))
          if phase["determined"] else
-         trf(CRYSTAL_F_OPEN, ring=format_number(ring["herman_measured"], ring.get("herman_measured_err"))))
+         trf(CRYSTAL_F_OPEN, ring=format_number(ring["herman_measured"], ring.get("herman_measured_err")),
+             chi=_ring_reach(ring)))
         + f" · {weights}",
         _film_summary(phase.get("film_optics", {})),
     ]

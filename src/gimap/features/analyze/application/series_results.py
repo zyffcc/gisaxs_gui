@@ -18,7 +18,7 @@ import numpy as np
 from src.gimap.shared.series_store import SeriesStore, read_curves
 from src.gimap.shared.version import SOFTWARE as RELEASE
 
-from ..domain.series_timeline import JUMP_LEAST, JUMP_SPREAD, Timeline, series_timeline
+from ..domain.series_timeline import JUMP_LEAST, JUMP_SPREAD, Timeline, noiseless, series_timeline
 from .series_map import RowLabel, SeriesMap, _with_record, row_facts, series_header, series_times
 from .ports import CurveWriter
 
@@ -29,6 +29,8 @@ TIMELINE_METHOD = (
     f"previous frame above {JUMP_LEAST:g} and above the median by more than {JUMP_SPREAD:g} robust deviations"
 )
 """How the timeline is made, for its table and record (Physics and Methods, chapter 11)."""
+NOISELESS_NOTE = ("the frames show no noise from one to the next (synthetic, interpolated or smoothed data): chi2 is "
+                  "not in units of noise; compare the shape of the line, not its values")
 
 
 def timeline_of(series: SeriesMap, reference_row: int = 0, x_range: Optional[Sequence[float]] = None) -> Timeline:
@@ -45,6 +47,8 @@ def export_series_timeline(writer: CurveWriter, series: SeriesMap, timeline: Tim
     comments = ["GIMaP Analyze series: the timeline - how far each frame is from the one before and from the "
                 "reference frame", *series_header(series), f"reference frame: {reference}",
                 f"method: {TIMELINE_METHOD}", f"noise of a column: {timeline.noise_from}; {timeline.columns} columns"]
+    if noiseless(timeline):
+        comments.append(f"check: {NOISELESS_NOTE}")
     header = ["frame", "file", "chi2_to_previous", "chi2_to_reference", "jump", "stage", "odd"] + (
         ["time_s"] if series.times is not None else [])
     rows = []
@@ -56,7 +60,7 @@ def export_series_timeline(writer: CurveWriter, series: SeriesMap, timeline: Tim
         rows.append(cells + ([float(series.times[row])] if series.times is not None else []))
     return _with_record(writer, series, Path(path), comments, header, rows, table="timeline", method=TIMELINE_METHOD,
                         reference_frame=reference, jumps=[series.number(row) for row in timeline.jumps],
-                        noise=timeline.noise_from)
+                        noise=timeline.noise_from, frame_to_frame_noise=not noiseless(timeline))
 
 
 # -- the results database ----------------------------------------------------------------------------------------------

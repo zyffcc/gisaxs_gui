@@ -10,9 +10,9 @@ from src.gimap.app.presentation.components import AdvancedSection, OptionalDoubl
 from src.gimap.app.presentation.components.curve_plot import CurvePlot
 from src.gimap.app.presentation.i18n import DATA_VALUES
 
-PEAK_COLUMNS = ("Peak", "q (Å⁻¹)", "d (Å)", "FWHM (Å⁻¹)", "Area", "L (nm)", "Reflection", "Note")
+PEAK_COLUMNS = ("Peak", "q (Å⁻¹)", "d (Å)", "FWHM (Å⁻¹)", "Area (I·Å⁻¹)", "L (nm)", "Reflection", "Note")
 REFLECTION_COLUMN = PEAK_COLUMNS.index("Reflection")
-AREA_COLUMN = PEAK_COLUMNS.index("Area")
+AREA_COLUMN = PEAK_COLUMNS.index("Area (I·Å⁻¹)")
 """Shown while the Phases window shows phases (``peak_window_reflections``)."""
 PEAK_SHAPES = (("Pseudo-Voigt", "pseudo_voigt"), ("Gaussian", "gaussian"), ("Lorentzian", "lorentzian"))
 HALO_CHOICES = (("None", "none"), ("Broad Gaussian", "gaussian"), ("Measured amorphous curve", "reference"))
@@ -125,9 +125,16 @@ class PeakWindowView:
         self.save_button = self.buttons.addButton("Save Table…", QDialogButtonBox.ActionRole)
         self.save_button.setToolTip("The peaks as a CSV table with its settings, and a JSON record beside it")
         self.save_button.setEnabled(False)
-        self.methods_button = self.buttons.addButton("Copy Methods Text", QDialogButtonBox.ActionRole)
+        self.methods_button = QToolButton(self)  # (its arrow: in English or in Chinese, as in Export)
+        self.methods_button.setText("Copy Methods Text")
+        self.methods_button.setPopupMode(QToolButton.MenuButtonPopup)
+        methods_menu = QMenu(self.methods_button)
+        self.methods_english = methods_menu.addAction("Copy in English")
+        self.methods_chinese = methods_menu.addAction("Copy in Chinese")
+        self.methods_button.setMenu(methods_menu)
+        self.buttons.addButton(self.methods_button, QDialogButtonBox.ActionRole)
         self.methods_button.setToolTip("A paragraph for a paper's Methods: how the curve was made and how its peaks "
-                                       "were fitted, in the program's language")
+                                       "were fitted, in the program's language (the arrow: in English or Chinese)")
         self.methods_button.setEnabled(False)
         self.batch_button = self.buttons.addButton("Use in Batch Export", QDialogButtonBox.ActionRole)
         self.batch_button.setToolTip(
@@ -138,7 +145,8 @@ class PeakWindowView:
         self.ring_button.setEnabled(False)
         self.close_button = self.buttons.addButton(QDialogButtonBox.Close)
         for button in self.buttons.buttons():
-            button.setAutoDefault(False)
+            if isinstance(button, QPushButton):  # (Copy Methods Text is a tool button, never the default)
+                button.setAutoDefault(False)
         footer.addWidget(self.buttons)
         layout.addLayout(footer)
 

@@ -35,7 +35,8 @@ from src.gimap.shared.series_stages import (
 from src.gimap.shared.series_stages.comparable import BATCH_LOG_ROUNDOFF, SINGLE_LOG_ROUNDOFF
 
 END_FRAMES = 10
-"""Frames averaged for the end state of a series."""
+"""Frames averaged for each state of a series, at most (at most half its kept frames, so that the two never share
+one)."""
 SPLIT_RATIO = 2.0
 """Groups are split where a merge distance is at least this many times the one before …"""
 SPLIT_FLOOR = 2.0
@@ -278,9 +279,10 @@ def compare(series: Sequence[SeriesData], *, q_range: Optional[Sequence[float]] 
         own = np.array([row for row in range(item.rows) if row not in bad], dtype=int)
         scores = parts.scores[rows]
         half, ninety = progress(scores[own, 0], own)
-        count = min(int(end_frames), own.size)
-        if count < 1:
+        if int(end_frames) < 1:
             raise ValueError("Choose at least one frame per state.")
+        # At most half the kept frames each, so that the two states never share a frame (one frame: a sample).
+        count = min(int(end_frames), own.size // 2 if own.size >= 2 else own.size)
         first, last = own[:count], own[-count:]
         step = largest_step(scores[own], own, start=scores[first].mean(axis=0), end=scores[last].mean(axis=0))
         block = _block(data, rows, item)

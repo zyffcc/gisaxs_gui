@@ -172,9 +172,11 @@ GRAZING_NOTE = ("At grazing incidence a change of the sample's height (a heating
                 "too, by about Δz / (L tan αi). A peak that does not change (substrate, internal standard) removes this: "
                 "In-situ corrections (reference peak) in Batch Export.")
 NO_TIME = "The frames of this map carry no time (no time stamp per frame, no exposure time of one file)."
-TIME_UNAVAILABLE = ("Time (s) is not available: the frames of this map carry no time stamp and no exposure time. The "
-                    "axis shows frame numbers. Frames taken at a constant interval: Time Step… (Options ▸ Logged "
-                    "quantity); else a log of the run with a time column (Log File…).")
+TIME_UNAVAILABLE = ("Time (s) is not available: the frames of this map carry no time stamp. The axis shows frame "
+                    "numbers. Frames taken at a constant interval: Time Step… (Options ▸ Logged quantity); else a log "
+                    "of the run with a time column (Log File…).")
+TIME_EXPOSURE_ONLY = ("Their exposure time ({exposure} s) is not the time from one frame to the next: read-out and "
+                      "pauses are not in the files.")
 STAGES_NEED = "Stages need {n} frames or more (this map has {rows})."
 STAGES_NEED_EXPORT = "Stages are found in a map of {n} frames or more (this map has {rows})."
 TEMPLATES = (
@@ -187,6 +189,7 @@ TEMPLATES = (
     *VIEW_WORDS.values(), STALE_SETTINGS, STALE_NAMED, STALE_CURVE, FRAME_TITLE, FRAME_OF_TITLE, SUM_OF, SUM_SHORT,
     FRAME_NAME,
     READOUT, TRACE_INTENSITY, TRACE_PEAK, TRACE_NEAREST, TRACE_NO_POINT, NO_STAGES, NO_TIME, STAGES_NEED,
+    TIME_EXPOSURE_ONLY,
     STAGES_NEED_EXPORT, SPACING_NEEDS_Q, STRAIN_REFERENCE, SPACING_ALIGNED, PEAK_WINDOW_FIRST, GRAZING_HERE, GRAZING_NOTE,
 )
 """Every sentence above (each has its Chinese in ``i18n/zh_series_map.py``)."""

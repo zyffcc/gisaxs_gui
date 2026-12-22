@@ -25,8 +25,9 @@ def _choice_cells(choice):
             choice.get("smoothed_probability")]
 
 
-def series_report(record: dict) -> str:
-    """Include discarded Predict restarts, including their pass and the reason for the call."""
+def series_report(record: dict, methods: str = "") -> str:
+    """Include discarded Predict restarts, including their pass and the reason for the call. ``methods``: the Methods
+    and Results paragraphs (``series_methods``), put first under their own heading."""
     policy = record["series_policy"]
     breaks, choice = policy["chain_breaks"], policy["selection"]
     settings, counts = record["settings"], record["counts"]
@@ -34,7 +35,10 @@ def series_report(record: dict) -> str:
              f"Source folder: {record['folder']}  ", f"File pattern: {record['pattern']}  ",
              f"Method: {settings['method']} · start: {settings['start']} · cut: {settings['side']}  ",
              f"Frames: {counts['frames']} ({counts['ok']} converged, {counts['not_converged']} unconverged, "
-             f"{counts['failed']} failed, {counts['stopped']} stopped).", "", "## Selection settings", ""]
+             f"{counts['failed']} failed, {counts['stopped']} stopped).", ""]
+    if methods:
+        lines += ["## Methods and results (for a paper)", "", methods, ""]
+    lines += ["## Selection settings", ""]
     if breaks:
         lines.append("A failed fit, an unconverged fit or a new stage breaks the chain. A rise in χ²ᵣ also "
                      f"breaks it when χ²ᵣ exceeds both {breaks['chi2_ratio_above']:g} times the preceding fit's "

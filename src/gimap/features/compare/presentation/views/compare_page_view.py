@@ -424,8 +424,6 @@ class ComparePageView:
         self.window_warning.setWordWrap(True)
         self.window_warning.setTextFormat(Qt.PlainText)
         layout.addWidget(self.window_warning)
-        self.separate_button = QPushButton(parent)
-        layout.addWidget(self.separate_button, 0, Qt.AlignLeft)
         self.window_frames = _muted("", parent)
         self.window_frames.setTextFormat(Qt.PlainText)
         self.window_frames.setTextInteractionFlags(Qt.TextSelectableByMouse)

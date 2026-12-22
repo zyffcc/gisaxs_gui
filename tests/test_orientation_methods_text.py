@@ -67,7 +67,7 @@ def test_what_a_record_holds_changes_only_its_sentences() -> None:
 def test_every_sentence_has_its_chinese() -> None:
     assert [template for template in TEMPLATES if not translate(template, "zh")] == []
     zh = orientation_methods_text([_phase()], lambda text: translate(text, "zh") or text)
-    assert zh.startswith("Invented perovskite 的晶体取向由指认给它的 2 个衍射环（q = 1和1.42 Å⁻¹）")
+    assert zh.startswith("Invented perovskite 的晶体取向由指认给它的 2 个衍射环（q = 1 和 1.42 Å⁻¹）")
     assert "厚膜极限" in zh and "已做偏振校正" in zh
 
 

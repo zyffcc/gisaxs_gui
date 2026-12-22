@@ -117,6 +117,7 @@ def _ring_record(data, trial, coeff, red, dof):
         "ring_id": int(ring.ring_id), "q": float(ring.q), "q_window": [float(ring.q_min), float(ring.q_max)],
         "points": int(use.sum()), "effective_dof": dof, "reduced_chi2": _finite(red), "scale": scale,
         "herman_measured": _finite(f_ring), "herman_measured_err": _finite(f_error),
+        "herman_measured_chi_max_deg": float(np.max(np.abs(profile.chi[use]))) if use.any() else None,
         "largest_residual": {"chi_deg": float(profile.chi[use][worst]), "observed_minus_fit_sigma": float(residual[worst])},
         "chi_deg": profile.chi.tolist(), "fitted": fitted.tolist(), "components": components,
     }

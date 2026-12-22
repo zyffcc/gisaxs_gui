@@ -7,6 +7,10 @@ INSITU_ZH = {
     "χ² to the frame before (timeline)": "与前一帧的 χ²（时间线）",
     "χ² to the reference frame (timeline)": "与参考帧的 χ²（时间线）",
     "χ² to the frame before": "与前一帧的 χ²",
+    "no noise from frame to frame: compare the shape, not the values": "帧与帧之间没有噪声：只看曲线形状，不看数值",
+    "The frames show no noise from one to the next (synthetic, interpolated or smoothed data), so χ² is not in units "
+    "of noise and its values say nothing; where the line rises or jumps still shows where the series changes.":
+        "这些帧在相邻帧之间没有噪声（合成、插值或平滑过的数据），所以 χ² 不是以噪声为单位，数值没有意义；曲线在哪里上升或跳变仍能说明序列在哪里变化。",
     "χ² to frame {n}": "与第 {n} 帧的 χ²",
     "jumps": "跳变",
     "The timeline needs a map of two frames or more": "时间线需要至少两帧的热图",

@@ -347,7 +347,9 @@ def test_the_results_panel_shows_the_fit_and_saves_it(galaxi_run, tmp_path: Path
     assert rows["Model"].mark == "check" and "sphere (0.38)" in rows["Model"].tip
     assert rows["Model"].tip.endswith("another computer, or a slightly different angle or cut, may put a different "
                                       "one first.")
-    assert rows["R"].value.startswith("6.10 nm · random cylinder") and rows["Length scale 2π/q*"].mark == "none"
+    # Its own 68 % interval, then how far the other probable models move it.
+    assert rows["R"].value.startswith("6.10 nm · 68 % interval 5.9–6.3 nm · random cylinder")
+    assert rows["Length scale 2π/q*"].mark == "none"
     assert rows["R"].value.endswith(" · 6.1–9.4 nm over the probable models")  # (the sphere's R is 9.4 nm)
     assert rows["Length scale 2π/q*"].value == "No side maximum or change of slope away from qy = 0"
     assert rows["Fit quality χ²ᵣ"].value == "1.22 — other models or values fit as well"  # good, but not unique
@@ -1096,10 +1098,17 @@ def test_an_upright_cylinder_that_may_stand_for_spheres_leaves_the_shape_open(ga
     best["model"], best["at_bounds"], best["flags"] = "upright cylinder (S)", [], []
     rows = {row.name: row for row in gisaxs_rows(report)}
     assert rows["Model"].mark == "ok" and rows["R"].mark == "ok"
+    assert rows["R"].value == "6.10 nm · 68 % interval 5.9–6.3 nm · upright cylinder (S)" and rows["R"].tip == ""
+    # A radius with no interval and no other model to move it says so, without ✓ (as the D row).
+    intervals = best.pop("intervals")
+    rows = {row.name: row for row in gisaxs_rows(report)}
+    assert rows["R"].value == "6.1 nm · upright cylinder (S) — 68 % interval unavailable" and rows["R"].mark == "check"
+    best["intervals"] = intervals
     best["flags"] = ["cyl_sphere:R_1"]
     rows = {row.name: row for row in gisaxs_rows(report)}
     assert rows["Model"].value == f"upright cylinder (S) — {SHAPE_OPEN}" and rows["Model"].mark == "check"
-    assert rows["R"].value.startswith("6.10 nm · upright cylinder (S) — " + SPHERES_TOO) and rows["R"].mark == "check"
+    assert rows["R"].value.startswith("6.10 nm · 68 % interval 5.9–6.3 nm · upright cylinder (S) — " + SPHERES_TOO)
+    assert rows["R"].mark == "check"
     assert rows["D"].mark == "ok"  # the distance does not depend on the shape
     apply_language("zh")
     try:

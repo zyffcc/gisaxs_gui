@@ -19,10 +19,11 @@ from typing import Optional
 import numpy as np
 from PyQt5.QtCore import QSignalBlocker, QTimer
 from PyQt5.QtGui import QBrush
-from PyQt5.QtWidgets import QFileDialog, QMessageBox, QTableWidgetItem
+from PyQt5.QtWidgets import QApplication, QFileDialog, QMessageBox, QTableWidgetItem
 
 from src.gimap.app.presentation.components.plot_export import PLOT_FILE_FILTER
-from src.gimap.app.presentation.i18n import current_language, tr, trf
+from src.gimap.app.presentation.components import show_toast
+from src.gimap.app.presentation.i18n import current_language, tr, translate, trf
 from src.gimap.app.presentation.theme import theme_manager
 from src.gimap.shared.numbers import format_number
 
@@ -108,6 +109,7 @@ class FitSeriesResultsMixin:
         self.review_frame_button.clicked.connect(self._review_first_warning)
         self.save_table_action.triggered.connect(lambda: self.save_table())
         self.save_report_action.triggered.connect(lambda: self.save_report())
+        self.save_methods_action.triggered.connect(lambda: self.copy_series_methods())
         self.save_trend_action.triggered.connect(lambda: self._save_plot(self.trend_plot, "trend"))
         self.save_frame_action.triggered.connect(lambda: self._save_plot(self.frame_plot, "frame"))
         self.splitter.splitterMoved.connect(self._splitter_moved)
@@ -496,6 +498,38 @@ class FitSeriesResultsMixin:
         return series_record(self._start_model, self._settings, self.folder, self.pattern_edit.text(),
                              list(self.fits.values()), q_unit=self._unit, side_from=self._side_from, listing=listing)
 
+    def series_methods_text(self, language: Optional[str] = None) -> str:
+        """The Methods and Results paragraphs of the series in ``language`` (``None``: the program's); ``""`` before
+        a frame is fitted (``application.series_methods``)."""
+        from ...application.series_methods import series_methods_text
+
+        if self._start_model is None or not self.fits:
+            return ""
+        chinese = (language or current_language()) == "zh"
+        return series_methods_text(self._start_model, self._settings, list(self.fits.values()),
+                                   translate=(lambda text: translate(text, "zh") or text) if chinese else str)
+
+    def copy_series_methods(self) -> None:
+        from ...application.series_methods import NO_SERIES_RESULT
+        from .methods_copy import COPIED, FitMethodsWindow
+
+        text = self.series_methods_text()
+        if not text:
+            self._status(lambda: tr(NO_SERIES_RESULT), "warning")
+            return
+        QApplication.clipboard().setText(text)
+
+        def show() -> None:
+            window = getattr(self, "_series_methods_window", None)
+            if window is not None:
+                window.close()
+                window.deleteLater()
+            self._series_methods_window = FitMethodsWindow(self.window(), text, SERIES_METHODS_NOTE)
+            self._series_methods_window.show()
+
+        show_toast(self.window(), tr(COPIED["zh" if current_language() == "zh" else "en"]), level="ok",
+                   action=(tr("Show"), show))
+
     def save_report(self, path=None):
         from ...application.series_report import series_report
 
@@ -507,7 +541,7 @@ class FitSeriesResultsMixin:
         if not path:
             return None
         try:
-            write_text_whole(path, series_report(self._series_record()))
+            write_text_whole(path, series_report(self._series_record(), methods=self.series_methods_text()))
         except OSError as exc:
             self._status(lambda error=str(exc): tr("Could not save: {error}").format(error=error), "error")
             return None
@@ -556,6 +590,8 @@ class FitSeriesResultsMixin:
         self._status(lambda name=Path(path).name: tr("Saved {name}.").format(name=name), "ok", action=folder_action(path))
         return path
 
+
+SERIES_METHODS_NOTE = "Copied to the clipboard. Series report… also writes it at the top of the report."
 
 def model_label_plain(model) -> str:
     """The families of a model in English (the title of a figure), whatever the interface language."""

@@ -22,7 +22,7 @@ from src.gimap.shared.version import SOFTWARE
 
 from ..domain import GISAXS, GIWAXS, q_from_two_theta
 from ....shared.mesophase import ATOMIC, FEW_MAXIMA, Structure, structure
-from ..domain.peak_fit import PSEUDO_VOIGT
+from ..domain.peak_fit import PSEUDO_VOIGT, SIGNIFICANCE
 from ..domain.peak_window import (
     AS_WIDE,
     AT_EDGE,
@@ -1197,12 +1197,50 @@ def window_comments(setup: WindowSetup, start: str, frames: Sequence[dict] = ())
         lines.append(XC_SUBSTRATE)
     if setup.halo == HALO_REFERENCE and setup.amorphous is not None:
         lines.append(f"amorphous curve: {setup.amorphous.source}")
+    onsets = first_seen(frames)
+    if onsets:
+        lines.append(SEEN_LINE.format(times=SIGNIFICANCE, peaks="; ".join(
+            f"{name}: {frame or NEVER_SEEN}" for name, frame, _first in onsets)))
     if setup.sectors and setup.halo != HALO_NONE:
         lines.append(TEXTURE_COMMENT)
         check = texture_change_line([frame.get("texture") for frame in frames])
         if check:
             lines.append(check)
     return lines
+
+
+SEEN_LINE = "first frame in which each peak stands out (area at least {times:g} x its error): {peaks}"
+NEVER_SEEN = "never"
+
+
+def peak_names(setup: WindowSetup) -> list[str]:
+    """The name of each peak of a window fit: the phase and hkl Fit Peaks gave it (``setup.labels``), else
+    ``peak k``."""
+    labels = setup.labels
+    return [labels[index] if index < len(labels) and labels[index] else f"peak {index + 1}"
+            for index in range(len(setup.seeds))]
+
+
+def seen_peaks(result: Optional[WindowResult]) -> list[str]:
+    """The names of the peaks that stand out in one frame's fit (no ``NOT_SIGNIFICANT`` note: area at least
+    ``SIGNIFICANCE`` × its error); none when the fit failed."""
+    if result is None or not result.ok:
+        return []
+    names = peak_names(result.setup)
+    return [names[index] for index, peak in enumerate(result.fit.peaks[:len(names)])
+            if NOT_SIGNIFICANT not in peak.note]
+
+
+def first_seen(frames: Sequence[dict]) -> list[tuple[str, Optional[str], bool]]:
+    """Each peak of a batch's window fits (``frames`` in order, each with the ``peaks`` it fitted and those ``seen``)
+    with the first frame it stands out in (``None``: never) and whether that is the first frame fitted."""
+    fitted = [frame for frame in frames if frame.get("peaks")]
+    names = list(dict.fromkeys(name for frame in fitted for name in frame["peaks"]))
+    found = []
+    for name in names:
+        first = next((frame for frame in fitted if name in (frame.get("seen") or ())), None)
+        found.append((name, None if first is None else str(first.get("frame")), first is fitted[0]))
+    return found
 
 
 def window_fit_curve(label: str, result: WindowResult) -> tuple[list[str], list[str], list[list[float]]]:
@@ -1224,7 +1262,7 @@ __all__ = [
     "AmorphousCurve", "HALO_MIN_FWHM", "HALO_WORDS", "NO_CURVES", "NO_WINDOW_CURVE", "PeakRow", "RELATIVE_AREA",
     "SHAPE_WORDS", "relative_areas",
     "TABLE_COLUMNS", "WINDOW_KEY", "WindowCurve", "WindowResult", "WindowSetup", "XC_MEANING", "clean",
-    "clean_start", "curve_named", "no_peak_note",
+    "clean_start", "curve_named", "first_seen", "no_peak_note", "peak_names", "seen_peaks",
     "BROAD_HUMP", "SCATTERED", "SCATTERED_CHI2", "SeedSearch", "TIGHT", "TIGHT_CHI2", "chi2_note", "SEED_MIN_BINS",
     "SEED_SEPARATION", "seed_search",
     "STATISTICAL", "default_window", "find_seeds", "fit_peaks_in_window", "read_amorphous_curve", "table_comments",

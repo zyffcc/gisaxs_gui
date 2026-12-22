@@ -129,7 +129,7 @@ METHODS_ZH = {
     "The mask traced in the frame covered {pixels} pixels ({share} % of the detector).":
         "在帧中勾出的掩膜覆盖 {pixels} 个像素（探测器的 {share} %）。",
     "the pixels the detector marked invalid in the frame": "探测器在帧中标为无效的像素",
-    "the pixels within {guard} px of any of these": "距以上任一处 {guard} px 以内的像素",
+    "the pixels within {guard} px of any of these": "这些像素周围 {guard} px 以内的像素",
     "the shadow of the beam stop, traced in the frame as the pixels darker than a threshold and any thin dark lines of "
     "its holder":
         "束流挡块的阴影（在帧中按低于阈值的像素以及其支架的细暗线勾出）",
@@ -239,6 +239,72 @@ METHODS_ZH = {
     "Text files (*.txt)": "文本文件 (*.txt)",
     "Saved as {name}.": "已保存为 {name}。",
     "Could not save {name}: {error}": "无法保存 {name}：{error}",
+    # Fitting ▸ In-situ series ▸ Save ▸ Copy Methods Text (``features/fitting/application/series_methods.py``)
+    "A total of {n} curves of the series ({points} points each, within |q| = {low}–{high} nm⁻¹) were fitted one after the "
+    "other with {software} ({url}).":
+        "用 {software}（{url}）依次拟合了序列中的 {n} 条曲线（每条 {points} 个点，在 |q| = {low}–{high} nm⁻¹ 以内）。",
+    "A total of {n} curves of the series ({points} points each) were fitted one after the other with {software} ({url}).":
+        "用 {software}（{url}）依次拟合了序列中的 {n} 条曲线（每条 {points} 个点）。",
+    "One curve of the series ({points} points) was fitted with {software} ({url}).":
+        "用 {software}（{url}）拟合了序列中的一条曲线（{points} 个点）。",
+    "Each curve was calculated at the exit angle of its own cut (α_f = {span}°).":
+        "每条曲线都在它自己那条切线的出射角下计算（α_f = {span}°）。",
+    "Each fit started from the result of the frame before it, the first from the start values; after a failed or "
+    "unconverged fit, from the start values again.":
+        "每次拟合都从前一帧的结果开始，第一帧从初始值开始；某帧拟合失败或未收敛之后，下一帧重新从初始值开始。",
+    "Every fit started from the same start values.": "每次拟合都从同一组初始值开始。",
+    "Each fit started from the result of the frame before it, and from the start values at the first frame of each "
+    "stage of the series and after a failed or unconverged fit.":
+        "每次拟合都从前一帧的结果开始；序列中每个阶段的第一帧，以及某帧拟合失败或未收敛之后的一帧，从初始值开始。",
+    "Each fit started from the result of the frame before it, the first from the start values; where that chain broke "
+    "(a failed or unconverged fit, or a jump in χ²ᵣ), from the solution the software's network (Predict parameters) "
+    "gave for the frame.":
+        "每次拟合都从前一帧的结果开始，第一帧从初始值开始；这一链条中断处（拟合失败或未收敛，或 χ²ᵣ 突增），从软件的神经网络（“预测参数”）为该帧给出的解开始。",
+    "Each fit started from the solution the software's network (Predict parameters) gave for its curve.":
+        "每次拟合都从软件的神经网络（“预测参数”）为该曲线给出的解开始。",
+    "Each fit started from the solution the software's network (Predict parameters) gave for its curve: of the "
+    "solutions about as probable, the one closest to the fit of the frame before.":
+        "每次拟合都从软件的神经网络（“预测参数”）为该曲线给出的解开始：在概率相近的几个解中，取最接近前一帧拟合结果的那个。",
+    "A second pass then went backward through the series, each frame started from the result of the frame after it, "
+    "and the better of the two fits of each frame was kept.":
+        "随后沿序列反向再拟合一遍，每帧从后一帧的结果开始，每帧保留两次拟合中较好的一次。",
+    "{sigma} for the curves with point errors, and {log} for those without":
+        "（有逐点误差的曲线）{sigma}，（没有逐点误差的曲线）{log}",
+    "The uncertainties are 1σ errors from the covariance matrix of each fit, scaled by χ²ᵣ (by the variance of "
+    "ln I − ln M for the curves without point errors).":
+        "不确定度是每次拟合的协方差矩阵（按 χ²ᵣ 缩放；没有逐点误差的曲线按 ln I − ln M 的方差缩放）给出的 1σ 误差。",
+    "{ok} of the {n} fits converged; χ²ᵣ ranged from {low} to {high}.":
+        "{n} 次拟合中有 {ok} 次收敛；χ²ᵣ 在 {low} 到 {high} 之间。",
+    "{ok} of the {n} fits converged, with χ²ᵣ = {chi2}.": "{n} 次拟合中有 {ok} 次收敛，χ²ᵣ = {chi2}。",
+    "{ok} of the {n} fits converged; the log RMSE ranged from {low} to {high}.":
+        "{n} 次拟合中有 {ok} 次收敛；log RMSE 在 {low} 到 {high} 之间。",
+    "{ok} of the {n} fits converged.": "{n} 次拟合中有 {ok} 次收敛。",
+    "In frames {frames} χ²ᵣ is above {limit} or the residuals stay on one side along stretches of the curve: the "
+    "model does not describe these curves within their uncertainties.":
+        "第 {frames} 帧的 χ²ᵣ 大于 {limit}，或残差沿曲线的若干段一直在同一侧：模型在不确定度范围内描述不了这些曲线。",
+    "In frame {frames} χ²ᵣ is above {limit} or the residuals stay on one side along stretches of the curve: the "
+    "model does not describe this curve within its uncertainties.":
+        "第 {frames} 帧的 χ²ᵣ 大于 {limit}，或残差沿曲线的若干段一直在同一侧：模型在不确定度范围内描述不了这条曲线。",
+    "In frames {frames} a value is not determined by the curve or stops at an end of its range (marked in the "
+    "table).":
+        "第 {frames} 帧有数值不能由曲线确定，或停在其范围的一端（表中已标出）。",
+    "In frame {frames} a value is not determined by the curve or stops at an end of its range (marked in the table).":
+        "第 {frames} 帧有数值不能由曲线确定，或停在其范围的一端（表中已标出）。",
+    "The fits of frames {frames} did not converge; their values are provisional.":
+        "第 {frames} 帧的拟合没有收敛，它们的数值只是暂定的。",
+    "The fit of frame {frames} did not converge; its values are provisional.":
+        "第 {frames} 帧的拟合没有收敛，它的数值只是暂定的。",
+    "Frames {frames} could not be fitted.": "第 {frames} 帧无法拟合。",
+    "Frame {frames} could not be fitted.": "第 {frames} 帧无法拟合。",
+    "Frames {frames} were not fitted: the run was stopped.": "第 {frames} 帧没有拟合：运行被停止了。",
+    "Frame {frames} was not fitted: the run was stopped.": "第 {frames} 帧没有拟合：运行被停止了。",
+    "Frames {frames} were not fitted: they were measured at another incidence angle.":
+        "第 {frames} 帧没有拟合：它们是在另一个入射角下测的。",
+    "Frame {frames} was not fitted: it was measured at another incidence angle.":
+        "第 {frames} 帧没有拟合：它是在另一个入射角下测的。",
+    "The values of every fitted frame, with their 1σ errors, are listed in the table of the series.":
+        "每个已拟合帧的数值及其 1σ 误差列在序列的表格中。",
+    "No methods text yet: fit the series first (Start).": "还没有方法段落：请先拟合序列（开始）。",
     # Fitting ▸ Results ▸ Copy Methods Text (``features/fitting/application/fit_methods.py``)
     "The curve ({points} points, |q| = {low}–{high} nm⁻¹) was fitted with {software} ({url}).":
         "曲线（{points} 个点，|q| = {low}–{high} nm⁻¹）用 {software}（{url}）拟合。",
@@ -422,6 +488,10 @@ METHODS_ZH = {
     "Crystallite sizes were estimated with the Scherrer equation L = 2πK/FWHM, K = {k}, without subtracting "
     "an instrumental width, so they are lower bounds.":
         "晶粒尺寸用 Scherrer 公式 L = 2πK/FWHM（K = {k}）估算，没有扣除仪器展宽，所以是下限。",
+    "Crystallite sizes were estimated with the Scherrer equation L = 2πK/FWHM, K = {k}, without subtracting an "
+    "instrumental width or the broadening by the beam footprint on the sample at grazing incidence, so they are "
+    "lower bounds.":
+        "晶粒尺寸用 Scherrer 公式 L = 2πK/FWHM（K = {k}）估算，没有扣除仪器展宽，也没有扣除掠入射时样品上光束足迹造成的展宽，所以是下限。",
     "Each peak was fitted as its own shape convolved with the beam footprint on the sample (lit length "
     "{lit} mm at αi = {incidence}°) and with an instrumental Gaussian of FWHM {instrument} Å⁻¹; the "
     "apparent crystallite size (coherence length, microstrain broadening neglected) is L = 2πK/w, "
@@ -439,6 +509,18 @@ METHODS_ZH = {
     "Lateral coherence lengths were estimated as L∥ = 2πK/FWHM(q_y), K = {k}, without subtracting "
     "an instrumental width, so they are lower bounds.":
         "面内相干长度按 L∥ = 2πK/FWHM(q_y)（K = {k}）估算，没有扣除仪器展宽，所以是下限。",
+    "The same fit was made in each of the {n} frames in turn, each frame started from the last fit before it that "
+    "kept every peak inside its limits (the first from the peaks set in the window).":
+        "对 {n} 帧依次做同样的拟合，每帧从它之前最近一次所有峰都在其范围内的拟合开始（第一帧从窗口里设定的峰开始）。",
+    "The same fit was made in each of the {n} frames, each frame started from the fit of the first.":
+        "对 {n} 帧分别做同样的拟合，每帧都从第一帧的拟合开始。",
+    "The same fit was made in each of the {n} frames, each frame started from the peaks set in the window.":
+        "对 {n} 帧分别做同样的拟合，每帧都从窗口里设定的峰开始。",
+    "It failed in {failed} of them (named in the table).": "其中 {failed} 帧拟合失败（表中已注明）。",
+    "It failed in one of them (named in the table).": "其中一帧拟合失败（表中已注明）。",
+    "The frames carry no time stamp: frame n was placed at (n − 1) × {step} s, a constant interval entered for the "
+    "run.":
+        "这些帧没有时间戳：第 n 帧的时间取 (n − 1) × {step} s，这是为这次运行输入的固定间隔。",
     "Each peak was assigned to the nearest powder reflection of {phases} within max(3σ(q₀), FWHM/2).":
         "每个峰指认为 {phases} 在 max(3σ(q₀), FWHM/2) 以内最近的粉末衍射。",
     "Each peak was assigned by |q| alone to the nearest powder reflection of {phases} within "

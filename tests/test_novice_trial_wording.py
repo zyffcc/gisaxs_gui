@@ -156,3 +156,21 @@ def test_rings_the_out_of_plane_sector_does_not_reach_say_their_thickness_is_not
     peaks = [peak for peak in peaks if peak["orientation"] != seen]
     lines = result_lines({"peaks": peaks, "peak_search": {"status": "ok"}, "geometry": {"incidence_deg": 0.2}})
     assert not any(line.startswith("The out-of-plane sector does not reach") for line in lines)
+
+
+def test_every_point_a_run_asks_about_has_its_title_and_its_word_in_chinese() -> None:
+    """A Chinese summary must not say “请核查：unassigned peaks, crystal orientation”: every item key the automatic
+    analysis raises has a translated title (the To check panel) and a translated word (the Check line)."""
+    import re
+
+    from src.gimap.app.presentation.i18n import translate
+    from src.gimap.features.assistant.application.giwaxs_summary import WARNING_TOPICS
+    from src.gimap.features.assistant.presentation.guided_text import ATTENTION_TITLES
+
+    source = Path(__file__).resolve().parents[1] / "src" / "gimap" / "features" / "assistant" / "application"
+    keys = {key for path in source.glob("*.py") for key in re.findall(r'_attention\("([^"]+)"', path.read_text())}
+    assert {"unassigned peaks", "crystal orientation", "phase scale"} <= keys
+    missing = [key for key in sorted(keys)
+               for text in (ATTENTION_TITLES.get(key, key[:1].upper() + key[1:]), WARNING_TOPICS.get(key, key))
+               if not translate(text, "zh")]
+    assert not missing

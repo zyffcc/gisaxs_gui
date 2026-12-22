@@ -138,6 +138,17 @@ class SeriesPickMixin:
         self.series_peak_window_button.clicked.connect(self._edit_peak_window)
         self.series_fit_peak_button.clicked.connect(self._series_fit_peak)
         self.series_trace_combo.currentIndexChanged.connect(self._series_trace_kind_changed)
+        self.series_trace_combo.activated.connect(self._series_show_trace)  # (chosen by the person only)
+
+    def _series_show_trace(self, _index=None) -> None:
+        """A trace the person chose is scrolled into view whole, where the map leaves it below the fold (a
+        laptop window: the tab scrolls, ``SeriesScroll``); nothing moves when it is in view already."""
+        QTimer.singleShot(0, self._series_scroll_to_trace)  # (after the layout of a trace just shown or resized)
+
+    def _series_scroll_to_trace(self) -> None:
+        scroll = getattr(self, "series_scroll", None)
+        if scroll is not None and self.series_trace_plot.isVisible():
+            scroll.ensureWidgetVisible(self.series_trace_plot, 0, 0)
 
     def _series_fit_peak(self) -> None:
         """Batch Export with Fitting ▸ Peaks in a window: the cyan window of the map, its peak started where the first

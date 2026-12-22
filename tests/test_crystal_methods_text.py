@@ -106,7 +106,7 @@ def test_the_spacing_paragraph_says_what_the_fit_did() -> None:
 def test_every_template_has_its_chinese() -> None:
     assert [template for template in TEMPLATES if not translate(template, "zh")] == []
     chinese = cell_methods_text(_cell(), lambda text: translate(text, "zh") or text)
-    assert chinese.startswith("Tetragonal film 的四方晶系晶胞由 4 个已指认峰（100、002、110和200）")
+    assert chinese.startswith("Tetragonal film 的四方晶系晶胞由 4 个已指认峰（100、002、110 和 200）")
     assert "同时拟合一个加性的 q 零点偏移" in chinese and "\n" not in chinese
 
 

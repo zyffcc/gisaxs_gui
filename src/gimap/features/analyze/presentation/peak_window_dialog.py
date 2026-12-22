@@ -219,7 +219,9 @@ class PeakWindowDialog(ResolutionMixin, QDialog, PeakWindowView):
         self.amorphous_frame_action.triggered.connect(self.use_frame_as_amorphous)
         self.fit_button.clicked.connect(self.fit)
         self.save_button.clicked.connect(self.save_table)
-        self.methods_button.clicked.connect(self.copy_methods_text)
+        self.methods_button.clicked.connect(lambda: self.copy_methods_text())
+        self.methods_english.triggered.connect(lambda: self.copy_methods_text("en"))
+        self.methods_chinese.triggered.connect(lambda: self.copy_methods_text("zh"))
         self.batch_button.clicked.connect(self.use_in_batch)
         self.ring_button.clicked.connect(self.along_ring)
         self.close_button.clicked.connect(self.close)
@@ -385,7 +387,7 @@ class PeakWindowDialog(ResolutionMixin, QDialog, PeakWindowView):
                        5: (trf(L_ALONG_HEADER, axis=name), trf(L_ALONG_TIP, axis=name))}
         else:
             headers = {1: ("q (Å⁻¹)", ""), 2: ("d (Å)", ""), 5: ("L (nm)", "")}  # (symbols and units)
-        headers[AREA_COLUMN] = (tr("Area"), trf(AREA_TIP, axis=name))
+        headers[AREA_COLUMN] = (tr("Area") + " (I·Å⁻¹)", trf(AREA_TIP, axis=name))  # (I: the curve's intensity)
         for column, (text, tip) in headers.items():
             item = self.peak_table.horizontalHeaderItem(column)
             if item is not None:
@@ -895,8 +897,9 @@ class PeakWindowDialog(ResolutionMixin, QDialog, PeakWindowView):
         frame = self._page.methods_text_of_frame(language) if fit else ""
         return "\n\n".join(part for part in (frame, fit) if part)
 
-    def copy_methods_text(self) -> None:
-        language = current_language()
+    def copy_methods_text(self, language: Optional[str] = None) -> None:
+        """The two paragraphs on the clipboard, in ``language`` (``None``: the program's)."""
+        language = language or current_language()
         text = self.methods_text(language)
         if not text:
             self._say(NO_FIT)

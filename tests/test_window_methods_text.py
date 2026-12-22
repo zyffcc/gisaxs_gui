@@ -28,6 +28,12 @@ def test_a_plain_fit_says_its_profiles_and_that_its_sizes_are_lower_bounds() -> 
     assert text.endswith("scaled by max(1, χ²ᵣ); calibration uncertainties of the distance and the wavelength are "
                          "not included.")
     assert "halo" not in text and "Xc" not in text
+    # At grazing incidence the footprint is not removed either: said once, in the same sentence.
+    grazing = window_methods_text({**_record(), "grazing": True})
+    assert "without subtracting an instrumental width or the broadening by the beam footprint on the sample at " \
+           "grazing incidence, so they are lower bounds." in grazing and grazing.count("lower bounds") == 1
+    zh = window_methods_text({**_record(), "grazing": True}, lambda text: translate(text, "zh") or text)
+    assert zh.count("下限") == 1 and "也没有扣除掠入射时样品上光束足迹造成的展宽" in zh
 
 
 def test_a_halo_a_calibrant_and_phases_are_said() -> None:
@@ -89,3 +95,8 @@ def test_the_dialog_copies_how_the_curve_was_made_and_how_its_peaks_were_fitted(
     assert frame == page.methods_text_of_frame("en") and "The data were reduced with GIMaP" in frame
     low, high = dialog._window()
     assert fit.startswith(f"The peaks in q = {low:.4g}–{high:.4g} Å⁻¹ of the curve") and np.isfinite(low)
+    # The arrow of the button: the other language, as in Export (a Chinese program copies English for a paper).
+    dialog.methods_chinese.trigger()
+    assert QApplication.clipboard().text().split("\n\n")[-1].startswith("曲线")
+    dialog.methods_english.trigger()
+    assert QApplication.clipboard().text() == text

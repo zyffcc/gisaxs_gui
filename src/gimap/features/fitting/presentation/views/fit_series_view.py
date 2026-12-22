@@ -144,6 +144,9 @@ class FitSeriesView:
         self.save_table_action = menu.addAction("Table of Every Frame…")
         self.save_table_action.setToolTip("CSV: every frame's parameters with their errors and fit quality, and a JSON record")
         self.save_report_action = menu.addAction("Series report…")
+        self.save_methods_action = menu.addAction("Copy Methods Text")
+        self.save_methods_action.setToolTip("The Methods and Results paragraphs of the series, for a paper, to the "
+                                            "clipboard (also at the top of the series report)")
         self.save_nxcansas_action = menu.addAction("Fits as NXcanSAS…")
         self.save_nxcansas_action.setToolTip("For every fitted frame the points fitted and the model, one HDF5 file "
                                              "(SasView and other NXcanSAS programs open it)")

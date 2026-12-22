@@ -24,7 +24,9 @@ from ..application import FIT_NUMBERS, FIT_ORIENTATION, FIT_WINDOW, NO_INTENSITY
 from ..application.batch_gisaxs_numbers import numbers_end_text_values
 from ..application.batch_preview import component_intervals
 from ..application.batch_fit import column_prefix
+from ..application.peak_window import first_seen
 from ..application.peak_window_texture import texture_change_line
+from ..domain.peak_fit import SIGNIFICANCE
 from .texts import message_text
 
 HALVES_TEXTS = {"mean": "Mean of both halves", "positive": "q > 0 half", "negative": "q < 0 half"}
@@ -180,9 +182,14 @@ def fits_failed(run) -> int:
     return sum(1 for frame in getattr(run, "fit_frames", ()) if frame.get("state") != "ok")
 
 
+FIRST_STANDS_OUT = "{peak} first stands out (area at least {times} × its error) in {frame}"
+NEVER_STANDS_OUT = "{peak} stands out in no frame (area below {times} × its error)"
+
+
 def _window_end_text(frames) -> str:
-    """The window fits of a batch in one sentence: how many frames were fitted, why the others were not, and in
-    how many of the fitted Xc was not determined (with a halo)."""
+    """The window fits of a batch in one sentence: how many frames were fitted, why the others were not, in how
+    many of the fitted Xc was not determined (with a halo), and the frame a peak first stands out in when that is
+    not the first fitted (``first_seen``)."""
     reasons = Counter(str(frame.get("reason") or "") for frame in frames if frame.get("state") != "ok")
     fitted = len(frames) - sum(reasons.values())
     said = [trf("{n} frame(s): {reason}", n=count, reason=fit_reason_text(reason))
@@ -192,6 +199,11 @@ def _window_end_text(frames) -> str:
         said.append(trf("Xc not determined in {n} frame(s): the note column says why", n=no_xc))
     if texture_change_line([frame.get("texture") for frame in frames]):
         said.append(tr("the texture changes across the frames, and Xc follows it as well (CHECK in the README)"))
+    for name, frame, first in first_seen(frames):  # (a peak there from the first frame fitted is not news)
+        if frame is None:
+            said.append(trf(NEVER_STANDS_OUT, peak=name, times=f"{SIGNIFICANCE:g}"))
+        elif not first:
+            said.append(trf(FIRST_STANDS_OUT, peak=name, frame=frame, times=f"{SIGNIFICANCE:g}"))
     if not said:
         return trf("peaks in a window: {fitted} of {frames} frames fitted", fitted=fitted, frames=len(frames))
     return trf("peaks in a window: {fitted} of {frames} frames fitted — {why}", fitted=fitted, frames=len(frames),

@@ -28,8 +28,8 @@ ORIENTATION_REPORT_ZH = {
     "fit parameters are not identifiable": "拟合参数不能独立确定",
     "Measured f = {value}": "实测 f = {value}",
     " [{low}, {high}] (systematic)": " [{low}, {high}]（系统范围）",
-    "Fitted Hermans f = {f} (missing wedge filled, oriented part {f_oriented})":
-        "拟合 Hermans f = {f}（补全缺失楔，取向部分为 {f_oriented}）",
+    "Fitted Hermans f = {f} (missing wedge filled; f of the oriented crystals alone {f_oriented})":
+        "拟合 Hermans f = {f}（补全缺失楔；仅取向晶粒的 f 为 {f_oriented}）",
     "stat": "统计",
     "Measured N(χ)": "实测 N(χ)",
     "Two directions and random": "两个取向加无规",

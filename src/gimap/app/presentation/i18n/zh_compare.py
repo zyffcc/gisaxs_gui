@@ -24,6 +24,7 @@ COMPARE_ZH = {
     "Seconds per Frame": "每帧秒数",
     "{name} has no time in its frames. Seconds from one frame to the next:": "{name} 的帧里没有时间。相邻两帧相隔的秒数：",
     "Time of {names}: from the seconds per frame you entered.": "{names} 的时间：按你输入的每帧秒数。",
+    "No seconds per frame were entered for {name}: the axis stays as it was.": "没有为 {name} 输入每帧秒数：坐标轴保持原样。",
     "Back to frames: {names} has no time. Choose Time (s) to enter its seconds per frame.":
         "已改回按帧：{names} 没有时间。选“时间 (s)”可输入它的每帧秒数。",
     "Frame number; the share of each series (series of the same duration, recorded at different rates); or the time "
@@ -157,10 +158,7 @@ COMPARE_ZH = {
     "Frames used · Start → End": "实际使用的帧号 · 初态 → 终态",
     "End states · Last usable frame": "终态 · 最后一个可用帧",
     "Start and end use the same frames for {names}.": "{names} 的初态和终态使用了完全相同的帧。",
-    "Start and end overlap for {names}.": "{names} 的初态和终态有重叠帧。",
     "Each series needs two usable frames to compare separate states.": "要分开比较初态和终态，每组至少需要两个可用帧。",
-    "For separate states, set Start and end to {n} or less.": "要避免重叠，请把“初态和终态”设为 {n} 帧或更少。",
-    "Use {n} per state": "初态和终态各用 {n} 帧",
     "End states · Mean intensity ({n} frames)": "终态 · 平均强度（{n} 帧）",
     "End state": "终态",
     "The end state of a series: the mean of its last frames (odd frames left out)": "序列的终态：最后几帧的平均（不含异常帧）",
@@ -300,8 +298,8 @@ COMPARE_ZH = {
         "只有整个序列强度中位数的 {percent} %：很可能没有光束（快门关闭或束流中断）",
     "{name} has no data with positive intensity in this range. Widen it or check the missing channels.":
         "{name} 在此范围内没有有效的正强度数据。请扩大范围或检查缺失通道。",
-    "{n} points excluded for insufficient shared data. Check gaps before comparing peaks.":
-        "有 {n} 个点因共用数据不足被排除。请先核对缺口，再比较峰。",
+    "{n} points left out, where the series do not all have data ({where}): a peak there is not compared.":
+        "有 {n} 个点被排除，那里并非所有序列都有数据（{where}）：那里的峰不参与比较。",
     "{name} has no data.": "{name} 没有数据。",
     "The series have different x axes: {axes}": "这些序列的横轴不同：{axes}",
     "fewer than three points of two numbers": "两列数值的点不足三个",

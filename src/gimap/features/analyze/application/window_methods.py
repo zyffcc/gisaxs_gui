@@ -10,7 +10,7 @@ amorphous curve's) are never written: they are in the record and the table's ``#
 from __future__ import annotations
 
 import math
-from typing import Any, Callable, Mapping, Optional
+from typing import Any, Callable, Mapping, Optional, Sequence
 
 from src.gimap.shared.methods_text import SENTENCES, Listing, Phrase, render, value_range
 
@@ -48,6 +48,9 @@ SIZE_CALIBRANT = ("Apparent crystallite sizes (coherence lengths, microstrain br
                   "the instrumental FWHM of {instrument} Å⁻¹ measured on the rings of a calibrant.")
 SIZE_LOWER = ("Crystallite sizes were estimated with the Scherrer equation L = 2πK/FWHM, K = {k}, without subtracting "
               "an instrumental width, so they are lower bounds.")
+SIZE_LOWER_GRAZING = ("Crystallite sizes were estimated with the Scherrer equation L = 2πK/FWHM, K = {k}, without "
+                      "subtracting an instrumental width or the broadening by the beam footprint on the sample at "
+                      "grazing incidence, so they are lower bounds.")
 SIZE_FOOTPRINT = ("Each peak was fitted as its own shape convolved with the beam footprint on the sample (lit length "
                   "{lit} mm at αi = {incidence}°) and with an instrumental Gaussian of FWHM {instrument} Å⁻¹; the "
                   "apparent crystallite size (coherence length, microstrain broadening neglected) is L = 2πK/w, "
@@ -113,8 +116,9 @@ def _size(record: Mapping[str, Any], setup: Mapping[str, Any], lateral: bool) ->
     if footprint.get("removed") and lit is not None and incidence is not None:
         values.update(lit=f"{lit:.3g}", incidence=f"{incidence:.3g}")
         return Phrase(SIZE_FOOTPRINT if instrument else SIZE_FOOTPRINT_LOWER, values)
-    if not instrument:
-        return Phrase(SIZE_LOWER, values)
+    if not instrument:  # (at grazing incidence the footprint too: one sentence)
+        return Phrase(SIZE_LOWER_GRAZING if record.get("grazing") and not footprint.get("removed") else SIZE_LOWER,
+                      values)
     return Phrase(SIZE_CALIBRANT if setup.get("instrument_fwhm_from") else SIZE, values)
 
 
@@ -159,8 +163,8 @@ def window_methods_sentences(record: Mapping[str, Any]) -> list[Phrase]:
         footprint = record.get("footprint") or {}
         axis, across = record.get("axis"), record.get("across_q_deg")
         instrument = _number(setup.get("instrument_fwhm_A^-1")) or 0.0
-        if record.get("grazing") and not lateral and across is None and not footprint.get("removed") and (
-                instrument or not axis):  # (SIZE_AXIS_LOWER says it already)
+        if record.get("grazing") and not lateral and across is None and not footprint.get("removed") and \
+                instrument:  # (SIZE_AXIS_LOWER and SIZE_LOWER_GRAZING say it already)
             sentences.append(Phrase(FOOTPRINT_KEPT))
         share = _number((record.get("ring_slope") or {}).get("largest_share_of_fwhm"))
         if axis and across is None and share is not None:
@@ -200,8 +204,44 @@ def window_methods_text(record: Mapping[str, Any], translate: Callable[[str], st
     return text
 
 
+BATCH_PREVIOUS = ("The same fit was made in each of the {n} frames in turn, each frame started from the last fit "
+                  "before it that kept every peak inside its limits (the first from the peaks set in the window).")
+BATCH_FIRST = "The same fit was made in each of the {n} frames, each frame started from the fit of the first."
+BATCH_FRESH = "The same fit was made in each of the {n} frames, each frame started from the peaks set in the window."
+BATCH_STARTS = {"previous": BATCH_PREVIOUS, "first": BATCH_FIRST, "fresh": BATCH_FRESH}
+BATCH_FAILED = "It failed in {failed} of them (named in the table)."
+BATCH_FAILED_ONE = "It failed in one of them (named in the table)."
+BATCH_TIME_STEP = ("The frames carry no time stamp: frame n was placed at (n − 1) × {step} s, a constant interval "
+                   "entered for the run.")
+
+
+def batch_window_text(setup_record: Mapping[str, Any], frames: Sequence[Mapping[str, Any]], *, start: str,
+                      grazing: bool = False, time_step_s: Optional[float] = None,
+                      translate: Callable[[str], str] = str) -> str:
+    """The paragraph of a window fitted in every frame of a batch (Batch Export ▸ Fitting ▸ Peaks in a window): the fit
+    as set (``setup_record``, ``WindowSetup.record``), how each frame started, how many failed, and the time of a
+    constant step; ``""`` without a frame."""
+    if not frames:
+        return ""
+    peaks = [{"number": number} for number in range(1, len(setup_record.get("starting_peaks_q_A^-1") or ()) + 1)]
+    record = {"ok": True, "setup": dict(setup_record), "peaks": peaks, **({"grazing": True} if grazing else {}),
+              **({"footprint": setup_record["footprint"]} if setup_record.get("footprint") else {})}
+    sentences = window_methods_sentences(record)
+    sentences.insert(1, Phrase(BATCH_STARTS.get(start, BATCH_PREVIOUS), {"n": len(frames)}))
+    failed = sum(1 for frame in frames if frame.get("state") != "ok")
+    if failed:
+        sentences.insert(2, Phrase(BATCH_FAILED_ONE if failed == 1 else BATCH_FAILED, {"failed": failed}))
+    if time_step_s:
+        sentences.append(Phrase(BATCH_TIME_STEP, {"step": f"{float(time_step_s):g}"}))
+    text = ""
+    for sentence in sentences:
+        said = render(sentence, translate)
+        text = str(translate(SENTENCES)).format(a=text, b=said) if text else said
+    return text
+
+
 TEMPLATES = tuple(dict.fromkeys(value for name, value in globals().items() if name.isupper()
                                 and isinstance(value, str) and name != "SENTENCES"))
 """Every template a paragraph can use (each needs its translation)."""
 
-__all__ = ["NO_FIT", "TEMPLATES", "window_methods_sentences", "window_methods_text"]
+__all__ = ["NO_FIT", "TEMPLATES", "batch_window_text", "window_methods_sentences", "window_methods_text"]

@@ -46,6 +46,10 @@ SERIES_SELECTION_ZH = {
     "Chain breaks at: {reason}; Predict solution chosen by: {choice}.": "链断开条件：{reason}；预测解的选择规则：{choice}。",
     "Series report…": "序列报告…",
     "Save Series Report": "保存序列报告",
+    "The Methods and Results paragraphs of the series, for a paper, to the clipboard (also at the top of the series "
+    "report)": "把序列的方法和结果段落（用于论文）复制到剪贴板（序列报告的开头也有）",
+    "Copied to the clipboard. Series report… also writes it at the top of the report.":
+        "已复制到剪贴板。“序列报告…”也把它写在报告开头。",
     "Markdown (*.md)": "Markdown 文档 (*.md)",
     "Smoothing the Predict solutions across frames…": "正在跨帧平滑预测解…",
     "Series smoothing failed: {error}": "序列平滑失败：{error}",

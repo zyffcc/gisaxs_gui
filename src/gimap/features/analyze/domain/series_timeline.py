@@ -97,6 +97,31 @@ class Timeline:
     noise_from: str
     columns: int
     """How many x columns were compared."""
+    frame_noise: bool = True
+    """``False``: the frames show no noise from one to the next (``noiseless``), and χ² is not in units of noise."""
+
+
+NOISELESS_RATIO = 1.0e-5
+"""The usual column's noise from the series at most this share of its intensity: the frames show no noise from one to
+the next (synthetic, interpolated or smoothed data: rounding alone), and χ² is not in units of noise. Counted
+frames: the noise is 1/√I of the intensity, above this share up to 10¹⁰ counts."""
+
+
+def noiseless(timeline: "Timeline") -> bool:
+    """Whether the series shows no frame-to-frame noise (``NOISELESS_RATIO``): χ² is then not in units of noise."""
+    return not timeline.frame_noise
+
+
+def _frame_noise(image: np.ndarray, how: str) -> bool:
+    """Whether the frames differ by noise from one to the next (``NOISELESS_RATIO``; always so below four rows, where
+    the noise is the square root of the level)."""
+    if how != NOISE_SERIES:
+        return True
+    with np.errstate(all="ignore"), warnings.catch_warnings():
+        warnings.simplefilter("ignore", RuntimeWarning)
+        typical = float(np.nanmedian(np.nanmedian(np.abs(np.diff(image, n=2, axis=0)), axis=0)))
+        level = float(np.nanmedian(np.abs(image)))
+    return not (math.isfinite(level) and level > 0 and not typical > NOISELESS_RATIO * level)
 
 
 def series_timeline(x: np.ndarray, image: np.ndarray, *, reference_row: int = 0,
@@ -112,15 +137,17 @@ def series_timeline(x: np.ndarray, image: np.ndarray, *, reference_row: int = 0,
         low, high = sorted(float(value) for value in x_range)
         x = np.asarray(x, dtype=float)
         columns = (x >= low) & (x <= high)
-    noise, how = column_noise(image[:, columns] if columns.any() else image)
+    compared = image[:, columns] if columns.any() else image
+    noise, how = column_noise(compared)
     full = np.full(image.shape[1], np.nan)
     full[columns if columns.any() else slice(None)] = noise
     neighbour = np.full(rows, np.nan)
     neighbour[1:] = difference_chi2(image, range(1, rows), range(rows - 1), full)
     reference = difference_chi2(image, range(rows), [reference_row] * rows, full)
     return Timeline(neighbour, reference, reference_row, jump_rows(neighbour), how,
-                    int(np.count_nonzero(np.isfinite(full))))
+                    int(np.count_nonzero(np.isfinite(full))), _frame_noise(compared, how))
 
 
-__all__ = ["JUMP_LEAST", "JUMP_SPREAD", "MOST_JUMPS", "NOISE_LEVEL", "NOISE_SERIES", "Timeline", "column_noise",
+__all__ = ["JUMP_LEAST", "JUMP_SPREAD", "MOST_JUMPS", "NOISE_LEVEL", "NOISE_SERIES", "NOISELESS_RATIO", "Timeline",
+           "noiseless", "column_noise",
            "difference_chi2", "jump_rows", "series_timeline"]

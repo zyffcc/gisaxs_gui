@@ -75,6 +75,25 @@ MAIN_CHANGE = "Main change {n} ({share} % of the variation)"
 PLOT_TITLES = {"change": "Save Change Plot", "paths": "Save Paths Plot", "end_states": "Save End States Plot"}
 
 
+EXCLUDED_POINTS = "{n} points left out, where the series do not all have data ({where}): a peak there is not compared."
+SHOWN_POSITIONS = 4
+"""Runs of positions named in that warning, at most (the record lists all of them: ``excluded_x``)."""
+
+
+def _positions(label: str, values) -> str:
+    """``q (Å⁻¹) = 0.152–0.159, 0.31``: where points were left out, neighbouring grid points as one run."""
+    values = sorted(float(value) for value in values)
+    steps = np.diff(values)
+    step = float(steps[steps > 0].min()) if np.any(steps > 0) else 0.0
+    runs = []
+    for value in values:
+        if runs and value - runs[-1][1] <= 1.5 * step:
+            runs[-1][1] = value
+        else:
+            runs.append([value, value])
+    shown = ", ".join(f"{low:.4g}" if low == high else f"{low:.4g}–{high:.4g}" for low, high in runs[:SHOWN_POSITIONS])
+    return f"{label} = {shown}" + (", …" if len(runs) > SHOWN_POSITIONS else "")
+
 class CompareRenderMixin:
     """Needs the widgets of ``ComparePageView``, ``series``, ``comparison`` with ``_compared`` (the series it
     was made from), ``failure_reason()``, ``service`` and ``_status``."""
@@ -84,7 +103,6 @@ class CompareRenderMixin:
             spin.valueChanged.connect(lambda _value: self._range_edited())
         self.whole_range_button.clicked.connect(self.whole_range)
         self.end_spin.valueChanged.connect(lambda _value: self._schedule())
-        self.separate_button.clicked.connect(self._separate_windows)
         self.shape_check.toggled.connect(lambda _on: self._schedule())
         self.x_axis_combo.currentIndexChanged.connect(lambda _index: self._x_axis_chosen())
         self.component_combo.currentIndexChanged.connect(lambda _index: self._draw_change())
@@ -109,7 +127,6 @@ class CompareRenderMixin:
         if not has:
             self.window_warning.hide()
             self.window_frames.hide()
-            self.separate_button.hide()
             self._shown_names = []
             self._show_waiting()
             self.results_table.setRowCount(0)
@@ -200,24 +217,12 @@ class CompareRenderMixin:
         stem = Path(label).stem
         return stem if len(stem) <= 22 else stem[:9] + "…" + stem[-12:]
 
-    @staticmethod
-    def _separate_limit(comparison):
-        """Frames per state that keep start and end apart in every series (samples, of one curve, aside)."""
-        counts = [result.rows - len(result.odd) for result in comparison.results if not is_sample(result)]
-        return min(counts) // 2 if counts else 0
-
-    def _separate_windows(self):
-        if self.comparison is not None and self.comparison_current():
-            limit = self._separate_limit(self.comparison)
-            if limit:
-                self.end_spin.setValue(limit)
-
     def _set_result_step(self, comparison):
         self.step_rail.set_state("results", "ok", self._results_detail(comparison))
 
     def _show_windows(self, comparison):
         lines = [tr("Frames used · Start → End")]
-        same, partial = [], []
+        same = []
         for i, result in enumerate(comparison.results):
             if is_sample(result):  # one curve: no start and end of its own
                 continue
@@ -230,10 +235,8 @@ class CompareRenderMixin:
                 count = str(low) if low == high else f"{low}–{high}"
                 line += " · " + trf("{n} input points per frame", n=count)
             lines.append(line)
-            if first == last:
+            if first == last:  # (one usable frame: each state takes at most half the kept frames)
                 same.append(name)
-            elif result.overlap_frame_numbers:
-                partial.append(name)
         if len(comparison.results) >= 2:
             lines.append(tr(DIFFERENCE_NOTE))
         self.window_frames.setText("\n".join(lines))
@@ -241,18 +244,10 @@ class CompareRenderMixin:
         warnings = []
         if same:
             warnings.append(trf("Start and end use the same frames for {names}.", names=", ".join(same)))
-        if partial:
-            warnings.append(trf("Start and end overlap for {names}.", names=", ".join(partial)))
-        limit = self._separate_limit(comparison)
-        if not limit and not samples_only(comparison):
             warnings.append(tr("Each series needs two usable frames to compare separate states."))
-        elif warnings:
-            warnings.append(trf("For separate states, set Start and end to {n} or less.", n=limit))
-            self.separate_button.setText(trf("Use {n} per state", n=limit))
-        self.separate_button.setVisible(bool(warnings and limit))
         if comparison.excluded_x:
-            warnings.append(trf("{n} points excluded for insufficient shared data. Check gaps before comparing peaks.",
-                                n=len(comparison.excluded_x)))
+            warnings.append(trf(EXCLUDED_POINTS, n=len(comparison.excluded_x),
+                                where=_positions(comparison.x_label, comparison.excluded_x)))
         mixed = [self._shown(i) for i, item in enumerate(self._compared) if any(item.mixed_separators)]
         if mixed:
             warnings.append(trf("Mixed separators in {names}. Check point counts. Mark missing intensities with nan.",

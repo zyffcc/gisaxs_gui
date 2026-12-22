@@ -737,9 +737,25 @@ def render(item: Any, translate: Callable[[str], str] = str) -> str:
             head = parts[0]
             for part in parts[1:-1]:
                 head = str(translate(SEPARATOR)).format(a=head, b=part)
-            text = str(translate(PAIR)).format(a=head, b=parts[-1])
+            text = _spaced(str(translate(PAIR)), head, parts[-1])
         return text
     return str(item)
+
+
+def _cjk(character: str) -> bool:
+    return "\u4e00" <= character <= "\u9fff"
+
+
+def _spaced(joint: str, a: str, b: str) -> str:
+    """``joint`` (a translated ``PAIR``) filled, with a space between a Chinese word of the joint and a Latin end of
+    a part (“MAPbI3 (tetragonal) 和 PbI2”, not “MAPbI3 (tetragonal)和PbI2”); other joints as they are."""
+    if not (joint.startswith("{a}") and joint.endswith("{b}") and len(joint) > 6):
+        return joint.format(a=a, b=b)
+    middle = joint[3:-3]
+    latin = lambda text, at: bool(text) and text[at].isascii() and not text[at].isspace()  # noqa: E731
+    before = " " if _cjk(middle[0]) and latin(a, -1) else ""
+    after = " " if _cjk(middle[-1]) and latin(b, 0) else ""
+    return f"{a}{before}{middle}{after}{b}"
 
 
 def methods_text(record: Mapping[str, Any], translate: Callable[[str], str] = str) -> str:

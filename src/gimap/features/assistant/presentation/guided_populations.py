@@ -191,6 +191,8 @@ def population_facts(solution: dict, undecided: dict | None = None, error: float
                                                or kinds & (UNDETERMINED_FLAGS - ({"qzR_cov"} if error else set()))),
             "within": within,
             "span": span,
+            # the fit's own 68 % interval, said when neither error above is (``guided_glance._radius``)
+            "interval": _span(*bounds) if not (within or span) and (bounds := interval(solution, "R", index)) else "",
             "biased": "qzR" in kinds,
             "shape_open": "cyl_sphere" in kinds,
             "others": list(others.get(index, ())),

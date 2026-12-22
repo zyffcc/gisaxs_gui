@@ -3247,7 +3247,8 @@ tail. A Gaussian halo is started at the window's
 centre, quarter and three quarters, and the lowest χ² is kept. In a batch a frame can start from the last frame
 whose fit was clean: fitted, Xc determined, and no peak at a limit of its width or position or below 3 × its error.
 When the fit from that start is not clean, the frame is also fitted afresh and the clean fit, else the one of lower
-χ²ᵣ, is kept.
+χ²ᵣ, is kept. A peak stands out in a frame when its area is at least 3 × its error; the batch gives the first frame in
+which each peak does, and names a peak that does in no frame.
 
 The apparent crystallinity:
 
@@ -6261,9 +6262,9 @@ to the first frame's grid before comparing series.
 If a series has no usable frame after these exclusions, the comparison stops.
 
 **End and start states.** The default request is 10 frames per state. For a series with
-`M` retained frames after exclusions, `N_e` is the smaller of the requested count and `M`.
-The two averages share `max(0, 2 N_e − M)` frames. When `N_e = M` they are identical by construction.
-The largest common non-overlapping count is the minimum of `floor(M/2)` over all series.
+`M` retained frames after exclusions, `N_e` is the smaller of the requested count and `floor(M/2)`, so that the two
+averages never share a frame; a series of one retained frame (a sample) has `N_e = 1`, and its two states are the same
+frame.
 The plot shows the arithmetic mean of end-frame intensities on the common grid. The distance
 table uses the mean of the log intensities, centred per frame for shape-only comparisons.
 
@@ -6318,7 +6319,10 @@ s(x)      = max( ν(x), median_x ν )                                           
 
 The sum runs over the `n` columns where both rows have a value (the x range shown in the map when Options ▸ Stages compare says so). Two frames that differ by noise alone give χ² ≈ 1 (their difference has twice the variance of one frame). A **jump** is a row whose `χ²_prev` is a local maximum (not smaller than its neighbours) above both 3 and `median + 5 · 1.4826 · MAD` of the finite `χ²_prev` values; at most the 10 largest are marked. The plot also draws the stage boundaries (section 11.7, dashed) and the odd frames (section 11.5, ×). A click on the plot picks the row nearest on the frame axis and shows its frame. The table (Export ▾ ▸ Timeline as Table…) writes per frame `chi2_to_previous`, `chi2_to_reference`, `jump`, `stage`, `odd` (and `time_s`), with the method in its record.
 
-`χ²` is a distance in units of the frame-to-frame noise, not a goodness of fit: σ is estimated from the series, so a series whose every frame changes (a steady drift) raises the noise estimate only through the curvature of the drift, and a column that is noisy in every frame weighs less. Implementation: `src/gimap/features/analyze/domain/series_timeline.py`, `src/gimap/features/analyze/application/series_results.py`
+`χ²` is a distance in units of the frame-to-frame noise, not a goodness of fit: σ is estimated from the series, so a series whose every frame changes (a steady drift) raises the noise estimate only through the curvature of the drift, and a column that is noisy in every frame weighs less. When the median over the columns of the median |second
+difference| is at most 10⁻⁵ of the median |I| (rounding alone: synthetic, interpolated or smoothed frames; counted
+frames have a noise of 1/√I of the intensity), the frames show no frame-to-frame noise: the plot's title, the table and
+its record say that χ² is not in units of noise, and only the shape of the line is to be read. Implementation: `src/gimap/features/analyze/domain/series_timeline.py`, `src/gimap/features/analyze/application/series_results.py`
 
 ### 11.13 Chained fit of an In-situ series
 
@@ -8155,7 +8159,8 @@ Implementation: `src/gimap/features/prediction/application/record.py`,
 ### 14.12 The Methods paragraph
 
 **Copy Methods Text** (Analyze, Export step), `<stem>_methods.txt` of Export Curves, the `README.txt` of Batch Export
-(first frame) and the *Methods* section of the automatic analysis's report give one paragraph made from the frame's
+(first frame; with a window fitted in every frame, also the window's paragraph below, with the frames, where each
+started, the failures and a constant time step) and the *Methods* section of the automatic analysis's report give one paragraph made from the frame's
 record (14.2) alone. Each sentence states one item of the record, in this order: the measurement (technique, detector
 and pixel size, λ with E = hc/λ, hc = 12.398 keV·Å, the distance, α_i), a detector tilt or sample roll of 0.01° or
 more, a beam centre set for the analysis (by hand, by the symmetry of a cut or by Run Automatic Analysis) more than
@@ -8224,7 +8229,20 @@ q_z = 0) is not said; a population whose values are all held or linked says so. 
   Δχ² stays below 1. The Methods paragraph then names the profiled value. A stopped profile is not used.
 - The same fit gives the same paragraphs; no file name or folder is written.
 
+**In-situ series.** *Save ▸ Copy Methods Text* of a series fitted in Fitting, and the head of its series report, give
+the same two paragraphs for the series: the number of curves fitted, their points (and the |q| range when one was
+set), the start model as above, the range of α_f when each curve was calculated at its own cut's exit angle, where each
+fit started (the result of the frame before, the start values again after a failed or unconverged fit or at each
+stage, or the solution Predict parameters gave for the curve, with the one closest to the frame before when that was
+chosen), a second pass backward through the series, the objective, and the errors as above (for curves with and
+without point errors, both); then how many fits converged with the range of χ²_red over them (of the log RMSE when no
+curve has point errors), and by their number in the series the frames whose fit misses its curve (the caution of 9.8),
+those with a value not determined or at an end of its range, those not converged, failed, left when the run was
+stopped, or measured at another α_i. What to check before quoting follows on a line of its own when a frame's fit
+misses its curve.
+
 Implementation: `src/gimap/features/fitting/application/fit_methods.py`,
+`src/gimap/features/fitting/application/series_methods.py`,
 `src/gimap/features/fitting/presentation/single/methods_copy.py`.
 
 **Fit Peaks in a Window.** **Copy Methods Text** in the dialog gives the frame's paragraph above and a second one

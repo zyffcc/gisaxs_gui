@@ -83,7 +83,8 @@ def test_no_stale_plot_or_export_after_zooming_into_a_missing_peak(tmp_path):
         _wait(page, lambda: _idle(page) and page.comparison_current())
         assert page.q_low_spin.value() == .152
         assert page.comparison.compared.min() > .158
-        assert "excluded" in page.window_warning.text()
+        warning = page.window_warning.text()  # (where, as one run of the grid's points)
+        assert "15 points left out, where the series do not all have data (q (Å⁻¹) = 0.152–0.159)" in warning
         page.q_high_spin.setValue(.158)
         _wait(page, lambda: _idle(page))
         assert not page.comparison_current() and "B has no data" in page.failure_reason()

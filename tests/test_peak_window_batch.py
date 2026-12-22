@@ -103,6 +103,8 @@ def test_a_batch_fits_the_window_of_every_frame_and_says_so(batch_page, tmp_path
     q = [float(row[header.index("peak 1 q (1/A)")]) for row in rows]
     assert all(abs(value - 1.10) < 0.01 for value in q)  # the ring of the synthetic film
     assert len(list((target / "fits").glob("*_window_fit.csv"))) == 3
+    first = next(line for line in lines if line.startswith("# first frame in which each peak stands out"))
+    assert first.endswith("(area at least 3 x its error): peak 1: " + rows[0][0])  # the ring is there from the start
     readme = (target / "README.txt").read_text(encoding="utf-8")
     assert "run_07_window_fits.csv" in readme and "q window" in readme
     import json
@@ -147,6 +149,11 @@ def test_the_dialog_offers_the_window_only_once_it_is_set_up() -> None:
     ([{"state": "ok", "xc_determined": False}, {"state": "failed", "reason": "This frame has no curve I(q)."}],
      "peaks in a window: 1 of 2 frames fitted — 1 frame(s): This frame has no curve I(q).; "
      "Xc not determined in 1 frame(s): the note column says why"),
+    # A phase that appears during the run: the frame its peak first stands out in; one that never does is named.
+    ([{"state": "ok", "frame": f"f{n}.tif", "peaks": ["PbI2 001", "peak 2", "peak 3"],
+       "seen": ["peak 2"] + (["PbI2 001"] if n >= 3 else [])} for n in (1, 2, 3, 4)],
+     "peaks in a window: 4 of 4 frames fitted — PbI2 001 first stands out (area at least 3 × its error) in f3.tif; "
+     "peak 3 stands out in no frame (area below 3 × its error)"),
 ])
 def test_the_end_of_a_batch_says_how_many_windows_were_fitted(frames, said) -> None:
     from types import SimpleNamespace

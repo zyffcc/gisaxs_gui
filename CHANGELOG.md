@@ -1000,6 +1000,32 @@ the end of this version before you update.
   answer.
 - **Run Automatic Analysis after Stop.** A GISAXS or SAXS run stopped early no longer reports *0 peaks, 0 rings*;
   a particle shape or substrate given before a stop that came before the fit keeps its field.
+- **In-situ series: Methods text.** **Save ▸ Copy Methods Text** gives a Methods and a Results paragraph for the
+  series fitted in Fitting — the curves, the model, where each fit started, the errors, χ²ᵣ and the frames to
+  doubt — and the series report begins with them.
+- **GISAXS results: R with its interval.** The radius row gives its 68 % interval, as the distance row does, and
+  carries **!** when it has neither an interval nor a range over the probable models. The value of a fit that does
+  not describe the curve is given without that fit's interval.
+- **Series tab: the trace in view.** In a window too short for the map and both plots, a trace chosen in the
+  trace list is scrolled into view whole.
+- **Time step: no value offered.** **Series ▸ Time Step…** and the time step of Compare start at 0. When the frames
+  state an exposure time, the prompt gives it as the shortest possible step (read-out and pauses add to it).
+- **Compare: short series.** The start and end states each take at most half of a series' usable frames, so they
+  never share a frame. Points where a series has no data are named by their q.
+- **Series timeline: series without noise.** When the frames differ only smoothly (synthetic or smoothed data), the
+  timeline says that its χ² is not in units of noise: compare the shape, not the values.
+- **Pole figure: the measured f.** The measured f of a ring says up to which |χ| its bins were fitted, and the f of
+  the oriented part is named *f of the oriented crystals alone*.
+- **Crystal orientation not determined: a next step.** The phase's row says at which χ the fit misses most and,
+  near the horizon, the **Fit up to χ** to try.
+- **Fit Peaks: Methods text in either language.** The arrow of **Copy Methods Text** copies the paragraph in
+  English or in Chinese, and the area column gives its unit (I·Å⁻¹). At grazing incidence without an instrumental
+  width, the paragraph says that the sizes are lower bounds also because the footprint broadening was not removed.
+- **Batch Export of a window fit.** The README describes the window fitted in every frame (where each frame
+  started, how many failed, the time step entered) and the trend figure, whose position axis is Δd/d₀ (%). The table
+  and the end of the batch give the first frame in which each peak stands out (area at least 3 × its error).
+- **Chinese interface.** The points to check after **Run Automatic Analysis** and the parameters of a batch trend
+  (Hermans f, rDoC, shares of orientation) are in Chinese.
 - **Edit Geometry: notes shown whole.** A note that wraps to a second line (in Chinese, for example) is no longer
   cut off over the Profile αi row.
 - **αi review: the Yoneda band by material.** The review gives the αi the band would give for each material, and a

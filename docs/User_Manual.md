@@ -2562,7 +2562,8 @@ files with their SHA-256, the geometry and corrections, the window and the model
 same, so the table says which calibration and αi its q, d and L rest on without the JSON.
 **Copy Methods Text** copies two paragraphs for a paper's Methods in the program's language: how the curve was made
 (as Analyze's **Copy Methods Text**, section 5.8) and how its peaks were fitted, with the halo, Xc and how the sizes
-were made (and whether they are lower bounds); the toast's **Show** opens them.
+were made (and whether they are lower bounds); the toast's **Show** opens them. The button's arrow copies them in
+English or in Chinese, whatever the program's language.
 **Use in Batch Export** keeps the set-up for **Batch Export ▸ Fitting ▸ Peaks in a window** (section 5.7), which
 fits it in every frame. The model and the formulas are in
 [Physics and Methods 7.14](Physics_Manual.md#714-peaks-and-an-amorphous-halo-in-one-window-apparent-crystallinity).
@@ -2901,9 +2902,10 @@ composition, 9 of 10 such radii lay within 23 % of the truth, while their 68 % i
 (*Physics and Methods* 8.5). When the fit's own 68 % interval is wider than that, the row gives the interval instead
 (*5.6 nm · 68 % interval 3.0–10.4 nm*). The flag is a *fit caveat* under *Decisions*; a radius that reads *not
 determined* is also a point to check, whose next step is to give the particle shape and run again. At levels 3 and 4, an upright cylinder with q_z·R above 2 is flagged `cyl_sphere`, a
-possible sphere of similar radius, also when its height is unknown. A distance D that the curve determines gives its
-68 % interval beside it (*18 nm · 68 % interval 17–19 nm*); without one, its row carries **!** with *68 % interval
-unavailable*, unless the range over the probable models follows it.
+possible sphere of similar radius, also when its height is unknown. A radius R or distance D that the curve
+determines gives its 68 % interval beside it (*18 nm · 68 % interval 17–19 nm*); without one, its row carries **!**
+with *68 % interval unavailable*, unless the range over the probable models follows it. The value of a fit that does
+not describe the curve reads *not determined (this fit …)*, without that fit's interval.
 
 The Results tab asks you to choose a model only when another composition has a probability (or BIC weight) of at
 least 0.2. It names the competing models with the total probability or weight of each, and marks models whose most
@@ -3018,7 +3020,8 @@ structure factor: the distance D between neighbours is fitted with the particles
 determined*): the composition describes the curve, and the model to refine in Fitting is yours to choose. A
 population with less than 1 % of the intensity is shown as *negligible*, without R or D. When the probable models
 place the radius of the population that accounts for most of the curve differently, by more than its 68 % interval
-and 2 %, its R row adds the range (*7.2 nm · sphere · 6.8–8.4 nm over the probable models*; its D row likewise for D) and the
+and 2 %, its R row adds the range (*7.2 nm · 68 % interval 7.0–7.4 nm · sphere · 6.8–8.4 nm over the probable models*; its D
+row likewise for D) and the
 point to check on the model gives the range of R with the number of models and their weight: the size then depends on the particle shape
 assumed, and giving the shape (**Particle shape**) settles it. An
 upright cylinder with q_z·R above 2 may stand for spheres of a similar radius: its R row says so and keeps the value,
@@ -3250,7 +3253,8 @@ The neighbour-frame comparison follows the Timeline in Xi-cam. [Xi-cam, section 
 **χ² to the reference frame (timeline)**: for every frame, how far its curve is from the one before it, or from
 the reference frame (**Options ▸ Reference frame**, the first by default), in units of the noise of each x
 column, which is taken from the series itself. Two frames that differ by noise alone give about 1; a transition
-stands out as a peak. Dashed lines mark the stage boundaries, ▲ the jumps (the frames where the series changes at
+stands out as a peak. Frames that show no noise from one to the next (synthetic, interpolated or smoothed data) give
+values far above 1 that mean nothing; the title then says *compare the shape, not the values*. Dashed lines mark the stage boundaries, ▲ the jumps (the frames where the series changes at
 once) and × the odd frames. **Click a point** of the plot under the map — of the timeline or of any other trace —
 to pick that frame and show it in Analyze. **Timeline as Table…** writes per frame both χ², whether it is a jump,
 its stage and whether it is odd. How it is computed: [Physics and Methods, section 11.12](Physics_Manual.md#1112-the-timeline-how-far-each-frame-is-from-its-neighbour-and-from-a-reference-frame).
@@ -3405,7 +3409,9 @@ record them (section 5.3).
   is drawn. The trace and peak tables add the value of every frame as a column, and their records name the file,
   the column, the offset and the frames matched. How it is matched: [Physics and Methods, section 11.15](Physics_Manual.md#1115-a-logged-quantity-as-the-frame-axis-and-the-map-along-the-run).
   **Time Step…** is for frames taken at a constant interval without a clock of their own: the seconds from one frame
-  to the next give frame n of the list the time (n − 1) × step (a row of summed frames: its first frame's), offered as
+  to the next (no value is offered before you enter one; when the frames state an exposure time, the dialog names it
+  as the least step, since read-out and pauses are not in the files) give frame n of the list the time (n − 1) × step
+  (a row of summed frames: its first frame's), offered as
   **time (s)** and **time (min)** under **Frame axis**, minutes chosen when the run lasts 10 min or more. It is used
   like a logged quantity: in the exports, in **Parameter trend** and in a Batch Export started afterwards, whose
   Fitting inputs record each frame's time, so that a series sent to Fitting has its trend against time. **Clear**
@@ -3664,8 +3670,10 @@ scan, without `_m01`.
   the end of the batch says in how many frames it happened. The trend plot shows Xc and the peaks against frame
   (or the Frame axis of the Series map): the peaks carry the phase and hkl Fit Peaks assigned them (*PbI2 001*; the
   columns keep `peak 1`, and a `#` line of the table gives each name), the area is in the curve's intensity × Å⁻¹,
-  and with several peaks the positions are drawn as the change of d, in %, each peak from its own d₀ in the first
-  frame it was fitted in (a peak that appears later starts there); the error bars are those of each frame.
+  and with several peaks the positions are drawn as the change of d (axis Δd/d₀ (%)), each peak from its own d₀ in the first
+  frame it was fitted in (a peak that appears later starts there); the error bars are those of each frame. A `#`
+  line of the table gives the first frame in which each peak stands out (area at least 3 × its error), and the end
+  of the batch names a peak that first does in a later frame, or in none.
   A frame starts from the last frame whose fit was clean (Xc determined, no peak at a limit or below 3 × its error),
   so the amorphous frames before a crystallisation do not lead the next ones astray; when the fit from there is not
   clean, the frame is also fitted afresh and the better fit kept. On the full ring of GIWAXS frames the rows also hold
@@ -3836,7 +3844,9 @@ offers **Copy in English** and **Copy in Chinese**. **Show** on the message that
 in a window, to read before pasting it; its **Save As…** writes it as a text file, starting in the folder **Export
 Curves** writes to (as for every **Copy Methods Text** of a fit or a panel, whose paragraphs are not written by any
 export). **Export Curves** writes it as `<stem>_methods.txt`, the
-`README.txt` of **Batch Export** carries that of the first frame, and the report of **Run Automatic Analysis** has it
+`README.txt` of **Batch Export** carries that of the first frame (and, for **Fitting ▸ Peaks in a window**, a
+paragraph on the window fitted in every frame: from where each frame started, how many failed, and a time step
+entered under **Time Step…**), and the report of **Run Automatic Analysis** has it
 under *Methods* (in English). The rules are in *Physics and Methods* 14.12.
 
 A note at the bottom right names what was written, with **Open Folder**.
@@ -4070,6 +4080,9 @@ gives the fitted substrate-parallel plane (h k l), mosaic FWHM in degrees, and p
 that phase. The ± values are statistical standard errors. The component percentages sum to **Total oriented**.
 **Near-random** marks a component whose inclusion has weak support or whose weak angular modulation leaves its fraction poorly separated from random material. The panel pools these crystallites under **isotropic including near-random**. Only resolved components have a plane label. The exported JSON records the fitted width, fraction uncertainty and change in BIC when the component is replaced with random material.
 Check ΔBIC and the reduced χ² for the joint fit and the displayed ring; above 5 (with the 2 % systematic error per bin) the orientation is not determined.
+The phase's line in the automatic analysis's results then says where the fit misses most: at 60° or more from the
+surface normal, near the horizon where refraction, absorption and the sample's edge bend the measured pole figure, it
+suggests a **Fit up to χ** about 10° below that angle; elsewhere, to look at the pole figure there.
 When the orientation is undetermined, all listed planes, widths and fractions are conditional on the preferred candidate. A broad fraction below three standard errors with absolute correlation above 0.99 with the isotropic fraction is pooled in a two-population fit.
 Two populations about the same plane describe one mosaic distribution with a sharp core and broad wings. The plane and
 their total share are then judged together: when one of the two shares is below three standard errors, that line says
@@ -4078,8 +4091,9 @@ The line under the comparison gives the ring's q window and where it comes from:
 I(q). The oriented share depends on that window through the background under the ring; on the public P08 frame,
 PbI₂ (001) gives 32–49 % for bands 0.012–0.038 Å⁻¹ wide. Compare frames with the same window.
 The crystal Hermans factor describes the fitted distribution of fibre axes (of the plane named beside it); the
-measured ring f describes that ring's own poles over its measured angles, without a model, so the two differ for a
-ring whose poles lie at an angle to the fibre axis. While the orientation is not determined the crystal f reads
+measured ring f describes that ring's own poles over the angles fitted, without a model, so the two differ for a
+ring whose poles lie at an angle to the fibre axis; it is given with the largest |χ| of those bins, since **Fit up
+to χ** changes it. While the orientation is not determined the crystal f reads
 *not determined*; the measured ring f stands either way. The panel gives δ and β when film optics are available.
 **Export…** writes the selected ring and its component curves to `<frame>_crystal_orientation.csv`
 and the phase results, settings and sources to `<frame>_crystal_orientation.json`. **Copy Methods Text** copies two
@@ -5189,7 +5203,13 @@ counted as a failed fit. **Pause** lets the current frame finish first. Complete
   For frames with predictions, the CSV includes the selected rank, single-frame probabilities, reference and
   smoothed probability. The JSON stores the selection policy, all HMM state probabilities in rank order and the
   outcome of each chained restart. **Save ▸ Series report…** writes these frame decisions and the chain-break
-  thresholds as a Markdown table with the source file names. **Fits as NXcanSAS…** writes, for every fitted frame,
+  thresholds as a Markdown table with the source file names, after a Methods and a Results paragraph for a paper.
+  **Copy Methods Text** copies those two paragraphs: how many curves were fitted and on how many points, the model,
+  where each fit started (the frame before, the start values, or Predict parameters) and a backward pass, the
+  objective and what the errors are; then how many fits converged, the range of χ²ᵣ, and the frames whose fit misses
+  the curve, that have a value not determined, did not converge, failed, were left when the run was stopped or were
+  measured at another αi (by number, never by file). When a frame's fit misses its curve, a line after the paragraphs says what to
+  check before quoting. **Fits as NXcanSAS…** writes, for every fitted frame,
   the fitted points and the model at their q (one `.h5`, two entries per frame, each with the frame's record and
   its role, data or model; Q in 1/nm). **Results Database…** writes every frame's fit — state, χ²ᵣ, values and
   errors, flags, where it started — into `gimap_series.sqlite`; a database in the folder of the curves or up to two
@@ -5451,11 +5471,10 @@ every sample. Two or more series are compared with each other; one alone is desc
   stops the comparison.
 - **Compare the shape only** (on by default): each frame's mean level is removed, so a brighter beam, a thicker
   film or a longer exposure does not count as a new structure. Off: the overall intensity counts too.
-- **Start and end** sets how many frames to average at each end (default 10; odd frames are left out first).
-  **Frames used · Start → End** lists the frames of each series, numbered from 1. When a series has fewer usable
-  frames than twice this number, the two averages share frames (with four usable frames and the default, both use
-  all four, so start and end are the same); **Use 2 per state** (the number varies) then offers the largest count
-  that separates them. At least two usable frames per series are needed to separate the two states.
+- **Start and end** sets the most frames to average at each end (default 10; odd frames are left out first). A
+  series with fewer usable frames than twice this number uses half of them for each state (with eight usable
+  frames, 4 and 4), so that the two states never share a frame. **Frames used · Start → End** lists the frames of
+  each series, numbered from 1. At least two usable frames per series are needed to separate the two states.
 - Every change starts a new comparison in the background after a moment. When a comparison fails (for example no
   common points in the range), Results says why and what to change.
 - Changing the series, q range, shape-only choice or end-frame count hides the old results at once and disables
@@ -6947,7 +6966,7 @@ Open **Help ▸ Open User Data Folder** to find settings and saved runs (section
 | Fitting ▸ Single analysis ▸ **Save ▸ Solutions…** (**Export Solutions…**) | `<curve>_solutions.csv` + `<curve>_solutions.json` (written as a pair) + `<curve>_solutions_curves.csv` | as Save Curve and Parameters | the JSON (the fit record with every solution, its values and intervals) |
 | Fitting ▸ **Save ▸ Plot…**, **Save ▸ Model…** | `<curve>_fit.png` / `.svg` / `.pdf` (suffix follows the state, e.g. `_trial`, `_stale`); `<curve>_model.json` (without a curve, `fit_model.json`) | as above | model preset and its state at save time |
 | Fitting ▸ Batch / In-situ series ▸ **Save ▸ Table of Every Frame…** | `series_fit.csv` + `series_fit.json` | the series folder | the JSON (`gimap_series_fit_v2`: start model, halves and where they came from, every frame's state and reason; for detector frames Analyze's settings) |
-| Fitting ▸ Batch / In-situ series ▸ **Save ▸ Series report…** | `series_fit.md` | series folder | frame decisions, probabilities and run settings |
+| Fitting ▸ Batch / In-situ series ▸ **Save ▸ Series report…** | `series_fit.md` | series folder | Methods and Results paragraphs, frame decisions, probabilities and run settings |
 | Fitting ▸ Batch / In-situ series ▸ **Trend Plot…**, **Selected Frame's Plot…** | `series_trend_<value>.png` uses the table column name, e.g. `series_trend_chi2_reduced.png`. The paired radius and spacing trend for particle 1 uses `series_trend_1_R_D_nm.png`. `series_frame_<NNNNN>.png` uses a five-digit frame number starting at 1. TIFF, SVG and PDF are also available (one-column figures, section 3.4). Before fitting, the defaults are `series_trend.png` and `series_frame.png`. | the series folder | none (the title in the picture names the value or frame) |
 | **Tools ▸ 1D Predict — Fit Many Curves…** | a run folder: `request.json`, `batch_summary.json` …, a subfolder per curve with `solutions.json`, `fitting_curves.csv` … | `AI_Fitting_Output/v5_<date>_<time>_<µs>/` in the GIMaP user data folder; never removed automatically | `request.json` |
 | Compare ▸ **Export Results ▸ Table of Every Series… / Table of Every Frame…** | `compare_series.csv` / `compare_frames.csv` + `.json` | the previous Compare export folder in this window, then the first file series’ folder, last import folder or home folder | `#` header lines and the JSON |
@@ -7240,7 +7259,7 @@ Windows warns about the unsigned installer and launcher (`.bat`), and your insti
 
 ### 14.10 The window is too large for the screen
 
-GIMaP follows the operating system’s display scaling and fits a 1280 × 720 screen. If the text looks too large or small, adjust **View ▸ Font Size** or **Tools ▸ Settings… ▸ Appearance**. Scroll to see the rest of a dense panel. GIMaP restores the window size and position at the next start.
+GIMaP follows the operating system’s display scaling and fits a 1280 × 720 screen. If the text looks too large or small, adjust **View ▸ Font Size** or **Tools ▸ Settings… ▸ Appearance**. Scroll to see the rest of a dense panel; on the Series tab, a trace you choose is scrolled into view. GIMaP restores the window size and position at the next start.
 
 ### 14.11 FAQ
 

@@ -71,8 +71,25 @@ AREA_UNIT = " (intensity × Å⁻¹)"
 """A peak's area: its height in the units of I(q) times its width in Å⁻¹."""
 
 
+COLUMN_WORDS = {
+    "f measured": "Hermans f, measured", "f sys low": "Hermans f, lowest with other settings",
+    "f sys high": "Hermans f, highest with other settings", "f_iso": "Hermans f of an isotropic ring",
+    "rDoC": "relative degree of crystallinity (rDoC)", "rDoC filled": "rDoC with the unmeasured χ filled by the fit",
+    "filled share": "share of the filled rDoC the fit supplies", "unmeasured chi (deg)": "χ not measured (°)",
+    "f pole model": "Hermans f of the pole-figure model", "oriented fraction": "share of oriented crystals",
+    "FWHM (deg)": "spread of the orientation, FWHM (°)", "direction (deg)": "direction of the orientation, χ₀ (°)",
+    "chi2_red": "reduced χ²", "fraction parallel": "share oriented along the normal",
+    "fraction perpendicular": "share oriented in the plane", "fraction random": "share without orientation",
+    "alpha_i (deg)": "incidence angle αi (°)", "exposure (s)": "exposure time (s)",
+}
+"""The columns of a batch fit (the orientation of a ring, the GISAXS numbers) in words, as the parameter list, the
+trend's axis and the table's header show them; the files keep the keys."""
+
+
 def parameter_label(column: str) -> str:
     """Table keys are scientific data; explicitly label length parameters and reciprocal units."""
+    if column in COLUMN_WORDS:
+        return tr(COLUMN_WORDS[column])
     if is_change(column):
         return f"{peak_name(column)} Δd/d₀ (%)"
     text = column.replace("(1/A)", "(Å⁻¹)")

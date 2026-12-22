@@ -71,6 +71,11 @@ GLANCE_ZH = {
     "{percent} % oriented": "取向部分 {percent} %",
     "pole fit not determined": "极图拟合未确定",
     "Orientation of {phase}": "{phase} 的取向",
+    "the fit misses most at χ = {chi}°, near the horizon: set Fit up to χ to about {limit}° in Pole Figure with "
+    "Crystal orientation (from phase), and fit again":
+        "拟合在 χ = {chi}° 处偏差最大，靠近地平线：在“极图”中选“晶体取向（依据物相）”，把“拟合到 χ”设为约 {limit}° 后重新拟合",
+    "the fit misses most at χ = {chi}° ({sigma}σ): look at the pole figure there (Pole Figure)":
+        "拟合在 χ = {chi}° 处偏差最大（{sigma}σ）：请在“极图”中查看该处",
     "{plane} FWHM {width}° · {share} %": "{plane} 半高宽 {width}° · {share} %",
     "isotropic material only": "只有各向同性晶粒",
     "Values of the preferred candidate, for diagnosis only: {values}": "首选候选模型的数值，仅供诊断：{values}",

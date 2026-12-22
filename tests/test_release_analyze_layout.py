@@ -320,6 +320,14 @@ def test_the_series_tab_scrolls_in_a_laptop_window_and_keeps_its_map_and_plots_u
                             Qt.NoButton, Qt.NoModifier, Qt.NoScrollPhase, False)
         QApplication.sendEvent(combo, wheel)
         assert combo.currentIndex() == chosen and bar.value() > 0
+        bar.setValue(0)
+        _settle()
+        trace = page.series_trace_plot
+        assert trace.mapTo(scroll, trace.rect().bottomLeft()).y() > scroll.height()  # below the fold at the top
+        page.series_trace_combo.activated.emit(page.series_trace_combo.currentIndex())  # a trace chosen …
+        _settle()
+        top, bottom = trace.mapTo(scroll, QPoint(0, 0)).y(), trace.mapTo(scroll, trace.rect().bottomLeft()).y()
+        assert 0 <= top and bottom <= scroll.height() and bar.value() > 0  # … is scrolled into view whole
         bar.setValue(bar.maximum())
         _settle()
         bottom = page.series_trace_plot.mapTo(scroll, page.series_trace_plot.rect().bottomLeft()).y()

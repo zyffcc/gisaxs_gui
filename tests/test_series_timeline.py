@@ -16,7 +16,7 @@ from src.gimap.features.analyze.application import (
     timeline_of,
 )
 from src.gimap.features.analyze.application.series_map import RowLabel
-from src.gimap.features.analyze.domain.series_timeline import column_noise, jump_rows, series_timeline
+from src.gimap.features.analyze.domain.series_timeline import column_noise, jump_rows, noiseless, series_timeline
 from src.gimap.features.analyze.infrastructure.adapters.csv_export import CsvCurveWriter
 from src.gimap.shared.series_store import SeriesStore, store_path
 
@@ -64,6 +64,18 @@ def test_a_quiet_series_has_no_jumps_and_a_window_compares_only_its_columns():
     assert outside.jumps == () and outside.columns == int(np.count_nonzero((X >= 0.2) & (X <= 0.3)))
     other = series_timeline(X, moved, reference_row=59)
     assert other.reference_row == 59 and other.reference[59] == 0.0
+
+
+def test_frames_without_frame_to_frame_noise_say_that_chi2_is_not_in_units_of_noise():
+    """A series that changes linearly and carries no noise (synthetic, interpolated, smoothed): the noise from the
+    second differences is rounding, χ² runs to 10¹² — said, not shown as a distance in noise."""
+    level = 100.0 + 400.0 * np.exp(-0.5 * ((X - 0.1) / 0.01) ** 2)
+    image = np.array([level * (1.0 - 0.09 * row) for row in range(8)], dtype=np.float32).astype(float)
+    timeline = series_timeline(X, image)
+    assert float(np.nanmedian(timeline.neighbour)) > 1.0e6 and noiseless(timeline)
+    exact = np.array([level * (1.0 - 0.09 * row) for row in range(8)])  # (no rounding: no noise at all)
+    assert noiseless(series_timeline(X, exact)) and not noiseless(series_timeline(X, exact[:3]))
+    assert not noiseless(series_timeline(X, _frames()))  # (real noise: about 1)
 
 
 def test_radius_step_and_isolated_bad_exposures_in_a_200_frame_timeline():

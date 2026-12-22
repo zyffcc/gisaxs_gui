@@ -58,10 +58,20 @@ LOG_FAILED = "Could not read the log: {error}"
 STEP_TITLE = "Time Step"
 STEP_ASK = ("Seconds from one frame to the next (frames taken at a constant interval). Frame n of the list is at "
             "(n − 1) × this step; the axis is in minutes when the run lasts 10 min or more.")
+STEP_EXPOSURE = "The frames state an exposure of {exposure} s: the step is that or longer (read-out, pauses)."
+STEP_NONE = "No time step was entered: the frame axis is unchanged."
 LONG_RUN_S = 600.0
 """A run of a time step this long or longer is drawn in minutes (both columns are offered)."""
 ARROWS = 6
 """About this many arrows along a trace drawn against a quantity that goes back and forth."""
+
+
+
+def _one_exposure(series) -> float:
+    """The exposure time (s) all the map's frames state, or 0 (none, or not one)."""
+    exposures = {fact.exposure_s for fact in getattr(series, "facts", ())}
+    exposure = next(iter(exposures)) if len(exposures) == 1 else None
+    return float(exposure) if exposure else 0.0
 
 
 class SeriesLogMixin:
@@ -97,9 +107,15 @@ class SeriesLogMixin:
             self.load_series_log(Path(path))
 
     def choose_series_time_step(self) -> None:
-        seconds, accepted = QInputDialog.getDouble(self, tr(STEP_TITLE), tr(STEP_ASK), self._series_time_step or 10.0,
-                                                   0.001, 1.0e6, 3)
-        if accepted:
+        """No step is offered before one is entered (a guess would give every rate wrong); the frames' exposure time,
+        when they state one, is named as the least step."""
+        exposure = _one_exposure(getattr(self, "_series_map", None))
+        ask = tr(STEP_ASK) + ("\n" + trf(STEP_EXPOSURE, exposure=f"{exposure:g}") if exposure else "")
+        seconds, accepted = QInputDialog.getDouble(self, tr(STEP_TITLE), ask, self._series_time_step or 0.0, 0.0,
+                                                   1.0e6, 3)
+        if accepted and seconds <= 0:
+            self._status(tr(STEP_NONE), "warning")
+        elif accepted:
             self.use_series_time_step(seconds)
 
     def use_series_time_step(self, seconds: float) -> bool:

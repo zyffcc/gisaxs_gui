@@ -39,6 +39,7 @@ from .batch_fit import (
     FIT_NONE,
     FIT_NUMBERS,
     FIT_ORIENTATION,
+    FIT_PEAKS,
     FIT_WINDOW,
     HALVES_WORDS,
     FitStarts,
@@ -49,6 +50,7 @@ from .batch_folder import RECORD_FORMAT
 from .batch_gisaxs_numbers import numbers_plot_text, numbers_record
 from .geometry_checks import check_record, conflict_lines
 from .peak_window_texture import texture_change_line
+from .window_methods import batch_window_text
 
 FAILED_LISTED = 30
 """The README lists at most this many failed frames with their reasons (the record has every one)."""
@@ -178,6 +180,10 @@ _KINDS = ("tables", "per_frame", "nxcansas", "fit_input", "q_map", "cake", "dete
 MODEL_PLOT = ("the fitted values against the frame number: chi2 of each frame, then R, D (and h) with their 68 % "
               "intervals as bars; hollow points are poor fits (fit column), whose values are not measurements")
 """What the trend plot of a particle-model batch shows (README)."""
+PEAKS_PLOT = ("the fitted values against the frame number: the position of each peak (of several peaks, the change "
+              "of d in %, Δd/d₀, d₀ the peak's first frame fitted), FWHM and area (with a halo fitted, Xc first), "
+              "with the errors of the fit as bars (a bar shorter than its marker is hidden by it)")
+"""What the trend plot of a batch of peak fits shows (README)."""
 
 _MEANING = {
     "tables": "one table per curve: x in the first column, then one column per frame (mean intensity per pixel; "
@@ -401,9 +407,11 @@ def readme_text(choices: BatchChoices, *, batch: str, frame: str, frames: int, c
         meaning["fit_curves"] = meaning["model_curves"]
         meaning["fit"] = meaning["model_fit"]  # its chi2 is chi2/N, not a reduced chi2 (batch_model.py's header)
         meaning["fit_plot"] = MODEL_PLOT
+    elif choices.fit == FIT_PEAKS:
+        meaning["fit_plot"] = PEAKS_PLOT
     elif choices.fit == FIT_WINDOW:
         meaning["fit_curves"] = meaning["window_curves"]
-        meaning["fit"] = meaning["window_fit"]
+        meaning["fit"], meaning["fit_plot"] = meaning["window_fit"], PEAKS_PLOT
     elif choices.fit == FIT_ORIENTATION:
         meaning["fit_curves"] = meaning["orientation_curves"]
         meaning["fit"] = meaning["orientation_fit"]
@@ -448,6 +456,11 @@ def readme_text(choices: BatchChoices, *, batch: str, frame: str, frames: int, c
         if methods:  # one paragraph for the batch: the frames share the settings, not their exposures
             lines += ["", f"Methods (from the record of the first of the {frames} frames; each frame's own is in its "
                           f"record):", methods, ""]
+        if run.window_setup is not None and choices.fit == FIT_WINDOW:  # how the window was fitted in every frame
+            window = batch_window_text(run.window_setup.record(), run.fit_frames, start=choices.fit_start,
+                                       grazing=(run.first_metadata or {}).get("measurement") in ("giwaxs", "gisaxs"),
+                                       time_step_s=run.time_step_s)
+            lines += ["Fit of the window in every frame:", window, ""] if window else []
         for source in run.sources:
             # Reader warnings can quote source filenames; retain their exact spelling.
             lines.append(f"Source {source.get('name', '')}: {export_text(source.get('summary', ''))}"

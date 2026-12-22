@@ -60,7 +60,7 @@ def test_the_values_of_a_poor_or_unfinished_fit_carry_no_check_mark(qt_applicati
 
     def rows(**extra):
         solution = {"model": "sphere (S)", "chi2": 1.1, "rank": 1, "flags": [], "at_bounds": [],
-                    "intervals": {"D_1": {"low68": 17.0, "high68": 19.0}},
+                    "intervals": {"R_1": {"low68": 4.2, "high68": 5.2}, "D_1": {"low68": 17.0, "high68": 19.0}},
                     "components": [{"type": "sphere", "weight": 1.0, "amplitude": 1.0, "R": 4.7, "D": 18.0}]}
         solution.update(extra)
         report = {"gisaxs": {"fit": {"solutions": [solution], "chosen": 0}}}
@@ -75,6 +75,32 @@ def test_the_values_of_a_poor_or_unfinished_fit_carry_no_check_mark(qt_applicati
             assert found[name].mark == "check", (kind, name)
         # a poor or unconverged fit's value is not a measurement: “not determined” first; a systematic misfit's is
         # checked against the residuals first, its number kept in front
-        lead = "4.7 nm" if kind == "systematic" else "not determined (this fit 4.7 nm)"
+        lead = "4.70 nm" if kind == "systematic" else "not determined (this fit 4.70 nm)"  # (digits: its interval)
         assert found["R"].value.startswith(lead) and FIT_DOUBTS[kind][0] in found["R"].value, found["R"].value
+        # the interval of a fit that misses the curve is not said once its value is “not determined”
+        assert ("68 % interval" in found["R"].value) == (kind == "systematic"), found["R"].value
+        assert ("68 % interval" in found["D"].value) == (kind == "systematic"), found["D"].value
         assert FIT_DOUBTS[kind][0] in found["D"].value and FIT_DOUBTS[kind][1] in found["D"].tip
+
+
+def test_a_radius_not_determined_or_from_a_poor_fit_states_no_error(qt_application) -> None:
+    """An error said beside a radius tells how far to trust it: a radius the curve does not determine has none, and
+    the 68 % interval or the calibrated error of a fit that misses the curve is not one either."""
+    from src.gimap.features.assistant.presentation.guided_glance import gisaxs_rows
+
+    def r_row(fit_extra=None, **extra):
+        solution = {"model": "sphere (S)", "chi2": 1.1, "rank": 1, "flags": [], "at_bounds": [],
+                    "intervals": {"R_1": {"low68": 4.2, "high68": 5.2}, "D_1": {"low68": 17.0, "high68": 19.0}},
+                    "components": [{"type": "sphere", "weight": 1.0, "amplitude": 1.0, "R": 4.7, "D": 18.0}]}
+        solution.update(extra)
+        fit = {"solutions": [solution], "chosen": 0, **(fit_extra or {})}
+        return {row.name: row for row in gisaxs_rows({"gisaxs": {"fit": fit}})}["R"]
+
+    assert r_row().value == "4.70 nm · 68 % interval 4.2–5.2 nm · sphere (S)" and r_row().mark == "ok"
+    at_bound = r_row(at_bounds=[{"parameter": "R", "component": 0, "bound": "upper"}])
+    assert at_bound.value.startswith("not determined") and "68 % interval" not in at_bound.value, at_bound.value
+    # The shape given at level 3: the calibrated error of such radii (``radius_error``) …
+    given = {"shape": "sphere", "substrate_level": 3}
+    assert "within about 23 %" in r_row(given, flags=["qzR_cov:R_1"]).value
+    poor = r_row(given, flags=["qzR_cov:R_1"], misfit="poor", chi2=24.0)  # … is no error of a fit that misses the curve
+    assert poor.value.startswith("not determined") and "within about" not in poor.value, poor.value

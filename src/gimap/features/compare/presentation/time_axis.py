@@ -15,6 +15,7 @@ from src.gimap.app.presentation.i18n import tr, trf
 TIME = "time"
 SECONDS_TITLE = "Seconds per Frame"
 SECONDS_QUESTION = "{name} has no time in its frames. Seconds from one frame to the next:"
+SECONDS_NONE = "No seconds per frame were entered for {name}: the axis stays as it was."
 ENTERED = "entered: {seconds} s per frame"
 """``SeriesData.time_from`` of a series timed by seconds per frame typed in Compare (in its exports and record)."""
 TIMED_BY_HAND = "Time of {names}: from the seconds per frame you entered."
@@ -56,9 +57,11 @@ class CompareTimeMixin:
         for index in self._untimed():
             item = self._compared[index]
             seconds, accepted = QInputDialog.getDouble(self, tr(SECONDS_TITLE),
-                                                       trf(SECONDS_QUESTION, name=self._shown(index)), 1.0, 0.001,
-                                                       1.0e6, 3)
-            if not accepted:
+                                                       trf(SECONDS_QUESTION, name=self._shown(index)), 0.0, 0.0,
+                                                       1.0e6, 3)  # (no step offered: a guess gives rates wrong)
+            if accepted and seconds <= 0:
+                self._status(lambda name=self._shown(index): trf(SECONDS_NONE, name=name))
+            if not accepted or seconds <= 0:
                 return False
             timed = replace(item, times=tuple(np.arange(item.image.shape[0], dtype=float) * float(seconds)),
                             time_from=ENTERED.format(seconds=f"{float(seconds):g}"))

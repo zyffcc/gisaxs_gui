@@ -12,6 +12,9 @@ from .report_numbers import peak_value
 WARNING_TOPICS = {
     "orientation factor": "sensitivity of the orientation factor to analysis settings",
     "pole figure": "undetermined pole-figure fits",
+    "unassigned peaks": "peaks without a phase",
+    "values": "parameter values",
+    "phase scale": "a phase that fits only with every d scaled",
 }
 
 
