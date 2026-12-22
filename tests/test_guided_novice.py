@@ -795,3 +795,43 @@ def test_a_stop_before_the_fit_keeps_the_shape_and_substrate_fields():
     guided._show_questions([], {"ok": True, "procedure": "giwaxs"})  # a finished run asks what it asks
     assert "particle_shape" not in guided.question_fields
     assert KEPT_STOPPED.endswith("uses it.")
+
+
+def test_keep_entered_angle_answers_the_point_in_results_and_the_results_step(monkeypatch, tmp_path):
+    """Ticked after a run that asked about the frame's αi (the entered angle was kept, so nothing changes): the point
+    leaves To check, αi reads kept by request and the Results step no longer asks to review αi, until unticked. The
+    report (what Save Report writes) keeps what the run said until a new run records the choice."""
+    from src.gimap.features.assistant.presentation.guided_analysis import GuidedAnalysis
+    from src.gimap.features.assistant.presentation.guided_inputs import angle_kept_view
+    from src.gimap.features.assistant.presentation.guided_outcome import automatic_outcome
+
+    app = _app()
+    guided = GuidedAnalysis(lambda: None)
+    monkeypatch.setattr(guided, "_status", lambda: {"measurement": "giwaxs", "geometry": {"incidence_deg": .075}})
+    guided._shown_path = str(tmp_path / "frame.tif")
+    point = {"item": "frame estimate of αi", "why": "It rests on one feature.", "hint": "Review αi."}
+    other = {"item": "refraction", "why": "q_z is not corrected.", "hint": ""}
+    report = {"ok": True, "procedure": "giwaxs", "needs_attention": [point, other], "geometry": {"incidence_deg": .075},
+              "incidence_measurement": {"decision": "uncorroborated", "deg": .501, "error_deg": .012,
+                                        "reference_deg": .075, "method": "specular"}}
+    assert automatic_outcome(report)[1] == tr("Done · Review αi")
+    outcomes = []
+    guided.outcomeTranslated.connect(lambda state, text: outcomes.append(text))
+    guided.report = report
+    guided._for_this_frame = lambda: True
+    try:
+        guided.show_angle_kept(True)
+        app.processEvents()
+        shown = guided.results.report
+        assert [item["item"] for item in shown["needs_attention"]] == ["refraction"]
+        assert shown["incidence_measurement"]["decision"] == "user_override"
+        assert outcomes and outcomes[-1] != tr("Done · Review αi")
+        assert guided.status_label.text() == tr(ANGLE_KEPT_NOTE)
+        assert report["needs_attention"] == [point, other]  # (the run's report itself is not changed)
+        assert angle_kept_view(report) == shown
+        guided.show_angle_kept(False)
+        app.processEvents()
+        assert guided.results.report is report and outcomes[-1] == tr("Done · Review αi")
+    finally:
+        del guided._for_this_frame
+        guided.results.hide()

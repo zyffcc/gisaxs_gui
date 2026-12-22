@@ -17,7 +17,7 @@ from typing import Optional
 
 from src.gimap.app.presentation.i18n import tr, trf
 
-from .guided_text import IDLE_TEXT, OTHER_FRAMES_TEXT, other_frames
+from .guided_text import ANGLE_KEPT_NOTE, IDLE_TEXT, OTHER_FRAMES_TEXT, other_frames
 
 
 def frame_key(path) -> Optional[str]:
@@ -152,9 +152,10 @@ class GuidedFramesMixin:
         """The results of a file analysed before, as they were."""
         self.report, self.start_report = report, start_report
         self.progress_panel.dismiss()
-        self._show_questions(report.get("needs_attention") or [], report)
-        self.results.show_report(report, start_report)
-        self._say(lambda: self._status_text(report))
+        self._show_questions(report.get("needs_attention") or [], report)  # (answer fields, αi's too, as after a run)
+        shown = self._as_shown(report)  # a point answered since stays answered, and the line under Run says so
+        self.results.show_report(shown, start_report)
+        self._say((lambda: tr(ANGLE_KEPT_NOTE)) if shown is not report else (lambda: self._status_text(report)))
         self._frames_elsewhere = False
 
     def _put_away(self, report: dict) -> None:

@@ -110,6 +110,15 @@ def test_a_profile_matched_from_a_file_beside_the_frame_is_named_by_that_file(tm
         guided._refresh_inputs()
         text = guided.input_summary.text()
         assert "Beside frame · " in text and "setup.poni" in text and "Picked from the saved profiles" not in text
+        # found by the run's search in the frame's folder: after the run too, the file beside the frame
+        geometry.update(resolved_by="chosen", calibration_origin="automatic_search")
+        guided._refresh_inputs()
+        assert "Beside frame · " in guided.input_summary.text()
+        guided.report = {"ok": True, "geometry": dict(geometry), "needs_attention": [], "decisions": []}
+        guided._refresh_inputs()
+        shown = guided.input_summary.text()
+        assert "Beside frame · " in shown and "Found automatically" not in shown
+        guided.report = None
         geometry["calibration_origin"] = "opened_with_frames"
         guided._refresh_inputs()
         assert "Opened with frames · " in guided.input_summary.text()

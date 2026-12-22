@@ -315,7 +315,8 @@ def test_predict_then_refine_on_the_page_says_the_points_of_each_chi2(tmp_path, 
         solutions = page.session.solutions
         assert solutions and solutions[0].points == (200, 203, 3, 0) and solutions[0].tried == 1
         status = page.status_label.text()
-        assert "solution; the best" in status or "solutions; the best" in status
+        first = ("the best", "the most probable", "the one with the highest BIC weight")  # by how they are ordered
+        assert any(f"{word}; {name}" in status for word in ("solution", "solutions") for name in first)
         assert "1 solutions" not in status
         chi2 = f"{solutions[0].chi2:.3g}"
         assert f"(χ²ᵣ {chi2} over 200 of 203 points; 3 below the network's q window)" in status

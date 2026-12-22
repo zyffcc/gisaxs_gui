@@ -404,3 +404,12 @@ def test_the_tail_caution_is_left_to_the_tail_a_line_when_the_tail_sits_at_zero(
         assert page.flag_lines(on) == ["⚠ " + uncertainty.TAIL_CAUTION]
     finally:
         page.dispose()
+
+
+def test_sizes_in_a_solution_column_read_as_plain_numbers() -> None:
+    """A wide interval rounds D to tens or hundreds; the column then reads 400 beside 620, not 4e+2."""
+    from src.gimap.features.assistant.application.gisaxs_choice import plain_digits
+
+    assert [plain_digits(text) for text in ("4.0e+2", "4e+2", "7.6e+2", "1.50e+3", "620", "5.55")] == [
+        "400", "400", "760", "1500", "620", "5.55"]
+    assert plain_digits("2.1e+7") == "2.1e+7" and plain_digits("3.0e-5") == "3.0e-5" and plain_digits("—") == "—"

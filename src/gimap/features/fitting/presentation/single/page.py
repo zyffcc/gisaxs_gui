@@ -50,7 +50,7 @@ from .exclusion import FitExclusionMixin
 from .figure_export import FigureExportMixin
 from .history import HistoryMixin
 from .predict import PredictPageMixin
-from .predict_texts import count_solutions
+from .predict_texts import FIRST_RAIL, count_solutions, first_by
 from .project import FitProjectMixin
 from .solution_texts import numbered_labels
 from .solutions_export import SolutionsExportMixin
@@ -215,7 +215,7 @@ class FitPage(CurveDropMixin, SplitterMemoryMixin, QWidget, FitPageView, FitRunM
         elif searched:
             best = solutions[0]
             self.step_rail.set_state("fit", "warn" if current and self.solution_caution() else "ok", trf(
-                "{solutions} · best {model} {chi} {value}", solutions=count_solutions(len(solutions)),
+                FIRST_RAIL[first_by(best)], solutions=count_solutions(len(solutions)),
                 model=numbered_labels(solutions)[0],
                 chi="χ²ᵣ" if best.points or curve is None or curve.sigma is not None else "var ln I",
                 value=f"{best.chi2:.3g}" if np.isfinite(best.chi2) else "—"))

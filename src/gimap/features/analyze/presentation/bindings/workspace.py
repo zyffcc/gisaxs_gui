@@ -75,6 +75,9 @@ GUARD_OTHER = "· gap guard {px} px (kept between sessions; usually {default} px
 """The gap guard, said when it is not the usual one (it is kept between sessions) or the frame is combined."""
 CENTRE_MOVED = "Centre moved this session: x {x0} → {x1}, y {y0} → {y1} px"
 CENTRE_MOVED_X = "Centre x {x0} → {x1} px (this session)"
+RUN_MOVE_TO_CHECK_PX = 1.0
+"""A beam centre a run moved by more than this (px, either axis) marks the Geometry step to check; a smaller move
+(a cut's symmetry axis refined to a fraction of a pixel) is said beside the geometry, not marked."""
 CENTRE_MOVED_Y = "Centre y {y0} → {y1} px (this session)"
 """The beam centre in use is not the profile's (moved by hand, by Refine x by Symmetry or by Run Automatic Analysis):
 every frame of this shape is reduced with it until Save to Profile or Back to Profile Centre."""
@@ -375,13 +378,22 @@ class WorkspaceMixin:
         placeholder = unchecked_fields(analysis).get("placeholder")  # (a wrong q until replaced: to check)
         notes += [tr(PLACEHOLDER[placeholder])] if placeholder else []
         moved = self._centre_moved_note()
-        notes += [moved] if moved and self.view_model.state.center_by_run else []  # (a run moved it: have a look)
+        far = moved and self.view_model.state.center_by_run and self._centre_move_px() > RUN_MOVE_TO_CHECK_PX
+        notes += [moved] if far else []  # (a run moved it by more than a pixel: have a look)
         notes += [tr(carried)] if carried else []
         notes += [tr("αi missing · 0° used")] if getattr(analysis, "incidence_preview", False) else []
-        said = moved and not self.view_model.state.center_by_run  # one the person set: said, nothing to check
+        said = moved and not far  # one the person set, or a run's fraction of a pixel: said, nothing to check
         detail = " · ".join((*notes, *([moved] if said else []), detail))
         review = bool(notes) or (flat is not None and flat.needs_attention)
         self.set_step_state("geometry", "warn" if review else "ok", detail)
+
+    def _centre_move_px(self) -> float:
+        """How far this session's beam centre is from the profile's, in pixels along the axis that moved most."""
+        state = self.view_model.center_state()
+        before, after = state.get("profile_center"), state.get("center")
+        if not state.get("overridden") or before is None or after is None:
+            return 0.0
+        return max(abs(float(after[axis]) - float(before[axis])) for axis in (0, 1))
 
     def _centre_moved_note(self) -> str:
         """``CENTRE_MOVED`` when this session's beam centre is not the profile's by more than 0.05 px, else ""."""

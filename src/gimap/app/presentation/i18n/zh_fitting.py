@@ -202,6 +202,18 @@ FITTING_ZH = {
     "Stopped: the best values so far are kept ({quality}).": "已停止：保留了目前最好的值（{quality}）。",
     "Fitted: {quality}.": "拟合完成：{quality}。",
     "No solution: the curve may be too short or too noisy for these families.": "没有解：对这些颗粒类型来说，曲线可能太短或噪声太大。",
+    "{solutions} · most probable {model} · {chi} {value}": "{solutions} · 最可能 {model} · {chi} {value}",
+    "{solutions} · highest BIC weight {model} · {chi} {value}": "{solutions} · BIC 权重最高 {model} · {chi} {value}",
+    ("{solutions}; the most probable, {model} (χ²ᵣ {chi2}), is in Model. Fit again to refine it, or choose another in "
+     "Results."): "{solutions}；最可能的 {model}（χ²ᵣ {chi2}）已放入模型。再拟合一次来精修，或在结果里选择另一个。",
+    ("{solutions}; the one with the highest BIC weight, {model} (χ²ᵣ {chi2}), is in Model. Fit again to refine it, or "
+     "choose another in Results."): "{solutions}；BIC 权重最高的 {model}（χ²ᵣ {chi2}）已放入模型。再拟合一次来精修，或在结果里选择另一个。",
+    ("{model} has a lower χ²ᵣ ({value}): a solution's probability counts a model error, which χ²ᵣ leaves out, and how "
+     "much of the range around it fits, not only its best point."):
+        "{model} 的 χ²ᵣ 更低（{value}）：解的概率计入模型误差（χ²ᵣ 不计入），并计入它周围有多大范围都能拟合，而不只看最佳点。",
+    ("{model} has a lower χ²ᵣ ({value}): the BIC weight counts a model error of 5 % on every point, which χ²ᵣ leaves "
+     "out, and the number of values a solution uses."):
+        "{model} 的 χ²ᵣ 更低（{value}）：BIC 权重在每个点上计入 5 % 的模型误差（χ²ᵣ 不计入），并计入解用到的数值个数。",
     "{count} solutions; the best, {model} (χ²ᵣ {chi2}), is in Model. Fit again to refine it, or choose another in Results.":
         "{count} 个解；最好的 {model}（χ²ᵣ {chi2}）已放入模型。再拟合一次来精修，或在结果里选择另一个。",
     "{method}: {count} solutions": "{method}：{count} 个解",

@@ -123,7 +123,9 @@ ANALYZE_MENU = (
     )),
     SEPARATOR,
     Entry("analyze_clear", "C&lear Frame List",
-          "Remove every file from the list. One file: select it and press Delete, or right-click it"),
+          "Remove every file from the list and forget the sample's settings: the αi typed, ψ, the film's critical "
+          "angle, the background frame and the normalisation (the next data set is often another sample). One file: "
+          "select it and press Delete, or right-click it"),
 )
 
 FITTING_MENU = (

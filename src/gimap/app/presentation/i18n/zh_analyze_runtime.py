@@ -353,8 +353,11 @@ ANALYZE_RUNTIME_ZH = {
     "Open a frame with a geometry first.": "请先打开一个有几何的帧。",
     "Open a frame with an instrument profile first.": "请先打开一个有仪器配置的帧。",
     "Figure export is not available in this session.": "本次会话中不能导出图。",
-    "Remove every file from the list. One file: select it and press Delete, or right-click it":
-        "从列表中移除所有文件。只移除一个文件：选中后按 Delete，或右键单击它",
+    ("Remove every file from the list and forget the sample's settings: the αi typed, ψ, the film's critical "
+     "angle, the background frame and the normalisation (the next data set is often another sample). One file: "
+     "select it and press Delete, or right-click it"):
+        "从列表中移除所有文件，并清除样品的设置：输入的 αi、ψ、薄膜的临界角、背景帧和归一化（下一组数据常常是另一个样品）。"
+        "移除一个文件：选中后按 Delete，或右键单击它",
     "Remove the mask selected in the list above (or press Delete in the list)": "删除上面列表中选中的掩膜（或在列表中按 Delete）",
     "Tick a region to show its curves and outline; select it to change it below. Delete removes a region you added":
         "勾选区域以显示其曲线和轮廓；选中后可在下方修改。按 Delete 删除你添加的区域",

@@ -108,6 +108,8 @@ SEE_LENGTH = "see the length scale 2π/q* = {d} nm above: not necessarily the sp
 assumed; in the tooltip), and the model-free length beside it — not called the spacing."""
 THIS_FIT_D = "This fit gives D = {value} nm, for the radius it assumed."
 WITH_SPACING = "(S): with a structure factor — the distance D between neighbours is fitted with the particles."
+SPACING_WORDS = "(S, with a distance D between neighbours)"
+"""The Model row says once in words what the letter of the model's name means (the table and files keep ``(S)``)."""
 OPEN_RADIUS_TIP = ("A 68 % interval in Fit details is of this model only: fits with another particle shape or "
                    "composition put this radius elsewhere.")
 DISORDERED = "σnn/D at its upper bound: the curve shows no neighbour order"
@@ -308,19 +310,21 @@ def gisaxs_rows(report: dict) -> list[Row]:
             _incidence(report)
     solutions = fit.get("solutions") or []
     model = str(best.get("model") or "").replace("_", " ")
+    named = model.replace("(S)", tr(SPACING_WORDS), 1)  # (the first: the words once, the letter after)
     others = rivals(solutions, best)
     facts = population_facts(best, undecided_values(solutions, best), radius_error(fit))
     if others:
         weights = ", ".join(f"{str(r['model']).replace('_', ' ')} ({weight_text(model_probability(r))})"
                             for r in [best, *others])
-        rows.append(Row(tr("Model"), f"{model} — {tentative_text(fit, best)}", CHECK, f"{weights}\n{tr(RANK_MAY_CHANGE)}"))
+        rows.append(Row(tr("Model"), f"{named} — {tentative_text(fit, best)}", CHECK,
+                        f"{weights}\n{tr(RANK_MAY_CHANGE)}"))
     elif any(_unsettled(fact, len(facts)) for fact in facts):  # the Model row never contradicts the χ²ᵣ row
-        rows.append(Row(tr("Model"), f"{model} — {tr(SIZE_UNSETTLED)}", CHECK,
+        rows.append(Row(tr("Model"), f"{named} — {tr(SIZE_UNSETTLED)}", CHECK,
                         f"{tr(SIZE_UNSETTLED_TIP)} {tr(RANK_MAY_CHANGE)}"))
     elif any(fact["shape_open"] and not _left_aside(fact, len(facts)) for fact in facts):
-        rows.append(Row(tr("Model"), f"{model} — {tr(SHAPE_OPEN)}", CHECK, tr(SHAPE_OPEN_TIP)))
+        rows.append(Row(tr("Model"), f"{named} — {tr(SHAPE_OPEN)}", CHECK, tr(SHAPE_OPEN_TIP)))
     else:
-        rows.append(Row(tr("Model"), model, OK))
+        rows.append(Row(tr("Model"), named, OK))
     if "(S)" in model:  # what the letter means, before anything else the row's tooltip says
         rows[-1] = Row(rows[-1].name, rows[-1].value, rows[-1].mark,
                        "\n".join(part for part in (tr(WITH_SPACING), rows[-1].tip) if part))

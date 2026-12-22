@@ -258,8 +258,8 @@ def test_the_solutions_and_what_is_said_of_them_follow_the_language(tmp_path, ch
         return [table.item(line, 1).text() for line in range(table.rowCount())]
 
     numbered = [f"Sphere #{number}" for number in (1, 2, 3)]  # one composition: told apart by their number
-    assert names() == numbered and page.step_rail.detail("fit").startswith("3 solutions · best Sphere #1 ")
-    assert page.status_label.text().startswith("3 solutions; the best, Sphere #1 (")
+    assert names() == numbered and page.step_rail.detail("fit").startswith("3 solutions · most probable Sphere #1 ")
+    assert page.status_label.text().startswith("3 solutions; the most probable, Sphere #1 (")
     sphere = chinese.ZH["Sphere"]
     _switch(chinese, page, "zh")
     assert names() == [f"{sphere} #{number}" for number in (1, 2, 3)]  # composed again, not the text of when found
@@ -271,7 +271,7 @@ def test_the_solutions_and_what_is_said_of_them_follow_the_language(tmp_path, ch
     assert page.status_label.text() == chinese.ZH[chosen].format(model=f"{sphere} #2")
     _switch(chinese, page, "en")
     assert names() == numbered and page.status_label.text() == chosen.format(model="Sphere #2")
-    assert page.step_rail.detail("fit").startswith("3 solutions · best Sphere #1 ")
+    assert page.step_rail.detail("fit").startswith("3 solutions · most probable Sphere #1 ")
     page.dispose()
 
 

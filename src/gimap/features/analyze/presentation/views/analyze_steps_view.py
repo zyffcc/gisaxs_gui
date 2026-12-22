@@ -231,7 +231,9 @@ class AnalyzeStepsView:
         self.clear_button.setText("Clear")
         self.clear_button.setAutoRaise(True)
         self.clear_button.setToolTip(
-            "Remove every file from the list. One file: select it and press Delete, or right-click it")
+            "Remove every file from the list and forget the sample's settings: the αi typed, ψ, the film's critical "
+            "angle, the background frame and the normalisation (the next data set is often another sample). One "
+            "file: select it and press Delete, or right-click it")
         layout.addWidget(self.files_title)
         header.addStretch(1)
         header.addWidget(self.watch_button)

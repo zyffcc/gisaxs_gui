@@ -181,8 +181,8 @@ def test_a_fibre_tilt_says_what_to_do():
     measured = {"method": "unsupported fibre tilt", "deg": None, "symmetry_feature": "fibre rings",
                 "horizon": {"deg": 0.1, "error_deg": 0.2}, "symmetry": {"deg": 2.5, "error_deg": 0.3}}
     text = _measurement_text(measured, "giwaxs")
-    assert "Ring symmetry  2.5" in text and text.endswith(FIBRE_TILT)
-    assert "type the Ring symmetry angle as the sample roll ψ" in FIBRE_TILT
+    assert "ψ from the ring symmetry  2.5" in text and text.endswith(FIBRE_TILT)
+    assert "type the angle from the ring symmetry as the sample roll ψ" in FIBRE_TILT
 
 
 def test_an_applied_roll_says_that_every_frame_moves_with_it():

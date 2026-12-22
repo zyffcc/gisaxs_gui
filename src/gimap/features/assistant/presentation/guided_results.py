@@ -459,10 +459,10 @@ class GuidedResultsPanel(QWidget):
             distance, centre = geometry_estimates(geometry, report.get("calibration"))
             form = QFormLayout()
             for name, value in (
-                ("From", source_text(geometry.get("source"))),
+                ("From", source_text(geometry.get("source"), (geometry.get("poni_reference") or {}).get("file"))),
                 ("Distance", f"{distance} mm"),
                 ("Beam centre", f"({centre[0]}, {centre[1]}) px"),
-                ("Wavelength", f"{format_number(geometry.get('wavelength_A'))} Å"),
+                ("Wavelength", f"{format_number(geometry.get('wavelength_A'), digits=4)} Å"),  # (as Geometry: 0.6888)
             ):
                 form.addRow(tr(name), label(str(value), self))
             if not transmission_geometry(report):

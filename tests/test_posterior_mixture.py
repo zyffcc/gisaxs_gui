@@ -103,3 +103,31 @@ def test_zero_weight_draws_do_not_enter_tempered_intervals():
     assert np.isnan(local.quantiles([.16, .84], 50)).all()
     supported = replace(local, log_weights=np.array([-np.inf, 0.]))
     assert supported.quantiles([.16, .84], 50)[:, 0] == pytest.approx([10., 10.])
+
+
+def test_the_counting_fit_starts_again_from_a_model_error_fit_that_fits_the_counts_better(monkeypatch) -> None:
+    """A walkthrough's table showed a solution at χ²ᵣ 4.7 whose model-error fit, started from it, fitted the counting
+    errors at 1.6: the counting fit had stopped in a poorer minimum. It is repeated from the better one, and kept only
+    when it is better, and in place of a converged fit only when it converged too."""
+    import math
+    from types import SimpleNamespace
+
+    from src.gimap.features.fitting.domain import fit_engine
+    from src.gimap.features.fitting.domain.posterior import prediction
+
+    def result(chi2, model="m", converged=True):
+        return SimpleNamespace(chi2_reduced=chi2, model=model, points=12, free=2, converged=converged)
+
+    stuck, floor = result(4.7, "stuck"), result(9.9, "floor")  # (floor's own χ² is in σ_m, not the counting errors)
+    monkeypatch.setattr(fit_engine, "residuals", lambda model, data: np.full(12, 1.0 if model == "floor" else 2.2))
+    refits = []
+    monkeypatch.setattr(fit_engine, "fit", lambda model, data, method: refits.append(model) or result(1.1, "again"))
+    assert prediction.counted_again(stuck, floor, "counts").model == "again" and refits == ["floor"]
+    assert prediction.counted_again(result(1.0), floor, "counts").chi2_reduced == 1.0  # 1.2 counted: not better
+    assert prediction.counted_again(stuck, stuck, "counts") is stuck  # no floor: nothing to compare
+    assert prediction.counted_again(result(math.nan, "failed"), floor, "counts").model == "again"
+    monkeypatch.setattr(fit_engine, "fit", lambda model, data, method: result(5.0, "worse"))
+    assert prediction.counted_again(stuck, floor, "counts") is stuck  # the repeat only when it is better
+    monkeypatch.setattr(fit_engine, "fit", lambda model, data, method: result(1.1, "unconverged", converged=False))
+    assert prediction.counted_again(stuck, floor, "counts") is stuck  # not in place of a converged fit
+    assert prediction.counted_again(result(4.7, converged=False), floor, "counts").model == "unconverged"

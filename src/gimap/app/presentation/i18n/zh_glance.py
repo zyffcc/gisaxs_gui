@@ -9,6 +9,7 @@ GLANCE_ZH = {
     "This fit gives D = {value} nm, for the radius it assumed.": "此拟合给出 D = {value} nm，只对它假设的半径成立。",
     "(S): with a structure factor — the distance D between neighbours is fitted with the particles.":
         "(S)：含结构因子——相邻颗粒之间的距离 D 与颗粒一起拟合。",
+    "(S, with a distance D between neighbours)": "（S，含相邻颗粒间距 D）",
     "A 68 % interval in Fit details is of this model only: fits with another particle shape or composition put this "
     "radius elsewhere.": "拟合详情中的 68 % 区间只对这个模型成立：换一种颗粒形状或组成的拟合会把这个半径放在别处。",
     # The bar above the image: the calibration file (its SHA-256 in the tooltip).

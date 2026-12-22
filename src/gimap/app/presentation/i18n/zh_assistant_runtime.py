@@ -118,6 +118,7 @@ ASSISTANT_RUNTIME_ZH = {
     "Note: {warning} — the line check above already confirms the calibration.": "注意：{warning} —— 上面的谱线检查已经确认了标定。",
     "{what}: {decision} — {why}": "{what}：{decision} —— {why}",
     "instrument profile “{name}”": "仪器配置“{name}”",
+    "instrument profile “{name}”, from {file}": "仪器配置“{name}”，来自 {file}",
     "Calibration candidates": "标定候选",
     "a saved calibration (not re-checked against a standard image)": "已保存的标定（没有再用标样图像检查）",
     "kept the instrument profile “{name}” this detector already has": "沿用了这台探测器已有的仪器配置“{name}”",
@@ -412,6 +413,7 @@ ASSISTANT_RUNTIME_ZH = {
     "The geometry is from a calibration the automatic search found ({name}): see Geometry below.":
         "几何来自自动搜索找到的标定（{name}）：见下面的“几何”。",
     "{place}, seen from the frame's folder": "{place}（从这一帧所在的文件夹看）",
+    "{names}; {n} further candidate(s) not needed": "{names}；另有 {n} 个更远的候选不需要",
     "{place}, subfolder {path}, seen from the frame's folder": "{place}，子文件夹 {path}（从这一帧所在的文件夹看）",
     "same folder": "同一个文件夹",
     "parent folder": "上一层文件夹",

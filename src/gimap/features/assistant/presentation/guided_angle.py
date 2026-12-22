@@ -124,6 +124,10 @@ def comparison_lines(record: Optional[dict], used: Optional[float], given=(None,
     return lines
 
 
+KEEP_NOMINAL_TIP = ("Keep the reference angle and answer the point on the frame's αi: ticks Keep entered αi (shown "
+                    "also when the reference angle is already in use, to settle the point)")
+
+
 class AngleReview(QWidget):
     """Review αi: what the bar's αi is made of, with Use frame αi and Keep nominal αi."""
 
@@ -160,6 +164,7 @@ class AngleReview(QWidget):
             abs(used - value) > 1e-9 or record.get("decision") == "uncorroborated"))
         if value is not None:
             self.keep_nominal.setText(trf("Keep nominal αi {value}°", value=f"{value:g}"))
+            self.keep_nominal.setToolTip(tr(KEEP_NOMINAL_TIP))
         self.edit.setText(tr("Edit αi…"))
         self.edit.setToolTip(tr("Type αi in the field of the bar above the image"))
 

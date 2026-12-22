@@ -136,6 +136,18 @@ class _Values(QWidget):
             self._arrange(columns)
 
 
+def curve_unit(report: dict) -> str:
+    """The intensity unit of the run's radial I(q), the curve its peaks are fitted on (``I (counts/pixel)`` →
+    ``counts/pixel``; a normalised curve names its own, ``counts/(s·pixel)``); counts/pixel when none is recorded."""
+    curves = list((report.get("analysis_record") or {}).get("curves") or ())
+    radial = [curve for curve in curves if curve.get("key") == "radial"] or curves[:1]
+    label = str((radial[0] if radial else {}).get("y_label") or "")
+    start = label.find(" (")
+    if start < 0 or not label.endswith(")"):
+        return "counts/pixel"
+    return label[start + 2:-1] or "counts/pixel"
+
+
 class PeakDetails(QWidget):
     """How one GIWAXS peak was fitted. ``picture(target, rings, width)`` draws it on the q map."""
 
@@ -163,6 +175,8 @@ class PeakDetails(QWidget):
         layout.addWidget(self.where)
 
     def show_peak(self, peak: dict, report: dict, *, map_width: int) -> None:
+        unit = curve_unit(report)
+        self.plot.set_labels("q (Å⁻¹)", f"I ({unit})")
         fit = peak.get("fit") or {}
         self.plot.setVisible(bool(fit.get("x")))
         if fit.get("x"):
@@ -195,10 +209,11 @@ class PeakDetails(QWidget):
             ("q", peak_value(peak, "q") + " Å⁻¹"),
             ("d = 2π/q", peak_value(peak, "d_A") + " Å"),
             ("FWHM", peak_value(peak, "fwhm") + " Å⁻¹"),
-            ("height above background", format_number(fit.get("height"))),
-            ("area", format_number(fit.get("area"))),
-            ("background at the peak", format_number(fit.get("background"))),
-            ("background slope", format_number(fit.get("slope"))),
+            # in the unit of I(q), as the plot above; the area with its error where the fit gave one
+            ("height above background", f"{format_number(fit.get('height'))} {unit}"),
+            ("area", f"{format_number(fit.get('area'), fit.get('area_err'))} {unit} · Å⁻¹"),
+            ("background at the peak", f"{format_number(fit.get('background'))} {unit}"),
+            ("background slope", f"{format_number(fit.get('slope'))} {unit} per Å⁻¹"),
             ("signal / noise", f"{format_number(peak.get('snr'))} σ"),
             ("χ²ᵣ of the fit", format_number(fit.get("reduced_chi2"))),
             ("points fitted", str(fit.get("points", "—"))),

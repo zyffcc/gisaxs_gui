@@ -38,7 +38,7 @@ from ...application.single_fit import (
 from ..layout_primitives import ScientificDoubleSpinBox
 from .method_hint import fit_error_text
 from .predict_progress import stage_line
-from .predict_texts import count_solutions, points_text
+from .predict_texts import FIRST_FOUND, count_solutions, first_by, lower_chi2_note, points_text
 from .solution_texts import numbered_labels
 
 METHOD_NAMES = {"local": "Refine", "global": "Search the ranges", "predict": "Predict parameters"}
@@ -360,9 +360,8 @@ class FitRunMixin:
         def found() -> str:  # the same χ²ᵣ as the table and Fit details, with the points it is of
             over = points_text(best.points)
             chi2 = trf("{value} over {points}", value=f"{best.chi2:.3g}", points=over) if over else f"{best.chi2:.3g}"
-            return trf("{solutions}; the best, {model} (χ²ᵣ {chi2}), is in Model. Fit again to refine it, or choose "
-                       "another in Results.", solutions=count_solutions(len(solutions)),
-                       model=numbered_labels(solutions)[0], chi2=chi2)
+            return trf(FIRST_FOUND[first_by(best)], solutions=count_solutions(len(solutions)),
+                       model=numbered_labels(solutions)[0], chi2=chi2) + lower_chi2_note(solutions)
 
         misfit = "" if message else self.solution_caution()  # (the solution in Model, as Results says)
         self._outcome = self._status(message or ((lambda: found() + " " + tr(misfit)) if misfit else found),

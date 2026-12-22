@@ -5126,8 +5126,12 @@ cylinders (1–2)* or *Any particles (1–3)*.
 4. From here on the σ of every point includes a model error of 5 % of its intensity, σ_m² = σ² + (0.05 I)²
    (`refine.MODEL_ERROR_FLOOR`; *The model error* below). Each candidate is refitted with σ_m and ranked by
    BIC = χ²_m + k ln N, where χ²_m is the minimized sum of squared residuals in σ_m, k the number of free values
-   including the scales, and N the number of fitted data points. Solutions more than 20 above the best are dropped.
-   Around each of the others (at most four) the posterior is sampled by population Monte Carlo, in rounds of 400
+   including the scales, and N the number of fitted data points. The σ_m fit starts from the candidate's
+   counting-error fit and can reach a lower minimum. When its χ²ᵣ with the counting errors is more than 1 % below that
+   of the counting-error fit, the counting-error fit is repeated from it (`prediction.counted_again`); the repeat is
+   kept when its χ²ᵣ is lower, and replaces a converged fit only when it converged too. The counting-error fit, which
+   gives the displayed values and χ²ᵣ, is thus not left in a poorer local minimum. Solutions more than 20 above the
+   best are dropped. Around each of the others (at most four) the posterior is sampled by population Monte Carlo, in rounds of 400
    samples. The first round is a Student t (5 degrees of freedom) over the values the curve constrains. Its scale
    comes from the Gauss–Newton curvature of the residuals plus the prior's, inflated by 1.4 (and by √(χ²/N) on a
    curve the model does not describe within σ). The other values (an absent tail, a resolution at its bound, τ) come

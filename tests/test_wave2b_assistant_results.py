@@ -222,6 +222,9 @@ def test_words_of_the_series_and_the_geometry() -> None:
     assert change_text(moved) == moved
     assert source_text("instrument profile 'P08 Lambda'") == "instrument profile “P08 Lambda”"
     assert source_text(None) == "instrument profile" and source_text("AgBH_00001.tif") == "AgBH_00001.tif"
+    # a profile holding a calibration file is named with it (the bar above names the file)
+    named = source_text("instrument profile 'P08 Lambda'", "LaB6.poni")
+    assert named == "instrument profile “P08 Lambda”, from LaB6.poni"
     assert decision_text("kept the instrument profile 'P08' this detector already has") == (
         "kept the instrument profile “P08” this detector already has")
     assert decision_text("rejected AgBH_00001.tif") == "rejected AgBH_00001.tif"

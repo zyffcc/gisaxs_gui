@@ -23,8 +23,9 @@ SAME_MODEL_ZH = {
     "{model} R {radius} nm ({weight}, χ²ᵣ {chi2})": "{model}，R {radius} nm（{weight}，χ²ᵣ {chi2}）",
     "Competing models and their probabilities: {models}. Select a row to compare their fits.":
         "候选模型及其概率：{models}。选择表格行可比较拟合曲线。",
-    "Competing models and their BIC weights: {models}. Select a row to compare their fits.":
-        "候选模型及其 BIC 权重：{models}。选择表格行可比较拟合曲线。",
+    ("Competing models and their BIC weights: {models}. The weights count a 5 % model error on every point, χ²ᵣ does "
+     "not: the two orders can differ. Select a row to compare their fits."):
+        "候选模型及其 BIC 权重：{models}。权重在每个点上计入 5 % 的模型误差，χ²ᵣ 不计入：两种排序可能不同。选择表格行可比较拟合曲线。",
     "The curve alone does not decide the model.": "仅凭这条曲线无法确定模型。",
     "Model probabilities: {models}.": "各模型的概率：{models}。",
     "Model BIC weights: {models}.": "各模型的 BIC 权重：{models}。",

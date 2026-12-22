@@ -8,12 +8,12 @@ FRAME_INCIDENCE_ZH = {
     "Keep entered αi": "保留输入的 αi",
     # The bar before a run: what the automatic analysis does with the αi shown (two features of the frame).
     "Run Automatic Analysis keeps this αi unless two features of the frame (the specular spot, the Yoneda band, the "
-    "horizon) agree on another angle; Keep entered αi keeps it in any case.":
-        "运行自动分析会保留此 αi，除非帧中的两个特征（镜面反射点、Yoneda 带、样品地平线）都指向另一个角度；"
+    "shadow edge) agree on another angle; Keep entered αi keeps it in any case.":
+        "运行自动分析会保留此 αi，除非帧中的两个特征（镜面反射点、Yoneda 带、阴影边缘）都指向另一个角度；"
         "勾选“保留输入的 αi”则一定保留。",
     "Run Automatic Analysis finds the peaks and keeps this αi unless two features of the frame (the specular spot, the "
-    "Yoneda band, the horizon) agree on another angle; Keep entered αi keeps it in any case.":
-        "运行自动分析会寻峰，并保留此 αi，除非帧中的两个特征（镜面反射点、Yoneda 带、样品地平线）都指向另一个角度；"
+    "Yoneda band, the shadow edge) agree on another angle; Keep entered αi keeps it in any case.":
+        "运行自动分析会寻峰，并保留此 αi，除非帧中的两个特征（镜面反射点、Yoneda 带、阴影边缘）都指向另一个角度；"
         "勾选“保留输入的 αi”则一定保留。",
     "Use the entered αi for the automatic analysis whatever the frame shows. Without it, the analysis replaces this "
     "αi only if two features of the frame each contradict it.":

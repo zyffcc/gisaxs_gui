@@ -15,6 +15,7 @@ from src.gimap.shared import fit_names
 from src.gimap.shared.numbers import format_number
 
 from ...application.solution_export import intervals_by_path
+from .solution_texts import numbered_labels
 
 SHOWN = ("R", "sigma_R", "h", "sigma_h", "D", "sigma_nn")
 """The populations' values listed in Fit details."""
@@ -105,6 +106,50 @@ def _shown(solution, many: bool):
         if key not in SHOWN or values[0] is None or values[2] is None or values[3] is None:
             continue
         yield name, fit_names.display_name(name, many, tr), fit_names.unit_of(name), values[0], values[2], values[3]
+
+
+FIRST_RAIL = {"chi2": "{solutions} · best {model} {chi} {value}",
+              "probability": "{solutions} · most probable {model} · {chi} {value}",
+              "bic": "{solutions} · highest BIC weight {model} · {chi} {value}"}
+FIRST_FOUND = {
+    "chi2": "{solutions}; the best, {model} (χ²ᵣ {chi2}), is in Model. Fit again to refine it, or choose another in "
+            "Results.",
+    "probability": ("{solutions}; the most probable, {model} (χ²ᵣ {chi2}), is in Model. Fit again to refine it, or "
+                    "choose another in Results."),
+    "bic": ("{solutions}; the one with the highest BIC weight, {model} (χ²ᵣ {chi2}), is in Model. Fit again to refine "
+            "it, or choose another in Results.")}
+"""The first solution in the Fit step and the status line, named by how the solutions are ordered: "best" beside
+χ²ᵣ read as the lowest χ²ᵣ, while Predict orders them by probability."""
+LOWER_CHI2 = {
+    "probability": "{model} has a lower χ²ᵣ ({value}): a solution's probability counts a model error, which χ²ᵣ leaves "
+                   "out, and how much of the range around it fits, not only its best point.",
+    "bic": "{model} has a lower χ²ᵣ ({value}): the BIC weight counts a model error of 5 % on every point, which χ²ᵣ "
+           "leaves out, and the number of values a solution uses."}
+
+
+def first_by(solution) -> str:
+    """How the solutions are ordered: ``probability`` (Predict), ``bic`` (its fallback) or ``chi2``."""
+    if getattr(solution, "probability", None) is None:
+        return "chi2"
+    kinds = {str(flag).split(":", 1)[0] for flag in getattr(solution, "flags", ()) or ()}
+    return "bic" if "bic" in kinds else "probability"
+
+
+def lower_chi2_note(solutions) -> str:
+    """`` <model> has a lower χ²ᵣ …`` when a later solution of a probability order fits with a lower χ²ᵣ ("" else)."""
+    if not solutions:
+        return ""
+    order = first_by(solutions[0])
+    first = solutions[0].chi2
+    if order == "chi2" or not np.isfinite(first):
+        return ""
+    lower = [index for index, other in enumerate(solutions) if np.isfinite(other.chi2) and other.chi2 < first]
+    if not lower:
+        return ""
+    best = min(lower, key=lambda index: solutions[index].chi2)
+    if f"{solutions[best].chi2:.3g}" == f"{first:.3g}":  # (the same digits read as a contradiction)
+        return ""
+    return " " + trf(LOWER_CHI2[order], model=numbered_labels(solutions)[best], value=f"{solutions[best].chi2:.3g}")
 
 
 def probability_line(solution, solutions) -> str:
@@ -220,6 +265,7 @@ def no_error_reason(path, parameter, result, model) -> str:
 
 
 __all__ = [
+    "FIRST_FOUND", "FIRST_RAIL", "LOWER_CHI2", "first_by", "lower_chi2_note",
     "MEDIANS", "ONLY_ONE", "P_TIP", "POINTS", "SAMPLING_HEAD", "VALUES", "SIZES_TIP", "chi2_definition", "count_solutions", "differing_tip", "no_error_reason", "points_text",
     "points_tuple", "probability_line", "refine_points_line", "sizes_cells", "solution_lines",
 ]

@@ -84,3 +84,25 @@ def test_the_shape_given_the_solution_not_first_and_a_poor_fit_are_said():
     assert "With χ²ᵣ above 10 the model does not describe the curve within its uncertainties." in text
     check = text.split("\n\n")[-1]
     assert check.startswith("Before quoting these values") and "Poor fit." in check and pm.CHOOSE in check
+
+
+def test_the_first_solution_is_named_by_how_the_solutions_are_ordered() -> None:
+    """Predict orders its solutions by probability: "best" beside χ²ᵣ read as the lowest χ²ᵣ while the second had a
+    lower one. The first is "most probable" (BIC: "highest BIC weight"), and a later one with a lower χ²ᵣ is named
+    with the reason; solutions without a probability (a χ² order) stay "best"."""
+    from types import SimpleNamespace
+
+    from src.gimap.features.fitting.presentation.single.predict_texts import first_by, lower_chi2_note
+
+    def solution(chi2, probability, flags=()):
+        return SimpleNamespace(chi2=chi2, probability=probability, flags=flags, label="Sphere")
+
+    ranked = [solution(1.21, 0.51), solution(1.15, 0.49)]
+    assert first_by(ranked[0]) == "probability" and first_by(solution(1.2, 0.6, ("bic",))) == "bic"
+    assert first_by(solution(1.2, None)) == "chi2"
+    note = lower_chi2_note(ranked)
+    assert note.startswith(" Sphere #2 has a lower χ²ᵣ (1.15)") and "counts a model error" in note
+    assert lower_chi2_note([solution(1.151, 0.5), solution(1.149, 0.5)]) == ""  # (the same digits shown)
+    assert first_by(solution(1.2, 0.6, ("bic:compositions",))) == "bic"
+    assert lower_chi2_note(ranked[::-1]) == "" and lower_chi2_note([solution(1.2, None), solution(1.1, None)]) == ""
+

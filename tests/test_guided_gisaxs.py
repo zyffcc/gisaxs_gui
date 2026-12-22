@@ -302,10 +302,11 @@ def test_the_results_panel_shows_the_fit_and_saves_it(galaxi_run, tmp_path: Path
     assert section.fit_table.rowCount() == 2 and section.fit_plot.curve_count() == 2
     section.fit_table.selectRow(1)
     assert section.fit_plot.figure_state()["curves"][1][0] == "fit 2: sphere"
-    assert section.fit_table.columnCount() == 6 and section.fit_table.item(0, 0).text() == "random cylinder"
+    # (no h column: no solution has a height, which the horizontal cut does not fix)
+    assert section.fit_table.columnCount() == 5 and section.fit_table.item(0, 0).text() == "random cylinder"
     assert section.fit_table.horizontalHeaderItem(1).text() == "p" and section.fit_table.item(0, 1).text() == "0.62"
     assert "sum of the probabilities of its solutions" in section.fit_table.horizontalHeaderItem(1).toolTip()
-    assert section.fit_table.horizontalHeaderItem(5).text() == "χ²ᵣ"  # the reduced χ² Fitting shows for the solution
+    assert section.fit_table.horizontalHeaderItem(4).text() == "χ²ᵣ"  # the reduced χ² Fitting shows for the solution
     assert section.fit_plot.log_x_check.isChecked()
     curve = Path(section.save_curve(str(tmp_path / "curve.csv")))
     table = Path(section.save_table(str(tmp_path / "table.csv")))
@@ -691,8 +692,8 @@ def test_the_results_tab_selects_the_reported_solution_and_names_the_bounds(boun
     panel.show_report(report)
     section = panel.gisaxs
     assert section.fit_table.currentRow() == 0  # the solution the run reports, drawn on the plot
-    assert section.fit_table.item(0, 0).text() == "random cylinder ⚠" and section.fit_table.item(0, 4).text() == "500 ⚠"
-    assert section.fit_table.item(2, 0).text() == "sphere" and section.fit_table.item(2, 4).text() == "48.3"
+    assert section.fit_table.item(0, 0).text() == "random cylinder ⚠" and section.fit_table.item(0, 3).text() == "500 ⚠"
+    assert section.fit_table.item(2, 0).text() == "sphere" and section.fit_table.item(2, 3).text() == "48.3"
     assert [section.fit_table.item(row, 1).text() for row in range(4)] == ["0.55", "0.25", "0.15", "0.05"]
     bounds = section.findChild(QLabel, "guidedFitBounds")  # values the curve does not determine: a warning
     assert bounds.text() == "⚠ Not determined by the curve (at a search bound) — 1: D, σh/h; 2: σh/h"
@@ -1106,7 +1107,9 @@ def test_an_upright_cylinder_that_may_stand_for_spheres_leaves_the_shape_open(ga
     best["intervals"] = intervals
     best["flags"] = ["cyl_sphere:R_1"]
     rows = {row.name: row for row in gisaxs_rows(report)}
-    assert rows["Model"].value == f"upright cylinder (S) — {SHAPE_OPEN}" and rows["Model"].mark == "check"
+    # (the letter in words once: the table and the files keep "(S)")
+    assert rows["Model"].value == f"upright cylinder (S, with a distance D between neighbours) — {SHAPE_OPEN}"
+    assert rows["Model"].mark == "check"
     assert rows["R"].value.startswith("6.10 nm · 68 % interval 5.9–6.3 nm · upright cylinder (S) — " + SPHERES_TOO)
     assert rows["R"].mark == "check"
     assert rows["D"].mark == "ok"  # the distance does not depend on the shape
@@ -1138,7 +1141,8 @@ def test_the_distance_of_particles_of_undetermined_size_is_not_determined_and_th
     shown = {row.name: row for row in gisaxs_rows(report)}
     assert shown["R (1)"].value.startswith("not determined (this fit 3") and shown["R (1)"].mark == "check"
     assert shown["D (1)"].value.startswith("not determined: it needs R (1), which is not determined")
-    assert shown["Model"].value == f"{model} — {SIZE_UNSETTLED}" and shown["Model"].mark == "check"
+    named = model.replace("(S)", "(S, with a distance D between neighbours)")
+    assert shown["Model"].value == f"{named} — {SIZE_UNSETTLED}" and shown["Model"].mark == "check"
     assert shown["R (2)"].mark == "ok"
 
 

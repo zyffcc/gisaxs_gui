@@ -459,6 +459,12 @@ class GuidedAnalysis(GuidedInputsMixin, GuidedFoldersMixin, GuidedFramesMixin, Q
         self.failed.emit(message)
         self._after_run()
 
+    def _show_results(self, shown: dict) -> None:
+        """The Results tab and the Results step of Analyze for ``shown``: the report, or how it reads once a choice
+        made after the run answers one of its points (``angle_kept_view``)."""
+        self.results.show_report(shown, self.start_report)
+        self.outcomeTranslated.emit(*automatic_outcome(shown))
+
     def _status_text(self, report: dict) -> str:
         """The line under Run: what the run found and where to look (questions only when there are fields below)."""
         return run_status(report, sum(option not in OPTIONAL_OPTIONS for option in self.question_fields))
@@ -563,8 +569,8 @@ class GuidedAnalysis(GuidedInputsMixin, GuidedFoldersMixin, GuidedFramesMixin, Q
         self.progress_panel.refresh_language()
         if self.report is not None and not self.results.isHidden():
             self.results.refresh_language()
-            if self._for_this_frame() and not self._busy():
-                self.outcomeTranslated.emit(*automatic_outcome(self.report))
+            if self._for_this_frame() and not self._busy():  # (as shown: a choice may have answered a point)
+                self.outcomeTranslated.emit(*automatic_outcome(self.results.report or self.report))
 
     # -- the report --------------------------------------------------------------------------
 

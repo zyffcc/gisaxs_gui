@@ -324,7 +324,7 @@ def test_the_geometry_step_says_when_the_centre_in_use_is_not_the_profile_s(tmp_
     curve: the Geometry step says so with both positions until it is saved or set back; a move below 0.05 px or no
     move says nothing. Only a centre an automatic run set makes the step one to check (``center_by_run``): one the
     person set is said, not questioned."""
-    from src.gimap.features.analyze.presentation.bindings.workspace import WorkspaceMixin
+    from src.gimap.features.analyze.presentation.bindings.workspace import RUN_MOVE_TO_CHECK_PX, WorkspaceMixin
 
     frames = FakeFrames({"a.cbf": [_symmetric_frame()]})
     model = _view_model(frames)
@@ -340,6 +340,10 @@ def test_the_geometry_step_says_when_the_centre_in_use_is_not_the_profile_s(tmp_
     model.accept(model.analyze(model.request()))
     assert WorkspaceMixin._centre_moved_note(page) == (  # (only the axis that moved: the step's line fits)
         f"Centre x {profile_x:.1f} → {profile_x - 5:.1f} px (this session)")
+    assert WorkspaceMixin._centre_move_px(page) == pytest.approx(5.0)  # (more than a pixel: the step is to check)
+    model.set_beam_center(profile_x + 0.16, profile_y, by_run=True)  # a cut's symmetry axis, a fraction of a pixel
+    model.accept(model.analyze(model.request()))
+    assert WorkspaceMixin._centre_moved_note(page) and WorkspaceMixin._centre_move_px(page) < RUN_MOVE_TO_CHECK_PX
     model.set_beam_center(profile_x + 0.01, profile_y)
     assert not model.state.center_by_run  # (set by the person)
     model.accept(model.analyze(model.request()))

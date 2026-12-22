@@ -618,7 +618,8 @@ def test_predict_parameters_shows_on_the_rail_and_its_row_is_selected(tmp_path) 
     solutions = page.session.solutions
     assert len(solutions) == 5 and page.session.result is None
     assert page.step_rail.state("fit") == "ok" and page.step_rail.state("results") == "ok"
-    assert page.step_rail.detail("fit").startswith("5 solutions · best Sphere #1 χ²ᵣ")  # five of one composition
+    # (ordered by probability: "best" beside χ²ᵣ read as the lowest χ²ᵣ)
+    assert page.step_rail.detail("fit").startswith("5 solutions · most probable Sphere #1 · χ²ᵣ")  # one composition
     assert page.step_rail.detail("results") == "5 solutions to compare"
     assert page.solutions_table.horizontalHeaderItem(4).text() == "χ²ᵣ"
     best = next(line for line, item in enumerate(solutions) if item.model == page.session.model)

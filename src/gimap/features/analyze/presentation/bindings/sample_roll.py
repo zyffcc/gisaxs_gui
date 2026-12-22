@@ -36,17 +36,16 @@ def _measurement_text(measured, kind):
     if not measured:
         return ""
     is_rod = measured.get("symmetry_feature", "specular rod" if kind == "gisaxs" else "fibre rings") == "specular rod"
-    lines = [trf("Horizon  {estimate}", estimate=_estimate_text(measured.get("horizon"))),
-             trf("Specular rod  {estimate}" if is_rod else "Ring symmetry  {estimate}",
+    # (each line a ψ: "Horizon 0.00°" beside αi read as an angle of the horizon above the sample)
+    lines = [trf("ψ from the horizon  {estimate}", estimate=_estimate_text(measured.get("horizon"))),
+             trf("ψ from the specular rod  {estimate}" if is_rod else "ψ from the ring symmetry  {estimate}",
                  estimate=_estimate_text(measured.get("symmetry")))]
     method = measured.get("method")
     if measured.get("deg") is not None:
         names = {"combined": "Combined estimate", "horizon": "Horizon estimate", "symmetry": "Symmetry estimate",
                  "fibre assumption": "Roll assuming a surface-normal fibre axis"}
         lines.append(f"{tr(names.get(method, 'Estimate'))}  {_estimate_text(measured)}")
-        if measured.get("origin") == "automatic" and not measured.get("significant"):
-            lines.append(tr("Below the automatic threshold."))
-        elif not measured.get("significant"):
+        if not measured.get("significant"):
             lines.append(tr("Within 3σ of 0°: not applied. Enter ψ to use it."))
         else:
             lines.append(tr(ROLL_APPLIED_FRAME if measured.get("origin") == "automatic" else ROLL_APPLIED))

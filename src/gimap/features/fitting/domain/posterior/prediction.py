@@ -53,6 +53,9 @@ LOCAL_ROUNDS, SLOW_ROUNDS = 8, 3
 cylinder, whose evaluations are slow, ``SLOW_ROUNDS``."""
 ESS_FAILED = 10
 """Use BIC for all compositions if any composition has fewer effective pooled draws than this."""
+RECOUNT_MARGIN = 0.01
+"""The σ_m fit of a start fits the counting errors better than its counting-error fit when its χ²ᵣ with those errors
+is lower by more than this fraction: the counting-error fit is then repeated from it (``counted_again``)."""
 LARGE, SMALL = 0.7, 1.0
 """q_min·R and q_max·R limits of the ``large`` and ``small`` flags (``window_flags``)."""
 MODEL_ERROR_FLOOR = 0.05
@@ -89,6 +92,24 @@ def _comparison(groups, pools, bics, by_bic):
     return probabilities, shares, best
 
 
+def counted_again(counts_fit, floor_fit, fit_data):
+    """The counting-error fit of a start, repeated from its σ_m fit when that one has the lower χ²ᵣ with the counting
+    errors (the first fit stopped in a poorer local minimum, which the σ_m fit, started from it, left): the fit shown
+    and its χ²ᵣ are then of the better minimum. The repeat is kept only when its χ²ᵣ is finite and lower, and it
+    replaces a converged fit only when it converged as well; a first fit without a finite χ²ᵣ is always repeated."""
+    if floor_fit is counts_fit:
+        return counts_fit
+    residual = fit_engine.residuals(floor_fit.model, fit_data)
+    dof = counts_fit.points - counts_fit.free
+    counted = float(residual @ residual) / dof if dof > 0 else math.nan
+    first = counts_fit.chi2_reduced
+    if not math.isfinite(counted) or (math.isfinite(first) and not counted < (1.0 - RECOUNT_MARGIN) * first):
+        return counts_fit
+    again = fit_engine.fit(floor_fit.model, fit_data, method="local")
+    better = math.isfinite(again.chi2_reduced) and (not math.isfinite(first) or again.chi2_reduced < first)
+    return again if better and (again.converged or not counts_fit.converged) else counts_fit
+
+
 def refined_start(start, fit_data, weighed, index: int, floor: bool):
     """Step 2 of ``predict`` for one start: least squares with the counting errors, then (``floor``) with the
     model-error floor; ``(counts fit, floor fit, centre, BIC)``. At the top of the module, so that a process pool
@@ -97,6 +118,7 @@ def refined_start(start, fit_data, weighed, index: int, floor: bool):
 
     counts_fit = fit_engine.fit(start, fit_data, method="local")
     floor_fit = fit_engine.fit(counts_fit.model, weighed, method="local") if floor else counts_fit
+    counts_fit = counted_again(counts_fit, floor_fit, fit_data)
     residual = fit_engine.residuals(floor_fit.model, weighed)
     return (counts_fit, floor_fit, refine.model_values(floor_fit.model, index),
             float(residual @ residual + floor_fit.free * math.log(floor_fit.points)))
@@ -194,6 +216,7 @@ def predict(network, q, intensity, sigma=None, *, qz: float = 0.0, qz_minus: Opt
     def measured(result, mode, refined) -> Candidate:
         floor_fit = fit_engine.fit(refined.model, weighed, method="local") if model_error_floor > 0 else refined
         centre = refine.model_values(floor_fit.model, result.index)
+        refined = counted_again(refined, floor_fit, fit_data)
         return Candidate(result, mode, refined, floor_fit, centre, bic(floor_fit))
 
     def fitted(job) -> Candidate:

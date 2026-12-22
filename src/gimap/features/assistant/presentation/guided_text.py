@@ -33,6 +33,12 @@ from .guided_tables import (  # named here as before (``__all__``)
 )
 from .guided_words import words
 
+
+ANGLE_KEPT_NOTE = ("αi kept as entered: the point to check on the frame's αi is answered, and the results stand. "
+                   "Run again to record it in the report.")
+"""Under Run once Keep entered αi answers the point on the frame's αi of the results shown (``angle_kept_view``)."""
+
+
 STEPS = (("data", "① Data"), ("geometry", "② Geometry"), ("check", "③ Check"), ("results", "④ Results"), ("report", "⑤ Report"))
 GOOD, NOTE, WARN = "success", "info", "warning"
 """Badge roles (``gimapRole``; the theme gives each its colour in light and dark)."""
@@ -443,11 +449,12 @@ def save_failed_toast(widget: QWidget, path, error) -> None:
 
 
 __all__ = [
-    "ATTENTION_TITLES", "BADGE_ROLES", "CHANGE_TEXTS", "EXPORT_FOLDER", "GEOMETRY_MESSAGE", "GISAXS_NOTE", "GOOD",
-    "IDLE_TEXT", "NOTE", "NOTES_LABEL", "NOTES_TIP", "NO_FRAME_TEXT", "OPTION_FIELDS", "OTHER_FRAMES_TEXT",
-    "OPTIONAL_OPTIONS", "PEAK_COLUMNS", "RUN_ANYWAY_TEXT", "RUN_MESSAGE", "RUN_TEXT", "START_MESSAGE", "STEPS", "WARN", "ScaledPixmapLabel", "answerable", "ask_save_path",
-    "attention_title", "badge", "changes_summary", "clear_layout", "coverage_notes", "detected_technique", "label",
-    "listed", "live_summary", "notes_found", "other_frames", "peak_rows", "proposed_save_path",
-    "remember_save_folder", "required", "ring_summary", "run_status", "save_failed_toast", "saved_toast", "short_orientation",
-    "step_summary", "table", "to_check", "trust",
+    "ANGLE_KEPT_NOTE", "ATTENTION_TITLES", "BADGE_ROLES", "CHANGE_TEXTS", "EXPORT_FOLDER", "GEOMETRY_MESSAGE",
+    "GISAXS_NOTE", "GOOD", "IDLE_TEXT", "NOTE", "NOTES_LABEL", "NOTES_TIP", "NO_FRAME_TEXT", "OPTION_FIELDS",
+    "OTHER_FRAMES_TEXT", "OPTIONAL_OPTIONS", "PEAK_COLUMNS", "RUN_ANYWAY_TEXT", "RUN_MESSAGE", "RUN_TEXT",
+    "START_MESSAGE", "STEPS", "WARN", "ScaledPixmapLabel", "answerable", "ask_save_path", "attention_title", "badge",
+    "changes_summary", "clear_layout", "coverage_notes", "detected_technique", "label", "listed", "live_summary",
+    "notes_found", "other_frames", "peak_rows", "proposed_save_path", "remember_save_folder", "required",
+    "ring_summary", "run_status", "save_failed_toast", "saved_toast", "short_orientation", "step_summary", "table",
+    "to_check", "trust",
 ]

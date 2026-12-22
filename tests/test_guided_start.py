@@ -123,6 +123,10 @@ def test_one_click_gives_results_with_their_evidence_without_any_model(analyze) 
     assert details.plot.curve_count() == 3  # the points fitted, the Gaussian + background, the background
     shown_values = [item.text() for item in details.values.findChildren(QLabel)]
     assert "q" in shown_values and any("±" in text and "Å⁻¹" in text for text in shown_values)
+    # the height, area and background in the unit of I(q), the area with its error
+    assert any(text.endswith(" counts/pixel") for text in shown_values)
+    assert any("±" in text and text.endswith("counts/pixel · Å⁻¹") for text in shown_values)
+    assert details.plot.plot_widget.getAxis("left").labelText == "I (counts/pixel)"
     method = results.peak_details.toggle_button.toolTip()  # how it was fitted and found: Fit details' tooltip
     assert method.startswith("How the selected row was fitted") and "SNIP" in method and "√χ²ᵣ" in method
     assert not any("SNIP" in item.text() for item in details.findChildren(QLabel))  # (no paragraph in the section)

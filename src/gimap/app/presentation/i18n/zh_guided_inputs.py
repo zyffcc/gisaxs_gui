@@ -1,6 +1,9 @@
 """Automatic analysis inputs, calibration confirmation and result exports."""
 
 GUIDED_INPUTS_ZH = {
+    ("Keep the reference angle and answer the point on the frame's αi: ticks Keep entered αi (shown also when the "
+     "reference angle is already in use, to settle the point)"):
+        "保留参考角并回答关于帧上 αi 的待查看项：会勾选“保留输入的 αi”（参考角已在使用时也显示，用来了结这一项）",
     "Incidence angle": "入射角 αi",
     " · Acquisition record {angle}° differs. Check the log.": " · 采集记录为 {angle}°，与采用值不同。请核对实验日志。",
     "Unverified geometry, insufficient ring support. Verify independently before use.":

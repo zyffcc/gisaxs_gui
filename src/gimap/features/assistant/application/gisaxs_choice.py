@@ -20,6 +20,7 @@ solution (``zero_terms``). A converged reported solution misses the curve when F
 from __future__ import annotations
 
 import math
+from decimal import Decimal, InvalidOperation
 from typing import Optional
 
 from src.gimap.shared import fit_names
@@ -236,9 +237,21 @@ def displayed_estimate(solution, key, index=None):
     return value, bounds
 
 
+def plain_digits(text: str) -> str:
+    """``4.0e+2`` → ``400``, ``1.50e+3`` → ``1500``: sizes in nm read as plain numbers beside ``620`` in one column
+    (the rounding stays that of the interval); larger exponents, and every other text, as they are."""
+    mantissa, sign, exponent = text.partition("e+")
+    if not sign or not exponent.isdigit() or int(exponent) > 4:
+        return text
+    try:
+        return format(Decimal(mantissa).scaleb(int(exponent)), "f")
+    except InvalidOperation:
+        return text
+
+
 def component_number(solution, key, index):
     value, bounds = displayed_estimate(solution, key, index)
-    return format_number(value) if bounds is None else fit_names.interval_values(value, *bounds)[0]
+    return plain_digits(format_number(value) if bounds is None else fit_names.interval_values(value, *bounds)[0])
 
 
 def population_values(solution, key):

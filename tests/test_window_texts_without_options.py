@@ -35,5 +35,7 @@ def test_the_incidence_advice_names_the_controls_only(language) -> None:
     finally:
         apply_language("en")
     assert "--" not in shown
+    if language == "en":  # the full stop after the option's value stays
+        assert "Review αi ▸ Use frame αi. If 0.075° holds, select Keep entered αi." in shown
     assert ("Review αi ▸ Use frame αi" in shown and "Keep entered αi" in shown) if language == "en" else (
         "核对 αi" in shown and "保留输入的 αi" in shown)

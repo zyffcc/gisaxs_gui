@@ -63,7 +63,7 @@ folder `tests/data/external/` of the program folder:
 
 1. Start GIMaP (chapter 2). The **Start** page opens.
 2. Choose **Help ▸ Example Data ▸ GIWAXS — MAPbI₃ Film (DESY P08)…**. It copies the GIWAXS example
-   (the frame, its `.poni` and example CIFs) to a folder you choose, by default
+   (the frame, its `.poni`, example CIFs, the notebook's metadata and `SOURCE_AND_LICENCE.md`) to a folder you choose, by default
    `Documents\GIMaP examples\giwaxs_p08_mapi`, and opens the frame in Analyze. Step 1 of section 1.2 is
    then done. GIMaP writes its results next to the data, in a folder `gimap_analysis/`, so working on a
    copy keeps the program folder clean. You can also copy the folder yourself and open the frame from
@@ -73,8 +73,8 @@ folder `tests/data/external/` of the program folder:
    Automatically** looks in the frame's own folder first (section 4.2). If several files appear,
    select the `.poni` supplied with that example.
 
-**Help ▸ Example Data** also has a silver behenate calibrant (pyFAI) and a GIWAXS frame taken with a
-tilted detector (Xeuss). The tooltip of each entry names its source and licence, and the copy comes
+**Help ▸ Example Data** also has a silver behenate calibrant (**SAXS — AgBh Calibrant (pyFAI)…**) and a GIWAXS
+frame taken with a tilted detector (**GIWAXS — PbTe, Tilted Detector (Xeuss)…**). The tooltip of each entry names its source and licence, and the copy comes
 with `SOURCE_AND_LICENCE.md`.
 
 ![The Start page](manual_images/en/01_start.png)
@@ -85,10 +85,11 @@ with `SOURCE_AND_LICENCE.md`.
 **1. Open the frame.** On the Start page press **Open Files…** and choose `S121_MAI_A2_00841.tif`
 (or drag the file onto the window). **Analyze** opens. Check:
 
-- the command bar names the file, and the step **Data** its size, `2048×2048 px`;
+- the command bar names the file, and the step **Data** the detector and its size, `Perkin · 2048×2048 px`;
 - the step **Data** is ✓ and **Mask & corrections** says how many pixels are left out
   (`0.0058 % of the pixels left out`: isolated hot and dead pixels);
-- **Geometry** shows the distance and wavelength, and **Cuts** shows *Ring and bands*.
+- **Geometry** shows the distance and wavelength, marked **!** with *αi missing · 0° used*: until you enter αi
+  (step 2), an orange bar over the image says that the curves are a preview at 0°. **Cuts** shows *Ring and bands*.
 
 **2. Check the geometry.** Open **Geometry** and check that its source is
 `LaB6_2021_12_DESY_P08.poni`, with a distance of 811.8 mm and a wavelength of 0.6888 Å.
@@ -99,16 +100,19 @@ The curves appear before the peak search. Automatic analysis compares the refere
 measured on the frame and replaces it only when two features of the frame each exclude it. If the
 experiment log confirms your value, select **Keep entered αi** below the command bar before running. The
 same choice appears in **Geometry**. **Review αi** opens the comparison under the bar: the reference value
-and where it came from, the frame estimate and each feature, the angle in use, **Use frame αi** and
-**Keep nominal αi** when they would change something, and **Edit αi…**, which takes you to the angle field.
+and where it came from, the frame estimate and each feature, the angle in use, **Use frame αi** when the frame's value is not the one in
+use, **Keep nominal αi**, which keeps the reference angle and settles the point on the frame's αi (it ticks
+**Keep entered αi**, and is shown also while the reference angle is in use), and **Edit αi…**, which takes you to
+the angle field.
 
 ![The reference angle and the option to keep it before analysis](manual_images/en/02b_incidence_choice.png)
 
 **3. Run the automatic analysis.** Press **Run Automatic Analysis** in the command bar (*Run Analysis* when the window is narrow) or in Results. The **Results** tab
 shows the peaks and ring orientations. The run compares the entered 0.075° with the angle measured on
 the frame, 0.501 ± 0.012°. Only the specular spot gives that value; the shadow edge does not resolve the
-angle. The run therefore keeps 0.075° and lists *frame estimate of αi* under *Needs attention*; the **Results**
-step reads *Done · Review αi*: the run is complete and asks you to check the angle. The run counts only the
+angle. The run therefore keeps 0.075° and lists *frame estimate of αi* under **To check**, beside *Refraction*
+(q_z is not corrected for the film's refraction, section 5.2); the **Results** step reads *Done · Review αi*: the run
+is complete and asks you to check the angle. The run counts only the
 specular spot, the shadow edge and the Yoneda band, so it reports that no second feature excludes 0.075°. The rings,
 which it does not count, are a check of your own, and they favour the frame value: the ring near 1.00 Å⁻¹ loses its
 intensity at |χ| ≈ 84–86°, where the
@@ -116,8 +120,9 @@ sample horizon lies for αi ≈ 0.50° (for 0.075° it would lie near 89°), and
 is closer to the data at 0.501° than at 0.075°. If the experiment log gives 0.5°, choose **Review αi ▸ Use frame αi**:
 it enters 0.501° in the αi field, and the αi line above **Run** then gives its source as *Frame estimate, entered*.
 With **Keep entered αi** selected, the run uses 0.075° without asking, and the bar above the image says
-that the entered αi was kept and what the frame suggests. Ticked after the run, the line under **Run** says that the
-point on the frame's αi is answered and the results stand; the next run records it in the report. The typed value
+that the entered αi was kept and what the frame suggests. Ticked after the run (or with **Review αi ▸ Keep nominal αi**), the
+point on the frame's αi leaves **To check**, the **Results** step no longer asks to review αi, and the line under
+**Run** says that the results stand; the next run records the choice in the report. The typed value
 stays in the set-up for the next frames.
 
 **4. Read the results.** The Results tab begins with a line such as
@@ -125,7 +130,7 @@ stays in the set-up for the next frames.
 list below it counts points to look at, not peaks.
 Below it, one row per answer: **Peaks**, **Phases**, each analysed ring (its f and its pole fit) and the
 incidence angle. A ✓ marks a determined value, a ≈ a range or an answer with a part missing, a ! a value to check,
-a — a value not available; hover over a row for the details. **To check (n)** lists each point of *Needs attention*, with what to do next under it (*Next: …*).
+a — a value not available; hover over a row for the details. **To check (n)** lists each point to look at, with what to do next under it (*Next: …*).
 In the peak table, hover over a d value for its 2θ with Cu Kα (λ = 1.5406 Å), to compare with a laboratory
 diffractogram. The **trust** column follows FWHM. A ✓ means there are no peak warnings. Hover over ⚠ for the reasons, or select the peak and
 open **Fit details**. A clear peak can still have a poor Gaussian fit. Check its shape before
@@ -144,13 +149,16 @@ using the width or the size derived from it.
   (*f between 0.05 and 0.33 (77 % of the χ range measured)*), as **Pole Figure** does. A
   measured f outside −0.5 to 1 (net ring intensity near zero) is marked as no orientation. Rings that no given phase
   explains are summarised in one line, grouped by answer. For this frame it reads *Rings without a phase — 0.9972 Å⁻¹ ·
-  f between 0.07 and 0.16 (systematic range) / 1.9902 Å⁻¹ · f between 0.05 and 0.11 (systematic range) / 2.2255 Å⁻¹ ·
-  f between 0.03 and 0.09 (systematic range)*: the unmeasured part of the χ range leaves f this open, and every
-  range lies above 0, a weak preferred orientation along the surface normal.
+  f between 0.07 and 0.15 (systematic range) / 1.9902 Å⁻¹ · f between 0.03 and 0.08 (systematic range) / 2.2255 Å⁻¹ ·
+  f between 0.02 and 0.07 (systematic range)*: the unmeasured part of the χ range leaves f this open. Compare each
+  with f_iso, in the ring's tooltip (0.056 for the first ring, 0.032 for the other two), not with 0: f − f_iso is
+  0.08, 0.04 and 0.03, below the margin of 0.1 that the run needs before it names an orientation, so each ring reads
+  *no clear preferred orientation* (*Physics and Methods* 7.7).
 - The line on αi gives the reason for the angle used, here *Only one feature of the frame contradicts the
   nominal αi, so it was kept.*
 - **Checks** (in **Details**) lists shadows and angular gaps, including the missing wedge next to qz.
-- **Geometry** (in **Details**): the profile, distance, beam centre, wavelength and αi used.
+- **Geometry** (in **Details**): where the geometry came from (here the `.poni`), the distance, beam centre,
+  wavelength and αi used.
 
 Select a peak and open **Fit details** to see the points it was fitted to, the Gaussian, its
 background and the errors. The warnings row lists the flags of the peak: a poor Gaussian fit (also
@@ -162,10 +170,12 @@ image to **q map** or **Cake** to see the rings in q; **Sources** shows which pi
 ![GIWAXS results](manual_images/en/07_giwaxs_results.png)
 *The Results tab answers first: the peaks, the phases, each analysed ring and the angle used, each with its mark, then the points to check.*
 
-**5. Send to Fitting.** Press **Send to Fitting**. GIMaP writes
-`gimap_analysis/S121_MAI_A2_00841_fit_input.dat` next to the frame (columns q, I, σ, pixels; q in
-Å⁻¹; the `#` header lines say where the points come from) and opens **Fitting ▸ Single analysis**
-with it. The step **Curve** says `2050 points fitted` (the file's name is in the command bar).
+**5. Send to Fitting.** Press **Send to Fitting** in the command bar (*Send Curve* when the window is narrow). For a
+GIWAXS frame it first asks whether to find diffraction peaks or to send I(q) to a particle model: choose
+**Send I(q)**. GIMaP writes `gimap_analysis/S121_MAI_A2_00841_fit_input.dat` next to the frame (columns q, I, σ,
+pixels; q in Å⁻¹; the `#` header lines say where the points come from), with its record
+`S121_MAI_A2_00841_fit_input.json` beside it, and opens **Fitting ▸ Single analysis** with it. The step **Curve**
+says `2054 points in range` (the file's name is in the command bar).
 
 For GIWAXS, the curve sent is I(q). Fitting's models are particle form factors (chapter 6), and a note
 at the top of the Fitting page says so. For crystalline peaks, the peak table above is usually the
@@ -193,12 +203,15 @@ horizontal band on the image. With αi entered, the exit angle of this band is 0
 incidence).
 
 **3. Run the automatic analysis.** Press **Run Automatic Analysis**. The specular spot gives
-αi = 0.462 ± 0.004°, which agrees with the entered 0.463°, so the run keeps 0.463°. The model fit takes a
-few minutes; the panel at the top of Results says what it is doing and shows the leading model so far. To fit the horizontal cut yourself, go straight to **Send to Fitting**
+αi = 0.4615 ± 0.0042°, which agrees with the entered 0.463°, so the run keeps 0.463°. The model fit takes a
+few minutes; the progress panel in Results says what it is doing and shows the leading model so far, with **Stop**.
+When the run sets the beam centre to the symmetry axis of the cut, the Geometry step gives both positions
+(here *Centre x 597.1 → 597.3 px (this session)*). To fit the horizontal cut yourself, go straight to **Send to Fitting**
 (step 5).
 
-**4. Read the results.** The Results tab begins with the answer: one row each for the length scale, the model, R
-and D of each population, the fit quality and αi, with a ✓ (determined), ! (to check) or — (not available), and
+**4. Read the results.** The Results tab begins with the numbers of the cuts without a model (section 5.4), then
+the answer of the model fit: one row each for the length scale, the model, R and D of each population, the fit
+quality and αi, with a ✓ (determined), ! (to check) or — (not available), and
 **To check (n)** under it. The cut, the halves and the length scale in full are under **Details**.
 
 | Part | What you see here | What to check |
@@ -207,16 +220,20 @@ and D of each population, the fit quality and αi, with a ✓ (determined), ! (t
 | Beam centre | x moved to the symmetry axis, x = 597.26 px | The documented direct beam is x = 597.1 px |
 | Halves | *Halves: Mean of both halves*, the reason in its tooltip | Both halves agree; otherwise the usable one is taken |
 | **Length scale 2π/q\*** | *No side maximum or change of slope away from qy = 0* (—) at the top; under **Details**, *No side maximum or change of slope away from qy = 0 in the measured range: the model fit gives the distance between particles.* | The cut falls from qy = 0 without a side peak, and its slope only steepens. The documented 53.6 nm does not show in this cut by itself: BornAgain's model of the frame gives a cut of the same shape with and without interference. The distance comes from a model fit |
-| **Fit of I(qy)** | A table of solutions, most probable first: model, p (the solution's probability), R, h, D (nm) of each population in order of radius (a dash for D: no paracrystal) and χ²ᵣ. A ⚠ marks a value at a bound; the warning under the table names these values, and the tooltip names the bound | Which models compete, which values differ between solutions, and which values are at a bound |
+| **Fit of I(qy)** | A table of solutions, most probable first: model, p (the solution's probability; *BIC weight* when the sampling of the posterior did not converge, as on this frame), R and D (nm) of each population in order of radius (a dash for D: no paracrystal) and χ²ᵣ. A ⚠ marks a value at a bound; the warning under the table names these values, and the tooltip names the bound | Which models compete, which values differ between solutions, and which values are at a bound |
 
 The fit is **Predict parameters** (section 6.4). GIMaP's network proposes one or two populations of
 spheres and upright cylinders, with or without a paracrystal. Each solution is refined by least squares
 and weighted by its probability; the most probable one comes first. The probabilities compare only the
-compositions that were tried. In the run shown, the leading model is upright cylinders plus spheres with a
-paracrystal, marked tentative: the cylinders carry a negligible share of the intensity, the R of the spheres
-reads *not determined* (this fit 26.1 nm), and their D, which needs R, is not determined either. One cut of particles with a broad size distribution fits
-several such descriptions. One point is left to check, with its next step under it: R (2) is not determined by this
-cut alone; give the particle shape. Which solutions the fit finds, which comes first and whether it weighs them by
+compositions that were tried. In the run shown, the sampling of the posterior did not converge, so the solutions
+are weighted by BIC, which counts a model error of 5 % of the intensity on every point; the χ²ᵣ column does not, so
+a solution with a higher χ²ᵣ can come first (the line under the table says so). The leading model is spheres with
+a paracrystal plus a second population of spheres, *sphere (S, with a distance D between neighbours) + sphere*,
+marked tentative: R of the first population is 2.94 nm, R of the second reads *not determined* (this fit 5.2 nm),
+and D reads *not determined* (this fit 55.7 nm). Upright cylinders plus spheres with a paracrystal follow, with BIC
+weights near 0.01. One cut of particles with a broad size distribution fits several such descriptions. Two points
+are left to check, each with its next step under it: values that ended at a bound of their range, and R (2), which
+this cut alone does not determine; give the particle shape. Which solutions the fit finds, which comes first and whether it weighs them by
 evidence or by BIC can differ between computers (chapter 13; Physics and Methods 8.5).
 
 ![GISAXS results](manual_images/en/08_gisaxs_results.png)
@@ -224,9 +241,9 @@ evidence or by BIC can differ between computers (chapter 13; Physics and Methods
 
 **Give the particle shape.** You know that these particles are spheres. Under **Particle shape (GISAXS)** on the
 left, choose **Spheres** and press **Run Again with These Answers**. This run fits one population of spheres,
-with and without a paracrystal, and takes about a minute. The model row reads *sphere* ✓, and R reads *5.0 nm ·
-within about 23 % (9 in 10 fits of simulated cuts like this)* (the documented value is 5.75 nm). One point is left to check: σR/R ended at its upper
-bound, 0.50, so the sizes spread at least that widely; BornAgain's model of this frame describes the cut far
+with and without a paracrystal, and takes about a minute. The model row reads *sphere* ✓, and R reads *5.6 nm ·
+within about 23 % (9 in 10 fits of simulated cuts like this)*, marked **!** because the sampling of this fit did not
+converge (the documented value is 5.75 nm). One point is left to check: σR/R ended at its upper bound, 0.50, so the sizes spread at least that widely; BornAgain's model of this frame describes the cut far
 better with log-normal sizes (σ of ln R = 0.4) than with one size (*Physics and Methods* 9.10). Its next step is **Refine with Log-normal Sizes** under the fit, which refines it in Fitting with log-normal sizes (step 5).
 
 ![GISAXS results with the particle shape given](manual_images/en/08c_gisaxs_shape.png)
@@ -234,8 +251,8 @@ better with log-normal sizes (σ of ln R = 0.4) than with one size (*Physics and
 
 **5. Send to Fitting.** Press **Send to Fitting**. GIMaP writes
 `gimap_analysis/galaxi_data_fit_input.dat` with signed qy in Å⁻¹. Fitting uses the choice from
-the Cuts step (here the mean of the two halves). The curve opens in **Fitting ▸ Single analysis**: **Curve** ✓ `598 points fitted`, **Model**
-`Sphere · 9 free`, **Fit** *Ready to fit*. Fitting shows q in nm⁻¹. The cut brings its angles: under the method,
+the Cuts step (here the mean of the two halves). The curve opens in **Fitting ▸ Single analysis**: **Curve** ✓ `598 points in range`, **Model**
+*Starting model · Sphere*, **Fit** *Ready to fit*. Fitting shows q in nm⁻¹. The cut brings its angles: under the method,
 *Cut from Analyze: αi 0.463°, αf 0.1755°, λ 0.134 nm · two paths, reflection fitted*.
 
 For this unfitted cut the Fit step recommends **Predict parameters**. Check that **Model** contains a
@@ -248,13 +265,14 @@ measured particle distance.
 
 In **Results**, rest the pointer on a parameter name to see what it means. When
 **Review fit warnings…** appears, open it. **Save Curve and Parameters…** writes the curve to a CSV
-file and the fit parameters, in full precision, to a JSON file beside it; `#` lines at the top of the CSV name the
+file, the fit parameters, in full precision, to a JSON file beside it, and a methods text (`…_fit_methods.txt`); `#` lines at the top of the CSV name the
 curve, the model's state with its χ²ᵣ, the JSON file and the GIMaP version. **Save Plot…** saves PDF, SVG
 or PNG.
 
 Sizes depend on the model and its size distribution. BornAgain's model uses a log-normal distribution
 of radii; Fitting's default and the automatic analysis use a Gaussian by number. To compare radii with
-BornAgain's, choose *Log-normal, by number* under **Sizes**.
+BornAgain's, choose *Log-normal, by number (median)* under **Sizes** (the default is *Gaussian, by number
+(tabulated)*); the Fit step then reads *Changed after the fit: Fit again*: press **Refine**.
 
 ![Fitting with the curve sent from Analyze](manual_images/en/11_fitting_single.png)
 *After Predict parameters, Results shows the least-squares values and posterior medians. The model and residuals appear on the right.*
@@ -1533,7 +1551,8 @@ back to their profile's centre (or the header centre, when the setting above is 
 so. Settings files and projects keep it too. **Save to Profile** keeps it for good. While the centre in use is not
 the profile's, the Geometry step in the step list gives both positions (*Centre x 798.0 → 793.0 px (this
 session)*; both axes when both moved), so that curves exported before and after the change are not mixed up; when **Run Automatic
-Analysis** moved it (to the symmetry axis of a GISAXS cut, for example), the step also shows **!**.
+Analysis** moved it by more than a pixel (to the symmetry axis of a GISAXS cut, for example), the step also shows
+**!**.
 
 **Geometry…** and **Enter Coordinates…** open small windows that stay open while you work, so you
 can adjust the centre and watch the curves:
@@ -2887,10 +2906,12 @@ the fits with and without a paracrystal fit comparably well, or when two solutio
 differently: a broad distribution of small particles and a narrower one of larger particles can describe the same
 cut. Given upright cylinders, the doubt that they may stand for spheres is settled: it moves to *Decisions*.
 
-**The table of solutions.** The solutions are ranked by probability **p**, or by **BIC weight** if evidence
-sampling failed. Probabilities are relative to the compositions that were tried; the single solution of a
-composition you gave has none (*only this composition was tried*). R, h and D show every population, in the order
-of the radii (`3.06 / 6.02`, `49.4 / –`: – for a population without a paracrystal). The table's χ²ᵣ is
+**The table of solutions.** The solutions are ranked by probability **p**, or by **BIC weight** if the sampling of
+the posterior did not converge. The BIC weight counts a model error of 5 % of the intensity on every point and χ²ᵣ
+does not, so a solution with a higher χ²ᵣ can rank first. Probabilities are relative to the compositions that were
+tried; the single solution of a composition you gave has none (*only this composition was tried*). R and D show every
+population, in the order of the radii (`3.06 / 6.02`, `49.4 / –`: – for a population without a paracrystal); an h
+column appears only when a solution has a cylinder height, since the horizontal cut does not fit heights. The table's χ²ᵣ is
 Σ((I − model)²/σ²)/(N − number of free values) over the fitted points, with the curve's σ: the number Fitting shows
 for the same solution. Predict parameters leaves out the points below the network's q window (q < q_max/300); the
 report says how many (*fitted: 596 of 598 points; 2 below the network's q window*). The run reports the most
@@ -4995,7 +5016,12 @@ its curve. A fixed value or a narrower range in the receiving Model can change t
   The probabilities compare the compositions tried and the distinct solutions of each. A solution with p 0.6 next
   to one with 0.4 means that the curve does not decide between them. With two or three populations this is common:
   another R of one population at the same D, or the paracrystals of two populations exchanged, can describe the
-  curve as well. Predict tries these too and lists them; look at the others before you report one. Probabilities
+  curve as well. Predict tries these too and lists them; look at the others before you report one.
+  The order can differ from that of χ²ᵣ: the probability counts a model error (5 % of the intensity on every point
+  and a smooth deviation along q) and the range of values around a solution that fit the curve, χ²ᵣ only its best
+  point with the counting errors. The Fit step calls
+  the first *most probable* (or *highest BIC weight*), and the status line names a later solution with a lower χ²ᵣ.
+  Probabilities
   are relative to the compositions tried: with **The particles in Model** only one is tried, and its single solution
   shows no probability (*Only this composition was tried*).
 - χ²ᵣ = Σ((I − model)²/σ²)/(N − number of free values), with the curve's σ, over the points Predict fitted. Points

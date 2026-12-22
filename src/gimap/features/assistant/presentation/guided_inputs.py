@@ -17,6 +17,7 @@ from ..application.pipeline_roll import FRAME_INCIDENCE_ITEM
 from .guided_angle import AngleReview, features_text, kept_line
 from .guided_expiry import changed_parts
 from .guided_frames import frame_key
+from .guided_text import ANGLE_KEPT_NOTE
 from .guided_questions import answer_text, calibration_filters
 from .guided_text import label
 
@@ -25,10 +26,10 @@ AUTOMATIC_MATCH_BY_SIZE = (" · Picked from the saved profiles by frame size (th
                            "this experiment's")
 """The same when the frame's file names no detector: a profile of another experiment of the same size matches too."""
 KEEPS_ANGLE = ("Run Automatic Analysis keeps this αi unless two features of the frame (the specular spot, the Yoneda "
-               "band, the horizon) agree on another angle; Keep entered αi keeps it in any case.")
+               "band, the shadow edge) agree on another angle; Keep entered αi keeps it in any case.")
 KEEPS_ANGLE_PEAKS = ("Run Automatic Analysis finds the peaks and keeps this αi unless two features of the frame (the "
-                     "specular spot, the Yoneda band, the horizon) agree on another angle; Keep entered αi keeps it in "
-                     "any case.")
+                     "specular spot, the Yoneda band, the shadow edge) agree on another angle; Keep entered αi "
+                     "keeps it in any case.")
 """Before a run, in one line: what the automatic analysis does with the αi shown (and, in GIWAXS, that it finds the
 peaks). Keep entered αi beside it says the whole rule in its tooltip."""
 KEEP_ANGLE_TIP = ("Use the entered αi for the automatic analysis whatever the frame shows. Without it, the analysis "
@@ -84,10 +85,11 @@ PERSONS = ("opened_with_frames", "chosen")
 
 
 def _found_beside(geometry, frame, calibration) -> bool:
-    """A calibration matched by detector, not opened or picked by the person, read from a file in the frame's folder
-    (the label says "Beside frame", whatever the profile it came through)."""
-    return (geometry.get("resolved_by") == "matched" and geometry.get("calibration_origin") not in PERSONS
-            and _beside_frame(frame, calibration))
+    """A calibration matched by detector or found by the run's search, not opened or picked by the person, read from a
+    file in the frame's folder (the label says "Beside frame", whatever the profile it came through, before a run and
+    after it)."""
+    found = geometry.get("resolved_by") == "matched" or geometry.get("calibration_origin") == "automatic_search"
+    return found and geometry.get("calibration_origin") not in PERSONS and _beside_frame(frame, calibration)
 
 
 def _beside_frame(frame, calibration) -> bool:
@@ -250,8 +252,16 @@ def reference_angle(status, notes, answer, *, before_run=False, peaks=False):
     return reference
 
 
-ANGLE_KEPT_NOTE = ("αi kept as entered: the point to check on the frame's αi is answered, and the results stand. "
-                   "Run again to record it in the report.")
+
+
+def angle_kept_view(report: dict) -> dict:
+    """The report as Results shows it once Keep entered αi answers its point on the frame's αi (the point is raised
+    only when the entered angle was kept, so nothing computed changes): the point is no longer to check, and αi
+    reads as kept by request, as a new run would say. The report itself (saved with Save Report) keeps what the run
+    said until a new run records the choice (``ANGLE_KEPT_NOTE``)."""
+    attention = [item for item in report.get("needs_attention") or () if item.get("item") != FRAME_INCIDENCE_ITEM]
+    measurement = dict(report.get("incidence_measurement") or {}, decision="user_override")
+    return {**report, "needs_attention": attention, "incidence_measurement": measurement}
 
 QUESTION_PARTS = ("the geometry", "the calibration", "αi", "the measurement type")
 """Changed since a run that stopped at a question, these expire it (``changed_parts``): what its questions are of (the
@@ -316,9 +326,17 @@ class GuidedInputsMixin:
             self.keep_angle.setEnabled(True)
         report = self.report or {}
         current = self._for_this_frame() and not self._expired  # (not results of another frame or expired ones)
-        if kept and current and report.get("ok") and any(item.get("item") == FRAME_INCIDENCE_ITEM
-                                                         for item in report.get("needs_attention") or ()):
-            self._say(lambda: tr(ANGLE_KEPT_NOTE))
+        if current and report.get("ok") and not self._busy() and any(
+                item.get("item") == FRAME_INCIDENCE_ITEM for item in report.get("needs_attention") or ()):
+            # Results, the To check list and the Results step of Analyze follow the choice at once (and back)
+            self._show_results(self._as_shown(report))
+            self._say((lambda: tr(ANGLE_KEPT_NOTE)) if kept else (lambda: self._status_text(report)))
+
+    def _as_shown(self, report: dict) -> dict:
+        """``report`` as Results shows it with Keep entered αi as it is now (``angle_kept_view``)."""
+        kept = self.keep_angle.isChecked() and report.get("ok") and any(
+            item.get("item") == FRAME_INCIDENCE_ITEM for item in report.get("needs_attention") or ())
+        return angle_kept_view(report) if kept else report
 
     def _refresh_angle_review(self):
         status = self._status()

@@ -132,11 +132,16 @@ def change_text(change: str) -> str:
     return tr(change)
 
 
-def source_text(source) -> str:
-    """Where the geometry came from, in the interface language (a file or profile name as it is)."""
+def source_text(source, calibration_file=None) -> str:
+    """Where the geometry came from, in the interface language (a file or profile name as it is). A profile is named
+    with the calibration file it holds, when it holds one: the bar above names that file, and two names for one geometry
+    read as two geometries."""
     source = str(source or "instrument profile")
     if source.startswith(PROFILE_SOURCE) and source.endswith("'"):
-        return trf("instrument profile “{name}”", name=source[len(PROFILE_SOURCE):-1])
+        name = source[len(PROFILE_SOURCE):-1]
+        if calibration_file:
+            return trf("instrument profile “{name}”, from {file}", name=name, file=str(calibration_file))
+        return trf("instrument profile “{name}”", name=name)
     return tr(source)
 
 

@@ -200,6 +200,7 @@ SENTENCES = (
     "GIMaP's Auto detection could not classify this frame ({kind}), so the GIWAXS procedure ran.",
     # Where the automatic search found the calibration it adopted (application/pipeline_geometry.py); the places
     # are the file search's own words (infrastructure/local_files.py), folder names as they are.
+    "{names}; {n} further candidate(s) not needed",  # pipeline_geometry.UNTRIED
     "{place}, subfolder {path}, seen from the frame's folder",
     "{place}, seen from the frame's folder",
     "sibling folder {name}",
@@ -295,7 +296,8 @@ def _pattern(template: str) -> re.Pattern:
 
 
 _OPTION = r"--[a-z][\w-]*"
-_VALUE = r"(?: [\d.]+| \{\w+\}| (?:giwaxs|gisaxs|saxs)\b)?"  # a number, a placeholder or a technique
+_VALUE = r"(?: \d+(?:\.\d+)?| \{\w+\}| (?:giwaxs|gisaxs|saxs)\b)?"  # a number (not a full stop after it), a
+# placeholder or a technique
 _OPTIONS = tuple((re.compile(pattern), "") for pattern in (
     rf"{_OPTION}, then ",  # (--calibration, then the notes)
     rf"先 ?{_OPTION}，再是",

@@ -967,6 +967,10 @@ the end of this version before you update.
 
 ### Analyze
 
+- **Clear says what it forgets.** Its tooltip names the sample settings it resets with the file list (αi, ψ, the
+  film's critical angle, the background frame, the normalisation) and how to remove one file.
+- **A beam centre moved by the automatic analysis** is listed for checking in the Geometry step only when it moved by
+  more than a pixel.
 - **A shadow at the edge of the detector.** In transmission GIMaP looks for a large dark region at the edge of the
   detector, away from the beam, in rings that are lit elsewhere (a flight tube, a window frame or a slit). When one is
   not masked, the Mask step reads *Shadow at the edge?*, says how much of the detector it covers and from which q on it
@@ -2088,6 +2092,20 @@ the end of this version before you update.
 
 ### Automatic analysis and AI
 
+- **Keep entered αi settles the point at once.** After a run, ticking **Keep entered αi** takes the frame's αi off
+  **To check** and off the Results step without running again; **Keep nominal αi** under *Review αi* does the same.
+- **The GISAXS solutions table.** The *h* column appears only when a solution has a cylinder height: the horizontal
+  cut does not fit heights. When the sampling of the posterior did not converge and the solutions are weighted by BIC,
+  the column tooltip and the line under the table say that the weights count a 5 % model error on every point and χ²ᵣ
+  does not, so a solution with a higher χ²ᵣ can come first. Sizes read as plain numbers (400 nm, not 4.0e+2), and the
+  Model row spells out *(S, with a distance D between neighbours)*.
+- **One name for where the geometry came from.** A calibration the search found in the frame's folder reads *Beside
+  frame* before and after a run. Details names an instrument profile together with its calibration file, and
+  *Calibration candidates* lists the candidates up to the one used, with the number of further ones not needed.
+- **Fit details of a GIWAXS peak give units.** Height, area and background are in the intensity unit of I(q), the
+  slope per Å⁻¹, and the area carries its error.
+- **The sample-roll lines name their method** (*ψ from the horizon*, *ψ from the specular rod*, *ψ from the ring
+  symmetry*), and a value within 3σ of 0° reads *Within 3σ of 0°: not applied. Enter ψ to use it.*
 - **Reports** say *None* under *Needs attention* when nothing needs an answer, so a reader knows it was looked
   at.
 - **"Previous results expired" says what changed, and only when it matters.** The note names the part (the frame, the
@@ -2577,6 +2595,14 @@ the end of this version before you update.
 
 ### Fitting
 
+- **Predict parameters no longer shows a solution stuck in a poorer minimum.** Each start is fitted with the counting
+  errors, then with the 5 % model error. When the second fit describes the counts better than the first, the
+  counting-error fit is repeated from it, so the values and χ²ᵣ shown come from the better minimum (a solution had
+  been listed at χ²ᵣ 4.7 whose model-error fit gave 1.6).
+- **The first solution is named by how the solutions are ordered.** After **Predict parameters**, the Fit step and the
+  status line call it *most probable* (or *highest BIC weight*), not *best*. When a later solution has a lower χ²ᵣ,
+  the status line names it and says why it ranks lower: the probability counts a model error and the range of values
+  around a solution that fit the curve, χ²ᵣ only its best point with the counting errors.
 - **The diffuse term as a Debye–Bueche (DAB) term.** With Diffuse H held at 1 the diffuse term has the form
   (1 + q²ξ²)⁻² of a random two-phase structure (polymer blends, bulk heterojunctions, porous films); the manual says how
   to use it, and the Methods text names the term by this form.

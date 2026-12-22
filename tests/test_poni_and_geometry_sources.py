@@ -359,3 +359,43 @@ def test_a_folder_that_changes_all_the_time_is_not_listed_again_for_every_frame(
     assert sibling_poni(frame).name == "LaB6.poni"  # the listing before is still taken
     geometry_files._PONI_LISTINGS[key] = (when - 601.0, changed, found, 60.0)  # ten listings' time later
     assert sibling_poni(frame).name == "run7.poni"
+
+
+def test_a_run_that_adopts_the_file_beside_the_frame_names_only_the_candidates_it_tried(tmp_path, monkeypatch):
+    """The search lists every calibration near the frame; once the file beside the frame is adopted, the run's
+    decision names it and how many further ones were not needed (a walkthrough read folders three levels up, listed
+    next to the file used, as if those had been used)."""
+    from src.gimap.app.headless_assistant import open_headless_session
+    from src.gimap.features.assistant.application import PipelineOptions
+    from src.gimap.features.assistant.application.pipeline_geometry import UNTRIED
+
+    monkeypatch.setenv("GIMAP_HOME", str(tmp_path / "home"))
+    root = tmp_path / "a" / "b" / "c" / "d"  # deep enough that the search sees no folder of another test
+    (root / "sample").mkdir(parents=True)
+    (root / "older").mkdir()
+    shutil.copy(EXTERNAL / "gisaxs_galaxi" / "galaxi_data.tif", root / "sample")
+    shutil.copy(EXTERNAL / "gisaxs_galaxi" / "galaxi_bornagain.poni", root / "sample")
+    text = (EXTERNAL / "gisaxs_galaxi" / "galaxi_bornagain.poni").read_text(encoding="utf-8")
+    lines = [line if not line.startswith("Distance:") else f"Distance: {float(line.split(':')[1]) * 1.1!r}"
+             for line in text.splitlines()]  # another calibration, not the same one saved twice
+    (root / "older" / "setup_older.poni").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    session = open_headless_session(root / "sample" / "galaxi_data.tif", saved_profiles=False, out_dir=tmp_path / "out")
+    try:
+        report = session.run_pipeline(PipelineOptions(stop_after_geometry=True, incidence_deg=0.463))
+    finally:
+        session.close()
+    listed = next(item for item in report["decisions"] if item["what"] == "calibration candidates")
+    assert listed["decision"] == UNTRIED.format(names="galaxi_bornagain.poni", n=1)
+    assert "older" not in listed["decision"] and report["geometry"]["source"] == "galaxi_bornagain.poni"
+
+
+def test_a_candidate_waiting_for_confirmation_is_not_named_as_tried(tmp_path) -> None:
+    """A .poni of another folder that needs confirmation is never tried: an image in the frame's folder adopted after
+    it names only itself, the waiting file counted among those not needed."""
+    from src.gimap.features.assistant.application.pipeline_geometry import UNTRIED, _tried_only
+
+    far = {"path": str(tmp_path / "other" / "old.poni"), "folder": "sibling folder other"}
+    image = {"path": str(tmp_path / "LaB6_0001.tif"), "folder": "same folder"}
+    assert _tried_only([far, image], [image], image) == UNTRIED.format(names="LaB6_0001.tif", n=1)
+    assert _tried_only([image], [image], image) == "LaB6_0001.tif"
+    assert _tried_only([far, image], [image], far) is None

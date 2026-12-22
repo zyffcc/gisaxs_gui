@@ -41,7 +41,8 @@ def test_solutions_hold_only_on_the_points_they_were_searched_on(tmp_path) -> No
     assert page.step_rail.state("results") == "warn" and page.step_rail.detail("results") == STALE
     assert "changed after the search" in page.warnings_label.text()
     page.set_range(None)  # the points of the search again
-    assert page.step_rail.state("fit") == "ok" and page.step_rail.detail("fit").startswith("3 solutions · best")
+    assert page.step_rail.state("fit") == "ok"
+    assert page.step_rail.detail("fit").startswith("3 solutions · most probable")
     assert page.step_rail.state("results") == "ok" and page.step_rail.detail("results") == "3 solutions to compare"
     assert "changed after the search" not in page.warnings_label.text()  # (which radius to report: said)
     full = page.session.all_points()

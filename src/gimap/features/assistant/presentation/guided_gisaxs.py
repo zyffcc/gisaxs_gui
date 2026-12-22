@@ -65,7 +65,6 @@ FIT_HEADERS = (("model", "The particles of the solution: one or two populations;
 """The fit table's columns: short, so it fits the Results tab (the unit in the tooltip and the line under it; the
 model names in it are names, never translated). R, h and D are of every population, in the order of the radii
 (“3.06 / 6.02”; Fit details: every value)."""
-FIT_NUMBERS = (1, 2, 3, 4, 5)
 FIT_COPY_HEADERS = ("model", "probability", "R (nm)", "h (nm)", "D (nm)", "χ²ᵣ")
 """The fit table's columns with their units, for copied rows."""
 DETAILS = (("R", "R", " nm"), ("sigma_R", "σR/R", ""), ("h", "h", " nm"), ("sigma_h", "σh/h", ""), ("D", "D", " nm"),
@@ -89,8 +88,11 @@ FIT_TIP = ("Predict parameters: GIMaP's network proposes the particles (one or t
            "fitted curve.")
 """The tooltip of “Fit of I(qy)”: what the fits are and are not."""
 PROBABLE_NOTE = "Competing models and their probabilities: {models}. Select a row to compare their fits."
-BIC_TIP = "Evidence sampling failed. The solutions are ranked by normalised BIC weights."
-BIC_NOTE = "Competing models and their BIC weights: {models}. Select a row to compare their fits."
+BIC_TIP = ("The sampling of the posterior did not converge, so the solutions are ranked by normalised BIC weights. The "
+           "BIC counts a model error of 5 % of the intensity on every point; χ²ᵣ in the last column uses the counting "
+           "errors alone, so a solution with a higher χ²ᵣ can rank first (Physics and Methods 9.13).")
+BIC_NOTE = ("Competing models and their BIC weights: {models}. The weights count a 5 % model error on every point, "
+            "χ²ᵣ does not: the two orders can differ. Select a row to compare their fits.")
 
 
 def _affected(row: dict, kind: str) -> list[str]:
@@ -353,6 +355,9 @@ class GisaxsResults(QWidget):
         self.fit_plot.header_layout.insertWidget(1, save_plot)
         layout.addWidget(self.fit_plot)
         rows, bounded, named, curve_named = [], [], [], []
+        # h only when a solution has one (heights given in Fitting): the horizontal cut fixes R, not the height
+        heights = any(population_values(row, "h") != "—" for row in solutions)
+        columns = [column for column in COLUMNS if heights or column[0] != "h"]
         for row in solutions:
             details = _details(row, solutions)
             bounds = bound_words(row)  # a value at a bound is not determined by the curve: ⚠ on its cell too
@@ -361,7 +366,7 @@ class GisaxsResults(QWidget):
             flagged = bool(row.get("warnings")) or not row.get("converged", True) or bool(particle)
             rows.append([(model_name(row["model"]) + (" ⚠" if flagged else ""), details), (_probability(row), details),
                          *((population_values(row, key) + (" ⚠" if key in ended else ""), details)
-                           for key, _name in COLUMNS),
+                           for key, _name in columns),
                          (gisaxs_chi2(row["chi2"]), details)])
             if bounds:
                 bounded.append(trf("{rank}: {bounds}", rank=row.get("rank"), bounds=_joined(bounds)))
@@ -370,10 +375,12 @@ class GisaxsResults(QWidget):
                 curve = bound_names(row, particles=False)
                 if curve:
                     curve_named.append(trf("{rank}: {bounds}", rank=row.get("rank"), bounds=_joined(curve)))
-        headers, copy_headers = list(FIT_HEADERS), list(FIT_COPY_HEADERS)
+        kept = [index for index, header in enumerate(FIT_HEADERS) if heights or header[0] != "h"]
+        headers, copy_headers = [FIT_HEADERS[i] for i in kept], [FIT_COPY_HEADERS[i] for i in kept]
         if by_bic:
             headers[1], copy_headers[1] = (fit_names.BIC_WEIGHT, BIC_TIP), fit_names.BIC_WEIGHT
-        self.fit_table = table(headers, rows, self, "guidedFitTable", numbers=FIT_NUMBERS, copy_headers=copy_headers)
+        self.fit_table = table(headers, rows, self, "guidedFitTable", numbers=tuple(range(1, len(headers))),
+                               copy_headers=copy_headers)
         self.fit_table.setMinimumHeight(min(260, 60 + 30 * len(rows)))
         self.fit_table.itemSelectionChanged.connect(self._show_solution)
         layout.addWidget(self.fit_table)

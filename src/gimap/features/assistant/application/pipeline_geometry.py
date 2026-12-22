@@ -41,6 +41,9 @@ MAX_IMAGES = 3
 ACCEPTED = ("good", "usable")
 NAMED = "named by the user (--calibration, then the notes): tried before the instrument profile and the search"
 SEARCHED = "calibration found by the search"
+UNTRIED = "{names}; {n} further candidate(s) not needed"
+"""The calibration candidates of a run that adopted one: those tried up to it, and how many were not needed (the full
+list named folders three levels up beside the file used, which read as if those had been used)."""
 OPENED_DECISION = "used the calibration opened with the frames (instrument profile '{name}')"
 OPENED_WHY = "a .poni opened together with the frames is the person's choice: no search"
 KEPT_CHOSEN = "a saved profile is the person's own calibration (recalibrate to replace it)"
@@ -327,11 +330,22 @@ class GeometryStepsMixin(CalibrationChoices):
                 self._given_rejected = f"{last['decision']}: {last['why']}" if last else "see the other open items"
         return False
 
+    def _name_tried(self, candidate: dict) -> None:
+        """The "calibration candidates" decision shortened to the candidates tried up to the adopted one."""
+        ranked, tried = getattr(self, "_ranked", None) or [], getattr(self, "_yielded", None) or []
+        shown = _tried_only(ranked, tried, candidate) if ranked else None
+        for decision in reversed(self._run.decisions):
+            if decision["what"] == "calibration candidates":
+                if shown is not None:
+                    decision["decision"] = shown
+                break
+
     def _found_by_search(self, candidate: dict) -> None:
         """One more decision for a calibration the search found and the run adopted: its full path and where it
         lies seen from the frame (the search's own words: "sibling folder calib", "folder data three levels up").
         Later frames of a batch that reuse the calibration say it again (``found_by_search`` of the record)."""
         path, place = str(candidate["path"]), str(candidate.get("folder") or "near the frame")
+        self._name_tried(candidate)
         self._decide(SEARCHED, path, SEEN_FROM_FRAME.format(place=place))
         is_file = bool(candidate.get("file"))  # a ready .poni / .json, adopted as it is; an image was fitted here
         if is_file:
@@ -400,6 +414,7 @@ class GeometryStepsMixin(CalibrationChoices):
 
     def _candidates(self, tried: set) -> Iterator[dict]:
         """The automatic search: ready calibration files, then images of a standard (none tried already)."""
+        self._ranked, self._yielded = [], []  # (this search's: ``_name_tried``)
         listing = self._call("find_calibration_files", {"max_results": 12})
         if listing is None:
             self._attention("calibration", "The folders around the frame could not be searched.", "calibration", "Name the calibration file.")
@@ -424,12 +439,14 @@ class GeometryStepsMixin(CalibrationChoices):
         ranked = ", ".join(_placed(item) for item in files + images)  # the folder of each one not beside the frame
         if ranked:
             self._decide("calibration candidates", ranked, str(listing.get("ranking", "ranked by the search")))
+            self._ranked = files + images  # (shortened to those tried once one is adopted: ``_found_by_search``)
         frame = str(self._start_path or (self.catalog.results.status or {}).get("path") or "")
         external = []
         for item in files + images:
             if self.options.confirm_external_calibration and not beside_frame(frame, item["path"]):
                 external.append(str(Path(item["path"]).resolve()))
             else:
+                self._yielded.append(item)  # tried, in this order (one outside the frame's folder may wait instead)
                 yield dict(item, searched=True)
         if external:  # no local candidate worked; never call _try on an unconfirmed file or standard
             self._attention(SEARCHED_ITEM, "Calibration candidates outside the frame folder need confirmation.",
@@ -604,6 +621,17 @@ class GeometryStepsMixin(CalibrationChoices):
 FILE_COMMENTS = "{why}; the file's own comments: {comments}"
 
 
+def _tried_only(ranked: list, tried: list, used: dict) -> Optional[str]:
+    """The candidates tried up to the one adopted, and how many of the others listed were not needed (``None``: the
+    adopted one is not among those tried)."""
+    keys = [file_key(item["path"]) for item in tried]
+    if file_key(used["path"]) not in keys:
+        return None
+    upto = tried[:keys.index(file_key(used["path"])) + 1]
+    names, rest = ", ".join(_placed(item) for item in upto), len(ranked) - len(upto)
+    return names if rest <= 0 else UNTRIED.format(names=names, n=rest)
+
+
 def _placed(item: dict) -> str:
     """A searched candidate's name, with where it lies when that is not the frame's folder or one below it."""
     name, place = Path(item["path"]).name, str(item.get("folder") or "")
@@ -611,5 +639,5 @@ def _placed(item: dict) -> str:
 
 
 __all__ = ["ACCEPTED", "FILE_COMMENTS", "GeometryStepsMixin", "MAX_FILES", "MAX_IMAGES", "DISTANCE_KEPT",
-           "OPENED_DECISION", "OPENED_WHY", "SEARCHED", "TILT_HINT", "TILT_ITEM", "TILT_SMALL",
+           "OPENED_DECISION", "OPENED_WHY", "SEARCHED", "UNTRIED", "TILT_HINT", "TILT_ITEM", "TILT_SMALL",
            "TILT_WHY", "ROTATION_HINT", "ROTATION_ITEM", "ROTATION_WHY", "rotation_entry", "tilt_entry"]
