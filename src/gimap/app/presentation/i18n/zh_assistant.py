@@ -290,6 +290,8 @@ ASSISTANT_ZH = {
     "Halves: {halves} — {reason}": "两半：{halves} —— {reason}",
     "(shoulder)": "（肩峰）",
     "(broad peak)": "（宽峰）",
+    "{structure}: d{index} = {d} nm": "{structure}：d{index} = {d} nm",
+    "rings of {structure}: d{index} = {d} nm": "{structure}的环：d{index} = {d} nm",
     "best fit {model} R {radius} nm (χ²ᵣ {chi2})": "最佳拟合 {model} R {radius} nm（χ²ᵣ {chi2}）",
     "poor fit with {model} (χ²ᵣ {chi2}): its values are not measurements": "{model} 拟合不佳（χ²ᵣ {chi2}）：其数值不是测量值",
     "the fit with {model} did not converge: its values are not measurements": "{model} 的拟合没有收敛：其数值不是测量值",

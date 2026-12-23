@@ -246,7 +246,7 @@ def test_report_reuses_applied_angle_precision_and_preserves_peak_csv(tmp_path):
     text = pipeline_markdown(report)
     assert "measured αi 0.427 ± 0.014° differ by more than 3σ. Used 0.427°." in text
     assert "sample roll ψ applied: -1.28°" in text
-    assert "selected estimate (horizon): -1.28 ± 0.18°" in text
+    assert "selected estimate of ψ (horizon): -1.28 ± 0.18°" in text
     assert "0.22120(77)" in text and "0.2212013549,0.00077" in peak_table_csv(report)
     assert report["geometry"]["incidence_deg"] == 0.42738
     report["geometry"]["incidence_deg"] = 0.12

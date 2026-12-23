@@ -65,6 +65,9 @@ def _degrees(value: Optional[float]) -> str:
     return "—" if value is None else f"{float(value):g}"
 
 
+OVERRIDES_MEASUREMENT = ("αi {value}° replaces the angle measured on the frame, and Keep entered αi is now ticked: "
+                         "the next run uses it as entered (untick it to compare it with the frame again).")
+
 class IncidenceMixin:
     """Needs ``incidence_spin``, ``incidence_reset_action``, ``view_model``, ``run_analysis``, ``_remember``, ``_status``."""
 
@@ -342,6 +345,8 @@ class IncidenceMixin:
             self.view_model.set_incidence_measurement(updated)
         self._show_incidence_state()
         self._remember()
+        if record and degrees is not None:  # (said, since the box below the bar ticks itself; the run takes the status)
+            show_toast(self.window(), lambda: trf(OVERRIDES_MEASUREMENT, value=_degrees(degrees)), level="info")
         self.run_analysis()
 
     def reset_incidence(self) -> None:

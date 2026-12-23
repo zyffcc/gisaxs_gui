@@ -55,6 +55,13 @@ FROM_RINGS_TENTATIVE = ("Set from the rings suggested on this frame: {structure}
 FROM_RINGS_TENTATIVE_SET = ("Set from the rings suggested on this frame: {structure}, d₁ = {d} nm, taking αc = "
                             "{critical}°, at which they index (not the film's αc of {set}°): compare the drawn rings "
                             "with the image.")
+FROM_RINGS_FITTED = ("Set from the rings indexed on this frame (Results ▸ Rod or ring): {structure}, d₁ = {d} nm "
+                     "(independent of αi and αc); drawn at the film's αc = {critical}°. Rings drawn away from those "
+                     "in the image point to an αi or αc that is off.")
+FROM_RINGS_FITTED_BAND = ("Set from the rings indexed on this frame (Results ▸ Rod or ring): {structure}, d₁ = {d} nm "
+                          "(independent of αi and αc); drawn at αc = {critical}°, the exit angle of the cut's "
+                          "band (the film's critical angle is not set). Rings drawn away from those in the image "
+                          "point to an αi or αc that is off.")
 RINGS_TABLE = ("Each reflection is a ring of radius |q| in the film, T solid and R dashed; the table gives the top of "
                "each ring (q∥ = 0, qz in the film = |q|).")
 NO_CHANNEL = "Tick T or R to draw the reflections."
@@ -397,7 +404,9 @@ def setup_from_cut(curve, setup: LatticeSetup) -> Optional[tuple[LatticeSetup, d
 def setup_from_rings(rings: Optional[dict], setup: LatticeSetup) -> Optional[tuple[LatticeSetup, dict, str]]:
     """``setup`` with the rings of the frame's Results (``rod_ring["rings"]`` of the GISAXS report): their structure
     in every orientation, d₁ = 2π/q₁ and the αc they were indexed at, the values of the banner and the banner
-    (``FROM_RINGS``, or ``FROM_RINGS_TENTATIVE`` when that αc is the cut's exit angle); ``None`` without rings."""
+    (``FROM_RINGS``, or ``FROM_RINGS_TENTATIVE`` when that αc is the cut's exit angle; ``FROM_RINGS_FITTED`` and
+    ``FROM_RINGS_FITTED_BAND`` for rings with q′_z fitted, drawn at the film's αc or the band's); ``None`` without
+    rings."""
     if not rings:
         return None
     key = RINGS.get(str(rings.get("structure") or ""))
@@ -408,6 +417,8 @@ def setup_from_rings(rings: Optional[dict], setup: LatticeSetup) -> Optional[tup
     started = LatticeSetup(key, round(d1, 3), setup.vertical_scale, setup.transmitted, setup.reflected,
                            round(critical, 3))
     values = {"structure": BY_KEY[key].name, "d": f"{d1:.4g}", "critical": f"{critical:.3f}"}
+    if rings.get("qz_cut") == "fitted":
+        return started, values, FROM_RINGS_FITTED_BAND if rings.get("critical_from") == "band" else FROM_RINGS_FITTED
     if rings.get("critical_set_deg") is not None:
         return started, {**values, "set": f"{float(rings['critical_set_deg']):.3g}"}, FROM_RINGS_TENTATIVE_SET
     return started, values, FROM_RINGS_TENTATIVE if rings.get("tentative") else FROM_RINGS
@@ -419,6 +430,7 @@ __all__ = [
     "SHEET", "SPOT", "ROD",
     "VACUUM",
     "FROM_CUT", "FROM_RINGS", "FROM_RINGS_TENTATIVE", "FROM_RINGS_TENTATIVE_SET", "RING", "RINGS_TABLE", "cut_marks",
+    "FROM_RINGS_FITTED", "FROM_RINGS_FITTED_BAND",
     "cut_spans",
     "lattice_overlay", "setup_from_cut", "setup_from_rings",
 ]

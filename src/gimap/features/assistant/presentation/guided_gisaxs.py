@@ -19,6 +19,7 @@ from PyQt5.QtWidgets import QPushButton, QToolButton, QVBoxLayout, QWidget
 from src.gimap.app.presentation.components import AdvancedSection, CurvePlot, FlowLayout
 from src.gimap.app.presentation.i18n import current_language, tr, trf
 from src.gimap.shared import fit_names
+from src.gimap.shared.mesophase_text import SUBSCRIPTS
 from src.gimap.shared.numbers import format_number
 from src.gimap.shared.export_text import export_text
 
@@ -225,15 +226,37 @@ def halves_text(side: str) -> str:
     return text[:1].lower() + text[1:] if text[:1].isascii() else text
 
 
+STRUCTURE_SUMMARY = "{structure}: d{index} = {d} nm"
+RINGS_SUMMARY = "rings of {structure}: d{index} = {d} nm"
+
+
+def _structure_summary(structure: Optional[dict]) -> str:
+    """The ordered structure a run indexed, with the spacing of its first reflection (``STRUCTURE_SUMMARY``, or
+    ``RINGS_SUMMARY`` for rings in |q|); "" without one, or for rings only suggested at the band's αc (the Results
+    card says what would settle them)."""
+    if (not structure or not structure.get("name") or structure.get("d1_A") is None
+            or structure.get("tentative")):
+        return ""
+    first = str(structure.get("first_reflection") or "")
+    error = structure.get("d1_err_A")
+    values = {"structure": tr(str(structure["name"])), "index": SUBSCRIPTS.get(first, first),
+              "d": format_number(float(structure["d1_A"]) / 10.0, float(error) / 10.0 if error is not None else None)}
+    return trf(RINGS_SUMMARY if structure.get("rings") else STRUCTURE_SUMMARY, **values)
+
+
 def outcome_summary(report: dict) -> str:
-    """Which halves, the length scale 2π/q* and the fit the run reports, in one line (no technique, no full stop)."""
+    """The ordered structure (else the length scale 2π/q*), which halves and the fit the run reports, in one line
+    (no technique, no full stop): a structure's d₁ first, since 2π/q* of its strongest maximum is no spacing of it."""
     gisaxs = report.get("gisaxs") or {}
     parts = []
+    structure = _structure_summary(gisaxs.get("structure"))
+    if structure:
+        parts.append(structure)
     halves = gisaxs.get("halves")
     if halves:
         parts.append(tr("halves: {halves}").format(halves=halves_text(halves["side"])))
     spacing = gisaxs.get("spacing")
-    if spacing:
+    if spacing and not structure:
         gap = "" if current_language() == "zh" else " "  # a Chinese full-width bracket needs no space before it
         kind = spacing.get("kind")
         parts.append(f"2π/q* = {spacing_number(spacing)} nm" + (
@@ -351,7 +374,8 @@ class GisaxsResults(QWidget):
         if spacing.get("reading") == "form factor":  # the fit answered what the note below asks to check
             layout.addWidget(badge(tr(FORM_FACTOR_LINE), NOTE, self))
         # A note either way: a length the curve shows, which a form factor or the beam tail makes as well.
-        if spacing.get("kind") == "maximum" and (self.report.get("gisaxs") or {}).get("structure"):
+        ordered = (self.report.get("gisaxs") or {}).get("structure") or {}
+        if ordered and not ordered.get("tentative"):  # (a broad maximum of rings too)
             layout.addWidget(badge(trf(  # one d to quote: the structure's, from all its reflections
                 "2π/q* = {d} nm at the strongest maximum of the cut (|qy| = {q} Å⁻¹): the ordered structure gives d "
                 "and the lattice length from all its reflections.", **values), NOTE, self))

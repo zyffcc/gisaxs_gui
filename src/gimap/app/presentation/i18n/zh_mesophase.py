@@ -124,6 +124,10 @@ MESOPHASE_ZH = {
         "由当前帧上推测的环设定：{structure}，d₁ = {d} nm，取 αc = {critical}°（薄膜的临界角尚未设置）：请把画出的环与图像对照。",
     "Set from the rings suggested on this frame: {structure}, d₁ = {d} nm, taking αc = {critical}°, at which they index (not the film's αc of {set}°): compare the drawn rings with the image.":
         "由当前帧上推测的环设定：{structure}，d₁ = {d} nm，取能使它们指标化的 αc = {critical}°（不是薄膜的 αc = {set}°）：请把画出的环与图像对照。",
+    "Set from the rings indexed on this frame (Results ▸ Rod or ring): {structure}, d₁ = {d} nm (independent of αi and αc); drawn at the film's αc = {critical}°. Rings drawn away from those in the image point to an αi or αc that is off.":
+        "由当前帧上已指标化的环设定（结果 ▸ 棒还是环）：{structure}，d₁ = {d} nm，与 αi 和 αc 都无关；按薄膜的 αc = {critical}° 画出。画出的环若偏离图像中的环，说明 αi 或 αc 有偏差。",
+    "Set from the rings indexed on this frame (Results ▸ Rod or ring): {structure}, d₁ = {d} nm (independent of αi and αc); drawn at αc = {critical}°, the exit angle of the cut's band (the film's critical angle is not set). Rings drawn away from those in the image point to an αi or αc that is off.":
+        "由当前帧上已指标化的环设定（结果 ▸ 棒还是环）：{structure}，d₁ = {d} nm，与 αi 和 αc 都无关；按 αc = {critical}° 画出，即切线所在带的出射角（薄膜的临界角尚未设置）。画出的环若偏离图像中的环，说明 αi 或 αc 有偏差。",
     "Each reflection is a ring of radius |q| in the film, T solid and R dashed; the table gives the top of each ring (q∥ = 0, qz in the film = |q|).":
         "每个反射是薄膜内半径为 |q| 的环，T 为实线、R 为虚线；表中给出每个环的顶部（q∥ = 0，薄膜内的 qz = |q|）。",
     "Refine from the Frame needs spots: for rings take d₁ from Results ▸ Rod or ring, which indexes them in |q|.":
@@ -172,6 +176,8 @@ MESOPHASE_ZH = {
         "q_z = {qz} Å⁻¹ 以上没有棒；若薄膜的 αc 约为 {critical}°（而不是 {set}°），则为{structure}的环：请检查 αc",
     "rings: no rod above q_z = {low} Å⁻¹, and the maxima index one lattice in |q| = (q_y² + q′_z²)^½, with q′_z = {qz} ± {qz_err} Å⁻¹ of the cut in the film at αc {critical}°; an αc 0.01° higher changes d{index} by {shift} nm":
         "环：q_z = {low} Å⁻¹ 以上没有棒，这些极大在 |q| = (q_y² + q′_z²)^½ 中可指标化为同一晶格，其中 q′_z = {qz} ± {qz_err} Å⁻¹ 是切线在薄膜内（αc = {critical}°）的值；αc 高 0.01° 时 d{index} 变化 {shift} nm",
+    "rings: no rod above q_z = {low} Å⁻¹, and the maxima index one lattice in |q| = (q_y² + q′_z²)^½ with one q′_z = {qz} ± {qz_err} Å⁻¹ fitted to them, so that neither αi nor the film's αc enters d{index}":
+        "环：q_z = {low} Å⁻¹ 以上没有棒，这些极大在 |q| = (q_y² + q′_z²)^½ 中可指标化为同一晶格，所用的同一个 q′_z = {qz} ± {qz_err} Å⁻¹ 由它们拟合得到，因此 d{index} 与 αi 和薄膜的 αc 都无关",
     "no rod above q_z = {low} Å⁻¹, and the maxima index one lattice as rings in |q| if the film's αc is about {critical}°, the middle of the cut's band ({shift} nm in d{index} per 0.01° of αc): set the film's critical angle to confirm":
         "q_z = {low} Å⁻¹ 以上没有棒；若薄膜的 αc 约为 {critical}°（切线所在带的中部），这些极大在 |q| 中可指标化为同一晶格的环（αc 每变 0.01°，d{index} 变化 {shift} nm）：请设置薄膜的临界角来确认",
     "no rod above q_z = {low} Å⁻¹; the maxima index no lattice in |q| at the film's αc of {set}°, but index one as rings if it is about {critical}°, the middle of the cut's band ({shift} nm in d{index} per 0.01° of αc): check the film's critical angle":
@@ -182,6 +188,8 @@ MESOPHASE_ZH = {
         "{structure}的环（|q| 中为 {ratios}），若薄膜的 αc 约为 {critical}°：d{index} = {d} nm，{length} {a} nm",
     "rings of {structure} ({ratios} in |q|) if the film's αc is about {critical}°, not {set}°: d{index} = {d} nm, {length} {a} nm":
         "{structure}的环（|q| 中为 {ratios}），若薄膜的 αc 约为 {critical}°（而不是 {set}°）：d{index} = {d} nm，{length} {a} nm",
+    "rings of {structure} ({ratios} in |q|): d{index} = {d} nm, {length} {a} nm":
+        "{structure}的环（|q| 中为 {ratios}）：d{index} = {d} nm，{length} {a} nm",
     "rings: domains of every orientation, whose spacings are 2π/|q|, not 2π/q_y of the cut's maximum":
         "环：各种取向的畴，其间距为 2π/|q|，而不是切线极大的 2π/q_y",
     "the strongest maximum of the cut, which for rings is not a spacing: the rings (below) give d and the lattice length from 2π/|q| of all their reflections":
@@ -251,6 +259,7 @@ MESOPHASE_ZH = {
     "a = {a} nm, the {length} in the plane": "a = {a} nm，即面内的{length}",
     "typed in this window": "在此窗口中输入",
     "set from this frame, as said above": "由当前帧设定，见上文",
+    "the film's αc set in Analyze, as said above": "分析页中设置的薄膜 αc，见上文",
     "Apply puts these values in the fields and moves the drawn spots.": "“应用”把这些值填进输入框，并移动画出的衍射点。",
     "Applied: the fields and the drawn spots hold these values.": "已应用：输入框和画出的衍射点都已是这些值。",
     "These spots can fix αc as well: tick Also fit αc and refine again.":

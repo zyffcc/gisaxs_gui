@@ -27,6 +27,7 @@ PHASE_GEOMETRY_ZH = {
     "the Yoneda band": "Yoneda 带",
     "the Yoneda band taken at the critical angle of {material} ({critical}°)": "按 {material} 的临界角（{critical}°）读取的 Yoneda 带",
     "The estimate draws {weight}% of its weight from {feature}.": "{feature}占该估计权重的 {weight}%。",
+    "The estimate comes from {feature} alone.": "该估计只来自{feature}。",
     "{reference} and frame αi = {value}° ({method}) differ by more than 3σ.":
         "{reference} 与帧测量值 αi = {value}°（{method}）相差超过 3σ。",
     "{reference} and frame αi = {value}° ({method}) agree within 3σ.":

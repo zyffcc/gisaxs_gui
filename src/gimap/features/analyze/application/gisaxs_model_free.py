@@ -32,6 +32,7 @@ from ....shared.refraction_notes import assumed_critical, highest_critical
 from ....shared.rod_ring_text import ROW_NAME as ORIENTATION_NAME
 from ....shared.rod_ring_text import ROW_TIP as ORIENTATION_TIP
 from ....shared.rod_ring_text import RINGS_STRUCTURE as RINGS_IN_PLANE
+from ....shared.rod_ring_text import RINGS_STRUCTURE_FITTED as RINGS_IN_PLANE_FITTED
 from ....shared.rod_ring_text import rod_ring_row, rod_ring_text
 from ..domain import GISAXS
 from ..domain.film_fringes import FEW_FRINGES, IRREGULAR, NO_FRINGES, TOO_FEW_POINTS, Fringes, film_fringes
@@ -95,6 +96,14 @@ OFF_BAND_NOTE = ("this frame's Yoneda band lies at row {row} (αf {angle}°), ou
                  "{low}–{high}): 2π/q* is read at another exit angle and can differ from the band's; Auto Cuts (Cuts) "
                  "puts the cut on the band")
 """Said after the in-plane length when the cut was held or set elsewhere than the frame's band (``_off_band``)."""
+RING_SPACING_IS = ("2π/|q| of the cut's strongest maximum alone, read as a ring; rings ▸ d1_A is the spacing of the "
+                   "lattice that all the maxima index")
+"""What ``ring_spacing_nm`` of the rod-or-ring record is beside indexed rings (the JSON of a run reads both)."""
+RINGS_IN_PLANE_FITTED_TIP = ("No rod continues above the rings through the cut's maximum, and its maxima q_y,j fit "
+                             "q_y,j² = Q₁² m_j/m₁ − q′_z² of one lattice's reflections m_j, with one q′_z for all "
+                             "({qz} ± {qz_err} Å⁻¹): domains of every orientation, whose spacings are 2π/|q|. Neither "
+                             "αi nor the film's αc enters d; the ± comes from the maxima's positions, not from the "
+                             "calibration (distance, pixel size, wavelength) (Physics and Methods 8.4).")
 RINGS_IN_PLANE_TIP = ("No rod continues above the rings through the cut's maximum, and its maxima stand at the ratios "
                       "of one lattice's reflections in |q| = (q_y² + q′_z²)^½, with q′_z of the cut in the film: "
                       "domains of every orientation, whose spacings are 2π/|q| (Physics and Methods 8.4). The ± joins "
@@ -372,16 +381,19 @@ def _rings_row(rings: RingLattice, found: CutSpacing) -> Row:
     if spacing is not None:
         notes = (*notes, (CUT_MAXIMUM_NOTE, {"d": _n(spacing.distance_nm)}))
     mark, step = (CHECK, NEXT_STRUCTURE) if rings.structure.also else (OK, "")
+    if rings.fitted:  # (q′_z fitted with the maxima: no αc in d)
+        return Row("in_plane", IN_PLANE, mark, RINGS_IN_PLANE_FITTED, values, RINGS_IN_PLANE_FITTED_TIP,
+                   {"qz": f"{rings.qz:.4g}", "qz_err": f"{rings.qz_half_span:.2g}"}, step, notes=notes)
     return Row("in_plane", IN_PLANE, mark, RINGS_IN_PLANE, values, RINGS_IN_PLANE_TIP,
                {"shift": f"{rings.shift_nm:+.2g}"}, step, notes=notes)
 
 
-def _on_rings(analysis, fringes: Fringes, radii, critical_deg: float) -> bool:
+def _on_rings(analysis, fringes: Fringes, radii, critical_deg: float, incident: Optional[float] = None) -> bool:
     """Most maxima of the vertical cut lie where it crosses the rings seen (``radii``: their |q|, taken at the film's
-    α_c ``critical_deg``, indexed or not): q′_z = (Q² − q_y²)^½ = K_f ± K_i (the beam
-    scattered from the incident wave, and from the wave reflected at the substrate), within ``CROSSING_PERIODS`` of a
-    fringe period, on two crossings or more, and more of them than maxima at random would hit (``CROSSING_CHANCE``):
-    a film's own fringes that happen to meet some crossings stay."""
+    α_c ``critical_deg``, indexed or not; ``incident``: K_i when fitted with them): q′_z = (Q² − q_y²)^½ = K_f ± K_i
+    (the beam scattered from the incident wave, and from the wave reflected at the substrate), within
+    ``CROSSING_PERIODS`` of a fringe period, on two crossings or more, and more of them than maxima at random would
+    hit (``CROSSING_CHANCE``): a film's own fringes that happen to meet some crossings stay."""
     vertical = analysis.reduction.curve("vertical")
     edges = [abs(float(value)) for value in dict(getattr(vertical, "region", None) or {}).get("qy_edges") or ()]
     d = fringes.thickness[0] if fringes.ok else float(fringes.fft_thickness_nm or math.nan)  # (the period's)
@@ -392,7 +404,8 @@ def _on_rings(analysis, fringes: Fringes, radii, critical_deg: float) -> bool:
     qy = 0.5 * (min(edges) + max(edges))
     k = geometry.wavevector_inv_angstrom
     floor = math.sin(math.radians(critical_deg)) ** 2
-    incident = k * math.sqrt(max(math.sin(geometry.incidence_rad) ** 2 - floor, 0.0))
+    if incident is None:
+        incident = k * math.sqrt(max(math.sin(geometry.incidence_rad) ** 2 - floor, 0.0))
     crossings = []
     for radius in radii:  # (the rings seen, not every reflection a lattice allows)
         if radius > qy:
@@ -682,8 +695,10 @@ def rod_ring_on_frame(analysis, q1: float, width: float, found: Optional[CutSpac
         fringes = None
     record = rod_ring_of(analysis, q1, width, _thickness_nm(fringes),
                          first_reflection_error(found) if found is not None else 0.0)
-    rings = ring_lattice(analysis, found, record) if found is not None else None
-    return {**record, "rings": rings.record()} if rings is not None else record
+    measured = measured_incidence(analysis) if found is not None else None
+    rings = (ring_lattice(analysis, found, record, measured["error_deg"] if measured else 0.0)
+             if found is not None else None)
+    return {**record, "rings": rings.record(), "ring_spacing_is": RING_SPACING_IS} if rings is not None else record
 
 
 def _critical_above_band(analysis, row: Row, record: dict) -> tuple[Row, dict]:
@@ -770,11 +785,12 @@ def gisaxs_model_free_report(analysis) -> Optional[GisaxsModelFreeReport]:
     first = first_reflection(found) if found is not None and not _geometry_in_doubt(analysis, yoneda_row) else None
     rod_ring = (rod_ring_of(analysis, *first, _thickness_nm(fringes), first_reflection_error(found))
                 if first is not None else {})
-    rings = ring_lattice(analysis, found, rod_ring)
-    seen = ((tuple(rings.structure.positions), rings.critical_deg) if rings is not None
-            else seen_rings(analysis, found, rod_ring))  # (rings that index no lattice cross the vertical cut too)
+    measured = measured_incidence(analysis)
+    rings = ring_lattice(analysis, found, rod_ring, measured["error_deg"] if measured else 0.0)
+    seen = ((tuple(rings.structure.positions), rings.critical_deg, rings.qz if rings.fitted else None)
+            if rings is not None else seen_rings(analysis, found, rod_ring))  # (unindexed rings cross it too)
     if rings is not None:
-        rod_ring = {**rod_ring, "rings": rings.record()}
+        rod_ring = {**rod_ring, "rings": rings.record(), "ring_spacing_is": RING_SPACING_IS}
     if (seen is not None and fringes is not None and (fringes.ok or fringes.reason == IRREGULAR)
             and _on_rings(analysis, fringes, *seen)):
         fringes = replace(fringes, ok=False, reason=CROSSINGS, reason_values={}, fits=())

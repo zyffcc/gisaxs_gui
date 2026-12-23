@@ -11,7 +11,7 @@ import numpy as np
 
 from ..domain.gisaxs import gisaxs_maps
 from ..domain.gisaxs_cuts import row_band_q
-from src.gimap.shared.cut_spacing import first_reflection, ring_q1, ring_structure
+from src.gimap.shared.cut_spacing import first_reflection, ring_q1, ring_structure, ring_structure_fitted
 from src.gimap.shared.mesophase import Structure
 from src.gimap.shared.refraction_notes import highest_critical
 
@@ -159,26 +159,39 @@ class RingLattice:
     """The film's αc set when the maxima index no lattice at it (then they are suggested at the cut's exit angle)."""
     incident_only: bool = False
     """q′_z = K_i alone (a cut on the film's Yoneda band), not K_i + K_f averaged over the cut's rows."""
+    fitted: bool = False
+    """q′_z fitted with the maxima (``ring_structure_fitted``): neither α_i nor α_c enters Q₁; ``critical_deg`` is
+    then the αc the rings are drawn at (the film's set, else the band's exit angle) and ``qz_half_span`` the
+    standard error of q′_z."""
+    drawn_from_band: bool = False
+    """With q′_z fitted: ``critical_deg`` is the band's exit angle (the film's α_c not set below α_i)."""
 
     def record(self) -> dict:
         record = {**self.structure.record(), "also": [list(pair) for pair in self.structure.also],
                   "critical_deg": self.critical_deg, "tentative": self.tentative,
                   "qz_cut_inv_A": self.qz, "qz_cut_half_span_inv_A": self.qz_half_span,
-                  "d1_shift_per_0.01deg_critical_nm": self.shift_nm}
+                  "d1_shift_per_0.01deg_critical_nm": self.shift_nm if math.isfinite(self.shift_nm) else None}
         if math.isfinite(self.critical_set_deg):
             record["critical_set_deg"] = self.critical_set_deg
-        record["qz_cut"] = "K_i" if self.incident_only else "K_i + K_f"
+        record["qz_cut"] = "fitted" if self.fitted else "K_i" if self.incident_only else "K_i + K_f"
+        if self.fitted:
+            record["critical_from"] = "band" if self.drawn_from_band else "film"
         return record
 
 
-def ring_lattice(analysis, found, record: dict) -> Optional[RingLattice]:
+def ring_lattice(analysis, found, record: dict, incidence_error_deg: float = 0.0) -> Optional[RingLattice]:
     """Rings of an ordered structure: when no rod continues above the rings through the cut's maximum (``record``
     of ``rod_ring_of``) and its maxima name no structure in q_y, their ratios in |q| (Physics and Methods 8.4). With
     the film's critical angle set they are taken in the film at it (``_rings_at``); without it, or when they index
     no lattice at the αc set or that αc is not below α_i, they are only suggested at α_c = the exit angle of the
-    middle of the cut's band (``_suggested``), with the αc set in the record. None when they name none."""
+    middle of the cut's band (``_suggested``), with the αc set in the record. Before both, on four maxima or more,
+    with q′_z fitted (``_fitted``; ``incidence_error_deg``: the standard error of an α_i measured on the frame).
+    None when they name none."""
     if not record or record.get("verdict") != "not_rod" or found is None or found.structure is not None:
         return None
+    fitted = _fitted(analysis, found, incidence_error_deg)
+    if fitted is not None:
+        return fitted
     geometry = analysis.geometry
     if not geometry.refraction:
         return _suggested(analysis, found)
@@ -188,6 +201,35 @@ def ring_lattice(analysis, found, record: dict) -> Optional[RingLattice]:
         return rings
     suggested = _suggested(analysis, found)
     return replace(suggested, critical_set_deg=critical) if suggested is not None else None
+
+
+FITTED_INCIDENCE_DEG = 0.015
+"""The least error of α_i the bracket of a fitted q′_z allows for (twice that of an α_i measured on the frame)."""
+
+
+def _fitted(analysis, found, incidence_error_deg: float) -> Optional[RingLattice]:
+    """Rings with q′_z fitted (``ring_structure_fitted``) on a cut on the film's Yoneda band below α_i, q′_z within
+    the K_i that α_i ± δ allows (δ = max(2σ(α_i), ``FITTED_INCIDENCE_DEG``)): from α_c at the band, whose
+    θ_Y = α_i + α_f stays with its pixel row, to K_i = k sin(α_i + δ) at α_c = 0. They are drawn at the film's α_c
+    set, else at the band's exit angle."""
+    geometry = analysis.geometry
+    middle = _cut_exit_deg(analysis)
+    low, high = _cut_exit_deg(analysis, "bottom"), _cut_exit_deg(analysis, "top")
+    incidence = float(geometry.incidence_deg)
+    if (middle is None or high is None or high >= incidence or not _on_yoneda(analysis, low or 0.0, high)
+            or middle > highest_critical(float(geometry.wavelength_angstrom))):
+        return None
+    k, delta = geometry.wavevector_inv_angstrom, max(2.0 * float(incidence_error_deg or 0.0), FITTED_INCIDENCE_DEG)
+    least, band = math.radians(incidence - delta), math.radians(incidence + middle)
+    lower = k * math.sqrt(max(math.sin(least) ** 2 - math.sin(band - least) ** 2, 0.0))
+    upper = k * math.sin(math.radians(incidence + delta))
+    rings = ring_structure_fitted(found, lower, upper)
+    if rings is None:
+        return None
+    critical = float(geometry.critical_angle_deg) if geometry.refraction else 0.0
+    from_band = not 0.0 < critical < incidence
+    return RingLattice(rings.structure, float(middle) if from_band else critical, False, rings.qz, rings.qz_err,
+                       math.nan, incident_only=True, fitted=True, drawn_from_band=from_band)
 
 
 def seen_rings(analysis, found, record: dict) -> Optional[tuple[tuple[float, ...], float]]:

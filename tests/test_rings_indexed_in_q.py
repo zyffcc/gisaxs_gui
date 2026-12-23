@@ -1,7 +1,9 @@
 """Rings indexed in |q| (invented frames and curves): when no rod continues above the rings through the horizontal
 cut's maximum, its maxima are taken to |q| = (q_y² + q′_z²)^½ with q′_z of the cut in the film and indexed there, so
 a film of randomly oriented domains gets its lattice and 2π/|q| spacing; the vertical cut's maxima where it crosses
-those rings are not fringes of one thickness (Physics and Methods 8.4, 8.8)."""
+those rings are not fringes of one thickness (Physics and Methods 8.4, 8.8). Four maxima or more first try a q′_z
+fitted with them (tests/test_rings_with_fitted_qz.py); the tests here switch that off (``at_film_qz``), as three
+maxima do."""
 
 from __future__ import annotations
 
@@ -51,6 +53,14 @@ def frame():
     return _frame()
 
 
+@pytest.fixture
+def at_film_qz(monkeypatch):
+    """q′_z from the film's αc set, or the band's exit angle, as with three maxima: no q′_z fitted."""
+    from src.gimap.features.analyze.application import rod_ring_check
+
+    monkeypatch.setattr(rod_ring_check, "_fitted", lambda *args: None)
+
+
 def _analysis(frame, critical: float):
     from src.gimap.features.analyze.domain import reduce_gisaxs
 
@@ -68,7 +78,7 @@ def _report(frame, critical: float):
     return report, {row.key: row for row in report.rows}
 
 
-def test_with_the_films_critical_angle_the_rings_give_the_lattice_and_its_spacing(frame):
+def test_with_the_films_critical_angle_the_rings_give_the_lattice_and_its_spacing(frame, at_film_qz):
     from src.gimap.features.analyze.application.model_free import row_text
 
     report, rows = _report(frame, CRITICAL)
@@ -85,7 +95,7 @@ def test_with_the_films_critical_angle_the_rings_give_the_lattice_and_its_spacin
     assert report.record()["rod_or_ring"]["rings"]["ratios"] == "1:√3:2:√7"  # the export carries the lattice
 
 
-def test_without_the_critical_angle_the_rings_are_only_suggested(frame):
+def test_without_the_critical_angle_the_rings_are_only_suggested(frame, at_film_qz):
     from src.gimap.features.analyze.application.gisaxs_model_free import NEXT_CRITICAL
     from src.gimap.features.analyze.application.model_free import row_text
 
@@ -103,7 +113,7 @@ def test_without_the_critical_angle_the_rings_are_only_suggested(frame):
     assert "rings of hexagonally packed cylinders if the film's αc is about" in row_text(orientation)
 
 
-def test_a_maximum_wide_in_qy_is_judged_by_its_width_in_q(frame):
+def test_a_maximum_wide_in_qy_is_judged_by_its_width_in_q(frame, at_film_qz):
     from src.gimap.shared.cut_spacing import ordered_structure, ring_structure
 
     report, _rows = _report(frame, CRITICAL)
@@ -118,7 +128,7 @@ def test_a_maximum_wide_in_qy_is_judged_by_its_width_in_q(frame):
     assert lattice is not None and lattice.lattice.key == "hexagonal"
 
 
-def test_maxima_where_the_vertical_cut_crosses_the_rings_are_no_thickness(frame):
+def test_maxima_where_the_vertical_cut_crosses_the_rings_are_no_thickness(frame, at_film_qz):
     from src.gimap.features.analyze.application.gisaxs_model_free import _on_rings
     from src.gimap.features.analyze.application.rod_ring_check import ring_lattice
     from src.gimap.features.analyze.domain.film_fringes import Extremum, Fringes, LineFit
@@ -290,7 +300,7 @@ def test_the_runs_record_holds_the_rings_its_methods_describe(frame, monkeypatch
     """The record of a run's report (Record section, Methods) holds the numbers Results read, as Export writes them."""
     from src.gimap.app import headless_record
     from src.gimap.features.analyze.application import export_record
-    from src.gimap.shared.methods_text import RINGS_INDEXED, RINGS_INDEXED_BAND, _numbers
+    from src.gimap.shared.methods_text import RINGS_FITTED, RINGS_INDEXED, RINGS_INDEXED_BAND, _numbers
 
     monkeypatch.setattr(export_record, "analysis_metadata", lambda analysis: {"source": analysis.path})
     session = SimpleNamespace(page=SimpleNamespace(view_model=SimpleNamespace(
@@ -299,10 +309,10 @@ def test_the_runs_record_holds_the_rings_its_methods_describe(frame, monkeypatch
     assert record["source"] == "ring_film.tif"
     rings = record["numbers_without_model"]["rod_or_ring"]["rings"]
     assert rings["structure"] == "hexagonal" and not rings["tentative"]
-    assert any(sentence.template in (RINGS_INDEXED, RINGS_INDEXED_BAND) for sentence in _numbers(record))
+    assert any(sentence.template in (RINGS_FITTED, RINGS_INDEXED, RINGS_INDEXED_BAND) for sentence in _numbers(record))
 
 
-def test_a_film_critical_angle_within_the_band_reads_the_rings_at_its_maximum(frame):
+def test_a_film_critical_angle_within_the_band_reads_the_rings_at_its_maximum(frame, at_film_qz):
     """On the film's Yoneda band the maxima come from the band's maximum, at αc where K_f = 0: an αc set a little
     below the film's own, within the cut's rows, still indexes the rings (q′_z = K_i), the rows above it in the ±."""
     from src.gimap.features.analyze.application.rod_ring_check import _cut_exit_deg
@@ -318,7 +328,7 @@ def test_a_film_critical_angle_within_the_band_reads_the_rings_at_its_maximum(fr
         assert rings["qz_cut_inv_A"] == pytest.approx(incident)
 
 
-def test_a_film_critical_angle_at_which_no_lattice_indexes_leaves_the_rings_suggested_and_says_so(frame):
+def test_a_film_critical_angle_at_which_no_lattice_indexes_leaves_the_rings_suggested_and_says_so(frame, at_film_qz):
     from src.gimap.features.analyze.application.gisaxs_model_free import NEXT_FILM_CRITICAL, RINGS_PENDING_SET
     from src.gimap.features.analyze.application.lattice_overlay import (FROM_RINGS_TENTATIVE_SET, LatticeSetup,
                                                                        setup_from_rings)
@@ -349,7 +359,7 @@ def test_a_film_critical_angle_at_which_no_lattice_indexes_leaves_the_rings_sugg
         assert started[0].critical_angle_deg == pytest.approx(round(rings["critical_deg"], 3))
 
 
-def test_rings_that_index_no_lattice_leave_no_tick_on_a_length_or_a_thickness(frame, monkeypatch):
+def test_rings_that_index_no_lattice_leave_no_tick_on_a_length_or_a_thickness(frame, monkeypatch, at_film_qz):
     """αi entered 0.01° low: no rod continues above the rings, yet their maxima index no lattice at that αi. The
     cut's 2π/q_y then gets no ✓ (it is no spacing of the plane), and fringes of the vertical cut get none either,
     since the rings still cross it; the rings seen start at the cut's first reflection."""

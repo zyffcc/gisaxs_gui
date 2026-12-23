@@ -3911,8 +3911,32 @@ Methods paragraph says that the rod was followed when it was found.
 **Rings indexed in |q|.** When no rod is found and the maxima name no structure in q_y, each maximum of the cut is
 taken to |q| = (q_y² + q_z,cut²)^½ and the lattices of the ordered films above are tested again on those positions,
 with Q₁ fitted to all reflections. A ring crosses the cut at a slant, so a maximum's width is taken to |q| as
-w·q_y/|q| and the flag broad is judged on that width. The error of d joins that of the fitted Q₁ with half the change
-of Q₁ between q_z,cut ± half its spread over the band's rows; the record also gives how much d changes for an α_c
+w·q_y/|q| and the flag broad is judged on that width. With four maxima or more on a cut on the film's Yoneda band
+below α_i, q_z,cut is first fitted with them: rings of radius Q₁(m_j/m₁)^½ (m_j the h² + k² + l² of reflection j)
+cross the cut at one q_z,cut, so that
+
+```
+q_y,j² = Q₁² m_j/m₁ − q_z,cut²
+```
+
+and q_z,cut drops out of the differences of q_y². Each pair of the first three maxima, taken as a pair of a lattice's
+six lowest reflections, gives a q_z,cut; the maxima are indexed in |q| there, Q₁² and q_z,cut² are fitted by least
+squares weighted with σ(q_y²) = 2q_y·max(σ(q_y), half a bin), the covariance scaled by the reduced χ² when it exceeds
+1, and the maxima are indexed again at the q_z,cut found. q_z,cut must lie between K_i with α_c at the band's exit
+angle and k sin(α_i + δ), for α_i ± δ with δ = max(2σ(α_i), 0.015°) (σ of a measurement of α_i on the frame) and the
+band's θ_Y = α_i + α_f fixed by its pixel row. A lattice needs four maxima matched, a cubic one six (five maxima at
+random in q fall on a cubic lattice's close reflections in about 3 % of cases with q_z,cut free); the most matched,
+then the fewest reflections unseen, wins, and another lattice that takes as many maxima at another q_z,cut is named
+as also consistent, the row then marked to check. The rings are then determined whatever α_i and α_c are entered: the
+row In-plane length gives the lattice (*rings of hexagonally packed cylinders (1:√3:2:√7 in |q|): d₁₀ = …*), its
+tooltip and that of the row Rod or ring give the fitted q_z,cut, and the error of d is that of the fit. The fitted
+q_z,cut is an effective value — the band's rows above α_c and the asymmetric maxima pull every q_y in, which one
+q_z,cut absorbs — and is not taken as a measurement of α_c; Lattice (User Manual 5.10) draws the rings at the film's
+α_c set, else at the band's exit angle, so that rings drawn away from the image's show an α_i or α_c that is off. Of
+1500 sets each of four, five and six maxima at random between 0.012 and 0.09 Å⁻¹ (at least 0.004 Å⁻¹ apart), 0.7 %,
+0.5 % and 1.5 % index so; read at one known q_z,cut, 1.2 %, 2.4 % and 1.0 % of such sets index four maxima or more.
+With three maxima, or when no lattice fits, q_z,cut comes from α_c as follows. The error of d joins that of the fitted
+Q₁ with half the change of Q₁ between q_z,cut ± half its spread over the band's rows; the record also gives how much d changes for an α_c
 0.01° higher. With the film's critical angle set, q_z,cut is taken in the film at it: K_i + K_f averaged over the
 band's rows, or K_i alone when the cut lies on the frame's Yoneda band and α_c within or above its rows, since the
 band's maximum, at α_c where K_f = 0, makes the maxima (the spread of K_f over the rows stays in the error). The row
@@ -3933,12 +3957,15 @@ that they index no lattice at it). When no rod is found and the maxima index no 
 to check: without a rod it is likely no spacing of the plane of the film. q_z,cut = K_i depends on α_i as much as on
 α_c. A run that reads rings as the structure fits no particle model to
 the cut. On the synthetic frame of randomly oriented cylinders above, the maxima at q_y = 0.0213, 0.0456, 0.0538 and
-0.0731 Å⁻¹ index as hexagonally packed cylinders, 1:√3:2:√7 in |q|: with α_c = 0.10° set, d₁₀ = 22.10 ± 0.24 nm
-(true 22.0 nm), 0.09 nm more for an α_c 0.01° higher, and with 0.090° to 0.100° set, 22.02 to 22.10 nm; without it, at
+0.0731 Å⁻¹ index as hexagonally packed cylinders, 1:√3:2:√7 in |q|, with q_z,cut fitted: d₁₀ = 22.01 ± 0.05 nm (true
+22.0 nm) and q_z,cut = 0.01904 ± 0.00025 Å⁻¹, the same with α_i entered as 0.192°, 0.20° or 0.21° and with any α_c or
+none (K_i at the true α_c is 0.01838 Å⁻¹). Read at q_z,cut from α_c instead, as for three maxima: with α_c = 0.10°
+set, d₁₀ = 22.10 ± 0.24 nm, 0.09 nm more for an α_c 0.01° higher, and with 0.090° to 0.100° set, 22.02 to 22.10 nm; without it, at
 α_c = 0.0973°, d₁₀ = 22.08 ± 0.30 nm. With 0.105° set (a PS/PMMA mixture of bulk densities) they index no lattice, the
 first maximum being broad and its |q| changing most with q_z,cut, and are suggested at 0.0973°. With α_i entered as
-0.192° instead of 0.20°, the band's exit angle becomes 0.105° and the maxima index no lattice, with or without α_c. On an invented frame
-of such rings with d₁₀ = 20.0 nm and α_c = 0.10°, d₁₀ = 20.03 ± 0.12 nm.
+0.192° instead of 0.20°, the band's exit angle becomes 0.105° and the maxima index no lattice so, with or without α_c.
+On an invented frame of such rings with d₁₀ = 20.0 nm and α_c = 0.10°, d₁₀ = 20.00 ± 0.04 nm with q_z,cut fitted,
+20.03 ± 0.12 nm at α_c.
 
 Implementation: `src/gimap/shared/cut_spacing.py` (also for the Results tab, section 8.8),
 `src/gimap/features/assistant/domain/gisaxs_cut.py`, `src/gimap/features/assistant/application/gisaxs_tools.py`,
@@ -4238,7 +4265,8 @@ when q_z is the one inside the film.
   of d⊥: a few maxima that happen to stand almost evenly, as where the vertical cut crosses the rings of a structure of
   every orientation, are not fringes of one thickness. When the maxima of the horizontal cut index rings (section 8.4),
   the vertical cut's maxima are compared with where it crosses them, at k′_z = (Q_j² − q_y²)^½ ∓ K_i for each ring Q_j
-  seen, at the middle q_y of the cut and K_i at the rings' α_c: when half of them or more lie within 0.15 of a fringe
+  seen, at the middle q_y of the cut and K_i at the rings' α_c (the fitted q_z,cut when section 8.4 fits it): when
+  half of them or more lie within 0.15 of a fringe
   period (at most 0.1 Q₁) of a crossing, on two crossings or more, and maxima placed at random would hit as many with
   a chance of 5 % or less, given the share of the cut the crossings take up, no thickness is given and the row names
   the rings. When no rod is found but the maxima index no lattice, the rings seen are the maxima's |q| from the cut's
@@ -4415,7 +4443,8 @@ of the columns the vertical cut takes in: those whose q_∥ lies within 0.05 q�
 half-width of a spot of a film of ten or more periods), so that a cut placed on or grazing a column takes in its
 spots while the neighbouring columns stay apart.
 Reflections at the same place share a mark. On the image a reflection is labelled once (its T spot when T is drawn,
-else its R spot), labels at the same spot are joined, and a label that would overlap another on its row is left out;
+else its R spot), labels at the same spot are joined, and a label that would overlap another on its row, or lie less
+than a line's height above or below one it would overlap (the tops of rings stand in one column), is left out;
 the tooltip and the table still name the spot.
 
 Hand check (tested): λ = 1 Å, α_i = 0.4°, α_c = 0.16°, lamellae parallel to the substrate with a period of 15 nm:

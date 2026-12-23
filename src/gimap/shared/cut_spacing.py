@@ -21,7 +21,7 @@ from typing import Optional
 
 import numpy as np
 
-from .mesophase import Structure, structure
+from .mesophase import LATTICES, Structure, structure
 from .profiles import Profile
 from .radial_peaks import BROAD_RELATIVE_WIDTH, find_peaks
 from .signed_cut import choose_halves, prepare_cut
@@ -108,6 +108,127 @@ def ring_structure(found, qz: float) -> Optional[Structure]:
             flags += ("broad",)
         lifted.append(replace(peak, q=q, fwhm=width, flags=flags))
     return ordered_structure(lifted, q_min=0.0, step=float(getattr(found, "step", 0.0) or 0.0))
+
+
+FITTED_MIN = 4
+"""Maxima a lattice must take as rings with q′_z fitted (one free parameter more than at a known q′_z)…"""
+FITTED_MIN_CUBIC = 6
+"""… and a cubic one, whose reflections lie so close that five maxima at random in q fall on them in about 3 % of
+cases with q′_z free, six in under 2 % (fewer than at a known q′_z with four)."""
+FITTED_PAIRS = 6
+"""The lowest reflections of a lattice the first maxima are tried as, for the q′_z a pair of them gives."""
+
+
+@dataclass(frozen=True)
+class FittedRings:
+    """Rings with q′_z fitted: the lattice in |q| at that q′_z, and q′_z with its standard error (Å⁻¹)."""
+
+    structure: Structure
+    qz: float
+    qz_err: float
+
+
+def ring_structure_fitted(found, low: float, high: float) -> Optional[FittedRings]:
+    """The ordered structure the side maxima of a cut along q_y name as rings crossed at one q′_z between ``low`` and
+    ``high`` (Å⁻¹), with q′_z free (Physics and Methods 8.4): q_y,j² = Q₁² m_j/m₁ − q′_z², so that q′_z drops out
+    of the differences of q_y². Each pair of the first maxima, taken as a pair of a lattice's lowest reflections,
+    gives a q′_z; the maxima are indexed in |q| there (``ring_structure``), q′_z is refitted by weighted least squares
+    over the maxima matched, and they are indexed again. At least ``FITTED_MIN`` maxima matched (``FITTED_MIN_CUBIC``
+    for a cubic lattice); the most matched, then the fewest reflections unseen, then the smallest relative error of
+    Q₁, wins, and another lattice that takes as many at another q′_z joins its ``also``. None when none indexes."""
+    if not getattr(found, "peaks", None) or not (0.0 <= low < high):
+        return None
+    half_bin = 0.5 * float(getattr(found, "step", 0.0) or 0.0)
+    errors = {}  # (σ of each maximum's q_y: its own, at least half a bin)
+    for peak in found.peaks:
+        q, error = abs(float(peak.q)), float(getattr(peak, "q_err", 0.0) or 0.0)
+        if q >= found.q_min and math.isfinite(q) and not (set(peak.flags) - {"broad"}) & NOT_REFLECTIONS:
+            errors[q] = max(error if math.isfinite(error) else 0.0, half_bin, 1e-6)
+    q = sorted(errors)
+    candidates = set()
+    for lattice in LATTICES:
+        squares = lattice.squares[:FITTED_PAIRS]
+        for i in range(min(3, len(q))):
+            for j in range(i + 1, min(i + 4, len(q))):
+                for a in range(len(squares)):
+                    for b in range(a + 1, len(squares)):
+                        c = (q[j] ** 2 - q[i] ** 2) / (squares[b] - squares[a])
+                        z2 = c * squares[a] - q[i] ** 2
+                        if c > 0 and z2 >= 0 and low <= math.sqrt(z2) <= high:
+                            candidates.add(round(math.sqrt(z2), 7))
+    best = {}
+    for qz in sorted(candidates):
+        refitted = _refit(found, ring_structure(found, qz), qz, errors, low, high)
+        if refitted is None:
+            continue
+        found_here = refitted.structure
+        rank = (len(found_here.matched), -len(found_here.missing), -found_here.q1_err / found_here.q1)
+        key = found_here.lattice.key
+        if key not in best or rank > best[key][0]:
+            best[key] = (rank, refitted)
+    if not best:
+        return None
+    ranked = sorted(best.values(), key=lambda item: item[0], reverse=True)
+    winner = ranked[0][1]
+    named = {name for name, _unseen in winner.structure.also}
+    others = [(item.structure.lattice.name, ":".join(item.structure.lattice.label(m) for m in item.structure.missing))
+              for rank, item in ranked[1:] if rank[0] >= ranked[0][0][0] and item.structure.lattice.name not in named]
+    if not others:
+        return winner
+    return FittedRings(replace(winner.structure, also=(*winner.structure.also, *others)), winner.qz, winner.qz_err)
+
+
+def _enough(found: Optional[Structure]) -> bool:
+    return found is not None and len(found.matched) >= (FITTED_MIN_CUBIC if found.lattice.cubic else FITTED_MIN)
+
+
+def _refit(found, indexed: Optional[Structure], qz: float, errors: dict, low: float, high: float):
+    """``FittedRings`` of the maxima ``indexed`` at ``qz``: q_y² = c·m − q′_z² by least squares weighted with
+    σ(q_y²) = 2 q_y σ(q_y), indexed again at the q′_z found (and fitted again when that matches other maxima); Q₁ =
+    (c·m₁)^½ with the fit's error, at least the indexing's. None when q′_z leaves the bracket or the lattice changes."""
+    if not _enough(indexed):
+        return None
+    for _round in range(2):
+        fitted = _least_squares(indexed, qz, errors)
+        if fitted is None or not low <= fitted[1] <= high:
+            return None
+        again = ring_structure(found, fitted[1])
+        if not _enough(again) or again.lattice.key != indexed.lattice.key:
+            return None
+        if again.matched == indexed.matched:
+            (c, qz, c_err, qz_err), m1 = fitted[:4], again.lattice.squares[0]
+            q1 = math.sqrt(c * m1)
+            q1_err = 0.5 * c_err * m1 / q1  # (Q₁ = (c·m₁)^½)
+            return FittedRings(replace(again, q1=q1, q1_err=max(float(again.q1_err), q1_err)), qz, qz_err)
+        indexed, qz = again, fitted[1]
+    return None
+
+
+def _least_squares(indexed: Structure, qz: float, errors: dict):
+    """``(c, q′_z, σ(c), σ(q′_z))`` of q_y,j² = c·m_j − q′_z² over the maxima ``indexed`` at ``qz``; the covariance
+    scaled by the reduced χ² when it exceeds 1. None when the fit is singular or q′_z² ≤ 0."""
+    squares = np.array(indexed.matched, dtype=float)
+    q_y = np.array([math.sqrt(max(p * p - qz * qz, 0.0)) for p in indexed.positions])
+    sigma = np.array([2.0 * value * _error_of(errors, value) for value in q_y])
+    if len(squares) < 3 or not np.all(sigma > 0):
+        return None
+    design = np.vstack([squares, -np.ones_like(squares)]).T / sigma[:, None]
+    try:
+        (c, z2), *_rest = np.linalg.lstsq(design, q_y ** 2 / sigma, rcond=None)
+        covariance = np.linalg.inv(design.T @ design)
+    except np.linalg.LinAlgError:
+        return None
+    if not (c > 0 and z2 > 0):
+        return None
+    residual = (q_y ** 2 - (c * squares - z2)) / sigma
+    covariance = covariance * max(1.0, float(np.sum(residual ** 2)) / max(len(squares) - 2, 1))
+    qz = math.sqrt(z2)
+    return c, qz, math.sqrt(max(covariance[0, 0], 0.0)), 0.5 * math.sqrt(max(covariance[1, 1], 0.0)) / qz
+
+
+def _error_of(errors: dict, q_y: float) -> float:
+    """σ of the maximum nearest ``q_y`` (the q_y of a matched |q|)."""
+    return errors[min(errors, key=lambda value: abs(value - q_y))]
 
 
 def ring_q1(found: Structure, qz_from: float, qz_to: float) -> float:
@@ -440,5 +561,5 @@ def cut_spacing(q, intensity, sigma, pixels, side: Optional[str] = None, *, min_
 __all__ = ["CutSpacing", "FLATTENING_MIN", "FLATTENING_Z", "MAXIMUM_DEPTH", "MAXIMUM_Z", "NOT_REFLECTIONS",
            "OUTER_RATIO", "SHOULDER_MIN_SNR", "SLOPE_WINDOW", "SPACING_MIN_POINTS", "SPACING_WINDOW", "Spacing",
            "broad_maxima", "broad_maximum", "cut_spacing", "first_reflection", "first_reflection_error",
-           "ordered_structure", "ring_q1",
+           "ordered_structure", "ring_q1", "FITTED_MIN", "FITTED_MIN_CUBIC", "FittedRings", "ring_structure_fitted",
            "ring_structure", "rise_to_end", "slope_flattening", "spacing_from_peaks"]

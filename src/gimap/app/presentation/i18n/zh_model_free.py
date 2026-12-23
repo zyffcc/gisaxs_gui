@@ -249,6 +249,8 @@ MODEL_FREE_ZH = {
         "要得到单一数值，请给出薄膜的临界角：掩膜与校正 ▸ 校正 ▸ 薄膜内的折射，αc。",
     "No rod continues above the rings through the cut's maximum, and its maxima stand at the ratios of one lattice's reflections in |q| = (q_y² + q′_z²)^½, with q′_z of the cut in the film: domains of every orientation, whose spacings are 2π/|q| (Physics and Methods 8.4). The ± joins the maxima's positions and the spread of q′_z over the cut's rows; an αc 0.01° higher changes d by {shift} nm.":
         "经过切线极大的环以上没有棒延续，而且切线的极大在 |q| = (q_y² + q′_z²)^½ 中位于同一晶格反射的比值上，其中 q′_z 是切线在薄膜内的值：各种取向的畴，其间距为 2π/|q|（《物理与方法》8.4 节）。± 综合了极大的位置和 q′_z 在切线各行上的分布；αc 高 0.01° 时 d 变化 {shift} nm。",
+    "No rod continues above the rings through the cut's maximum, and its maxima q_y,j fit q_y,j² = Q₁² m_j/m₁ − q′_z² of one lattice's reflections m_j, with one q′_z for all ({qz} ± {qz_err} Å⁻¹): domains of every orientation, whose spacings are 2π/|q|. Neither αi nor the film's αc enters d; the ± comes from the maxima's positions, not from the calibration (distance, pixel size, wavelength) (Physics and Methods 8.4).":
+        "经过切线极大的环以上没有棒延续，而且切线的极大 q_y,j 符合同一晶格反射 m_j 的 q_y,j² = Q₁² m_j/m₁ − q′_z²，所有极大共用一个 q′_z（{qz} ± {qz_err} Å⁻¹）：各种取向的畴，其间距为 2π/|q|。d 与 αi 和薄膜的 αc 都无关；± 来自极大的位置，不含标定（距离、像素尺寸、波长）的误差（《物理与方法》8.4 节）。",
     "2π/q_y of the cut's maximum, {d} nm, is not the ring spacing":
         "切线极大的 2π/q_y = {d} nm 不是环的间距",
     "a spacing of the plane of the film; for rings it is 2π/|q| (row Rod or ring)":

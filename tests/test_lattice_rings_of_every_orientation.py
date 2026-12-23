@@ -202,6 +202,8 @@ def test_a_window_still_on_its_rings_follows_new_rings_and_one_changed_by_hand_d
         LatticeMixin._lattice_follow_rings(host, analysis)  # the film's αc set: Results indexes the rings anew
         assert dialog.setup().d1_nm == pytest.approx(21.99) and dialog.setup().critical_angle_deg == pytest.approx(0.1)
         assert dialog.origin_banner() == FROM_RINGS and synced and host.lattice_setup == dialog.setup()
+        dialog.show_overlay(lattice_overlay(dialog.setup(), _gisaxs_geometry(), MAP))  # (the film's αc now)
+        assert "αc of the film = 0.100° (the film's αc set in Analyze, as said above)" in dialog.note_label.text()
         dialog.spacing_spin.setValue(25.0)  # changed by hand: the window keeps it
         report.rod_ring["rings"] = suggested
         LatticeMixin._lattice_follow_rings(host, analysis)
@@ -209,6 +211,52 @@ def test_a_window_still_on_its_rings_follows_new_rings_and_one_changed_by_hand_d
     finally:
         dialog.dispose()
         dialog.close()
+
+
+def test_a_window_on_rings_with_q_z_fitted_follows_the_films_critical_angle() -> None:
+    """Rings with q′_z fitted keep d₁ when the film's αc is set; the window, drawn at the band's exit angle before,
+    is drawn at the film's αc after and names it as its source."""
+    from types import SimpleNamespace
+
+    from src.gimap.features.analyze.application.lattice_overlay import FROM_RINGS_FITTED, FROM_RINGS_FITTED_BAND
+    from src.gimap.features.analyze.presentation.bindings.lattice import LatticeMixin
+    from src.gimap.features.analyze.presentation.lattice_dialog import LatticeDialog
+    from tests.test_analyze_workspace import _app
+
+    _app()
+    analysis = object()
+    band = {"structure": "hexagonal", "q1_inv_A": 2 * math.pi / 220.1, "critical_deg": 0.0973, "tentative": False,
+            "qz_cut": "fitted", "critical_from": "band"}
+    report = SimpleNamespace(rod_ring={"rings": {**band, "critical_deg": 0.105, "critical_from": "film"}})
+    dialog = LatticeDialog()
+    host = SimpleNamespace(_lattice_dialog=dialog, view_model=SimpleNamespace(state=SimpleNamespace(analysis=analysis)),
+                           model_free_panel=SimpleNamespace(report_of=lambda shown: report),
+                           _sync_lattice=lambda: None, lattice_setup=None)
+    try:
+        dialog.start_from_cut(*setup_from_rings(band, LatticeSetup()))
+        assert dialog.origin_banner() == FROM_RINGS_FITTED_BAND
+        LatticeMixin._lattice_follow_rings(host, analysis)
+        assert dialog.origin_banner() == FROM_RINGS_FITTED and dialog.setup().critical_angle_deg == pytest.approx(0.105)
+        assert dialog.setup().d1_nm == pytest.approx(22.01)
+        dialog.show_overlay(lattice_overlay(dialog.setup(), _gisaxs_geometry(), MAP))
+        assert "(the film's αc set in Analyze, as said above)" in dialog.note_label.text()
+    finally:
+        dialog.dispose()
+        dialog.close()
+
+
+def test_ring_labels_stacked_closer_than_a_line_are_left_out_and_those_at_one_place_joined() -> None:
+    """The tops of rings stand in one column above the beam: a label less than a line above another would cover it."""
+    from src.gimap.features.analyze.presentation.bindings.lattice import _place
+
+    placed: list = []
+    for y, text in ((780.0, "10 T"), (760.0, "11 T"), (725.0, "20 T"), (724.0, "21 T"), (600.0, "30 T")):
+        _place(placed, 490.0, y, text, (5.0, 3.0), char=10.0, line=45.0)
+    assert placed == [(490.0, 780.0, "10 T"), (490.0, 725.0, "20 T, 21 T"), (490.0, 600.0, "30 T")]
+    beside: list = []  # far enough apart in x: both kept
+    for x, text in ((100.0, "10 T"), (300.0, "11 T")):
+        _place(beside, x, 780.0, text, (5.0, 3.0), char=10.0, line=45.0)
+    assert len(beside) == 2
 
 
 def test_the_figure_writer_draws_the_t_branch_solid_and_the_r_branch_dashed() -> None:

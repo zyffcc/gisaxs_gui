@@ -147,9 +147,12 @@ def _geometry_lines(report: dict) -> list[str]:
         for label, estimate in (("horizon", roll.get("horizon")), (second, roll.get("symmetry"))):
             value = (format_number(estimate["deg"], estimate["error_deg"]) + "°"
                      if estimate and estimate.get("deg") is not None else "unresolved")
-            lines.append(f"  - {label}: {value}")
-        if roll.get("deg") is not None:
-            lines.append(f"  - selected estimate ({roll['method']}): {format_number(roll['deg'], roll['error_deg'])}°")
+            lines.append(f"  - ψ from the {label}: {value}")
+        if roll.get("deg") is not None:  # (an automatic one within its errors of 0° is not applied: said)
+            kept = (" (not significant: ψ = 0° applied)" if roll.get("origin") == "automatic"
+                    and roll.get("significant") is False and not geometry.get("sample_roll_deg") else "")
+            lines.append(f"  - selected estimate of ψ ({roll['method']}): "
+                         f"{format_number(roll['deg'], roll['error_deg'])}°{kept}")
         else:
             lines.append(f"  - estimate: {roll['method']}")
     if len(pixel) == 2 and pixel[0] and wavelength:

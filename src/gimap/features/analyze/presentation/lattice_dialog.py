@@ -17,6 +17,7 @@ from src.gimap.shared.numbers import format_number
 
 from ..application.lattice_overlay import (CRITICAL_GIVEN, CRITICAL_NONE, FROM_CUT, RING, ROD, SHEET,
                                            LatticeOverlay, LatticeSetup)
+from ..application.lattice_overlay import FROM_RINGS, FROM_RINGS_FITTED
 from ..application.lattice_refine import ERRORS_ARE, NEEDS_SPOTS, LatticeFit
 from ..domain.mesophase_lattice import BY_KEY, CYLINDERS_STANDING, LAMELLAE_PARALLEL, LAMELLAE_STANDING, RINGS
 from .views.lattice_view import LatticeView
@@ -47,6 +48,7 @@ APPLY_HINT = "Apply puts these values in the fields and moves the drawn spots."
 APPLIED = "Applied: the fields and the drawn spots hold these values."
 TYPED = "typed in this window"
 FROM_FRAME = "set from this frame, as said above"
+FROM_FILM = "the film's αc set in Analyze, as said above"
 WORDS = ("higher", "lower", "smaller", "larger")
 VALUES = "{values}."
 
@@ -293,7 +295,8 @@ class LatticeDialog(QDialog, LatticeView):
                 "Open a GISAXS frame with a geometry first."))
             self.table.setRowCount(0)
             return
-        given = FROM_FRAME if self.origin_banner() is not None else TYPED  # (the start from the frame, untouched)
+        banner = self.origin_banner()  # (the start from the frame, untouched: its αc the film's or the frame's)
+        given = TYPED if banner is None else FROM_FILM if banner in (FROM_RINGS, FROM_RINGS_FITTED) else FROM_FRAME
         source = {CRITICAL_NONE: tr("none"), CRITICAL_GIVEN: tr(given)}.get(overlay.critical_source,
                                                                             tr(overlay.critical_source))
         lines = [trf(ANGLES, incidence=f"{overlay.incidence_deg:.3f}", critical=f"{overlay.critical_deg:.3f}",

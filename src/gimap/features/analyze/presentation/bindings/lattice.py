@@ -15,6 +15,7 @@ from src.gimap.app.presentation.i18n import tr, trf
 from src.gimap.shared.geometry.q_inverse import q_of_positions
 
 from ...application import GISAXS
+from ...application.lattice_overlay import FROM_RINGS_FITTED, FROM_RINGS_FITTED_BAND
 from ...application.lattice_overlay import (FROM_RINGS, FROM_RINGS_TENTATIVE, FROM_RINGS_TENTATIVE_SET, NO_GEOMETRY,
                                             LatticeOverlay, LatticeSetup, cut_marks, cut_spans, lattice_overlay,
                                             setup_from_cut, setup_from_rings)
@@ -51,6 +52,8 @@ LABEL_NEAR = 0.03
 """Labels closer than this part of the view (in x and in y) are joined: two reflections that coincide."""
 CHAR_PX = 7.5
 """About the width of a label's character on screen (pixels), to keep labels on one row apart."""
+LINE_PX = 16.0
+"""About the height of a label's line on screen (pixels): labels closer than this in y are on one row."""
 DETECTOR, Q_MAP = "detector", "qmap"
 """The pictures the lattice is drawn on (``DetectorView.image_context``)."""
 
@@ -70,16 +73,18 @@ def _map_range(analysis) -> Optional[tuple]:
     return (float(np.nanmin(qy)), float(np.nanmax(qy))), (float(np.nanmin(qz)), float(np.nanmax(qz)))
 
 
-def _place(placed: list, x: float, y: float, text: str, near: tuple[float, float], char: float = 0.0) -> None:
+def _place(placed: list, x: float, y: float, text: str, near: tuple[float, float], char: float = 0.0,
+           line: float = 0.0) -> None:
     """Add a label at (x, y), join it to one at practically the same place, or leave it out where it would overlap
-    one on the same row (``char``: a character's width in x; labels start at their spot)."""
+    one on the same row (``char``: a character's width in x, labels starting at their spot; ``line``: a line's
+    height in y, so that labels stacked closer than a line, as the tops of rings are, do not overlap)."""
     for index, (x0, y0, text0) in enumerate(placed):
-        if abs(y - y0) > near[1]:
-            continue
-        if abs(x - x0) <= near[0]:
+        if abs(y - y0) <= near[1] and abs(x - x0) <= near[0]:
             placed[index] = (x0, y0, f"{text0}, {text}")
             return
-        if char > 0 and min(x, x0) + char * (len(text0) if x0 <= x else len(text)) > max(x, x0):
+    row = max(near[1], abs(line))
+    for x0, y0, text0 in placed:
+        if abs(y - y0) < row and char > 0 and min(x, x0) + char * (len(text0) if x0 <= x else len(text)) > max(x, x0):
             return  # (its spot keeps its tooltip and its row of the table)
     placed.append((x, y, text))
 
@@ -184,7 +189,8 @@ class LatticeMixin:
         dialog = self._lattice_dialog
         if dialog is None or analysis is None or analysis is not self.view_model.state.analysis:
             return
-        if (dialog.origin_banner() not in (FROM_RINGS, FROM_RINGS_TENTATIVE, FROM_RINGS_TENTATIVE_SET)
+        if (dialog.origin_banner() not in (FROM_RINGS, FROM_RINGS_TENTATIVE, FROM_RINGS_TENTATIVE_SET,
+                                           FROM_RINGS_FITTED, FROM_RINGS_FITTED_BAND)
                 and dialog.setup() != LatticeSetup()):
             return
         report = self.model_free_panel.report_of(analysis)
@@ -313,7 +319,7 @@ class LatticeMixin:
 
         spots, placed, chosen = Spots(LATTICE_COLOR), [], {}
         near = (LABEL_NEAR * (x1 - x0), LABEL_NEAR * (y1 - y0))
-        char = self._lattice_char_width(x1 - x0)
+        char, line = self._lattice_char_width(x1 - x0), self._lattice_line_height(y1 - y0)
         for spot in overlay.spots:
             x, y = (spot.x_px, spot.y_px) if detector else (spot.qy, spot.qz)
             if not (math.isfinite(x) and math.isfinite(y) and inside(x, y)):
@@ -331,9 +337,9 @@ class LatticeMixin:
                 text = label if spot.channel == TRANSMITTED else f"{label} R"
                 chosen[spot.feature] = (rank, float(x), float(y), text)
         for _rank, x, y, text in sorted(chosen.values(), key=lambda item: not item[0][0]):  # T's first, low |q| first
-            _place(placed, x, y, text, near, char)
+            _place(placed, x, y, text, near, char, line)
         spots.labels.extend((x, y, text, 1.0) for x, y, text in placed)
-        arcs, ends, rods = [], [], {}
+        arcs, ends, rods, height = [], [], {}, line
         for line in overlay.lines:
             xs, ys = (line.x_px, line.y_px) if detector else (line.qy, line.qz)
             kept = inside(xs, ys)
@@ -346,7 +352,7 @@ class LatticeMixin:
             arcs.append((LATTICE_COLOR, xs, ys, SOLID) if solid else (LATTICE_COLOR, xs, ys))
             if feature.kind == RING:  # labelled at its top
                 top = finite[int(np.argmax(np.asarray(line.qz)[finite]))]
-                _place(ends, float(xs[top]), float(ys[top]), f"{feature.label} {line.channel}", near, char)
+                _place(ends, float(xs[top]), float(ys[top]), f"{feature.label} {line.channel}", near, char, height)
             elif feature.kind == ROD:  # labelled at its top, on the +q_∥ side if that one is drawn
                 positive = bool(line.qy[finite[-1]] >= 0)
                 if line.feature not in rods or positive:
@@ -354,10 +360,10 @@ class LatticeMixin:
                                           float(ys[finite[-1]]), feature.label)
             else:
                 end = finite[0] if detector else finite[-1]
-                _place(ends, float(xs[end]), float(ys[end]), f"{feature.label} {line.channel}", near, char)
+                _place(ends, float(xs[end]), float(ys[end]), f"{feature.label} {line.channel}", near, char, height)
         rod_labels: list = []
         for _q, x, y, text in sorted(rods.values()):  # the lowest q first; one that would overlap is left out
-            _place(rod_labels, x, y, text, near, char)
+            _place(rod_labels, x, y, text, near, char, height)
         texts = [(x, y, text, LATTICE_COLOR) for x, y, text in [*rod_labels, *ends]]
         setup = overlay.setup
         named = {"structure": tr(BY_KEY[setup.structure].short), "d": f"{setup.d1_nm:g}"}
@@ -374,6 +380,14 @@ class LatticeMixin:
         if box.width() > 1 and right > left:
             return CHAR_PX * (right - left) / box.width()
         return CHAR_PX * extent_width / 500.0
+
+    def _lattice_line_height(self, extent_height: float) -> float:
+        """A label line's height in the view's y units, from the view's current scale (else from the extent)."""
+        box = self.detector_view.view_box
+        _, (bottom, top) = box.viewRange()
+        if box.height() > 1 and top > bottom:
+            return LINE_PX * (top - bottom) / box.height()
+        return LINE_PX * extent_height / 500.0
 
     def lattice_count(self) -> int:
         """Items of the lattice drawn on the image (tests)."""

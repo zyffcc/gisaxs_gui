@@ -18,6 +18,7 @@ from dataclasses import dataclass, field
 from pathlib import PurePath
 from typing import Any, Callable, Mapping, Optional, Sequence
 
+from src.gimap.shared.mesophase_text import SUBSCRIPTS
 from src.gimap.shared.numbers import format_number
 from src.gimap.shared.refraction_notes import CRITICAL_DEFAULT, refraction_matters
 from src.gimap.shared.version import REPOSITORY_URL, SOFTWARE
@@ -250,6 +251,10 @@ RINGS_INDEXED_BAND = ("No rod was found above q_z = {low} Å⁻¹ at the q_y of 
                       "K_f = 0, makes them. Those at {ratios} × Q₁ were indexed as rings of {structure}, with Q₁ "
                       "fitted to all of them; its error joins the maxima's positions and the spread of K_i + K_f over "
                       "the cut's rows.")
+RINGS_FITTED = ("No rod was found above q_z = {low} Å⁻¹ at the q_y of the horizontal cut's maximum. The cut's maxima "
+                "q_y,j were fitted with q_y,j² = Q₁² m_j/m₁ − q′_z², rings of radius Q₁(m_j/m₁)^½ crossed at one q′_z, "
+                "weighted by the errors of their positions: those at {ratios} × Q₁ index as rings of {structure} "
+                "with d{index} = 2π/Q₁, so that neither α_i nor α_c enters d{index}, whose error is that of the fit.")
 RINGS_SUGGESTED = ("No rod was found above q_z = {low} Å⁻¹ at the q_y of the horizontal cut's maximum. Its maxima, "
                    "converted to |q| = (q_y² + q′_z²)^½ with q′_z = K_i = k(sin²α_i − sin²α_c)^½ (k = 2π/λ), stand at "
                    "{ratios} × Q₁ of rings of {structure} for α_c = {critical}°, the exit angle of the film's Yoneda "
@@ -859,7 +864,11 @@ def _numbers(record: Mapping[str, Any]) -> list:
     values = {"low": _g(span[0], 3), "critical": _g(critical, 3), "ratios": str(rings["ratios"]),
               "structure": Phrase(str(rings["name"]))}
     if not rings.get("tentative"):
-        template = RINGS_INDEXED_BAND if rings.get("qz_cut") == "K_i" else RINGS_INDEXED
+        template = (RINGS_FITTED if rings.get("qz_cut") == "fitted" else RINGS_INDEXED_BAND
+                    if rings.get("qz_cut") == "K_i" else RINGS_INDEXED)
+        first = str(rings.get("first_reflection") or "")
+        if template == RINGS_FITTED:
+            values["index"] = SUBSCRIPTS.get(first, first)
         return [*sentences, Phrase(template, values)]
     shift = _number(rings.get("d1_shift_per_0.01deg_critical_nm"))  # (a suggestion: the αc it was read at, said)
     sentences.append(Phrase(RINGS_SUGGESTED, {**values, "shift": f"{shift:+.2g}" if shift is not None else "?"}))

@@ -188,7 +188,8 @@ def incidence_reason(record):
     if dominant:
         feature = {"specular": "a single specular-like spot", "horizon": "the shadow edge", "yoneda": "the Yoneda band"}
         share = record["estimator_weights"][dominant]
-        text += f" The estimate draws {share:.2%} of its weight from {feature[dominant]}."
+        text += (f" The estimate comes from {feature[dominant]} alone." if share >= 0.995 else
+                 f" The estimate draws {share:.0%} of its weight from {feature[dominant]}.")
     return text
 
 

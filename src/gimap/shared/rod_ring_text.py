@@ -40,6 +40,9 @@ NOT_ROD_VACUUM = ("no rod above q_z = {low} Å⁻¹, where every ring through th
 RINGS_TEXT = ("rings: no rod above q_z = {low} Å⁻¹, and the maxima index one lattice in |q| = (q_y² + q′_z²)^½, with "
               "q′_z = {qz} ± {qz_err} Å⁻¹ of the cut in the film at αc {critical}°; an αc 0.01° higher changes "
               "d{index} by {shift} nm")
+RINGS_TEXT_FITTED = ("rings: no rod above q_z = {low} Å⁻¹, and the maxima index one lattice in |q| = (q_y² + q′_z²)^½ "
+                     "with one q′_z = {qz} ± {qz_err} Å⁻¹ fitted to them, so that neither αi nor the film's αc enters "
+                     "d{index}")
 RINGS_TENTATIVE = ("no rod above q_z = {low} Å⁻¹, and the maxima index one lattice as rings in |q| if the film's αc is "
                    "about {critical}°, the middle of the cut's band ({shift} nm in d{index} per 0.01° of αc): set the "
                    "film's critical angle to confirm")
@@ -47,6 +50,7 @@ RINGS_TENTATIVE_SET = ("no rod above q_z = {low} Å⁻¹; the maxima index no la
                        "but index one as rings if it is about {critical}°, the middle of the cut's band ({shift} nm "
                        "in d{index} per 0.01° of αc): check the film's critical angle")
 RINGS_STRUCTURE = "rings of {structure} ({ratios} in |q|, film αc {critical}°): d{index} = {d} nm, {length} {a} nm"
+RINGS_STRUCTURE_FITTED = "rings of {structure} ({ratios} in |q|): d{index} = {d} nm, {length} {a} nm"
 RINGS_STRUCTURE_TENTATIVE = ("rings of {structure} ({ratios} in |q|) if the film's αc is about {critical}°: "
                              "d{index} = {d} nm, {length} {a} nm")
 RINGS_STRUCTURE_TENTATIVE_SET = ("rings of {structure} ({ratios} in |q|) if the film's αc is about {critical}°, not "
@@ -72,13 +76,18 @@ TEXTS = (TOO_CLOSE, NOT_REACHED, TOO_FEW_ROWS, WEAK, TOO_FAINT, NO_REFERENCE, ON
          NOT_ROD_RANGE, NOT_ROD_VACUUM, ROW_NAME, RODS_VALUE, NOT_ROD_VALUE, UNDETERMINED_VALUE, ROW_TIP, RINGS_TEXT,
          RINGS_TENTATIVE, NOT_ROD_RANGE_VALUE, RINGS_VALUE, TENTATIVE_VALUE, RINGS_STRUCTURE,
          RINGS_STRUCTURE_TENTATIVE, RINGS_EVERY_ORIENTATION, RINGS_TENTATIVE_SET, RINGS_STRUCTURE_TENTATIVE_SET,
-         TENTATIVE_SET_VALUE)
+         TENTATIVE_SET_VALUE, RINGS_TEXT_FITTED, RINGS_STRUCTURE_FITTED)
 
 
 def set_aside(rings: Optional[Mapping]) -> bool:
     """Whether a ring lattice's record is suggested at the cut's exit angle because the maxima index no lattice at
     the film's αc set (``critical_set_deg``)."""
     return bool(rings) and rings.get("critical_set_deg") is not None
+
+
+def fitted(rings: Optional[Mapping]) -> bool:
+    """Whether a ring lattice's record has q′_z fitted with the maxima (neither α_i nor α_c in Q₁)."""
+    return bool(rings) and rings.get("qz_cut") == "fitted"
 
 
 def rings_values(rings: Mapping) -> dict:
@@ -90,14 +99,18 @@ def rings_values(rings: Mapping) -> dict:
             "a": format_number(rings["a_A"] / 10.0, rings["a_err_A"] / 10.0),
             "critical": f"{float(rings['critical_deg']):.3g}", "qz": f"{float(rings['qz_cut_inv_A']):.4g}",
             "qz_err": f"{float(rings['qz_cut_half_span_inv_A']):.2g}",
-            "shift": f"{float(rings['d1_shift_per_0.01deg_critical_nm']):+.2g}"}
+            "shift": _shift(rings.get("d1_shift_per_0.01deg_critical_nm"))}
+
+
+def _shift(value) -> str:
+    return f"{float(value):+.2g}" if value is not None and math.isfinite(float(value)) else ""
 
 
 def rings_structure(rings: Mapping) -> tuple[str, dict]:
     """``(template, values)`` of the lattice a ring lattice's record names (``RINGS_STRUCTURE``, or its tentative
     form without the film's critical angle)."""
-    template = (RINGS_STRUCTURE_TENTATIVE_SET if set_aside(rings) else RINGS_STRUCTURE_TENTATIVE
-                if rings.get("tentative") else RINGS_STRUCTURE)
+    template = (RINGS_STRUCTURE_FITTED if fitted(rings) else RINGS_STRUCTURE_TENTATIVE_SET if set_aside(rings)
+                else RINGS_STRUCTURE_TENTATIVE if rings.get("tentative") else RINGS_STRUCTURE)
     return template, rings_values(rings)
 
 
@@ -115,8 +128,8 @@ def rod_ring_text(record: Optional[Mapping]) -> Optional[tuple[str, dict]]:
     verdict, (low, high) = record["verdict"], record.get("qz_range_inv_A") or (float("nan"), float("nan"))
     rings = record.get("rings")
     if verdict == "not_rod" and rings:
-        template = (RINGS_TENTATIVE_SET if set_aside(rings) else RINGS_TENTATIVE if rings.get("tentative")
-                    else RINGS_TEXT)
+        template = (RINGS_TEXT_FITTED if fitted(rings) else RINGS_TENTATIVE_SET if set_aside(rings)
+                    else RINGS_TENTATIVE if rings.get("tentative") else RINGS_TEXT)
         return template, {"low": f"{low:.3g}", **rings_values(rings)}
     if verdict == "rods":
         return RODS_TEXT, {"q": f"{record['q1_inv_A']:.4g}", "low": f"{low:.3g}", "high": f"{high:.3g}",
@@ -162,6 +175,7 @@ def rod_ring_row(record: Optional[Mapping]) -> Optional[tuple[str, dict, str]]:
 __all__ = ["NOT_REACHED", "NO_REFERENCE", "NOT_ROD_RANGE", "NOT_ROD_RANGE_VALUE", "NOT_ROD_TEXT", "NOT_ROD_VACUUM",
            "NOT_ROD_VALUE", "ONE_PLACE", "RINGS_EVERY_ORIENTATION", "RINGS_STRUCTURE", "RINGS_STRUCTURE_TENTATIVE",
            "RINGS_STRUCTURE_TENTATIVE_SET", "RINGS_TENTATIVE", "RINGS_TENTATIVE_SET", "RINGS_TEXT", "RINGS_VALUE",
+           "RINGS_STRUCTURE_FITTED", "RINGS_TEXT_FITTED", "fitted",
            "RODS_TEXT", "RODS_VALUE", "ROW_NAME", "ROW_TIP", "TENTATIVE_SET_VALUE", "TENTATIVE_VALUE", "TEXTS",
            "TOO_CLOSE", "TOO_FAINT", "TOO_FEW_ROWS",
            "UNDETERMINED_VALUE", "WEAK", "rings_structure", "rings_values", "rod_ring_row", "rod_ring_text",

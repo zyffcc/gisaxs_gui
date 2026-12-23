@@ -2338,6 +2338,13 @@ the end of this version before you update.
   read at. Rings that index no lattice (for example with αi entered 0.01° off) leave no ✓ on 2π/q_y or on a thickness
   from the vertical cut, which still crosses them. The Lattice window names a start taken from the frame as the source
   of its αc, and Return in one of its fields no longer closes it.
+- **Rings with q′_z fitted.** With four maxima or more on the film's Yoneda band (six for a cubic lattice), the rings
+  are indexed with one q′_z fitted to them, q_y,j² = Q₁² m_j/m₁ − q′_z², so that neither αi nor the film's αc enters
+  d₁: on a synthetic frame of cylinders with d₁₀ = 22.0 nm, 22.009 ± 0.050 nm for αi entered 0.192°, 0.20° or 0.21°
+  and any αc, where the αc read gave 22.10 ± 0.24 nm at the true αc and no lattice with αi 0.008° low. **In-plane
+  length** gives the lattice marked ✓ without asking for αc, the tooltips give the fitted q′_z, the Methods paragraph
+  describes the fit, and Lattice draws the rings at the film's αc (else the band's exit angle), so that rings drawn
+  away from the image's show an αi or αc that is off. Three maxima are still read at the film's αc.
 - **Common film materials and mixtures.** **From composition…** fills the formula and bulk density of polystyrene,
   PMMA, cellulose, Kapton, SiO₂, Si or Au, and **Mix with a second material** gives a blend or a block copolymer of
   two by volume: δ and β weighted by volume, and αc from the mixture's δ. The record and the Methods paragraph name

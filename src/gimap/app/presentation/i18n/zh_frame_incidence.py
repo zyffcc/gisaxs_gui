@@ -100,4 +100,6 @@ FRAME_INCIDENCE_ZH = {
         "αi {measurement}° 是按要求填入的帧估计值，取代了参考值 {nominal}°。",
     "If the logbook gives {rounded}°, use it: Review αi ▸ Use frame αi, or --incidence-deg {option}. If {reference}° holds, select Keep entered αi or pass --keep-incidence. If the logbook is not certain, look for the angle in the instrument's own log: one feature does not settle αi, and q_z depends on it.":
         "若实验记录给出 {rounded}°，请采用它：点“核对 αi ▸ 采用帧估计 αi”，或使用 --incidence-deg {option}。若 {reference}° 正确，请勾选“保留输入的 αi”或使用 --keep-incidence。若实验记录也不确定，请查仪器自己的日志：只靠一个特征不能确定 αi，而 q_z 取决于它。",
+    "αi {value}° replaces the angle measured on the frame, and Keep entered αi is now ticked: the next run uses it as entered (untick it to compare it with the frame again).":
+        "αi {value}° 取代了帧上测得的角度，“保留输入的 αi”随之勾选：下一次运行按输入值使用它（取消勾选即可重新与帧比较）。",
 }

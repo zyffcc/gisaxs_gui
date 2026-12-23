@@ -43,6 +43,7 @@ from src.gimap.shared.rod_ring_text import (NO_REFERENCE, NOT_REACHED, NOT_ROD_R
                                              ONE_PLACE, RINGS_STRUCTURE, RINGS_STRUCTURE_TENTATIVE,
                                              RINGS_STRUCTURE_TENTATIVE_SET, RINGS_TENTATIVE, RINGS_TENTATIVE_SET,
                                              RINGS_TEXT, RODS_TEXT, TOO_CLOSE, TOO_FAINT, TOO_FEW_ROWS, WEAK)
+from src.gimap.shared.rod_ring_text import RINGS_STRUCTURE_FITTED, RINGS_TEXT_FITTED
 from ..application.transmission_procedure import (BEAM_STOP_FAILED, BEAM_STOP_LARGE, BEAM_STOP_MASKED,
                                                    BEAM_STOP_MASKED_HOLDER, BEAM_STOP_MASKED_HOLDER_ONE,
                                                   INCIDENCE_NOT_USED, INCIDENCE_NOT_USED_WHY, SHADOW_FOUND,
@@ -71,6 +72,7 @@ SENTENCES = (
     FILE_COMMENTS,  # a calibration file's own comments beside why it was used (pipeline_geometry)
     "used the calibration opened with the frames (instrument profile '{name}')",  # pipeline_geometry.OPENED_DECISION
     "The estimate draws {weight}% of its weight from {feature}.",
+    "The estimate comes from {feature} alone.",
     "{reference} and frame αi = {value}° ({method}) differ by more than 3σ.",
     "{reference} and frame αi = {value}° ({method}) agree within 3σ.",
     "frame αi = {value}° ({method}).",
@@ -265,7 +267,7 @@ SENTENCES = (
     RODS_TEXT, NOT_ROD_TEXT, NOT_ROD_RANGE, TOO_CLOSE, NOT_REACHED, TOO_FEW_ROWS, WEAK,  # rods or rings
     TOO_FAINT, NO_REFERENCE, NOT_ROD_VACUUM, ONE_PLACE,
     RINGS_TEXT, RINGS_TENTATIVE, RINGS_STRUCTURE, RINGS_STRUCTURE_TENTATIVE, RINGS_ASSUMED,  # rings indexed in |q|
-    RINGS_TENTATIVE_SET, RINGS_STRUCTURE_TENTATIVE_SET, RINGS_ASSUMED_SET,
+    RINGS_TENTATIVE_SET, RINGS_STRUCTURE_TENTATIVE_SET, RINGS_ASSUMED_SET, RINGS_TEXT_FITTED, RINGS_STRUCTURE_FITTED,
     BEAM_STOP_LARGE, BEAM_STOP_FAILED, BEAM_STOP_MASKED,  # transmission_procedure: the beam stop of a SAXS frame
     BEAM_STOP_MASKED_HOLDER, BEAM_STOP_MASKED_HOLDER_ONE,
     SHADOW_FOUND, SHADOW_FOUND_PX,  # transmission_procedure: a shadow at the detector's edge
