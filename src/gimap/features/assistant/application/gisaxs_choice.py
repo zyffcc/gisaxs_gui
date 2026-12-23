@@ -50,6 +50,9 @@ AT_UPPER = "{name} at its upper bound"
 AT_LOWER = "{name} at its lower bound"
 """How a value at a bound is said (one phrase per value; the interface translates them by these forms)."""
 LENGTH_SCALE = "a length scale, not necessarily the particle spacing; check it with a model fit"
+ORDERED_LENGTH = ("the strongest maximum of the cut; with an ordered structure (below) d and the lattice length come "
+                  "from all its reflections")
+"""What 2π/q* is when the maxima name an ordered structure: no model fit checks it then."""
 RISE_REASON = ("the cut falls from qy = 0 and rises to the end of the measured range: a side maximum the end of the "
                "detector cuts off (the correlation peak of particles, or a maximum of their form factor), beyond the "
                "|qy| from which the cut is highest; scattering near the edge of the detector rises too, which the "
@@ -723,7 +726,7 @@ def interface_caveat(solution: Optional[dict], cut: Optional[dict]) -> str:
 
 
 __all__ = ["no_measurement", "ASK_PROBABILITY", "AT_LOWER", "AT_UPPER", "BOUND_NAMES", "INTERVAL_KEYS", "LENGTH_SCALE",
-    "RISE_REASON",
+    "ORDERED_LENGTH", "RISE_REASON",
     "LINEAR_TERMS", "GIVEN_SHAPE_RADIUS_ERROR", "NEGLIGIBLE_SHARE", "ORDERED_NO_FIT", "POOR_CHI2", "PRECISE_SHARE",
     "SPREAD_RELATIVE", "SPREAD_WEIGHT", "negligible", "open_radii", "radius_error", "SAME_MODEL_DELTA_BIC",
     "STATED_VALUE", "stated_radii", "stated_text",

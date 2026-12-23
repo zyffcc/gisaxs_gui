@@ -42,7 +42,7 @@ from .gisaxs_cut import HalvesChoice, Spacing, choose_halves, fit_curve, ordered
 from .notes import conflicting_energies, energy_from_notes, incidence_from_notes, pixel_size_from_notes
 from .orientation import (
     NO_ORIENTED_PART, RingOrientation, SectorComparison, compare_sectors, constant_background_note, herman_decimals,
-    minor_texture, random_texture, ring_orientation, signed, two_direction_texture,
+    minor_texture, oriented_share, random_texture, ring_orientation, signed, two_direction_texture,
 )
 from .peaks import (
     AT_EDGE, BROAD_RELATIVE_WIDTH, DEFAULT_BACKGROUND_WINDOW, GAUSS_AREA, MAX_PEAKS, Peak, PeakSearch, caveat, find_peaks,
@@ -117,6 +117,7 @@ __all__ = [
     "reliable",
     "constant_background_note",
     "minor_texture",
+    "oriented_share",
     "random_texture",
     "ring_orientation",
     "scherrer_size",

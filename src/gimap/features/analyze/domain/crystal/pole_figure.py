@@ -458,5 +458,41 @@ def fit_pole_figure(profile: PoleProfile, model: str = GAUSSIAN, *, chi0_deg: Op
                    chi2_red_statistical=chi2_red)
 
 
-__all__ = ["BINS", "GAUSSIAN", "MAIER_SAUPE", "PoleFit", "PoleProfile", "SYSTEMATIC_FLOOR", "crystallinity",
-           "fit_pole_figure", "fold_profile", "over_band"]
+STRONGEST_SMOOTHING = 5
+"""Bins averaged (running mean) before the strongest measured direction is read off (``strongest_direction``)."""
+
+
+def strongest_direction(profile: Optional[PoleProfile]) -> Optional[float]:
+    """|χ| (°) where the measured pole density N(χ)/sin χ, averaged over ``STRONGEST_SMOOTHING`` bins, is highest;
+    ``None`` without enough measured bins."""
+    if profile is None:
+        return None
+    chi = np.asarray(profile.chi, dtype=float)
+    density = np.asarray(profile.value, dtype=float) / np.sin(np.radians(chi))
+    keep = np.asarray(profile.measured, bool) & np.isfinite(density)
+    if keep.sum() < STRONGEST_SMOOTHING:
+        return None
+    kernel = np.ones(STRONGEST_SMOOTHING)
+    total = np.convolve(np.where(keep, density, 0.0), kernel, mode="same")
+    count = np.convolve(keep.astype(float), kernel, mode="same")
+    mean = np.where(keep & (count >= STRONGEST_SMOOTHING - 1), total / np.maximum(count, 1.0), -np.inf)
+    return float(chi[int(np.argmax(mean))]) if np.isfinite(mean).any() and mean.max() > -np.inf else None
+
+
+NORMAL_BELOW, PLANE_ABOVE = 20.0, 70.0
+"""Strongest measured bins below ``NORMAL_BELOW`` (°) fix χ0 along the normal, above ``PLANE_ABOVE`` in the plane;
+between them χ0 is fitted (``automatic_direction``; Run Automatic Analysis uses the same limits)."""
+
+
+def automatic_direction(profile: Optional[PoleProfile]) -> Optional[float]:
+    """χ0 (°) to fit at, from the strongest measured bins (``NORMAL_BELOW``, ``PLANE_ABOVE``), ``None`` to fit it;
+    along the normal without enough measured bins."""
+    strongest = strongest_direction(profile)
+    if strongest is None or strongest < NORMAL_BELOW:
+        return 0.0
+    return 90.0 if strongest > PLANE_ABOVE else None
+
+
+__all__ = ["BINS", "GAUSSIAN", "MAIER_SAUPE", "NORMAL_BELOW", "PLANE_ABOVE", "PoleFit", "PoleProfile",
+           "STRONGEST_SMOOTHING", "SYSTEMATIC_FLOOR", "automatic_direction", "crystallinity", "fit_pole_figure",
+           "fold_profile", "over_band", "strongest_direction"]

@@ -63,6 +63,12 @@ class LatticeView:
         for structure in STRUCTURES:
             self.structure_combo.addItem(structure.name, structure.key)
         form.addRow("Structure", self.structure_combo)
+        self.origin_label = QLabel(dialog)
+        self.origin_label.setObjectName("analyzeLatticeOrigin")
+        self.origin_label.setWordWrap(True)
+        self.origin_label.setProperty("gimapRole", "muted")
+        self.origin_label.setVisible(False)
+        form.addRow("", self.origin_label)
         spacing = QHBoxLayout()
         self.spacing_spin = _spin(dialog, 1.0, 1000.0, 20.0, 3, " nm")
         self.spacing_spin.setToolTip("d₁ of the first reflection: the lamellar period, d₁₀ of the cylinders, d₁₁₀ of "

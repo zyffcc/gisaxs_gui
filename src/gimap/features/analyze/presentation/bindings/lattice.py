@@ -16,7 +16,7 @@ from src.gimap.shared.geometry.q_inverse import q_of_positions
 
 from ...application import GISAXS
 from ...application.lattice_overlay import (NO_GEOMETRY, LatticeOverlay, LatticeSetup, cut_marks, cut_spans,
-                                             lattice_overlay)
+                                            lattice_overlay, setup_from_cut)
 from ...application.lattice_refine import LatticeFit, refine_lattice
 from ...domain.crystal import REFLECTED, TRANSMITTED
 from ...domain.mesophase_lattice import BY_KEY, ROD
@@ -133,6 +133,7 @@ class LatticeMixin:
             from ..lattice_dialog import LatticeDialog
 
             self._lattice_dialog = LatticeDialog(self, self.lattice_setup)
+            self._lattice_start_from_cut(self._lattice_dialog)
             self._lattice_dialog.changed.connect(self._lattice_changed)
             self._lattice_dialog.refineRequested.connect(self._lattice_refine)
             self._lattice_dialog.finished.connect(self._lattice_closed)
@@ -145,6 +146,17 @@ class LatticeMixin:
             self.lattice_button.blockSignals(False)
         self._sync_lattice()
         return dialog
+
+    def _lattice_start_from_cut(self, dialog) -> None:
+        """At the first opening, with nothing chosen yet: the structure and d₁ the frame's horizontal cut names."""
+        analysis = self.view_model.state.analysis
+        if self.lattice_setup != LatticeSetup() or analysis is None or analysis.kind != GISAXS:
+            return
+        reduction = getattr(analysis, "reduction", None)
+        started = setup_from_cut(reduction.curve("horizontal") if reduction is not None else None, self.lattice_setup)
+        if started is not None:
+            self.lattice_setup = started[0]
+            dialog.start_from_cut(*started)
 
     def _lattice_toggled(self, checked: bool) -> None:
         if checked:
@@ -293,11 +305,15 @@ class LatticeMixin:
             if feature.kind == ROD:  # labelled at its top, on the +q_∥ side if that one is drawn
                 positive = bool(line.qy[finite[-1]] >= 0)
                 if line.feature not in rods or positive:
-                    rods[line.feature] = (float(xs[finite[-1]]), float(ys[finite[-1]]), feature.label)
+                    rods[line.feature] = (abs(float(line.qy[finite[-1]])), float(xs[finite[-1]]),
+                                          float(ys[finite[-1]]), feature.label)
             else:
                 end = finite[0] if detector else finite[-1]
                 _place(ends, float(xs[end]), float(ys[end]), f"{feature.label} {line.channel}", near, char)
-        texts = [(x, y, text, LATTICE_COLOR) for x, y, text in [*rods.values(), *ends]]
+        rod_labels: list = []
+        for _q, x, y, text in sorted(rods.values()):  # the lowest q first; one that would overlap is left out
+            _place(rod_labels, x, y, text, near, char)
+        texts = [(x, y, text, LATTICE_COLOR) for x, y, text in [*rod_labels, *ends]]
         setup = overlay.setup
         legend = [(trf(LEGEND, structure=tr(BY_KEY[setup.structure].short), d=f"{setup.d1_nm:g}"), LATTICE_COLOR)]
         found = self._found_spots(detector, inside)

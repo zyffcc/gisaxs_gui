@@ -24,7 +24,8 @@ from PyQt5.QtWidgets import QFrame, QGridLayout, QLabel, QVBoxLayout, QWidget
 from src.gimap.app.presentation.i18n import current_language, tr, trf
 from src.gimap.shared import fit_names
 from src.gimap.shared.mesophase import LATTICES
-from src.gimap.shared.mesophase_text import ALSO, IN_PLANE, NEXT_STRUCTURE, NOT_SEEN, fill
+from src.gimap.shared.mesophase_text import ALSO, IN_PLANE, NEXT_STRUCTURE, NOT_JUDGED, NOT_SEEN, SUBSCRIPTS, fill
+from src.gimap.shared.mesophase import PROMINENT_SHARE
 from src.gimap.shared.numbers import format_number
 from src.gimap.shared.orientation_notes import background_above, range_ends, two_shares, wide_range
 
@@ -37,7 +38,7 @@ from ..application.gisaxs_choice import (GIVEN_SHAPE_RADIUS_ERROR, NEGLIGIBLE_SH
                                          undecided_values, weight_text)
 from ..application.peak_status import no_detection, search_problem
 from ..application.report_numbers import gisaxs_chi2
-from ..domain.orientation import DIRECTION_WITHIN, NO_ORIENTED_PART
+from ..domain.orientation import NO_ORIENTED_PART, oriented_share
 from .guided_inputs import angle_note, incidence_line, transmission_geometry
 from .guided_populations import (MAY_BE_BIASED, SPAN, UNDETERMINED_FLAGS, WITHIN, left_aside, population_facts,
                                  share_percent, span_text, tentative_text)
@@ -60,6 +61,9 @@ RISE_TIP = ("The cut falls from qy = 0 and rises to the end of the measured rang
             "edge of the detector. A shorter sample–detector distance, or the frames in which the peak has moved "
             "inside the range, give its position.")
 ORDERED_VALUE = "{structure}: maxima at {ratios}, {length} {a} nm"
+ORDERED_VALUE_D = "{structure}: maxima at {ratios}, d{index} = {d} nm, {length} {a} nm"
+ORDERED_SPACING_TIP = ("At |qy| = {q} Å⁻¹: the strongest maximum of the cut. The ordered structure (next row) gives d "
+                       "and the lattice length from all its reflections.")
 ORDERED_TIP = ("The maxima of I(qy) stand at the ratios of this lattice's reflections: the cut is consistent with it, "
                "which does not prove it. Fit Peaks in a Window (Analyze menu) fits the reflections: the spacing with "
                "its uncertainty and the lateral coherence length L∥.")
@@ -310,8 +314,9 @@ def gisaxs_rows(report: dict) -> list[Row]:
     if spacing:
         template = {"maximum": "{d} nm (peak)", "broad_maximum": "{d} nm (broad peak)"}.get(
             spacing.get("kind"), "{d} nm (shoulder)")
+        tip = ORDERED_SPACING_TIP if gisaxs.get("structure") else SPACING_TIP  # (no fit checks it then)
         rows = [Row(tr("Length scale 2π/q*"), trf(template, d=f"{spacing['distance_nm']:.3g}"), OK,
-                    trf(SPACING_TIP, q=f"{spacing['q']:.4g}"))]
+                    trf(tip, q=f"{spacing['q']:.4g}"))]
     elif rise := gisaxs.get("rise_to_end"):  # a side maximum the end of the detector cuts off: a bound
         rows = [Row(tr("Length scale 2π/q*"), trf("≤ {d} nm (peak beyond the end of the cut)",
                                                     d=f"{rise['bound_nm']:.3g}"), PARTIAL,
@@ -384,9 +389,17 @@ def _ordered_row(ordered: dict) -> Row:
     lattice = next((item for item in LATTICES if item.key == ordered.get("structure")), None)
     name = lattice.name if lattice is not None else str(ordered.get("structure"))
     a = format_number(float(ordered["a_A"]) / 10.0, float(ordered["a_err_A"]) / 10.0)
-    value = trf(ORDERED_VALUE, structure=tr(name), ratios=ordered.get("ratios", ""), length=tr(ordered.get("a_is", "")),
-                a=a)
-    notes = [fill(NOT_SEEN, {"ratios": ordered["not_seen"]}, tr)] if ordered.get("not_seen") else []
+    values = {"structure": tr(name), "ratios": ordered.get("ratios", ""), "length": tr(ordered.get("a_is", "")), "a": a}
+    if lattice is not None and ordered.get("d1_A") is not None and ordered.get("structure") != "lamellae":
+        value = trf(ORDERED_VALUE_D, index=SUBSCRIPTS.get(lattice.first, lattice.first),
+                    d=format_number(float(ordered["d1_A"]) / 10.0, float(ordered["d1_err_A"]) / 10.0), **values)
+    else:  # (lamellae: d is the lattice length)
+        value = trf(ORDERED_VALUE, **values)
+    unseen = ordered.get("not_seen_text") or ordered.get("not_seen")
+    notes = [fill(NOT_SEEN, {"ratios": unseen}, tr)] if unseen else []
+    if ordered.get("left_out_inv_A"):  # the weak maxima the second pass of the test left out
+        notes.append(fill(NOT_JUDGED, {"q": ", ".join(f"{q:.4g}" for q in ordered["left_out_inv_A"]),
+                                       "share": f"{100 * PROMINENT_SHARE:.0f}"}, tr))
     notes += [fill(ALSO, {"structure": other, "unseen": unseen}, tr) for other, unseen in ordered.get("also") or ()]
     decide = [tr(NEXT_STRUCTURE)] if ordered.get("also") else []
     tip = "\n".join([*notes, *decide, tr(ORDERED_TIP), tr(IN_PLANE)])
@@ -496,16 +509,16 @@ def _ring_row(ring: dict) -> Row:
         parts.append(trf("f between {low} and {high}", low=low, high=high))
         mark = PARTIAL
     else:
-        parts.append(f"f = {format_number(ring['herman'], ring.get('herman_err'))}")
+        parts.append("f = " + format_number(ring["herman"], ring.get("herman_err")).replace("-", "−"))
     two = two_shares(pole.get("systematics"), trf) if pole else ""
     if two:  # (two directions and random describe the ring: their shares are its answer, not one direction's)
         parts.append(two)
     elif pole and pole.get("ok") and not pole.get("quality_reasons"):
         if pole.get("fwhm_deg") is not None:
-            parts.append(f"FWHM {format_number(pole['fwhm_deg'], pole.get('fwhm_deg_err'))}°")
+            width = format_number(pole["fwhm_deg"], pole.get("fwhm_deg_err"))
+            parts.append(trf("orientation FWHM {value}°", value=width))
         if pole.get("oriented_fraction") is not None:
-            parts.append(trf(_oriented_where(pole.get("chi0_deg")), percent=format_number(
-                100 * pole["oriented_fraction"], 100 * (pole.get("oriented_fraction_err") or 0.0) or None)))
+            parts.append(oriented_share(pole, trf))
     elif pole:
         why = _joined(words(str(reason)) for reason in pole.get("quality_reasons") or ())
         gaps.append(tr("width not determined") + _bracketed(why))
@@ -513,21 +526,6 @@ def _ring_row(ring: dict) -> Row:
     summary, detail = ring_summary(ring)
     value = " · ".join(parts) + (" — " if parts and gaps else "") + _joined(gaps)
     return Row(trf("Ring {q} Å⁻¹", q=f"{float(ring['q']):.3f}"), value, mark, summary + ("\n" + detail if detail else ""))
-
-
-ORIENTED_NORMAL = "{percent} % of the ring with these planes parallel to the substrate"
-ORIENTED_PLANE = "{percent} % of the ring with these planes perpendicular to the substrate"
-
-
-def _oriented_where(direction) -> str:
-    """The ring row's oriented share, with its direction when the fitted χ0 is near the normal or the plane."""
-    if direction is None or not math.isfinite(float(direction)):
-        return "{percent} % of the ring oriented"
-    if abs(float(direction)) <= DIRECTION_WITHIN:
-        return ORIENTED_NORMAL
-    if abs(abs(float(direction)) - 90.0) <= DIRECTION_WITHIN:
-        return ORIENTED_PLANE
-    return "{percent} % of the ring oriented"
 
 
 WIDTHS_TIP = ("The widths include the instrument's broadening. On a calibrant they are the instrument's resolution: "

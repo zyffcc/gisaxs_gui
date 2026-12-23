@@ -293,6 +293,8 @@ ASSISTANT_RUNTIME_ZH = {
     "Both halves are usable (points in {a} and {b} of their |qy| ranges) and {agree}: they are averaged where both exist, which halves the noise{extend}.":
         "两半都可用（分别在各自 |qy| 范围的 {a} 和 {b} 内有数据点），并且{agree}：在两半都有数据的地方取平均，噪声减半{extend}。",
     "agree within {percent} %": "相差在 {percent} % 以内",
+    "differ by {percent} % (median) but agree within {within} % where well measured: the rest is counting noise":
+        "相差 {percent} %（中位数），但在测得好的点上相差不超过 {within} %：其余是计数噪声",
     "overlap too little to compare": "重叠太少，无法比较",
     "; beyond {q} Å⁻¹ the longer {side} half continues alone to {reach} Å⁻¹":
         "；超过 {q} Å⁻¹ 后，较长的 {side} 这一半单独延续到 {reach} Å⁻¹",

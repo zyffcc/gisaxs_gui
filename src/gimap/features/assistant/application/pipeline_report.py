@@ -232,7 +232,7 @@ def _ring_lines(rings: list[dict]) -> list[str]:
         head = f"- q ≈ {format_number(ring.get('q'))} Å⁻¹, |χ| coverage {_fixed(ring.get('coverage'), 2)}: "
         texts = herman_texts(ring)
         pole = ring.get("pole_figure") or {}
-        warning = coverage_warning(pole.get("systematics") or {}) if texts else ""
+        warning = coverage_warning(pole.get("systematics") or {}, pole=pole) if texts else ""
         if warning:
             lines.append(head + warning)
             head = "  - "

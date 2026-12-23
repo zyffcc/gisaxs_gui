@@ -30,6 +30,7 @@ from .report_numbers import gisaxs_chi2, spacing_number
 from .gisaxs_choice import (
     INTERVAL_KEYS,
     LENGTH_SCALE,
+    ORDERED_LENGTH,
     LINEAR_TERMS,
     ORDERED_NO_FIT,
     POOR_CHI2,
@@ -380,7 +381,11 @@ class GisaxsProcedureMixin:
         found = self._call("in_plane_spacing")
         if found is None:
             return False
-        spacing, rise = found.get("spacing"), found.get("rise_to_end")
+        rise = found.get("rise_to_end")
+        # (the record, not the tool's answer: that is rounded to four digits, which a ± would pad with zeros)
+        catalog = getattr(self, "catalog", None)  # (a stand-in without the record reads the tool's answer)
+        spacing = (catalog.results.gisaxs.get("spacing") if catalog is not None else None) or found.get("spacing")
+        ordered = found.get("structure")
         if spacing is None and rise:
             self._decide(SPACING, f"2π/q* ≤ {rise['bound_nm']:.3g} nm (peak beyond the end of the cut)",
                          f"{RISE_REASON} (from |qy| = {rise['from_q']:.4g} to {rise['end_q']:.4g} Å⁻¹)")
@@ -394,7 +399,7 @@ class GisaxsProcedureMixin:
             where = "the peak" if spacing["kind"] == "maximum" else "a broad peak"
             self._decide(
                 SPACING, f"2π/q* = {spacing_number(spacing)} nm at {where} of the cut (|qy| = {spacing['q']:.4g} Å⁻¹)",
-                LENGTH_SCALE,
+                ORDERED_LENGTH if ordered else LENGTH_SCALE,
             )
         else:
             self._decide(
@@ -402,7 +407,6 @@ class GisaxsProcedureMixin:
                 "Å⁻¹), no resolved peak",
                 f"{LENGTH_SCALE}; a form factor or the beam tail makes a shoulder too",
             )
-        ordered = found.get("structure")
         if ordered:
             self._decide(ORDERED, ordered["text"], ORDERED_WHY)
         return bool(ordered)

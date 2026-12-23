@@ -92,6 +92,8 @@ TIPS_ANALYZE_ZH = {
     "A random ring would give f = {random} here.": "随机取向的环在这里会给出 f = {random}。",
     "{what}: {decision}": "{what}：{decision}",
     "Halves: {halves}": "两半：{halves}",
+    "2π/q* = {d} nm at the strongest maximum of the cut (|qy| = {q} Å⁻¹): the ordered structure gives d and the lattice length from all its reflections.":
+        "2π/q* = {d} nm，位于切线最强的极大处（|qy| = {q} Å⁻¹）：有序结构由它的全部反射给出 d 和晶格长度。",
     "2π/q* = {d} nm at the peak of the cut (|qy| = {q} Å⁻¹): not necessarily the particle spacing.":
         "2π/q* = {d} nm，位于切线的峰处（|qy| = {q} Å⁻¹）：不一定是粒子间距。",
     "2π/q* = {d} nm at a broad peak of the cut (|qy| = {q} Å⁻¹): not necessarily the particle spacing.":

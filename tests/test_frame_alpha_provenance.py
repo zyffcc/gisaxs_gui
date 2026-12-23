@@ -125,3 +125,12 @@ def test_no_frame_estimate_or_no_feature_says_nothing():
     assert incidence_sentences({}, 0.2) == []
     assert incidence_sentences({"deg": None, "error_deg": None}, 0.2) == []
     assert incidence_sentences({**ADOPTED, "used_estimators": [], "estimator_weights": {}, "specular": None}, 0.5) == []
+
+
+def test_an_estimate_from_the_yoneda_band_alone_names_the_material_it_rests_on():
+    record = {"deg": 0.151, "error_deg": 0.022, "used_estimators": ["yoneda"], "estimator_weights": {"yoneda": 1.0},
+              "yoneda": {"deg": 0.151, "error_deg": 0.022}, "yoneda_material": "PS", "critical_angle_deg": 0.1034,
+              "decision": "agreement"}
+    said = render(incidence_sentences(record, 0.2)[0])
+    assert said == ("The frame's own estimate from the Yoneda band taken at the critical angle of PS (0.103°), "
+                    "0.151 ± 0.022°, agrees with it.")

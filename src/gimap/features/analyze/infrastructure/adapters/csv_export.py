@@ -34,7 +34,7 @@ from src.gimap.shared.export_text import export_text
 from src.gimap.shared.figures import gap_ranges
 from src.gimap.shared.nxcansas import write_nxcansas
 
-from ...application.export_record import provenance_lines
+from ...application.export_record import provenance_lines, ring_correction_line
 from ...domain import Curve
 
 
@@ -303,6 +303,9 @@ class CsvCurveWriter:
                 stream.writelines(_record_lines(metadata, f"{stem}_analysis.json"))
                 stream.write(f"# curve: {export_text(curve.title)}\n")
                 stream.write(f"# region: {json.dumps(_jsonable(curve.region))}\n")
+                corrections = ring_correction_line(curve.region or {})
+                if corrections:
+                    stream.write(f"# {export_text(corrections)}\n")
                 stream.writelines(_gap_lines(curve))
                 writer = _table(stream, separator)
                 writer.writerow(

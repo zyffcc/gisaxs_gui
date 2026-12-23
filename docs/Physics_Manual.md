@@ -524,6 +524,9 @@ q_y and q_∥ do not change; |q| of (2.10) and χ of (2.13) use the q_z of (2.18
 - Below α_c a wave in the film is evanescent and its term is 0. q_z then no longer tells α_f, so pixels with
   α_f < α_c are left out of the q maps, of I(q), I(χ), the sectors and boxes of GIWAXS, and the vertical GISAXS cut
   stops at the row of α_c. The horizontal cut I(q_y) does not change. With α_i < α_c the incident term is 0.
+  A horizontal band that lies wholly below the α_c given — the Yoneda band at α_f ≈ α_c of the layer that makes it, so a
+  band below the α_c given points to an α_c too large for that layer — is described by its exit angles and its
+  vacuum q_z, and the Methods paragraph says that it lies below the critical angle assumed for refraction.
 - Example: λ = 1 Å, α_i = 0.2°, α_c = 0.15°, α_f = 1.0°: q_z = 2π (0.0172549 + 0.0023088) =
   0.122923 Å⁻¹, against the kinematic 2π (sin 1° + sin 0.2°) = 0.131583 Å⁻¹.
 - The model is one homogeneous film with the transmitted waves only, without the reflected-wave terms of the DWBA, a
@@ -1951,7 +1954,13 @@ The decision, in this order:
 
 1. Only one half is on the detector: that half is fitted.
 2. A half is not used when its reach is below 0.3 times the other's, or when its coverage is below 0.6 and more than 0.1 below the other's. The other half is fitted.
-3. Otherwise both halves are interpolated linearly onto the |q_y| of the `q_y > 0` half within the common range (from the skipped points to the shorter reach; at least 5 points are needed). The mismatch is `m = median |ln(I_−/I_+)|`. When `m > 0.15` (about 16 %) the halves still disagree after the centre correction (a shadow, an absorber or real in-plane anisotropy): both are kept for display, and the better-covered half is fitted.
+3. Otherwise both halves are interpolated linearly onto the |q_y| of the `q_y > 0` half within the common range (from the skipped points to the shorter reach; at least 5 points are needed). The mismatch is `m = median |ln(I_−/I_+)|`. When `m > 0.15` (about 16 %) the halves still disagree after the centre correction (a shadow, an absorber or real in-plane anisotropy): both are kept for display, and the better-covered half is fitted. With the σ of the points, m is taken over the well-measured points only:
+
+```
+s = √((σ_−/I_−)² + (σ_+/I_+)²)  ≤  0.10
+```
+
+(a 16 % difference is there at least 1.5 σ); far out, at a few counts per bin, the halves of a symmetric pattern differ by tens of percent from counting noise alone. The noisier points are compared in blocks of 20 consecutive points: a block whose weighted mean of ln(I_−/I_+) (weights 1/s²) exceeds 0.15 by 3 of its standard errors — a shadow or an absorber on the weak part of the cut — makes the halves differ too (noise alone passes this about once in 10⁴ blocks; on synthetic cuts a 50 % shadow over the outer 40 % at about one count per pixel is found in 9 of 10). Halves whose overall m exceeds 0.15 only through the noise are averaged, and the reason says so.
 4. Otherwise the mean (6.16) is fitted.
 
 **Prepared curve and files.** In the prepared cut a point without a usable σ gets the median relative σ of the other points. A cut without any σ gets 10 % of I in automatic analysis. `<stem>_fit_input.dat` holds both halves with signed q in Å⁻¹. Its record names the halves to fit. Fitting works in nm⁻¹ internally (1 Å⁻¹ = 10 nm⁻¹). Above 1000 points, consecutive groups of `g = ⌈n/1000⌉` points are merged. Intensity uses inverse marginal variance weights, q uses the arithmetic mean, and the weights enter W above. With independent bins the merged error reduces to `(Σ σ⁻²)^(−1/2)`. Without σ both means use equal weights. The last incomplete group is dropped. For an averaged cut the automatic fit table gives the pointwise error in `sigma` and the error used for weighting in `fit_sigma`.
@@ -2654,6 +2663,20 @@ minor part with these planes parallel to the substrate* (or *perpendicular to th
 FWHM; from 1 − φ = 20 % it is *an oriented part*, since an in-plane part of 25–50 % can leave f near f_iso. A few
 per cent of the crystallites in a narrow cone change f by little, but the fit resolves them.
 
+A systematic range of f that includes 0 does not exclude a random ring by itself, but the pole fit can: when it
+resolves an oriented part (it passes its test, 1 − φ is above three standard errors and the FWHM below 100°), the
+report gives that part and its χ₀ in place of *a random orientation is not excluded*. (f − f_iso is not used for this:
+σ_f is statistical, and a background that slopes around the ring moves f by more.) Planes tilted near the angle where
+the second Legendre polynomial vanishes,
+
+```
+P₂(cos χ₀) = (3 cos² χ₀ − 1) / 2 = 0   ⇒   χ₀ = arccos(1/√3) = 54.74°
+```
+
+give f ≈ 0 whatever share of the crystallites is oriented; within 5° of it (|P₂| ≤ 0.12) the report says so. f does not measure
+such a texture; 1 − φ, χ₀ and the FWHM of the pole fit do, and the Results row gives them with the tilt of the planes
+from the substrate.
+
 The report's *Decisions* line *texture rule* states the rule, and every ring row gives the measured f, its statistical error and
 its systematic range. f − f_iso is a coverage diagnostic for the texture rule; it does not restore the intensity
 missing from f.
@@ -3095,7 +3118,9 @@ which includes the missing wedge as the model fills it, next to f from the measu
 and the 2D order `2⟨cos²χ⟩ − 1` of ρ along the ring without the sin χ weight (the orientation parameter
 SciAnalysis reports). Statistical errors of the fit and of its derived moments use the fitted covariance. For the filled-wedge sensitivity, the measured bins are held fixed and the Jacobian of the hybrid moment propagates covariance of all fitted parameters through the extrapolation.
 
-**Automatic analysis.** A Gaussian cone plus an isotropic component is fitted to each selected ring. The highest I(χ) maximum fixes χ₀ to 0° below 20° or to 90° above 70°. Other directions are fitted. The report gives the measured f, the model f and the oriented fraction together. **1 − φ depends on the background b.** A fit is *not determined* when it does not converge, reaches a bound of a free parameter, gives χ²_red > 5 (7.48a) or FWHM > 100°, or has parameters that cannot be identified (an infinite standard error, or
+**Automatic analysis.** A Gaussian cone plus an isotropic component is fitted to each selected ring. The highest I(χ) maximum fixes χ₀ to 0° below 20° or to 90° above 70°. Other directions are fitted. **Phases ▸
+Pole Figure** chooses its direction by the same limits on the first fit of a ring, from the strongest measured bins
+(the pole density N(χ)/sin χ averaged over 5 bins), until a direction is picked by hand. The report gives the measured f, the model f and the oriented fraction together. **1 − φ depends on the background b.** A fit is *not determined* when it does not converge, reaches a bound of a free parameter, gives χ²_red > 5 (7.48a) or FWHM > 100°, or has parameters that cannot be identified (an infinite standard error, or
 an error of the isotropic fraction above 1, its whole range: a fit of a few counts that takes a spike of noise for
 the oriented part). *Decisions* gives the reason; the values of such a fit are diagnostic only and are not reported as the ring's width or oriented fraction, and its extrapolation is left out of the systematic range of §7.7. The ring's f, from the measured bins (7.25–7.26), does not depend on it.
 
@@ -3704,7 +3729,7 @@ Implementation: `src/gimap/features/analyze/domain/symmetry.py`, `src/gimap/feat
 
 ### 8.3 The halves of the cut
 
-After the centre correction the two halves, `q_y < 0` and `q_y > 0`, should agree. The analysis decides which halves to fit by the automatic choice of section 6.9 (reach, coverage and the mismatch m, with the limits 0.3, 0.6 and 0.15). It prepares the fitted curve as described there: the mean of the halves (6.16)–(6.17) on the |q_y| of the `q_y > 0` half, or one half, with at most 1000 points. The *Decisions* of the report give the reason of the choice, with the coverage of each half and the mismatch.
+After the centre correction the two halves, `q_y < 0` and `q_y > 0`, should agree. The analysis decides which halves to fit by the automatic choice of section 6.9 (reach, coverage and the mismatch m, with the limits 0.3, 0.6 and 0.15, judged on the well-measured points). It prepares the fitted curve as described there: the mean of the halves (6.16)–(6.17) on the |q_y| of the `q_y > 0` half, or one half, with at most 1000 points. The *Decisions* of the report give the reason of the choice, with the coverage of each half and the mismatch.
 
 Implementation: `src/gimap/shared/signed_cut.py`
 
@@ -3821,13 +3846,20 @@ distance, and the model fit (§8.5) gives D.
 **Ordered films.** The same maxima — at least 10 bins from q_y = 0, without the flags spike, broad or fit_failed, each
 position known to half a bin — are compared with the reflection ratios of section 6.12 (lamellae, hexagonally packed
 cylinders, BCC, FCC, gyroid). When one structure explains them (the rules of 6.12, without the strength cut), the
-decision `ordered structure` names it with its lattice length, and no particle model is fitted: Bragg reflections of
+decision `ordered structure` names it; when none explains all of them, they are judged once more with their
+significance as strength (the cut of 6.12: maxima below 5 % of the strongest left out), so that a weak maximum
+between the reflections — a side lobe of the particles' form factor (for cylinders of radius 0.25 a at 2.83 and
+4.64 q₁₀) — does not hide the lattice; the maxima left out are named with the structure. Reflections not seen are
+named by index for cylinders and lamellae (20 at 2 q₁₀, 002 at 2 q₀₀₁), by ratio for the cubic structures. The
+decision gives the structure with its first spacing and its lattice length, and no particle model is fitted: Bragg reflections of
 a lattice are not the form factor of particles with a short-range structure factor (section 8.5). Fit Peaks in a Window
 (section 7.14) fits the reflections. A particle shape given for the run (section 8.5) fits the cut all the same. A cut
 along q_y holds only in-plane spacings: standing cylinders give 1:√3:2, standing lamellae and lying cylinders 1:2:3,
 lamellae parallel to the substrate none (their peaks lie along q_z). The correlation peak of particles is broader than 0.15 q and is not judged.
 On a synthetic frame of standing cylinders (centre distance 30.0 nm) the structure is named from
-the 1, √3 and √7 reflections, with 30.003 ± 0.067 nm. On the public GALAXI frame of Ag particles no structure is named.
+the 1, √3 and √7 reflections, with 30.003 ± 0.067 nm. On one of radius 0.25 a, d₁₀ 25.0 nm and a weak form-factor
+lobe at 4.7 q₁₀, the second judgement names it with d₁₀ = 25.035 ± 0.052 nm. On the public GALAXI frame of Ag
+particles no structure is named.
 
 Implementation: `src/gimap/shared/cut_spacing.py` (also for the Results tab, section 8.8),
 `src/gimap/features/assistant/domain/gisaxs_cut.py`, `src/gimap/features/assistant/application/gisaxs_tools.py`
@@ -4103,8 +4135,11 @@ reflectivity curve. Each point's α_f follows from its q_z: sin α_f = q_z/k −
 when q_z is the one inside the film.
 
 - *Window.* α_f ≥ max(2 α_c, α_Y + 0.1°), with α_Y the exit angle of the Yoneda band (section 8.1): closer to α_c the
-  transmission function moves the extrema. The window ends where the median of I/σ over 15 points falls to 3, and at a
-  gap of more than three median steps (the longest stretch is used). It needs 20 points.
+  transmission function moves the extrema. The window ends where the median of I/σ over 15 points falls to 3. Gaps of
+  more than three median steps (between detector modules) split it into stretches; each stretch of at least 20 points
+  is analysed alone as below; of those that give d⊥ the one with the most extrema is used (among equal counts the
+  smaller error), and when none does, the longest one says why. The fringes fade with α_f, so the longest stretch,
+  often the module farthest out, can hold the fewest.
 - *Period.* ln I is resampled on a uniform k′_z grid (the median step δk) and a cubic in ln k′_z is subtracted. The power
   spectrum of the rest (Hann window, zero padding), over d from 6π/ΔK (three periods in a window ΔK wide) to π/(2δk)
   (four points a period), must peak above log₂(N/0.01) times its median power away from the peak, N the number of
@@ -4202,6 +4237,12 @@ ordered structure in the film appear: block-copolymer and surfactant-templated f
 gives positions only. The intensities depend on the form factor of the domains and are not computed, so a reflection
 can be missing where the form factor has a minimum. The method is that of GIXSGUI (Jiang, 2015; see also Hexemer &
 Müller-Buschbaum, 2015).
+
+*Start.* At its first opening, when the horizontal cut of the frame names hexagonal cylinders or lamellae (8.4), the
+window starts on standing cylinders or standing lamellae with d₁ = 2π/q₁ of the cut: a horizontal cut holds the
+reflections normal to the surface, which for these two structures are those of the standing orientation. A cubic
+structure in that cut is not used, since which of its reflections lie in the plane depends on the plane parallel to
+the substrate, which the cut does not tell.
 
 **Structures.** Six orientations, each with fibre texture: the plane named lies parallel to the substrate and the
 domains take every rotation about the surface normal, so each reflection is a ring about the normal and appears at
@@ -8476,12 +8517,16 @@ image; nothing when the mask leaves no pixel out; file names are not written) wi
 detector the mask covered (*the user mask*, or *the mask traced in the frame* when it holds only traced shadows), and
 a mirror fill, the intensity corrections
 (5.1–5.4), refraction (2.6), the reduction (bins and q range of I(q), and how many bins hold measured pixels when some do not; the χ of the sectors and the χ and q range of each region,
-named by these ranges and not by their names; the q box; for GISAXS the q range of each cut), the normalisation and its unit (4.12), the error model (14.2) and the release that wrote the record.
+named by these ranges and not by their names; the q box; for GISAXS the q range of each cut), for GISAXS how the
+thickness and the in-plane structure of Results were read when they were (the fringe extrema, their α_f window and the
+α_c or α_c range, 8.8; the ratios indexed and the structure, 8.4; `numbers_without_model` of the record, not their
+values), the normalisation and its unit (4.12), the error model (14.2) and the release that wrote the record.
 
 - An item the record does not hold gives no sentence; nothing is estimated or assumed in its place. A record with an
   incidence preview says that α_i was not known and q_z is not to be used.
 - After α_i comes where it came from, when the record holds the frame's own estimate (`incidence_measurement`, 2.3)
-  with a standard error and the features it rests on (the specular reflection, the sample horizon, the Yoneda band):
+  with a standard error and the features it rests on (the specular reflection, the sample horizon, the Yoneda band;
+  the band alone, with the material whose critical angle it was read at, since the estimate holds only for it):
   an angle taken from the frame — by the automatic analysis, or entered with Review αi ▸ Use frame αi — is said as
   measured on the frame from those features, with its ±, and, when it replaced a nominal angle, with that angle;
   a nominal angle kept is followed by the frame's estimate, said to agree with it when the two lie within three

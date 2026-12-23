@@ -28,6 +28,8 @@ GLANCE_ZH = {
     "{d} nm (peak)": "{d} nm（峰）",
     "{d} nm (shoulder)": "{d} nm（肩峰）",
     "{d} nm (broad peak)": "{d} nm（宽峰）",
+    "At |qy| = {q} Å⁻¹: the strongest maximum of the cut. The ordered structure (next row) gives d and the lattice length from all its reflections.":
+        "位于 |qy| = {q} Å⁻¹：切线最强的极大。有序结构（下一行）由它的全部反射给出 d 和晶格长度。",
     "At |qy| = {q} Å⁻¹. A length the curve shows (2π/q* of its side maximum or shoulder): not necessarily the "
     "particle spacing.": "位于 |qy| = {q} Å⁻¹。这是曲线显示的长度（侧峰或肩峰的 2π/q*），不一定是颗粒间距。",
     "No side maximum or change of slope away from qy = 0": "qy = 0 之外既没有侧峰，也没有斜率变化",
@@ -73,8 +75,10 @@ GLANCE_ZH = {
     "background beside the ring above it": "环旁的背景高于环",
     "f not determined": "f 未确定",
     "{percent} % of the ring oriented": "此环取向部分 {percent} %",
+    "orientation FWHM {value}°": "取向分布 FWHM {value}°",
     "{percent} % of the ring with these planes parallel to the substrate": "此环 {percent} % 这组晶面平行于基底",
     "{percent} % of the ring with these planes perpendicular to the substrate": "此环 {percent} % 这组晶面垂直于基底",
+    "{percent} % of the ring with these planes tilted {angle}° from the substrate": "此环 {percent} % 这组晶面与基底成 {angle}°",
     "pole fit not determined": "极图拟合未确定",
     "Orientation of {phase}": "{phase} 的取向",
     "the fit misses most at |χ| = {chi}°, near the horizon: set Fit up to χ to about {limit}° in Pole Figure with "

@@ -11,6 +11,7 @@ from src.gimap.shared.orientation_notes import (
     polarization_text, TILT_SOLID_ANGLE, two_directions_found, two_fit_line,
 )
 
+from ..domain.crystal.pole_figure import strongest_direction
 from .texts import message_text
 
 MODEL_NAMES = {"gaussian": "Gaussian + isotropic", "gaussian_mosaic": "Gaussian mosaic + isotropic",
@@ -107,12 +108,14 @@ def _fit_lines(result):
     fit = result.fit
     values, errors = fit.values, fit.errors
     return [
-        trf("{model}: oriented fraction {fraction}, FWHM {fwhm}°, direction χ0 = {chi0}°",
+        trf("{model}: oriented fraction {fraction}, FWHM {fwhm}, direction χ0 = {chi0}",
             model=tr(MODEL_NAMES.get(fit.model, fit.model)),
             fraction=_bounded(format_number(values.get("oriented_fraction"), errors.get("oriented_fraction")),
                               "fraction_iso", fit.at_bound),
-            fwhm=_bounded(format_number(values.get("fwhm_deg"), errors.get("fwhm_deg")), "width", fit.at_bound),
-            chi0=_bounded(format_number(values.get("chi0_deg"), errors.get("chi0_deg")), "chi0_deg", fit.at_bound)),
+            fwhm=_bounded(format_number(values.get("fwhm_deg"), errors.get("fwhm_deg")) + "°", "width", fit.at_bound),
+            chi0=(trf("{value}° (set)", value=f"{values['chi0_deg']:g}") if "chi0_deg" in fit.fixed else
+                  _bounded(format_number(values.get("chi0_deg"), errors.get("chi0_deg")) + "°", "chi0_deg",
+                           fit.at_bound))),
         trf("Fitted Hermans f = {f} (missing wedge filled; f of the oriented crystals alone {f_oriented})",
             f=format_number(values.get("herman"), errors.get("herman")),
             f_oriented=format_number(values.get("herman_oriented"), errors.get("herman_oriented"))),
@@ -122,6 +125,27 @@ def _fit_lines(result):
             points=fit.points, chi_max=f"{result.chi_max:g}",
             coverage=f"{fit.weighted_coverage:.3f}" if fit.weighted_coverage is not None else "—"),
     ]
+
+
+FROM_BINS_NORMAL = "Direction from the strongest measured bins (χ ≈ {chi}°): along the normal, χ0 = 0°."
+FROM_BINS_PLANE = "Direction from the strongest measured bins (χ ≈ {chi}°): in the plane, χ0 = 90°."
+FROM_BINS_FITTED = "Direction from the strongest measured bins (χ ≈ {chi}°, between 20° and 70°): fitted."
+"""Said when the first fit of a ring chose its direction (``AUTO_DIRECTION``); Direction shows the choice."""
+DIRECTION_HINT = ("The strongest measured bins lie at χ ≈ {chi}°, away from the direction set ({set}°): choose "
+                  "Direction ▸ Fitted direction and fit again.")
+DIRECTION_AWAY = 20.0
+"""How far (°) the strongest measured bins must lie from a set direction for ``DIRECTION_HINT``."""
+
+
+def _direction_hint(fit) -> list[str]:
+    """The next step when a fit at a set direction fails while the ring's strongest bins lie elsewhere."""
+    if "chi0_deg" not in fit.fixed or fit.values.get("chi0_deg") is None:
+        return []
+    strongest = strongest_direction(fit.profile)
+    direction = float(fit.values["chi0_deg"])
+    if strongest is None or abs(strongest - direction) <= DIRECTION_AWAY:
+        return []
+    return [trf(DIRECTION_HINT, chi=f"{strongest:.0f}", set=f"{direction:g}")]
 
 
 AROUND_RING = ("The background changes around the ring: {low}–{high} counts/pixel, measured beside the ring in q in "
@@ -135,7 +159,11 @@ def pole_result_text(result) -> str:
     fit = result.fit
     lines = []
     missing = getattr(result, "ring_note", None)  # no ring above the background: no pole fit to speak of
-    warning = "" if missing else coverage_warning(result.systematics, trf)  # (no range of an f not determined)
+    values, errors = fit.values, fit.errors
+    pole = {"ok": fit.ok, "quality_reasons": fit.quality_reasons, "systematics": result.systematics,
+            **{key: values.get(key) for key in ("oriented_fraction", "fwhm_deg", "chi0_deg")},
+            "oriented_fraction_err": errors.get("oriented_fraction")}
+    warning = "" if missing else coverage_warning(result.systematics, trf, pole=pole)
     if warning:
         lines.append(warning)
     if missing:
@@ -147,6 +175,12 @@ def pole_result_text(result) -> str:
     elif fit.quality_reasons:
         lines.append("⚠ " + trf("Pole fit not determined ({reasons}).",
                                 reasons=", ".join(tr(reason) for reason in fit.quality_reasons)))
+    if not missing and (not fit.ok or fit.quality_reasons):
+        lines.extend(_direction_hint(fit))
+    if getattr(result, "direction_from_bins", False):
+        strongest = strongest_direction(fit.profile)
+        template = {0.0: FROM_BINS_NORMAL, 90.0: FROM_BINS_PLANE}.get(result.chi0_request, FROM_BINS_FITTED)
+        lines.append(trf(template, chi="?" if strongest is None else f"{strongest:.0f}"))
     measured, error, _ = fit.measured_moment
     if missing:  # the test of a ring above the background that Batch Export applies to every frame
         lines.append("⚠ " + message_text(missing))

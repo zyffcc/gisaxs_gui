@@ -134,8 +134,8 @@ class ExportTargetMixin(ExportReportMixin, MethodsCopyMixin):  # with the automa
         except (ValueError, OSError) as exc:
             self._status(trf("Export failed: {error}", error=message_text(exc)), "error")
             return
-        report, said = self._export_report(written[0].parent)  # the automatic analysis's report, when asked for
-        written = [*written, *([report] if report is not None else [])]
+        reports, said = self._export_report(written[0].parent)  # the automatic analysis's report, when asked for
+        written = [*written, *reports]
         self._tell_exported(written, target, note="\n".join(line for line in (self.fit_cut_note, said) if line))
         self._exported = (weakref.ref(self.view_model.state.analysis), written[0].parent)
         self._show_export_target()

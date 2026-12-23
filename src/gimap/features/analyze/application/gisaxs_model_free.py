@@ -26,7 +26,7 @@ import numpy as np
 from ....shared.cut_spacing import CutSpacing, cut_spacing
 from ....shared.geometry.incidence_support import adopted_from_frame
 from ....shared.material_optics import optical_constants
-from ....shared.mesophase_text import NEXT_STRUCTURE, structure_values
+from ....shared.mesophase_text import NEXT_STRUCTURE, structure_values, unseen_text
 from ....shared.numbers import format_number
 from ....shared.refraction_notes import assumed_critical, highest_critical
 from ..domain import GISAXS
@@ -49,12 +49,18 @@ THICKNESS_VALUE = ("{d} nm from {fringes} fringes along the vertical cut (αf = 
 THICKNESS_PLAIN = "{d} nm from {fringes} fringes along the vertical cut (αf = {low}–{high}°) at αc = {critical}°"
 THICKNESS_RANGE = ("{lower} to {upper} nm from {fringes} fringes along the vertical cut (αf = {low}–{high}°), for "
                    "the film's αc from {critical}° to 0")
+THICKNESS_ANY = ("{d} nm from {fringes} fringes along the vertical cut (αf = {low}–{high}°), for any film αc up to "
+                 "{critical}°")
+"""A range whose two ends agree within their errors: the fringes lie far enough above αc that it does not matter."""
 THICKNESS_TIP = ("Maxima and minima evenly spaced in k′z = k√(sin²αf − sin²αc): Δk′z = 2π/d⊥ (αi fixed, so the period "
                  "holds d⊥ once). A film whose interfaces are correlated and a layer of objects of one height both give "
                  "such fringes. αc = {critical}°; the Fourier transform of the fringes gives {fourier} nm. The ± comes "
                  "from the fringe positions only, not from αc.")
 RANGE_TIP = ("Maxima and minima evenly spaced in k′z = k√(sin²αf − sin²αc): Δk′z = 2π/d⊥. Without the film's αc, d⊥ "
              "is fitted at αc = 0 (the upper end) and at {critical}° (the lower end: {why}).")
+ANY_TIP = ("Maxima and minima evenly spaced in k′z = k√(sin²αf − sin²αc): Δk′z = 2π/d⊥. Without the film's αc, d⊥ "
+           "was fitted at αc = 0 and at {critical}° ({why}): the two agree within their errors, so the film's αc "
+           "does not change it here. The ± comes from the fringe positions and half the difference of the two.")
 WHY_YONEDA = "the exit angle of the Yoneda band"
 WHY_COMMON = "the largest critical angle of common films at this wavelength"
 NOT_DETERMINED = "not determined: {reason}"
@@ -206,6 +212,9 @@ class GisaxsModelFreeReport:
 
     def record(self) -> dict:
         spacing = self.spacing.spacing if self.spacing is not None else None
+        structure = self.spacing.structure if self.spacing is not None else None
+        if structure is not None and not structure.ok:
+            structure = None
         return {
             "kind": "model-free numbers of the GISAXS cuts (Physics and Methods 8.8)", "source": dict(self.source),
             "inputs": dict(self.inputs), "fringes": None if self.fringes is None else self.fringes.record(),
@@ -215,6 +224,8 @@ class GisaxsModelFreeReport:
             **({"in_plane_rise_to_end": dict(zip(("lowest_q_inv_A", "highest_from_q_inv_A", "end_q_inv_A",
                                                    "significance"), rise))}
                if (rise := getattr(self.spacing, "rise", None)) is not None and spacing is None else {}),
+            "in_plane_structure": None if structure is None else {**structure.record(),
+                                                                  "not_seen_text": unseen_text(structure)},
             "yoneda": dict(self.yoneda),
         }
 
@@ -257,6 +268,11 @@ def _thickness_row(fringes: Optional[Fringes], why: str, from_band: bool = False
         lower, lower_err = fringes.lower
         upper, upper_err = fringes.thickness
         reason = WHY_YONEDA if from_band else WHY_COMMON
+        if abs(upper - lower) <= 0.5 * min(lower_err, upper_err):  # αc does not matter: one value, nothing to ask
+            middle, error = 0.5 * (upper + lower), math.hypot(max(lower_err, upper_err), 0.5 * (upper - lower))
+            return Row("thickness", THICKNESS, OK, THICKNESS_ANY, {
+                **common, "d": _n(middle, error), "critical": f"{fringes.critical_high_deg:.3g}"}, ANY_TIP,
+                {"critical": f"{fringes.critical_high_deg:.3g}", "why": reason})
         return Row("thickness", THICKNESS, PARTIAL, THICKNESS_RANGE, {
             **common, "lower": _n(lower, lower_err), "upper": _n(upper, upper_err),
             "critical": f"{fringes.critical_high_deg:.3g}"}, RANGE_TIP,
@@ -545,6 +561,16 @@ def gisaxs_model_free_report(analysis) -> Optional[GisaxsModelFreeReport]:
     return GisaxsModelFreeReport(rows, source, fringes, found, yoneda, plot_vertical, plot_horizontal, inputs)
 
 
+def numbers_without_model(analysis) -> dict:
+    """``{"numbers_without_model": record}`` of a GISAXS frame (the thickness from fringes, the in-plane length and
+    structure, the Yoneda band: what Results shows), for the frame's export record; ``{}`` otherwise."""
+    try:
+        report = gisaxs_model_free_report(analysis)
+    except ValueError:  # (a cut too short to read: the export goes on without it)
+        return {}
+    return {} if report is None else {"numbers_without_model": report.record()}
+
+
 def write_gisaxs_model_free(report: GisaxsModelFreeReport, path: Path, header: Optional[dict] = None) -> Path:
     """The rows as CSV (``#`` lines: the source, the settings, the full record) at ``path`` (``.csv``)."""
     path = Path(path)
@@ -559,4 +585,4 @@ def write_gisaxs_model_free(report: GisaxsModelFreeReport, path: Path, header: O
 
 
 __all__ = ["GisaxsModelFreeReport", "exit_angles", "gisaxs_model_free_report", "incidence_source", "measured_incidence",
-           "write_gisaxs_model_free"]
+           "numbers_without_model", "write_gisaxs_model_free"]

@@ -36,14 +36,17 @@ def test_a_wide_systematic_range_is_the_answer_given_to_two_decimals() -> None:
 def test_each_ring_row_is_marked_by_how_much_of_its_answer_is_given() -> None:
     row = _row(_ring())
     assert row.mark == OK
-    assert row.value == "f = 0.1400 ± 0.0030 · FWHM 12.00 ± 0.50° · 30.0 ± 2.0 % of the ring oriented"
+    assert row.value == "f = 0.1400 ± 0.0030 · orientation FWHM 12.00 ± 0.50° · 30.0 ± 2.0 % of the ring oriented"
     normal = _ring()
     normal["pole_figure"]["chi0_deg"] = 0.0
     assert _row(normal).value.endswith("30.0 ± 2.0 % of the ring with these planes parallel to the substrate")
     normal["pole_figure"]["chi0_deg"] = 88.0
     assert _row(normal).value.endswith("30.0 ± 2.0 % of the ring with these planes perpendicular to the substrate")
+    normal["pole_figure"].update(chi0_deg=55.02, chi0_deg_err=0.31)
+    assert _row(normal).value.endswith("30.0 ± 2.0 % of the ring with these planes tilted 55.02 ± 0.31° from the "
+                                       "substrate")
     row = _row(_ring(limits=(0.0711, 0.157)))
-    assert row.mark == PARTIAL and row.value.startswith("f between 0.07 and 0.16 · FWHM 12.00")
+    assert row.mark == PARTIAL and row.value.startswith("f between 0.07 and 0.16 · orientation FWHM 12.00")
     row = _row(_ring(reasons=["reduced χ² exceeds 5"]))
     assert row.mark == PARTIAL and row.value == "f = 0.1400 ± 0.0030 — width not determined (reduced χ² exceeds 5)"
     assert "f stands without the pole fit" in row.tip and "Phases ▸ Pole Figure" in row.tip

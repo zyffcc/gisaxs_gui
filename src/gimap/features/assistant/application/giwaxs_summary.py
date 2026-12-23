@@ -5,8 +5,9 @@ from math import isclose
 from src.gimap.shared.geometry.incidence_support import adopted_from_frame
 from src.gimap.shared.hkl_labels import hkl_label
 from src.gimap.shared.numbers import applied_angle, format_number
-from src.gimap.shared.orientation_notes import background_above, range_ends, wide_range
+from src.gimap.shared.orientation_notes import background_above, range_ends, resolved_part, two_shares, wide_range
 
+from ..domain.orientation import oriented_share
 from .peak_status import CAUTION, EMPTY, MORE_DATA, RETRY, no_detection, search_problem
 from .report_numbers import peak_value
 
@@ -45,6 +46,10 @@ ORIENTATION_WEAK = (" — a weak sign of preferred orientation: most peaks are a
                     "of a ring gives the degree.")
 ORIENTATION_NONE = (" — no sign of preferred orientation from this comparison (an orientation between the two sectors "
                     "is not seen by it).")
+ORIENTATION_ALIKE = (" — alike in the two sectors. An orientation between them (planes tilted from the substrate) "
+                     "or a small oriented part does not show in this comparison; the ring lines below, from the pole "
+                     "figures, give the orientation.")
+"""The sector sentence when no peak prefers a sector and pole figures measured the rings."""
 ORIENTATION_DEFERS = (" — peak heights in two directions only: a narrow oriented part of a mostly random film also "
                       "makes one sector stronger. How much of each phase is oriented is in its line below, from the "
                       "pole figures (the oriented part in percent, or the orientation factor f of its rings: 0 random, "
@@ -84,8 +89,8 @@ def orientation_line(peaks, word, measured: bool = False) -> str:
     preferring = counts["out"] + counts["in"]
     # A sign when at least as many peaks prefer a sector as not; one peak of many is a weak sign.
     ending = ORIENTATION_NONE if not preferring else ORIENTATION_SIGN if preferring >= counts["both"] else ORIENTATION_WEAK
-    if preferring and measured:
-        ending = ORIENTATION_DEFERS
+    if measured:
+        ending = ORIENTATION_DEFERS if preferring else ORIENTATION_ALIKE
     return text + word(ending)
 
 
@@ -158,8 +163,17 @@ def orientation_text(ring, word) -> str:
         return word("orientation undetermined")
     if limits:  # (also with too little measured for one value: the range is the answer, as Pole Figure gives it)
         low, high = range_ends(limits)
-        return word("f between {low} and {high} (systematic range)").format(low=low, high=high)
-    return word(ring.get("texture") or "measured ring") + f" (f = {format_number(ring['herman'], ring.get('herman_err'))})"
+        text = word("f between {low} and {high} (systematic range)").format(low=low, high=high)
+
+        def fill(template, **values):
+            return word(template).format(**values)
+        # (what the pole fit resolves: f near 0 does not say random when part of the ring is oriented)
+        answer = two_shares(pole.get("systematics"), fill)
+        if not answer and resolved_part(pole):
+            answer = oriented_share(pole, fill)
+        return text + (" · " + answer if answer else "")
+    value = format_number(ring["herman"], ring.get("herman_err")).replace("-", "−")
+    return word(ring.get("texture") or "measured ring") + f" (f = {value})"
 
 
 def result_lines(report, word=str):

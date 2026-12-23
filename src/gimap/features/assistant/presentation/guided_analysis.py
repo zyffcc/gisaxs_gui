@@ -43,6 +43,7 @@ from ..application import (
 )
 from src.gimap.app.presentation.i18n import tr, trf
 
+from ..application.ring_export import ring_table_csv
 from ..application.gisaxs_choice import chosen
 from ..application.peak_status import comparison_problem
 from ..application.peak_export import peak_table_csv
@@ -662,14 +663,20 @@ class GuidedAnalysis(GuidedInputsMixin, GuidedFoldersMixin, GuidedFramesMixin, Q
         saved_toast(self.controls, path)
         self.saved.emit(str(path))
 
-    def write_report_into(self, folder) -> Optional[str]:
-        """Export Curves with the report: the same web page as Save Report… (``<frame stem>_report.html``) written
-        into ``folder``; ``None`` when there is no report of this frame. ``OSError`` when it cannot be written."""
+    def write_report_into(self, folder) -> list[str]:
+        """Export Curves with the report: the same web page as Save Report… (``<frame stem>_report.html``) and, with
+        analysed rings, their orientation table (``<frame stem>_ring_orientation.csv``) written into ``folder``; none
+        when there is no report of this frame. ``OSError`` when they cannot be written."""
         if self.report is None or self._save_text is None or not self._for_this_frame():
-            return None
+            return []
         stem = Path(str(self.report.get("frame") or "frame")).stem or "frame"
         path = Path(str(folder)) / f"{stem}_report.html"
-        return self._save_text(str(path), self.report_page()) or str(path)
+        written = [self._save_text(str(path), self.report_page()) or str(path)]
+        table = ring_table_csv(self.report)
+        if table:
+            path = Path(str(folder)) / f"{stem}_ring_orientation.csv"
+            written.append(self._save_text(str(path), table) or str(path))
+        return written
 
     def save_report(self) -> Optional[str]:
         """Save HTML with figures, Markdown or a JSON record of the completed automatic analysis."""

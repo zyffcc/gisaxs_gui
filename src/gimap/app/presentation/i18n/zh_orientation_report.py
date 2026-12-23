@@ -7,6 +7,10 @@ ORIENTATION_REPORT_ZH = {
     "f lies between {low} and {high} (systematic range): the measured χ range does not fix it more closely.":
         "f 在 {low} 到 {high} 之间（系统范围）：实测的 χ 范围不能把它定得更准。",
     "The range includes 0: a random orientation is not excluded.": "范围包含 0：不能排除无规取向。",
+    "The range includes 0, but the pole fit resolves an oriented part ({share} of the ring at χ ≈ {chi}°): f averages all crystallites and does not show it.":
+        "范围包含 0，但极图拟合分辨出一个取向部分（此环的 {share}，位于 χ ≈ {chi}°）：f 是所有晶粒的平均，显示不出它。",
+    "Crystallites whose planes are tilted about 55° from the substrate give f ≈ 0 however many are oriented (P₂(cos χ) = 0 at χ = 54.7°).":
+        "这组晶面与基底成约 55° 的晶粒，不论取向的有多少，都给出 f ≈ 0（χ = 54.7° 处 P₂(cos χ) = 0）。",
     "Two directions: {normal} of the crystallites lie with these planes parallel to the substrate (χ ≈ 0°), {plane} "
     "with them perpendicular to it (χ ≈ 90°), {random} at random. f averages the two and does not tell this mixture "
     "from a random or a weak orientation.":

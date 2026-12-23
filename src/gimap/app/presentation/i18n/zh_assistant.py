@@ -269,6 +269,8 @@ ASSISTANT_ZH = {
         "——择优取向的迹象很弱：多数峰在两个扇区里差不多。这是定性判断：折射和吸收也会改变两个扇区的强度；取向程度看各个环的取向因子。",
     " — no sign of preferred orientation from this comparison (an orientation between the two sectors is not seen "
     "by it).": "——这项比较看不出择优取向（介于两个扇区之间的取向它看不出来）。",
+    " — alike in the two sectors. An orientation between them (planes tilted from the substrate) or a small oriented part does not show in this comparison; the ring lines below, from the pole figures, give the orientation.":
+        "——两个扇区相近。介于两者之间的取向（晶面与基底倾斜）或少量取向部分在这项比较中显示不出来；下面各环的行（来自极图）给出取向。",
     "Stopped by you; what was found so far is kept (Results tab).": "已由你停止；目前找到的内容已保留（结果标签页）。",
     "Needs {n} answer(s) only you can give (Results step).": "需要 {n} 个只有你能给出的回答（结果步骤）。",
     "No results yet: see the Results tab for why.": "还没有结果：原因见结果标签页。",

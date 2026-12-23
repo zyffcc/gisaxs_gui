@@ -76,6 +76,21 @@ COVERAGE_WARNING = "f lies between {low} and {high} (systematic range): the meas
 """Said of a ring whose systematic range of f (Physics and Methods 7.7) is wider than 0.05: f is given as that range."""
 RANDOM_INCLUDED = "The range includes 0: a random orientation is not excluded."
 """Said after a range of f that crosses zero: it does not tell along the normal from in the plane."""
+RANDOM_RESOLVED = ("The range includes 0, but the pole fit resolves an oriented part ({share} of the ring at "
+                   "χ ≈ {chi}°): f averages all crystallites and does not show it.")
+MAGIC_F = ("Crystallites whose planes are tilted about 55° from the substrate give f ≈ 0 however many are oriented "
+           "(P₂(cos χ) = 0 at χ = 54.7°).")
+"""Said instead of ``RANDOM_INCLUDED`` when the pole fit resolves an oriented part (Physics and Methods 7.7)."""
+PART_SIGMAS = 3.0
+BROADEST_PART = 100.0
+"""A pole fit resolves an oriented part when it passes its tests, its oriented fraction is at least ``PART_SIGMAS``
+times its error and its FWHM (°) is below ``BROADEST_PART``: a broader part is not told from a random one."""
+RANDOM_MARGIN = 0.03
+"""A ring is random only if |f − f_iso| is below max(``RANDOM_MARGIN``, 3σ_f); a broad but real texture lies further
+from f_iso."""
+MAGIC_ANGLE, MAGIC_WITHIN = 54.7356, 5.0
+"""The tilt from the surface normal at which P₂(cos χ) = 0, and how close (°) a fitted χ0 must be to it (|P₂| ≤ 0.12
+there; at 10° it is already 0.25)."""
 NO_RING = "f not determined: rDoC is not above 3 times its error (no ring above the background in this frame)"
 NO_RING_BELOW = ("f not determined: rDoC lies more than 3 times its error below zero (the background beside the ring "
                  "lies above it)")
@@ -197,9 +212,37 @@ def two_directions_text(systematics, format_text=str.format) -> str:
                         random=shares["random"]) + " " + format_text(TWO_DIRECTIONS_WHICH))
 
 
-def coverage_warning(systematics, format_text=str.format):
-    """What f does not say by itself: the systematic range when the measured χ leaves it wide (with "random not
-    excluded" when it crosses 0), and the two directions of a ring that has them."""
+def resolved_part(pole):
+    """(share, error, χ0 in °) of the oriented part a pole fit resolves (``PART_SIGMAS``, ``BROADEST_PART``), or
+    ``None``; ``pole`` maps oriented_fraction(_err), fwhm_deg, chi0_deg, ok, quality_reasons and systematics."""
+    if not pole or not pole.get("ok") or pole.get("quality_reasons") or two_directions_found(pole.get("systematics")):
+        return None
+    values = [pole.get(key) for key in ("oriented_fraction", "oriented_fraction_err", "fwhm_deg", "chi0_deg")]
+    if any(value is None or not math.isfinite(float(value)) for value in values):
+        return None
+    share, error, width, direction = (float(value) for value in values)
+    if share < PART_SIGMAS * error or not width < BROADEST_PART:
+        return None
+    return share, error, direction
+
+
+def _random_sentence(pole, format_text) -> str:
+    """Whether a range of f crossing 0 leaves a random ring open: not when the pole fit resolves an oriented part
+    (with ``MAGIC_F`` near 54.7°). (f against f_iso is no test here: its σ is statistical, and a background that slopes
+    around the ring moves f by more.)"""
+    part = resolved_part(pole)
+    if not part:
+        return format_text(RANDOM_INCLUDED)
+    share, error, direction = part
+    text = format_text(RANDOM_RESOLVED, share=share_text(share, error), chi=f"{abs(direction):.0f}")
+    if abs(abs(direction) - MAGIC_ANGLE) <= MAGIC_WITHIN:
+        text += " " + format_text(MAGIC_F)
+    return text
+
+
+def coverage_warning(systematics, format_text=str.format, pole=None):
+    """What f does not say by itself: the systematic range when the measured χ leaves it wide (with whether a random
+    ring is excluded when it crosses 0: ``pole`` the pole fit), and the two directions of a ring that has them."""
     two = two_directions_text(systematics, format_text)
     limits = wide_range(systematics)
     if not limits:
@@ -207,7 +250,7 @@ def coverage_warning(systematics, format_text=str.format):
     low, high = range_ends(limits)
     text = format_text(COVERAGE_WARNING, low=low, high=high)
     if limits[0] < 0.0 < limits[1] and not two:
-        text += " " + format_text(RANDOM_INCLUDED)
+        text += " " + _random_sentence(pole, format_text)
     return text + (" " + two if two else "")
 
 

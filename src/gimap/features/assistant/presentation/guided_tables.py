@@ -340,7 +340,8 @@ def _measured_summary(ring: dict, reasons: str) -> str:
     texture = words(ring.get("texture"))
     texts = herman_texts(ring, stat_label=tr("stat"), word=tr)
     if texts is not None:
-        warning = coverage_warning((ring.get("pole_figure") or {}).get("systematics") or {}, trf)
+        pole = ring.get("pole_figure") or {}
+        warning = coverage_warning(pole.get("systematics") or {}, trf, pole=pole)
         if warning:
             return trf("Ring q ≈ {q} Å⁻¹: {reason}", q=q, reason=warning) + "\n" + trf("Measured f = {value}", value=texts["f"])
         return trf("Ring q ≈ {q} Å⁻¹: f = {f} — {texture}", q=q, f=texts["f"], texture=texture)

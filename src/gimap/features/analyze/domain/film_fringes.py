@@ -48,7 +48,10 @@ PIXELS_PER_FRINGE = 4
 SNR_POINTS = 15
 """The window ends where the median I/σ over this many points falls to 3."""
 GAP_STEPS = 3.0
-"""A gap of more than this many median steps (a detector gap) ends a stretch: the longest stretch is used."""
+"""A gap of more than this many median steps (a detector gap) ends a stretch. Each stretch of at least ``MIN_POINTS``
+points is analysed alone and, of those that give d⊥, the one with the most fringes is used: the fringes fade with αf,
+so the longest stretch, often the module farthest out, can hold the fewest. When none gives d⊥, the longest one says
+why."""
 CRITICAL_STEP_DEG = 0.01
 """The change of αc for which the change of d⊥ is given (``Fringes.critical_shift_nm``)."""
 
@@ -144,15 +147,16 @@ class Fringes:
         }
 
 
-def _longest_stretch(kz: np.ndarray) -> slice:
+def _stretches(kz: np.ndarray) -> list[slice]:
+    """The stretches of ``kz`` between gaps (``GAP_STEPS``), longest first."""
     steps = np.diff(kz)
     if steps.size == 0:
-        return slice(0, kz.size)
+        return [slice(0, kz.size)]
     limit = GAP_STEPS * float(np.median(steps))
     breaks = np.flatnonzero(steps > limit) + 1
     edges = np.concatenate(([0], breaks, [kz.size]))
-    best = int(np.argmax(np.diff(edges)))
-    return slice(int(edges[best]), int(edges[best + 1]))
+    parts = [slice(int(start), int(end)) for start, end in zip(edges[:-1], edges[1:])]
+    return sorted(parts, key=lambda part: part.start - part.stop)
 
 
 def _period(y: np.ndarray, step: float, span: float) -> tuple[float, bool]:
@@ -271,8 +275,20 @@ def film_fringes(alpha_f_deg, intensity, sigma, wavelength: float, *, critical_d
     alpha, value, error = alpha[window], value[window], error[window]
     detect = given if given is not None else 0.5 * float(critical_high_deg)
     kz = exit_kz(alpha, wavelength, detect)
-    stretch = _longest_stretch(kz)
-    alpha, value, error, kz = alpha[stretch], value[stretch], error[stretch], kz[stretch]
+    tried = [_fringes_of(alpha[part], value[part], error[part], kz[part], wavelength, low, detect, given, common)
+             for part in _stretches(kz) if part.stop - part.start >= MIN_POINTS]
+    if not tried:  # (the longest stretch says how many points there are)
+        part = _stretches(kz)[0]
+        return _fringes_of(alpha[part], value[part], error[part], kz[part], wavelength, low, detect, given, common)
+    determined = [found for found in tried if found.ok and math.isfinite(found.thickness[1]) and found.thickness[0] > 0]
+    if not determined:  # (the longest stretch's answer, as without gaps: a stray extremum elsewhere is no fringe)
+        return tried[0]
+    return max(determined, key=lambda found: (len(found.extrema), -found.thickness[1] / found.thickness[0]))
+
+
+def _fringes_of(alpha, value, error, kz, wavelength: float, low: float, detect: float, given: Optional[float],
+                common: dict) -> Fringes:
+    """The fringes of one stretch of the window (``film_fringes``)."""
     low_text = f"{low:.2f}"
     span_deg = (float(alpha[0]), float(alpha[-1])) if alpha.size else (low, math.nan)
     if alpha.size < MIN_POINTS:
@@ -310,7 +326,7 @@ def film_fringes(alpha_f_deg, intensity, sigma, wavelength: float, *, critical_d
     halves = tuple(_line(angles[part], orders[part], wavelength, detect, step).thickness_nm
                    for part in (slice(0, half + 1), slice(half, None)))
     spread = 0.5 * abs(halves[0] - halves[1])
-    criticals = (given,) if given is not None else (0.0, float(critical_high_deg))
+    criticals = (given,) if given is not None else (0.0, float(common["critical_high_deg"]))
     fits = tuple(_with_spread(_line(angles, orders, wavelength, critical, step), spread / central.thickness_nm)
                  for critical in criticals)
     extrema = tuple(Extremum(float(a), kind, float(m)) for a, (_i, kind), m in zip(angles, found, orders))

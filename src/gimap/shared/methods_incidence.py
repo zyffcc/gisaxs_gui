@@ -15,13 +15,15 @@ from src.gimap.shared.geometry.incidence_support import adopted_from_frame, lead
 
 FEATURE_WORDS = {"specular": "the specular reflection", "horizon": "the sample horizon",
                  "yoneda": "the Yoneda band"}
+YONEDA_AT = "the Yoneda band taken at the critical angle of {material} ({critical}°)"
+"""The band gives αi only with a critical angle: the material it was taken for is said with it."""
 MEASURED = "The incidence angle was measured on the frame from {features} ({value}°)."
 MEASURED_REPLACED = ("The incidence angle was measured on the frame from {features} ({value}°) and used in place of "
                      "the nominal {nominal}°.")
 AGREES = "The frame's own estimate from {features}, {value}°, agrees with it."
 DIFFERS = ("The frame's own estimate from {features}, {value}°, differs from it by more than three standard errors; "
            "q_z depends on which angle is right.")
-TEMPLATES = (MEASURED, MEASURED_REPLACED, AGREES, DIFFERS, *FEATURE_WORDS.values())
+TEMPLATES = (MEASURED, MEASURED_REPLACED, AGREES, DIFFERS, YONEDA_AT, *FEATURE_WORDS.values())
 
 
 def _number(value: Any) -> Optional[float]:
@@ -36,7 +38,11 @@ def _features(record: Mapping[str, Any]):
     if not names and leading_feature(dict(record)):
         names = [leading_feature(dict(record))]
     names = [name for name in names if name in FEATURE_WORDS]
-    return Listing(tuple(Phrase(FEATURE_WORDS[name]) for name in names)) if names else None
+    material, critical = record.get("yoneda_material"), _number(record.get("critical_angle_deg"))
+    phrases = tuple(Phrase(YONEDA_AT, {"material": Phrase(str(material)), "critical": f"{critical:.3g}"})
+                    if name == "yoneda" and material and critical is not None
+                    else Phrase(FEATURE_WORDS[name]) for name in names)
+    return Listing(phrases) if names else None
 
 
 def incidence_sentences(record: Mapping[str, Any], used_deg: Optional[float]) -> list:

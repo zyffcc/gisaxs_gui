@@ -51,9 +51,9 @@ METHODS_ZH = {
     "taken from the geometry in use": "取自正在使用的几何",
     "A sample roll of {roll}° about the beam was included in the conversion to q.":
         "换算 q 时计入了样品绕光束 {roll}° 的滚转。",
-    "The beam centre was set to (x, y) = ({x}, {y}) px for this analysis (the saved instrument geometry "
-    "has ({x0}, {y0}) px).":
-        "这次分析把光束中心设为 (x, y) = ({x}, {y}) px（保存的仪器几何中为 ({x0}, {y0}) px）。",
+    "The beam centre was set to (x, y) = ({x}, {y}) px for this analysis, instead of ({x0}, {y0}) px of the "
+    "instrument geometry.":
+        "这次分析把光束中心设为 (x, y) = ({x}, {y}) px，而不是仪器几何中的 ({x0}, {y0}) px。",
     "{frames} frames were summed (total exposure {seconds} s).": "{frames} 帧求和（总曝光 {seconds} s）。",
     "{frames} frames were summed.": "{frames} 帧求和。",
     "The frame was combined from {frames} frames taken with the detector at different positions (moved by {shifts} "
@@ -186,6 +186,16 @@ METHODS_ZH = {
     "A horizontal cut I(q_y) was taken at q_z = {low}–{high} Å⁻¹": "水平切线 I(q_y) 取在 q_z = {low}–{high} Å⁻¹",
     "A horizontal cut I(q_y) was taken through the Yoneda band at q_z = {low}–{high} Å⁻¹":
         "水平切线 I(q_y) 穿过 Yoneda 带，取在 q_z = {low}–{high} Å⁻¹",
+    "A horizontal cut I(q_y) was taken at α_f = {alpha_low}–{alpha_high}° (vacuum q_z = {low}–{high} Å⁻¹), below the film's critical angle of {critical}° assumed for refraction":
+        "水平切线 I(q_y) 取在 α_f = {alpha_low}–{alpha_high}°（真空 q_z = {low}–{high} Å⁻¹），低于为折射设定的薄膜临界角 {critical}°",
+    "The film thickness d was obtained from {count} fringe maxima and minima along the vertical cut (α_f = {low}–{high}°): their positions k′_z = (2π/λ)(sin²α_f − sin²α_c)^½ were fitted linearly against their order, with period Δk′_z = 2π/d, at α_c = {critical}°.":
+        "薄膜厚度 d 由垂直切线（α_f = {low}–{high}°）上 {count} 个条纹极大和极小得到：它们的位置 k′_z = (2π/λ)(sin²α_f − sin²α_c)^½ 对级次作线性拟合，周期 Δk′_z = 2π/d，α_c = {critical}°。",
+    "The film thickness d was obtained from {count} fringe maxima and minima along the vertical cut (α_f = {low}–{high}°): their positions k′_z = (2π/λ)(sin²α_f − sin²α_c)^½ were fitted linearly against their order, with period Δk′_z = 2π/d, for α_c from 0 to {critical}°, since the film's critical angle was not known.":
+        "薄膜厚度 d 由垂直切线（α_f = {low}–{high}°）上 {count} 个条纹极大和极小得到：它们的位置 k′_z = (2π/λ)(sin²α_f − sin²α_c)^½ 对级次作线性拟合，周期 Δk′_z = 2π/d；由于薄膜的临界角未知，α_c 取 0 至 {critical}°。",
+    "The maxima of the horizontal cut at {ratios} × q₁ were indexed as {structure}, with q₁ fitted to all of them.":
+        "水平切线上位于 {ratios} × q₁ 的极大被指标化为{structure}，q₁ 由它们全部拟合得到。",
+    "A horizontal cut I(q_y) was taken through the Yoneda band at α_f = {alpha_low}–{alpha_high}° (vacuum q_z = {low}–{high} Å⁻¹), below the film's critical angle of {critical}° assumed for refraction":
+        "水平切线 I(q_y) 穿过 Yoneda 带，取在 α_f = {alpha_low}–{alpha_high}°（真空 q_z = {low}–{high} Å⁻¹），低于为折射设定的薄膜临界角 {critical}°",
     "a vertical cut I(q_z) at q_y = {low}–{high} Å⁻¹": "垂直切线 I(q_z) 取在 q_y = {low}–{high} Å⁻¹",
     "{horizontal} and {vertical}, each point the mean of the valid pixels across the band.":
         "{horizontal}，{vertical}；每个点是条带内有效像素的平均。",

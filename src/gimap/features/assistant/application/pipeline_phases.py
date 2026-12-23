@@ -344,7 +344,7 @@ def ring_step_summary(q, ring):
         crystallinity = crystallinity_text(pole.get("relative_crystallinity")) if pole.get("ring_not_determined") else ""
         return f"q = {q:.3g}: {verdict}" + (f". {crystallinity}." if crystallinity else "")
     systematics = pole.get("systematics") or {}
-    warning = coverage_warning(systematics)
+    warning = coverage_warning(systematics, pole=pole)
     measured = measured_f_text(ring.herman, ring.herman_err, systematics.get("range"), isotropic=ring.herman_isotropic)
     crystallinity = crystallinity_text(pole.get("relative_crystallinity"))
     return (f"q = {q:.3g}: {warning or verdict.rstrip('.') + '.'} Measured f = {measured}"
@@ -373,6 +373,7 @@ def pole_summary(record: dict) -> dict:
                 "relative_systematic_floor", "points", "weighted_coverage", "fitted_up_to_chi_deg", "lorentz_corrected_input"):
         summary[key] = None if missing and key in POLE_FIT_KEYS else record.get(key)
     summary["at_bound"] = [] if missing else list(record.get("at_bound") or ())
+    summary["fixed"] = [] if missing else list(record.get("fixed") or ())
     summary["quality_reasons"] = [] if missing else list(record.get("quality_reasons") or ())
     if not missing and not summary["ok"] and not summary["quality_reasons"]:
         summary["quality_reasons"].append(summary["message"] or "fit did not converge")
@@ -390,8 +391,11 @@ def pole_summary(record: dict) -> dict:
     return summary
 
 
-def pole_estimate(pole: dict, key: str) -> str:
-    return format_number(pole.get(key), pole.get(f"{key}_err"))
+def pole_estimate(pole: dict, key: str, unit: str = "") -> str:
+    """A pole-fit value with its error and unit, or "… (set)" for a parameter the fit held (a set direction)."""
+    if key in (pole.get("fixed") or ()) and pole.get(key) is not None:
+        return f"{float(pole[key]):g}{unit} (set)"
+    return format_number(pole.get(key), pole.get(f"{key}_err")) + unit
 
 
 def pole_line(pole: dict) -> str:
@@ -402,8 +406,9 @@ def pole_line(pole: dict) -> str:
         return "pole figure: " + (lead.rstrip() or "not determined")
 
     return (f"pole figure (Gaussian + isotropic): {lead}f = {pole_estimate(pole, 'herman')}, "
-            f"oriented fraction 1 − φ = {pole_estimate(pole, 'oriented_fraction')}, FWHM {pole_estimate(pole, 'fwhm_deg')}°, "
-            f"χ0 = {pole_estimate(pole, 'chi0_deg')}°, χ²_red = {format_number(pole.get('reduced_chi2'))}. "
+            f"oriented fraction 1 − φ = {pole_estimate(pole, 'oriented_fraction')}, "
+            f"FWHM {pole_estimate(pole, 'fwhm_deg', '°')}, χ0 = {pole_estimate(pole, 'chi0_deg', '°')}, "
+            f"χ²_red = {format_number(pole.get('reduced_chi2'))}. "
             "1 − φ is conditional on the background b.")
 
 

@@ -132,9 +132,9 @@ stays in the set-up for the next frames.
 **4. Read the results.** The Results tab begins with a line such as
 *GIWAXS — 12 peaks (6 with a warning) · 3 rings analysed*. Each peak with a warning counts once; the **To check**
 list below it counts points to look at, not peaks.
-Below it, one row per answer: **Peaks**, **Phases**, each analysed ring (its f and its pole fit: the width and the
-share of the ring's poles in the oriented part, *% of the ring oriented*, or *% of the ring with these planes
-parallel to the substrate* (or perpendicular) when the direction is one of the two; a ring whose f agrees with a
+Below it, one row per answer: **Peaks**, **Phases**, each analysed ring (its f and its pole fit: the width of the
+orientation distribution (*orientation FWHM*) and the share of the ring's poles in the oriented part with the direction of these planes: *parallel to the substrate*,
+*perpendicular* or *tilted … ° from the substrate*; a ring whose f agrees with a
 random ring,
 whose I(χ) is flat within its errors and whose pole fit finds no oriented part reads *no preferred orientation*; one
 whose f is close to a random ring's but whose fit finds a narrow oriented part is said to hold *a minor part with
@@ -163,7 +163,8 @@ using the width or the size derived from it.
   too little of the χ range was measured for one value, the row gives the range f lies in, with the share measured
   (*f between 0.05 and 0.33 (77 % of the χ range measured)*), as **Pole Figure** does. A
   measured f outside −0.5 to 1 (net ring intensity near zero) is marked as no orientation. Rings that no given phase
-  explains are summarised in one line, grouped by answer. For this frame it reads *Rings without a phase — 0.9972 Å⁻¹ ·
+  explains are summarised in one line, grouped by answer; a ring whose pole fit resolves an oriented part gives it
+  beside its range of f. For this frame it reads *Rings without a phase — 0.9972 Å⁻¹ ·
   f between 0.07 and 0.15 (systematic range) / 1.9902 Å⁻¹ · f between 0.03 and 0.08 (systematic range) / 2.2255 Å⁻¹ ·
   f between 0.02 and 0.07 (systematic range)*: the unmeasured part of the χ range leaves f this open. Compare each
   with f_iso, in the ring's tooltip (0.056 for the first ring, 0.032 for the other two), not with 0: f − f_iso is
@@ -2186,7 +2187,8 @@ pixels with |q_y|/k below twice the horizontal pixel size divided by the detecto
 The ring profile I(χ) always uses pixel means before Lorentz weighting. **When off, still correct ring profiles I(χ)**,
 under **Polarisation, factor**, applies, when the frame polarisation is off, the parameter of the source the wavelength indicates: 0 (unpolarised)
 for a laboratory Kα line such as Cu Kα 1.54 Å, else 0.99 (a horizontally polarised synchrotron beam). The report
-names the parameter and the source it assumed. For a crystal monochromator or a synchrotron tuned to a Kα energy,
+names the parameter and the source it assumed; while the frame polarisation is off, its field shows this parameter.
+For a crystal monochromator or a synchrotron tuned to a Kα energy,
 set the frame parameter to match your source; clear the ring option to leave polarisation off when it is off for
 the frame. On a tilted detector (a `.poni` with rot1 or rot2) the ring profile also divides out how the pixel
 solid angle changes around the ring, unless **Solid angle of each pixel (cos³2θ)** is ticked; the report says so.
@@ -2428,7 +2430,7 @@ the file, αi and the columns and rows of the two cuts.
 
 | Row | What it is | When it is not determined |
 |---|---|---|
-| **Thickness or height d⊥** | From evenly spaced fringes along the vertical cut, as a film with correlated interfaces or a layer of objects of one height gives them. One value with the film's critical angle (**Mask & corrections ▸ Corrections ▸ Refraction in the film, αc**), with the αc it was read at and how much it falls for an αc 0.01° higher (the ± leaves out the error of αc); without it a range between αc = 0 and the exit angle of the Yoneda band (or the largest critical angle of common films at the wavelength), whose **Next:** line opens the αc setting | No fringes: the row reads *none*, a result (the cut shows no layer of one thickness), not a missing value; fewer than three, or unevenly spaced (objects of several heights: fit the vertical cut with **Analyze ▸ Send Both Cuts to Fitting**); too few points above twice the critical angle (move or widen the vertical cut) |
+| **Thickness or height d⊥** | From evenly spaced fringes along the vertical cut, as a film with correlated interfaces or a layer of objects of one height gives them. One value with the film's critical angle (**Mask & corrections ▸ Corrections ▸ Refraction in the film, αc**), with the αc it was read at and how much it falls for an αc 0.01° higher (the ± leaves out the error of αc); without it a range between αc = 0 and the exit angle of the Yoneda band (or the largest critical angle of common films at the wavelength), whose **Next:** line opens the αc setting; one value *for any film αc up to …°* when the two ends agree within their error. Where gaps between detector modules split the cut, the stretch with the most fringes is read | No fringes: the row reads *none*, a result (the cut shows no layer of one thickness), not a missing value; fewer than three, or unevenly spaced (objects of several heights: fit the vertical cut with **Analyze ▸ Send Both Cuts to Fitting**); too few points above twice the critical angle (move or widen the vertical cut) |
 | **In-plane length 2π/q*** | The side maximum of the horizontal cut, read as Run Automatic Analysis reads it: a length scale, not necessarily the distance between particles. A resolved peak has the ± of its position; a broad peak (the correlation peak of particles usually is one) and a shoulder (the slope of the falling cut flattens, no peak) are marked ≈, without ±; an ordered film names its structure. For particles the length is often larger than their centre distance: a form factor that falls under a broad peak pulls its maximum inward (by 12 % on an invented cut; Physics and Methods 8.4). Of several broad maxima the innermost gives the length (the correlation peak of particles lies inside the first maximum of their form factor); a more significant one farther out is named after it, with its own 2π/q. When the frame's Yoneda band lies outside the horizontal cut (a cut held for every frame, or set by hand), the length says so: it is read at another exit angle and can differ from the band's | No side maximum or change of slope away from qy = 0 (the bend of a central peak is none). **Next:** Send to Fitting fits particles and the distance between them. When the cut rises to the end of the measured range, a peak the detector cuts off: a bound, *2π/q\* is at most … nm* (scattering near the edge of the detector rises too: the image shows which). **Next:** a shorter sample–detector distance, or the frames in which the peak has moved inside |
 | **Yoneda band** | Its exit angle. With αi measured on the frame from the specular reflection or the sample horizon (**Geometry ▸ Measure from frame**), or set and agreeing with that measurement (the tooltip gives both), the critical angle αc (apparent; its ± adds the error of the measured αi to that of the band's position, so it is larger than that of the exit angle alone) and the electron density of the layer that makes the band, with those of Si, SiO₂ and glass at the beam's energy beside it and which it matches within 2σ: below all three, a less dense layer on the substrate (or a polymer substrate such as Kapton) makes it, and the row gives the layer's δ for **Top layer ▸ Typed δ, β** in Fitting; between them, the substrate, unless 2σ exceeds 10 % of the density (then too uncertain to tell); above all three, a denser substrate, or check αi and the beam centre | No band between the horizon and αf = 1.5° (also when the brightest row lies at the end of that range or at the top of the frame: the intensity still rises there), or the brightest row at or below the horizon or above the critical angle of any material (0.44° per Å of wavelength; check the beam centre, whose y counts from the top edge of the image, and αi); no αi |
 
@@ -2906,7 +2908,8 @@ wedge near 0° left empty or filled from neighbouring bands or a determined pole
 ([Physics and Methods 7.7](Physics_Manual.md#77-ring-orientation-and-the-hermans-orientation-factor)). The report
 names the scenario at each limit. When the limits differ by more than 0.05, the ring gives f as this range, to two
 decimals (*f lies between 0.07 and 0.16*), with a ≈ in its row; a range that includes 0 adds that a random orientation
-is not excluded. A ring that two directions describe — crystallites with these planes parallel to the substrate and
+is not excluded, unless the pole fit resolves an oriented part: the report then gives that part and its χ0 instead
+(and, for planes tilted 50–60° from the substrate, that such crystallites give f ≈ 0 however many are oriented). A ring that two directions describe — crystallites with these planes parallel to the substrate and
 others with them perpendicular to it, as edge-on and face-on crystallites of a conjugated polymer — gives instead the
 three shares, parallel, perpendicular and random, each with its ±: f averages the two directions and can be near 0
 though no crystallite is random. The same pattern can be two reflections of one texture in one ring, such as (002) and
@@ -2923,8 +2926,9 @@ header records the factors and limits of the analysed ring of that curve.
 1. finds the geometry and, as for GIWAXS, sums the last frames of a series;
 2. takes the horizontal cut at the Yoneda band (if none is found, it asks you to check αi);
 3. moves the beam-centre column to the symmetry axis;
-4. chooses the halves: their average when both are usable and agree, otherwise the usable one,
-   with the reason (a half shadowed, cut by a gap, too short);
+4. chooses the halves: their average when both are usable and agree — within 16 %, or within the counting noise of
+   their points, which far out at a few counts per bin is larger — otherwise the usable one, with the reason (a half
+   shadowed, cut by a gap, too short, or the halves different beyond their noise);
 5. gives the length scale 2π/q\* of a side maximum (a resolved or a broad peak), or else of a shoulder, of the cut: *a length
    scale, not necessarily the particle spacing; check it with a model fit*. A form factor or the tail
    of the direct beam also makes a shoulder, so 2π/q\* is never reported as the spacing. The report
@@ -2934,9 +2938,12 @@ header records the factors and limits of the analysed ring of that curve.
    model do.
    When the sharp maxima of the cut stand at the ratios of an ordered structure (lamellae, hexagonally packed
    cylinders, BCC, FCC, gyroid; section 5.4), Results shows **Ordered structure** (marked "!" when another structure
-   fits as well, with what decides between them in its tooltip) with its lattice length, for
-   example *hexagonally packed cylinders: maxima at 1:√3:√7, centre-to-centre distance 30.003 ± 0.067 nm*, and no
-   particle model is fitted (**Model**: *Not fitted: Bragg reflections*). **Fit Peaks in a Window** in the Analyze
+   fits as well, with what decides between them in its tooltip) with the spacing of its first reflection and its
+   lattice length, for example *hexagonally packed cylinders: maxima at 1:√3:√7, d₁₀ = 25.023 ± 0.052 nm,
+   centre-to-centre distance 28.894 ± 0.060 nm*, and no particle model is fitted (**Model**: *Not fitted: Bragg
+   reflections*). These are the values to quote: the **Length scale 2π/q\*** row above is the strongest maximum
+   alone. The tooltip names the reflections not seen by index, *20 (2 q₁₀) not seen*, and any weak maximum the
+   test left out, such as a side lobe of the particles' form factor between the reflections. **Fit Peaks in a Window** in the Analyze
    menu fits the reflections, with the lateral coherence length L∥. If the maxima are from particles after all,
    choose **Particle shape** in Results and run again;
 6. fits I(qy) with **Predict parameters**, Fitting's network method (section 6.4). GIMaP's network
@@ -3209,7 +3216,8 @@ sectors could not be compared is left out). It says *a sign of preferred orienta
 many peaks prefer a sector as not, *a weak sign* when fewer do, and *no sign* when none does; an orientation between
 the two sectors (around 45°) is not seen by this comparison. The comparison is qualitative: refraction and absorption
 also change the intensity between the sectors, and a narrow oriented part of a mostly random film also makes one
-sector stronger. When pole figures were measured, the sentence points to them instead of giving its own verdict, and
+sector stronger. When pole figures were measured, the sentence points to them instead of giving its own verdict (when
+the two sectors are alike too: tilted planes or a small oriented part do not show in them), and
 each phase's line gives the degree: with a determined crystal orientation, the planes parallel to the substrate and
 the oriented and random parts of the phase in percent; otherwise why it is not determined, then the orientation factor
 f of each of its rings (0 random, +1 along the surface normal, −0.5 in the plane of the film). Rings seen only in the
@@ -4025,19 +4033,26 @@ automatic analysis are saved in the Results step with **Save Report…**, **Save
 Curve…** and **Save Fit Table…** (section 5.5); their dialogs start in the folder chosen last for this data, else in
 the folder **Export Curves** writes to. After **Run Automatic Analysis**, the Export step also offers
 **Include the automatic analysis report** (on by default): **Export Curves** then writes the report as a web
-page, the same as **Save Report…** writes, into the same folder (`<stem>_report.html`), and the completion
-message counts and names it. When the results shown belong to another frame, the box cannot be ticked and the
+page, the same as **Save Report…** writes, into the same folder (`<stem>_report.html`), with analysed rings also
+their orientation table (`<stem>_ring_orientation.csv`: per ring the measured f with its statistical error and
+systematic range, f_iso, the pole fit — oriented fraction, χ0 and whether it was set, FWHM, χ²_red — or why it is not
+determined, the three shares of a ring with two directions, rDoC, the background and the polarisation factor), and
+the completion message counts and names them. When the results shown belong to another frame, the box cannot be ticked and the
 line under it says why; without results it is hidden. A full export includes the following files.
 
 - one CSV per curve (`x, I, sigma, pixels`), named `<stem>_<curve>.csv`; a cut region's curves carry the region's
   name (`<stem>_ring_q1_0.csv` and `<stem>_ring_q1_0_chi.csv` for a region *ring q1.0*), with its key added when
   two regions share a name or a name is that of another curve (`<stem>_ring_q1_0_region3.csv`); Batch Export
-  keeps the keys (`region1`), as its tables do;
+  keeps the keys (`region1`), as its tables do; the I(χ) CSV adds a line *I(chi) corrections* saying in words
+  what its intensities were divided by (the polarisation factor and its source, the radial-sampling factors) and
+  which pixels were left out;
   for GISAXS, the horizontal CSV and the fit input always hold both halves with signed qy in Å⁻¹, never
   averaged, and say so in their headers and in the analysis record; the fit input also records the
   choice of halves, which Fitting uses when it opens the file;
 - `<stem>_analysis.json`: the source, geometry, where the beam centre came from, corrections, the
-  number of bad pixels left out, the cuts;
+  number of bad pixels left out, the cuts; for GISAXS also the numbers of Results without a model
+  (`numbers_without_model`: the thickness from fringes with its fits, the in-plane length and structure with q₁, d₁,
+  the lattice length and the reflections not seen, the Yoneda band);
 - `<stem>_fit_input.dat`, the curve for Fitting (**Analyze ▸ Send Both Cuts to Fitting** also writes the vertical
   cut beside it as `<stem>_fit_input_qz.dat`, section 6.6);
 - `<stem>_methods.txt`, the Methods paragraph of the record (below): in English, and in the Chinese window followed
@@ -4245,7 +4260,12 @@ Choose a **Model** for the oriented population. **Gaussian + isotropic** is a Ga
 cone at χ0. **Gaussian mosaic + isotropic** describes Gaussian angular spread about a preferred axis.
 **Maier–Saupe + isotropic** describes axial order with density proportional to exp(m cos²γ), where γ is the
 angle to the preferred axis. The last two average over all azimuths of the tilted axis. Under **Direction**,
-fix χ0 along the normal or in the sample plane, enter its value, or fit it.
+fix χ0 along the normal or in the sample plane, enter its value, or fit it. On the first fit of a ring, and when the
+I(χ) window has moved to another ring, the direction is chosen from the strongest measured bins, as Run Automatic
+Analysis chooses it: along the normal below 20°, in the plane above 70°, fitted between; **Direction** then shows
+the choice, the results say so, and **Batch Export** uses it for every frame. A direction you pick is kept. A
+direction you set reads *(set)* in the results, without ±. When a fit at a set direction is not determined and the strongest measured bins lie more than 20°
+from it, the results say where they lie and to choose **Fitted direction** and fit again.
 
 Read f and its same-bin isotropic reference f_iso together. The limits below identify which assumptions about the missing angles
 and attenuation give the smallest and largest f. Compare these with f from the full fitted distribution, including the missing wedge.
@@ -4398,7 +4418,9 @@ For a fibre-textured sample, fit **Crystal orientation (from phase)** in **Pole 
 
 **Lattice** in the image toolbar of a GISAXS frame opens the **Lattice of an Ordered Film** window. It draws where
 the reflections of an ordered film appear (block-copolymer or surfactant-templated films, nanoparticle
-superlattices), so you can see which structure and spacing your spots fit.
+superlattices), so you can see which structure and spacing your spots fit. When the horizontal cut of the frame
+names hexagonal cylinders or lamellae (Results, section 5.4), the window opens on standing cylinders or standing
+lamellae with d₁ = 2π/q₁ of that cut, and says so under **Structure** until you change the structure or d₁.
 
 1. Choose the **Structure**: lamellae parallel to or standing on the substrate, cylinders lying in the plane with
    (10) parallel to the substrate or standing on it, or spheres in a BCC lattice with (110) or an FCC lattice with

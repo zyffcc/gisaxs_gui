@@ -1014,11 +1014,30 @@ the end of this version before you update.
   perpendicular; from 20 % of the ring *an oriented part*) with its share and width, in place of *no clear preferred
   orientation*.
 - **The ring row says the direction.** The Results row of a ring says whether its oriented planes lie parallel or
-  perpendicular to the substrate without hovering; a ring that two directions and a random part describe
+  perpendicular to the substrate, or at which tilt, without hovering; a ring that two directions and a random part describe
   gives their shares there in place of *width not determined*, and its peak in the peak table reads *two
   directions* in place of the sector comparison, which weighs intensity per pixel. Where the background changed around the ring, the
   tooltip gives the f a background constant in χ would give. The I(χ) window is given to four decimals in the
   region list and in Batch Export, where Run Automatic Analysis has centred it on the ring of the frame it analysed.
+  The width in the row reads *orientation FWHM*, apart from the peak widths in Å⁻¹.
+- **A tilted texture is not called possibly random.** A range of f that includes 0 says *a random orientation is not
+  excluded* only when the pole fit resolves no oriented part; otherwise it gives that part and its χ0, with a note,
+  for planes tilted 50–60° from the substrate, that such crystallites give f ≈ 0 however many are oriented. The summary
+  line of rings without a phase gives the pole fit's answer beside the range, and the sector comparison points to the
+  pole figures also when the two sectors are alike.
+- **Pole Figure.** On the first fit of a ring the direction is chosen from its strongest measured bins, by the limits
+  Run Automatic Analysis uses (along the normal below 20°, in the plane above 70°, fitted between), and **Direction**
+  shows it; a tilted texture no longer starts with a failed fit along the normal. A direction you set reads *(set)*
+  in the results and the report, without ±. A fit at a set
+  direction that is not determined while the strongest measured bins lie more than 20° away says where they lie and
+  to choose **Fitted direction**.
+- **Polarisation and exports.** While **Polarisation, factor** is off, its field shows the factor a ring profile is
+  divided by for the source the wavelength indicates (0 at a laboratory Kα line). An exported I(χ) CSV says in one
+  line what its intensities were divided by and which pixels were left out; for an unpolarised beam it and the
+  orientation Methods paragraph say that the factor is the same all around a ring. Export Curves with the automatic
+  analysis report also writes the ring-orientation table `<stem>_ring_orientation.csv` (f, its range, f_iso, the pole
+  fit or why it is not determined, the shares of two directions, rDoC). A report or table saved with Export
+  Curves or Save Report… is readable like any other saved file.
 - **The orientation batch has its Methods paragraph.** The README of Batch Export ▸ Orientation of the I(χ) ring says
   how the ring was measured in every frame: the q window, the exit-angle cut, the polarisation factor its pixels were
   divided by, the background, f with its systematic range and f_iso, the pole model and rDoC. A frame the Series map
@@ -2280,6 +2299,31 @@ the end of this version before you update.
 
 ### Automatic analysis and AI
 
+- **Ordered GISAXS films.** A weak maximum between the reflections, such as a side lobe of the cylinders' form
+  factor, no longer hides the lattice: the structure is named and the maximum left out is named with it. Results
+  gives the spacing of the first reflection with the lattice length (*d₁₀ = … nm, centre-to-centre distance … nm*),
+  the values to quote; the length scale 2π/q\* of the strongest maximum says so. Reflections not seen are named by
+  index, *20 (2 q₁₀) not seen*.
+- **Thickness fringes across detector modules.** The fringes of the vertical cut are read in the stretch between
+  module gaps that shows the most of them, not in the longest one, where far out they have often faded: a cut that
+  gave *fewer than three fringes* now gives d⊥. When the film's αc makes no difference within the error, the
+  thickness is one value, *… nm for any film αc up to …°*, not a range with equal ends.
+- **A horizontal cut below the film's αc.** With **Refraction in the film, αc** set above the exit angle of the
+  horizontal band, the band is described by its exit angles and its vacuum q_z, and the Methods paragraph says that it
+  lies below the critical angle assumed, instead of a q_z range of zero width.
+- **Lattice starts from the cut.** When the horizontal cut of a GISAXS frame names hexagonal cylinders or lamellae,
+  **Analyze ▸ Lattice** opens on the standing orientation with d₁ from that cut and says so. Labels of close rods on
+  the image no longer run into each other, and the labels of close lines on the cuts sit at three heights.
+- **Thickness and structure in the export.** `<stem>_analysis.json` of a GISAXS frame holds the numbers of Results
+  without a model (`numbers_without_model`: thickness from fringes, in-plane length and structure, Yoneda band), and
+  the Methods paragraph says how the thickness and the structure were read.
+- **Methods sentences.** An incidence angle estimated from the Yoneda band alone names the material whose critical
+  angle it was read at, and a beam centre set for the analysis is compared with that of the instrument geometry in
+  plain words. The tooltip of the Fit Peaks position explains the bracket notation, 0.02508(8) = 0.02508 ± 0.00008.
+  **Export Curves** is the highlighted button of the Export step.
+- **The halves of a GISAXS cut are compared where they are well measured.** Far out, at a few counts per bin, the
+  two halves of a symmetric pattern differ by tens of percent from counting noise alone; they are now averaged, with
+  the reason saying so, while a shadow or an absorber on either part of the cut still keeps them apart.
 - **An open radius says how to settle it.** On the GISAXS result, the row of a radius the cut does not determine ends
   with the next step when no shape was given: choose the particle shape you know under Particle shape (GISAXS) and
   run again.

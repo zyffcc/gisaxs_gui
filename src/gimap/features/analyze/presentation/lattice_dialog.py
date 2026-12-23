@@ -15,7 +15,8 @@ from src.gimap.app.presentation.i18n import language_changed, tr, trf
 
 from src.gimap.shared.numbers import format_number
 
-from ..application.lattice_overlay import CRITICAL_GIVEN, CRITICAL_NONE, ROD, SHEET, LatticeOverlay, LatticeSetup
+from ..application.lattice_overlay import (CRITICAL_GIVEN, CRITICAL_NONE, FROM_CUT, ROD, SHEET, LatticeOverlay,
+                                           LatticeSetup)
 from ..application.lattice_refine import ERRORS_ARE, NEEDS_SPOTS, LatticeFit
 from ..domain.mesophase_lattice import BY_KEY, CYLINDERS_STANDING, LAMELLAE_PARALLEL, LAMELLAE_STANDING
 from .views.lattice_view import LatticeView
@@ -129,6 +130,24 @@ class LatticeDialog(QDialog, LatticeView):
         del blockers
         self._enable()
 
+    _origin: Optional[tuple] = None
+    """The structure and d₁ the frame's horizontal cut set, and the values of ``FROM_CUT``."""
+
+    def start_from_cut(self, setup: LatticeSetup, values: dict) -> None:
+        """Show ``setup``, set from the frame's horizontal cut, and say so until the structure or d₁ is changed."""
+        self.set_setup(setup)
+        self._origin = ((setup.structure, round(float(setup.d1_nm), 3)), dict(values))
+        self._origin_line()
+
+    def _origin_line(self) -> None:
+        shown = self._origin is not None and self._origin[0] == (
+            str(self.structure_combo.currentData()), round(float(self.spacing_spin.value()), 3))
+        if not shown:
+            self._origin = None
+        values = self._origin[1] if shown else {}
+        self.origin_label.setText(trf(FROM_CUT, structure=tr(values["structure"]), d=values["d"]) if shown else "")
+        self.origin_label.setVisible(shown)
+
     def setup(self) -> LatticeSetup:
         return LatticeSetup(
             str(self.structure_combo.currentData()), float(self.spacing_spin.value()), float(self.scale_spin.value()),
@@ -168,6 +187,7 @@ class LatticeDialog(QDialog, LatticeView):
             self.undo_fit_button.setVisible(False)
             self.apply_fit_button.setVisible(self._fit is not None and self._fit.fitted)
             self._fit_line()
+        self._origin_line()
         self._enable()
         self.changed.emit()
 
@@ -278,6 +298,7 @@ class LatticeDialog(QDialog, LatticeView):
                 self.table.setItem(row, column, QTableWidgetItem(text))
 
     def _language(self, *_args) -> None:
+        self._origin_line()
         self._enable()
         self.show_overlay(self._overlay)
         self._fit_line()

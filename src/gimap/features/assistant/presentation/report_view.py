@@ -154,7 +154,7 @@ def _ring_tables(results, language) -> str:
         parts.append(title)
         pole = ring.pole_figure
         systematics = pole.get("systematics") or {}
-        warning = coverage_warning(systematics, format_text)
+        warning = coverage_warning(systematics, format_text, pole=pole)
         if ring.herman is not None and warning:
             parts.append("<p><strong>" + _e(warning) + "</strong></p>")
         reasons = ", ".join(label(reason) for reason in pole.get("quality_reasons") or ())

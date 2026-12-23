@@ -350,7 +350,11 @@ class GisaxsResults(QWidget):
         if spacing.get("reading") == "form factor":  # the fit answered what the note below asks to check
             layout.addWidget(badge(tr(FORM_FACTOR_LINE), NOTE, self))
         # A note either way: a length the curve shows, which a form factor or the beam tail makes as well.
-        if spacing.get("kind") == "maximum":
+        if spacing.get("kind") == "maximum" and (self.report.get("gisaxs") or {}).get("structure"):
+            layout.addWidget(badge(trf(  # one d to quote: the structure's, from all its reflections
+                "2π/q* = {d} nm at the strongest maximum of the cut (|qy| = {q} Å⁻¹): the ordered structure gives d "
+                "and the lattice length from all its reflections.", **values), NOTE, self))
+        elif spacing.get("kind") == "maximum":
             layout.addWidget(badge(trf(
                 "2π/q* = {d} nm at the peak of the cut (|qy| = {q} Å⁻¹): not necessarily the particle spacing.",
                 **values), NOTE, self))

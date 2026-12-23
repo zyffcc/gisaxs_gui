@@ -11,7 +11,8 @@ from src.gimap.shared.numbers import format_number
 
 from .report_numbers import gisaxs_chi2, spacing_number
 from .gisaxs_choice import (
-    ASK_PROBABILITY, LENGTH_SCALE, ORDERED_NO_FIT, POOR_CHI2, PRECISE_SHARE, SAME_MODEL_DELTA_BIC, SAME_MODEL_POOR_BIC,
+    ASK_PROBABILITY, LENGTH_SCALE, ORDERED_LENGTH, ORDERED_NO_FIT,
+    POOR_CHI2, PRECISE_SHARE, SAME_MODEL_DELTA_BIC, SAME_MODEL_POOR_BIC,
     RISE_REASON, SAME_MODEL_RATIO, SPREAD_RELATIVE, SPREAD_WEIGHT,
     bounds_text, chance, chosen, component_estimate, component_number, composition_modes, model_probability,
     misfit, no_measurement, probability, second_search_values, sizeless_distances, sizes,
@@ -209,7 +210,7 @@ def gisaxs_sections(report: dict, language: str = ENGLISH) -> list[str]:
     if halves:
         lines.append(f"- halves: **{halves['side']}** — {halves['reason']}")
         lines.append("- Horizontal CSV and fit input retain signed qy (Å⁻¹) without averaging the two sides.")
-    spacing = gisaxs.get("spacing")
+    spacing, ordered = gisaxs.get("spacing"), gisaxs.get("structure")
     lines += ["", heading("Length scale 2π/q*", language), ""]
     rise = gisaxs.get("rise_to_end")
     if spacing is None and rise:
@@ -223,13 +224,12 @@ def gisaxs_sections(report: dict, language: str = ENGLISH) -> list[str]:
         where = {"maximum": "at the peak of the cut", "broad_maximum": "at a broad peak of the cut"}.get(
             spacing.get("kind"), "at a shoulder of the cut (a change of slope, not a resolved peak)")
         lines.append(f"- 2π/q* = {spacing_number(spacing)} nm {where}, |qy| = {_number(spacing['q'])} Å⁻¹: "
-                     f"{LENGTH_SCALE}.")
+                     f"{ORDERED_LENGTH if ordered else LENGTH_SCALE}.")
         if spacing.get("reading") == "form factor":  # (gisaxs_procedure.FORM_FACTOR)
             lines.append(f"- {FORM_FACTOR_LINE}")
         outer = spacing.get("outer_maximum")
         if outer:
             lines.append("- " + OUTER_LINE.format(q=f"{outer['q']:.4g}", d=f"{outer['distance_nm']:.3g}"))
-    ordered = gisaxs.get("structure")
     if ordered:
         lines.append(f"- The maxima are {ordered['text']} ({IN_PLANE}).")
     fit = gisaxs.get("fit")

@@ -31,6 +31,16 @@ MIN_REACH = 0.3
 """A half reaching less than this fraction of the other's largest |qy| is too short to use."""
 MISMATCH_LIMIT = 0.15
 """Median |ln(I₋/I₊)| up to which the halves agree well enough to average (≈ 16 %)."""
+WELL_MEASURED = 0.10
+"""With the σ of the points, the mismatch is the median over the points where √((σ₋/I₋)² + (σ₊/I₊)²) is at most
+this (a 16 % difference is then at least 1.5 σ): far out, at a few counts per bin, the halves of a symmetric pattern
+differ by tens of percent from counting noise alone."""
+SHADOW_BLOCK = 20
+"""… and the noisier points are compared in blocks of this many consecutive points: …"""
+SHADOW_SIGMAS = 3.0
+"""… a block whose weighted mean of ln(I₋/I₊) exceeds ``MISMATCH_LIMIT`` by this many of its standard errors (one
+sign throughout: a shadow or an absorber on the weak part of the cut) makes the halves differ too. Noise alone passes
+the margin and the 3 σ together about once in 10⁴ blocks."""
 SPECULAR_POINTS = 3
 """Points next to qy = 0 left out of comparisons (specular rod, beam stop)."""
 MAX_FIT_POINTS = 1000
@@ -107,6 +117,45 @@ def _coverage(values: np.ndarray, low: float, high: float, step: float) -> float
     return float((counts > 0).mean()) if counts.size else 0.0
 
 
+def _relative_errors(q, sigma, intensity, half, order=None):
+    """σ/I of a half's points with a usable σ, as (|q| ascending, σ/I)."""
+    sigma = np.asarray(sigma, dtype=float)
+    usable = half & np.isfinite(sigma) & (sigma > 0) & np.isfinite(intensity) & (intensity > 0)
+    position = np.abs(q[usable])
+    relative = sigma[usable] / intensity[usable]
+    ascending = np.argsort(position)
+    return position[ascending], relative[ascending]
+
+
+def _judged_with_noise(grid, q, sigma, negative, positive, order, ratio, intensity, limit) -> Optional[float]:
+    """The mismatch the σ of the points allow to judge: the median |ln(I₋/I₊)| over the well-measured points
+    (``WELL_MEASURED``, at least five), raised above ``limit`` when a block of the noisier ones differs throughout
+    (``SHADOW_BLOCK``, ``SHADOW_SIGMAS``); None without usable σ, or with too few well-measured points and no such
+    block."""
+    if sigma is None or np.shape(sigma) != np.shape(intensity):
+        return None
+    with np.errstate(divide="ignore", invalid="ignore"):
+        left_q, left_rel = _relative_errors(q, sigma, intensity, negative)
+        right_q, right_rel = _relative_errors(q, sigma, intensity, positive)
+        if left_q.size < 2 or right_q.size < 2:
+            return None
+        combined = np.hypot(np.interp(grid, left_q, left_rel), np.interp(grid, right_q, right_rel))
+    usable = np.isfinite(ratio) & np.isfinite(combined) & (combined > 0)
+    well = usable & (combined <= WELL_MEASURED)
+    judged = float(np.median(np.abs(ratio[well]))) if well.sum() >= 5 else None
+    weak = np.flatnonzero(usable & ~well)
+    starts = list(range(0, weak.size - SHADOW_BLOCK + 1, SHADOW_BLOCK))
+    if starts and starts[-1] + SHADOW_BLOCK < weak.size:
+        starts.append(weak.size - SHADOW_BLOCK)  # (the last points too, in a block that overlaps the one before)
+    for start in starts:
+        block = weak[start:start + SHADOW_BLOCK]
+        weights = 1.0 / combined[block] ** 2
+        mean = float(np.sum(weights * ratio[block]) / np.sum(weights))
+        if abs(mean) > limit and (abs(mean) - limit) * math.sqrt(float(np.sum(weights))) >= SHADOW_SIGMAS:
+            judged = max(judged or 0.0, abs(mean))
+    return judged  # (None: too few well-measured points and no shadow found, so the median of all points decides)
+
+
 def choose_halves(
     q: np.ndarray,
     intensity: np.ndarray,
@@ -114,8 +163,10 @@ def choose_halves(
     *,
     min_coverage: float = MIN_COVERAGE,
     mismatch_limit: float = MISMATCH_LIMIT,
+    sigma: Optional[np.ndarray] = None,
 ) -> HalvesChoice:
-    """Decide how to use the two halves of I(qy); ``q`` is signed qy (Å⁻¹)."""
+    """Decide how to use the two halves of I(qy); ``q`` is signed qy (Å⁻¹); ``sigma``, the standard errors of the
+    points, lets the halves be judged where they are well measured (``WELL_MEASURED``, ``SHADOW_BLOCK``)."""
     q, intensity, negative, positive = _halves(q, intensity, pixels)
     if not negative.any() and not positive.any():
         raise ValueError("The horizontal cut has no measured points.")
@@ -154,13 +205,18 @@ def choose_halves(
     )
     grid = abs_pos[(abs_pos >= low) & (abs_pos <= common_high)]
     order = np.argsort(-q[negative])
-    mismatch = None
+    mismatch, noisy, within = None, False, None
     if grid.size >= 5:
         left = np.interp(grid, -q[negative][order], intensity[negative][order])
         right = np.interp(grid, q[positive], intensity[positive])
         ratio = np.log(left / right)
         mismatch = float(np.median(np.abs(ratio[np.isfinite(ratio)]))) if np.isfinite(ratio).any() else None
-    if mismatch is not None and mismatch > mismatch_limit:
+        judged = _judged_with_noise(grid, q, sigma, negative, positive, order, ratio, intensity, mismatch_limit)
+        if mismatch is not None and judged is not None:
+            noisy = mismatch > mismatch_limit and judged <= mismatch_limit  # the noise, not the halves, differs
+            within = judged
+            mismatch = mismatch if noisy else judged
+    if mismatch is not None and mismatch > mismatch_limit and not noisy:
         return HalvesChoice(
             "both_abs", better,
             f"The halves differ by {100 * (math.exp(mismatch) - 1):.0f} % (median) up to |qy| = {common_high:.3g} Å⁻¹ "
@@ -168,7 +224,10 @@ def choose_halves(
             f"and the {names[better]} half, the better covered one, is fitted.",
             coverage, reach, mismatch,
         )
-    agree = f"agree within {100 * (math.exp(mismatch) - 1):.0f} %" if mismatch is not None else "overlap too little to compare"
+    agree = ("overlap too little to compare" if mismatch is None
+             else f"differ by {100 * (math.exp(mismatch) - 1):.0f} % (median) but agree within "
+                  f"{max(1, round(100 * (math.exp(within) - 1)))} % where well measured: the rest is counting noise"
+             if mismatch > mismatch_limit else f"agree within {100 * (math.exp(mismatch) - 1):.0f} %")
     return HalvesChoice(
         "mean", "mean",
         f"Both halves are usable (points in {coverage['negative']:.0%} and {coverage['positive']:.0%} of their "
@@ -530,6 +589,7 @@ def fit_curve(
 
 __all__ = [
     "BAD_SIGMA", "EDGE", "FIT_HALVES", "HOLE_STEPS", "MAX_FIT_POINTS", "MIN_COVERAGE", "MIN_REACH", "MISMATCH_LIMIT",
-    "MISSING_HALF", "SPECULAR_POINTS", "STEP_WINDOW", "HalvesChoice", "HalvesMean", "MissingHalf", "PreparedCut", "choose_halves",
+    "MISSING_HALF", "SHADOW_BLOCK", "SHADOW_SIGMAS", "SPECULAR_POINTS", "STEP_WINDOW", "HalvesChoice", "HalvesMean",
+    "MissingHalf", "PreparedCut", "WELL_MEASURED", "choose_halves",
     "fit_curve", "fit_halves", "local_steps", "mean_of_halves", "merge_points", "prepare_cut",
 ]

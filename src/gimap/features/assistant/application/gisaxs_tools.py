@@ -11,10 +11,10 @@ import math
 from typing import Optional
 
 from src.gimap.shared import fit_names
-from src.gimap.shared.cut_spacing import SPACING_MIN_POINTS, cut_spacing
+from src.gimap.shared.cut_spacing import NOT_REFLECTIONS, SPACING_MIN_POINTS, cut_spacing
 from src.gimap.shared.signed_cut import prepare_cut
 
-from src.gimap.shared.mesophase_text import structure_text
+from src.gimap.shared.mesophase_text import SEPARATOR, fill, left_out, left_out_note, structure_text, unseen_text
 
 from ..domain import choose_halves
 from ..domain.substrate_optics import substrate_record
@@ -261,7 +261,7 @@ class GisaxsToolsMixin:
 
     def _tool_choose_halves(self) -> ToolOutcome:
         curve = self._horizontal()
-        choice = choose_halves(curve.x, curve.y, curve.pixels)
+        choice = choose_halves(curve.x, curve.y, curve.pixels, sigma=curve.sigma)
         self.results.gisaxs["halves"] = choice
         data = {
             "recommended": choice.side, "fit_side": choice.fit_side, "reason": choice.reason,
@@ -277,7 +277,8 @@ class GisaxsToolsMixin:
     def _fit_input(self, side: Optional[str]):
         curve = self._horizontal()
         if side is None:
-            choice = self.results.gisaxs.get("halves") or choose_halves(curve.x, curve.y, curve.pixels)
+            choice = self.results.gisaxs.get("halves") or choose_halves(curve.x, curve.y, curve.pixels,
+                                                                        sigma=curve.sigma)
             side = choice.fit_side
         self._intensity_label = getattr(curve, "y_label", "")  # (the unit of the fit record's data)
         return side, prepare_cut(curve.x, curve.y, curve.sigma, curve.pixels, side)
@@ -286,7 +287,8 @@ class GisaxsToolsMixin:
                                background_window: Optional[float] = None) -> ToolOutcome:
         curve = self._horizontal()
         if side is None:
-            choice = self.results.gisaxs.get("halves") or choose_halves(curve.x, curve.y, curve.pixels)
+            choice = self.results.gisaxs.get("halves") or choose_halves(curve.x, curve.y, curve.pixels,
+                                                                        sigma=curve.sigma)
             side = choice.fit_side
         found = cut_spacing(curve.x, curve.y, curve.sigma, curve.pixels, side, min_points=min_points,
                             background_window=background_window)  # as Analyze's numbers without a model read it
@@ -308,8 +310,13 @@ class GisaxsToolsMixin:
                     "bound_nm": 2.0 * math.pi / start / 10.0}
         self.results.gisaxs["rise_to_end"] = rise
         ordered = found.structure
-        ordered = None if ordered is None else {  # the other structures with the reflections they would add
-            **ordered.record(), "also": [list(pair) for pair in ordered.also], "text": structure_text(ordered)}
+        if ordered is not None:  # the other structures with the reflections they would add; the maxima left out
+            judged = [abs(float(peak.q)) for peak in found.peaks
+                      if abs(peak.q) >= found.q_min and not NOT_REFLECTIONS.intersection(peak.flags)]
+            weak = left_out_note(ordered, judged)
+            ordered = {**ordered.record(), "also": [list(pair) for pair in ordered.also],
+                       "not_seen_text": unseen_text(ordered), "left_out_inv_A": left_out(ordered, judged),
+                       "text": structure_text(ordered) + ("" if weak is None else SEPARATOR + fill(*weak))}
         self.results.gisaxs["structure"] = ordered
         data = {
             "side": side, "curve": note, "spacing": record, "rise_to_end": rise, "structure": ordered,

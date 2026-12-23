@@ -15,12 +15,13 @@ from typing import Optional
 
 import numpy as np
 
+from src.gimap.shared.cut_spacing import cut_spacing
 from src.gimap.shared.geometry import DetectorGeometry
 from src.gimap.shared.geometry.q_inverse import exit_sine_of_qz, positions_of_q, q_of_positions
 
 from ..domain.crystal import REFLECTED, TRANSMITTED, exit_sine, incident_kz, observed_qz
-from ..domain.mesophase_lattice import (BCC_110, BY_KEY, ROD, SHEET, SPOT, Feature, lattice_features,
-                                        lattice_length)
+from ..domain.mesophase_lattice import (BCC_110, BY_KEY, CYLINDERS_STANDING, LAMELLAE_STANDING, ROD, SHEET, SPOT,
+                                        Feature, lattice_features, lattice_length)
 from .indexing import detector_positions, map_critical_angle, q_y_of
 
 LINE_POINTS = 241
@@ -37,6 +38,12 @@ POSITIONS_ONLY = ("Positions only: the intensities depend on the particles' form
 VACUUM = ("αc = 0 (vacuum): give the film's αc here, or tick Mask & corrections ▸ Refraction in the film, to include "
           "refraction.")
 NONE_ON_FRAME = "None of these reflections lies on the frame: check d₁ (in nm) and the structure."
+FROM_CUT = ("Set from the horizontal cut of this frame, taking the standing orientation (compare the rods with the "
+            "image): {structure}, d₁ = 2π/q₁ = {d} nm.")
+STANDING = {"hexagonal": CYLINDERS_STANDING, "lamellae": LAMELLAE_STANDING}
+"""The structures an in-plane (horizontal) cut names alone, as they stand on the substrate: the cut holds the
+reflections normal to it. Cubic reflections in that cut depend on the plane parallel to the substrate, which the cut
+does not tell."""
 NO_CHANNEL = "Tick T or R to draw the reflections."
 EVANESCENT = ("αi ≤ αc of the film: the incident wave does not enter the film (evanescent), and T and R coincide.")
 CRITICAL_GIVEN, CRITICAL_ANALYZE, CRITICAL_NONE = "given here", "Mask & corrections ▸ Refraction in the film", "none"
@@ -292,10 +299,29 @@ def cut_marks(overlay: LatticeOverlay, horizontal_qz: Optional[tuple[float, floa
             [(x, ", ".join(labels)) for x, labels in sorted(bottom.items())])
 
 
+
+def setup_from_cut(curve, setup: LatticeSetup) -> Optional[tuple[LatticeSetup, dict]]:
+    """``setup`` with the structure and d₁ the frame's horizontal cut ``curve`` names (``STANDING``) and the values of
+    ``FROM_CUT``; ``None`` when the cut names no such structure."""
+    if curve is None or curve.is_empty:
+        return None
+    try:
+        found = cut_spacing(curve.x, curve.intensity, curve.sigma, curve.pixels)
+    except ValueError:
+        return None
+    lattice = found.structure.lattice if found.structure is not None else None
+    if lattice is None or lattice.key not in STANDING or not (math.isfinite(found.structure.q1)
+                                                               and found.structure.q1 > 0):
+        return None
+    d1 = 2.0 * math.pi / found.structure.q1 / 10.0
+    started = LatticeSetup(STANDING[lattice.key], round(d1, 3), setup.vertical_scale, setup.transmitted,
+                           setup.reflected, setup.critical_angle_deg)
+    return started, {"structure": BY_KEY[started.structure].name, "d": f"{d1:.4g}"}
+
 __all__ = [
     "CRITICAL_ANALYZE", "CRITICAL_GIVEN", "CRITICAL_NONE", "EVANESCENT", "LatticeLine", "LatticeOverlay", "LatticeRow",
     "LatticeSetup", "LatticeSpot", "NO_CHANNEL", "NONE_ON_FRAME", "NO_GEOMETRY", "NO_INCIDENCE", "POSITIONS_ONLY",
     "SHEET", "SPOT", "ROD",
     "VACUUM",
-    "cut_marks", "cut_spans", "lattice_overlay",
+    "FROM_CUT", "cut_marks", "cut_spans", "lattice_overlay", "setup_from_cut",
 ]

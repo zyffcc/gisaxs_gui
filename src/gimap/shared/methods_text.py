@@ -117,8 +117,8 @@ CALIBRATION_METHODS = {"ring jackknife": "leaving out one ring at a time",
                        "ring jackknife and least squares": "leaving out one ring at a time, and least squares",
                        "least squares": "least squares"}
 ROLL = "A sample roll of {roll}° about the beam was included in the conversion to q."
-CENTRE_SET = ("The beam centre was set to (x, y) = ({x}, {y}) px for this analysis (the saved instrument geometry "
-              "has ({x0}, {y0}) px).")
+CENTRE_SET = ("The beam centre was set to (x, y) = ({x}, {y}) px for this analysis, instead of ({x0}, {y0}) px of "
+              "the instrument geometry.")
 """A session centre (by hand, by the symmetry of a cut, by Run Automatic Analysis) more than 0.05 px from the
 profile's: every q depends on it, and a reader of the profile alone would use the other."""
 SUMMED_EXPOSURE = "{frames} frames were summed (total exposure {seconds} s)."
@@ -217,10 +217,25 @@ REGION_FOLDED_Q = "a region |χ| = {low}–{high}° at q = {q_low}–{q_high} Å
 REGION_SIGNED_Q = "a region χ = {chi}° at q = {q_low}–{q_high} Å⁻¹"
 HORIZONTAL_CUT = "A horizontal cut I(q_y) was taken at q_z = {low}–{high} Å⁻¹"
 HORIZONTAL_YONEDA = "A horizontal cut I(q_y) was taken through the Yoneda band at q_z = {low}–{high} Å⁻¹"
+HORIZONTAL_BELOW_CRITICAL = ("A horizontal cut I(q_y) was taken at α_f = {alpha_low}–{alpha_high}° (vacuum q_z = "
+                             "{low}–{high} Å⁻¹), below the film's critical angle of {critical}° assumed for refraction")
+YONEDA_BELOW_CRITICAL = ("A horizontal cut I(q_y) was taken through the Yoneda band at α_f = {alpha_low}–{alpha_high}° "
+                         "(vacuum q_z = {low}–{high} Å⁻¹), below the film's critical angle of {critical}° assumed for "
+                         "refraction")
+"""A band under the αc used for refraction, where q_z inside the film is not defined."""
 VERTICAL_CUT = "a vertical cut I(q_z) at q_y = {low}–{high} Å⁻¹"
 CUTS = "{horizontal} and {vertical}, each point the mean of the valid pixels across the band."
 ONE_CUT = "{cut}, each point the mean of the valid pixels across the band."
 VERTICAL_ALONE = "A vertical cut I(q_z) was taken at q_y = {low}–{high} Å⁻¹"
+FRINGES_GIVEN = ("The film thickness d was obtained from {count} fringe maxima and minima along the vertical cut "
+                 "(α_f = {low}–{high}°): their positions k′_z = (2π/λ)(sin²α_f − sin²α_c)^½ were fitted linearly "
+                 "against their order, with period Δk′_z = 2π/d, at α_c = {critical}°.")
+FRINGES_RANGE = ("The film thickness d was obtained from {count} fringe maxima and minima along the vertical cut "
+                 "(α_f = {low}–{high}°): their positions k′_z = (2π/λ)(sin²α_f − sin²α_c)^½ were fitted linearly "
+                 "against their order, with period Δk′_z = 2π/d, for α_c from 0 to {critical}°, since the film's "
+                 "critical angle was not known.")
+STRUCTURE_INDEXED = ("The maxima of the horizontal cut at {ratios} × q₁ were indexed as {structure}, with q₁ fitted "
+                     "to all of them.")
 NORMALISED = "The intensities were divided by {items}."
 NORM_EXPOSURE = "the exposure time"
 NORM_MONITOR = "the incident-flux monitor ({key})"
@@ -701,6 +716,12 @@ def _reduction(record: Mapping[str, Any]) -> list:
         horizontal, vertical = regions.get("horizontal", {}).get("qz_edges"), regions.get("vertical", {}).get("qy_edges")
         yoneda = (record.get("markers") or {}).get("horizontal_source") == "yoneda"
         first = Phrase(HORIZONTAL_YONEDA if yoneda else HORIZONTAL_CUT, _span(horizontal, 3)) if horizontal else None
+        band = regions.get("horizontal", {})
+        if horizontal and band.get("qz_vacuum") and band.get("alpha_f_edges_deg"):
+            angles = _span(band["alpha_f_edges_deg"], 3)
+            first = Phrase(YONEDA_BELOW_CRITICAL if yoneda else HORIZONTAL_BELOW_CRITICAL, {
+                **_span(horizontal, 3), "alpha_low": angles["low"], "alpha_high": angles["high"],
+                "critical": _g(float(band["critical_deg"]), 3)})
         if first is not None and vertical:
             sentences.append(Phrase(CUTS, {"horizontal": first, "vertical": Phrase(VERTICAL_CUT, _span(vertical, 3))}))
         elif first is not None:
@@ -779,6 +800,26 @@ def _normalisation(record: Mapping[str, Any]) -> list:
     return sentences
 
 
+def _numbers(record: Mapping[str, Any]) -> list:
+    """How the thickness and the in-plane structure of Results were read (``numbers_without_model``), when they were."""
+    numbers = record.get("numbers_without_model") or {}
+    sentences = []
+    fringes = numbers.get("fringes") or {}
+    window = fringes.get("window_alpha_f_deg") or ()
+    if fringes.get("determined") and len(window) == 2 and fringes.get("extrema"):
+        values = {"count": str(len(fringes.get("extrema") or ())), **_span(window, 3)}
+        critical = _number(fringes.get("critical_angle_deg"))
+        if critical is not None:
+            sentences.append(Phrase(FRINGES_GIVEN, {**values, "critical": _g(critical, 3)}))
+        elif (upper := _number(fringes.get("critical_angle_upper_deg"))) is not None:
+            sentences.append(Phrase(FRINGES_RANGE, {**values, "critical": _g(upper, 3)}))
+    structure = numbers.get("in_plane_structure") or {}
+    if structure.get("structure") and structure.get("name") and structure.get("ratios"):
+        sentences.append(Phrase(STRUCTURE_INDEXED, {"ratios": str(structure["ratios"]),
+                                                    "structure": Phrase(str(structure["name"]))}))
+    return sentences
+
+
 def methods_sentences(record: Mapping[str, Any]) -> list[Phrase]:
     """The sentences of the Methods paragraph of a frame's record, in order (empty: no geometry in the record)."""
     record = record or {}
@@ -786,7 +827,7 @@ def methods_sentences(record: Mapping[str, Any]) -> list[Phrase]:
     if not sentences:
         return []
     sentences += _exposure(record) + _subtracted(record) + _excluded(record) + _intensity(record)
-    sentences += _refraction(record) + _reduction(record) + _normalisation(record)
+    sentences += _refraction(record) + _reduction(record) + _numbers(record) + _normalisation(record)
     model = str(record.get("error_model") or "")
     error = SIGMA_COMBINED if model == "sigma_frame" and _own_sigma(record) else ERRORS.get(model)
     if error and record.get("curves"):

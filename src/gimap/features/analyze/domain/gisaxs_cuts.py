@@ -332,9 +332,17 @@ def row_band_q(geometry: DetectorGeometry, start: float, stop: float) -> dict[st
     """The q_z and α_f of a band of rows' edges ``start``, ``stop`` (continuous rows) on the beam-centre column: where
     the automatic horizontal cut lies in q (its pixels are whole rows, so off the column the q_z of an edge changes
     a little)."""
-    _qy, qz = q_of_positions(geometry, np.full(2, geometry.beam_center_x_px), np.array([stop, start], dtype=float))
-    qz = np.sort(qz)
-    alpha = alpha_f_of_qz(geometry, qz)
+    columns, rows = np.full(2, geometry.beam_center_x_px), np.array([stop, start], dtype=float)
+    vacuum = geometry.with_critical_angle(0.0)  # the exit angles of the rows themselves, refraction or not
+    qz_vacuum = np.sort(q_of_positions(vacuum, columns, rows)[1])
+    alpha = alpha_f_of_qz(vacuum, qz_vacuum)
+    qz = np.sort(q_of_positions(geometry, columns, rows)[1])
+    if geometry.refraction and np.isfinite(alpha).all() and float(np.max(alpha)) <= geometry.critical_angle_deg:
+        # Wholly below the film's αc the wave in the film is evanescent and every row maps to one q_z: the band is
+        # said in its exit angles and its vacuum q_z, with the αc it lies under. (A band across αc, as the band of
+        # the film itself, keeps its q_z: the rows above αc spread it.)
+        return {"qz_edges": [float(value) for value in qz_vacuum], "alpha_f_edges_deg": [float(v) for v in alpha],
+                "qz_vacuum": True, "critical_deg": float(geometry.critical_angle_deg)}
     return {"qz_edges": [float(value) for value in qz], "alpha_f_edges_deg": [float(value) for value in alpha]}
 
 

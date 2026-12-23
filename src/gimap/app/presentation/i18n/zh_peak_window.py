@@ -439,8 +439,8 @@ PEAK_WINDOW_ZH = {
         "拟合峰中心的 2π/q，与 GISAXS 帧的所有长度一样以 nm 给出；它在窗口内减去了直线背景，所以与结果中在切线极大处读出的面内长度 2π/q* 略有不同",
     "Peak {number}: q = {q} Å⁻¹ (2π/q = {d} nm), FWHM {w} Å⁻¹, area {a}":
         "峰 {number}：q = {q} Å⁻¹（2π/q = {d} nm），半高宽 {w} Å⁻¹，面积 {a}",
-    "{axis} ± the fit's statistical error combined with how far the peak moves when one edge of the window moves 5 % in or out; when the window moves it more than the fit's error, its note gives both":
-        "{axis} 的 ± 是拟合的统计误差与窗口一条边向内或向外移动 5 % 时峰的移动量的合成；窗口使峰移动得比拟合误差多时，它的说明给出两者",
+    "{axis} with its error in the last digits, 0.02508(8) = 0.02508 ± 0.00008: the fit's statistical error combined with how far the peak moves when one edge of the window moves 5 % in or out; when the window moves it more than the fit's error, its note gives both":
+        "{axis}，括号里是末位数字的误差，0.02508(8) = 0.02508 ± 0.00008：误差是拟合的统计误差与窗口一条边向内或向外移动 5 % 时峰的移动量的合成；窗口使峰移动得比拟合误差多时，它的说明给出两者",
     "the ± combines the fit's ±{stat} Å⁻¹ with ±{dq} Å⁻¹, how far {axis} moves with each window edge 5 % in or out ({spacing} by {dd})":
         "± 由拟合的 ±{stat} Å⁻¹ 与 ±{dq} Å⁻¹ 合成，后者是窗口每条边向内或向外移动 5 % 时 {axis} 的移动量（{spacing} 移动 {dd}）",
     "the ± combines the fit's ±{stat} Å⁻¹ with ±{dq} Å⁻¹, how far {axis} moves with each window edge 5 % in or out":

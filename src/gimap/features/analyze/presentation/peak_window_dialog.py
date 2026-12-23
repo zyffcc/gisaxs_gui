@@ -119,8 +119,9 @@ FITTED_EDGE = ("Fitted, but peak {numbers} stopped at an edge of the window, so 
 FITTED_EDGES = ("Fitted, but peaks {numbers} stopped at an edge of the window, so their positions are not determined: "
                 "move or widen the window, or remove those starting peaks.")
 EDGE_POSITION = "not determined (window edge {value})"
-POSITION_TIP = ("{axis} ± the fit's statistical error combined with how far the peak moves when one edge of the "
-                "window moves 5 % in or out; when the window moves it more than the fit's error, its note gives both")
+POSITION_TIP = ("{axis} with its error in the last digits, 0.02508(8) = 0.02508 ± 0.00008: the fit's statistical error "
+                "combined with how far the peak moves when one edge of the window moves 5 % in or out; when the window "
+                "moves it more than the fit's error, its note gives both")
 LENGTH_NM = ("2π/q of the fitted peak centre, in nm as every length of a GISAXS frame; with the straight background "
              "removed in the window, it differs a little from the in-plane length 2π/q* of Results, read at the cut's "
              "maximum")

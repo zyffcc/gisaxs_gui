@@ -22,7 +22,7 @@ from src.gimap.app.presentation.theme import theme_color, theme_manager
 
 from ..application.export_record import export_stem
 from ..application.indexing import POWDER, PhaseSpec, edited_name, table_rows
-from ..application.pole_figure import pole_figure
+from ..application.pole_figure import AUTO_DIRECTION, pole_figure
 from ..domain.crystal.phase_library import GROUPS, LIBRARY, library_phase
 from ..domain.crystal.pole_models import MODELS
 from .cell_refinement_panel import CellRefinementMixin
@@ -111,7 +111,9 @@ class IndexingPanel(QDialog, IndexingView, CrystalOrientationMixin, CellRefineme
         self.pole_plot.saveDataRequested.connect(self._export)
         self.background_check.toggled.connect(lambda on: self.background_spin.setEnabled(not on))
         self.direction_combo.currentIndexChanged.connect(self._direction_chosen)
+        self.direction_combo.activated.connect(self._direction_picked)
         self._direction_chosen()
+        self._direction_from, self._auto_window = "default", None  # (default, auto: from the bins, user)
         self._displayed_pole = None
         self._pole_source = None  # (a weak reference to the analysis the pole figure shown was fitted on)
         self._setup_crystal_orientation()
@@ -421,9 +423,29 @@ class IndexingPanel(QDialog, IndexingView, CrystalOrientationMixin, CellRefineme
     def _direction_chosen(self, *_args) -> None:
         self.direction_spin.setEnabled(self.direction_combo.currentData() == "set")
 
+    def _direction_picked(self, *_args) -> None:
+        self._direction_from = "user"
+
     def _direction(self) -> Optional[float]:
         key = self.direction_combo.currentData()
         return {"normal": 0.0, "plane": 90.0, "fitted": None}.get(key, self.direction_spin.value())
+
+    def _fit_direction(self, window) -> Optional[float] | str:
+        """The direction of a fit: chosen from the ring's strongest bins on its first fit and when the ring window has
+        moved since, unless a direction was picked (``AUTO_DIRECTION``); else the one shown."""
+        if self._direction_from == "default" or (self._direction_from == "auto" and window != self._auto_window):
+            return AUTO_DIRECTION
+        return self._direction()
+
+    def _show_chosen_direction(self, result) -> None:
+        """The direction chosen from the bins, shown in the dropdown (and used by Batch Export for every frame)."""
+        if not getattr(result, "direction_from_bins", False):
+            return
+        key = {0.0: "normal", 90.0: "plane", None: "fitted"}.get(result.chi0_request, "fitted")
+        with QSignalBlocker(self.direction_combo):
+            self.direction_combo.setCurrentIndex(self.direction_combo.findData(key))
+        self._direction_chosen()
+        self._direction_from, self._auto_window = "auto", result.window
 
     def pole_options(self) -> dict:
         """The pole model, direction and χ limit of this tab for a batch (``OrientationSetup``); the defaults when
@@ -443,6 +465,7 @@ class IndexingPanel(QDialog, IndexingView, CrystalOrientationMixin, CellRefineme
         if row.get("chi_deg") is not None:
             self.direction_combo.setCurrentIndex(self.direction_combo.findData("set"))
             self.direction_spin.setValue(float(row["chi_deg"]))
+            self._direction_from = "user"
         self.tabs.setCurrentIndex(2)
         page = self._page
         page.view_model.set_chi_window(row["q"] - half, row["q"] + half)
@@ -456,7 +479,10 @@ class IndexingPanel(QDialog, IndexingView, CrystalOrientationMixin, CellRefineme
             return
         analysis = self._page.view_model.state.analysis
         background = None if self.background_check.isChecked() else self.background_spin.value()
-        model, direction = self.model_combo.currentData(), self._direction()
+        reduction = None if analysis is None else analysis.reduction
+        window = None if reduction is None else reduction.markers.get("chi_q_window")
+        window = None if window is None else tuple(sorted(float(value) for value in window))
+        model, direction = self.model_combo.currentData(), self._fit_direction(window)
         chi_max = self.chi_max_spin.value()
         self.result_label.setText(tr("Fitting the pole figure …"))
         source = weakref.ref(analysis)  # (not id(): a new analysis can take the id of one freed)
@@ -472,6 +498,7 @@ class IndexingPanel(QDialog, IndexingView, CrystalOrientationMixin, CellRefineme
             return  # (the frame was analysed again meanwhile: not its pole figure)
         self.model.last_pole = result
         self._displayed_pole, self._pole_source = result, source
+        self._show_chosen_direction(result)
         if not self._crystal_mode():
             self._show_pole(result)
 

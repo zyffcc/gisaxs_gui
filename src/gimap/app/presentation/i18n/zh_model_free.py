@@ -154,6 +154,8 @@ MODEL_FREE_ZH = {
     "for an αc 0.01° higher":
         "{d} nm，来自垂直切线上的 {fringes} 个条纹（αf = {low}–{high}°），按 αc = {critical}° 计算；αc 每高 0.01°，"
         "减小 {shift} nm",
+    "{d} nm from {fringes} fringes along the vertical cut (αf = {low}–{high}°), for any film αc up to {critical}°":
+        "{d} nm，来自垂直切线上的 {fringes} 个条纹（αf = {low}–{high}°），薄膜的 αc 在 {critical}° 以内取任何值都一样",
     "{lower} to {upper} nm from {fringes} fringes along the vertical cut (αf = {low}–{high}°), for the film's αc from "
     "{critical}° to 0":
         "{lower} 至 {upper} nm，来自垂直切线上的 {fringes} 个条纹（αf = {low}–{high}°），对应薄膜的 αc 从 {critical}° 到 0",
@@ -168,6 +170,8 @@ MODEL_FREE_ZH = {
     "at αc = 0 (the upper end) and at {critical}° (the lower end: {why}).":
         "极大和极小在 k′z = k√(sin²αf − sin²αc) 上等间距：Δk′z = 2π/d⊥。没有薄膜的 αc 时，分别在 αc = 0"
         "（上限）和 {critical}°（下限：{why}）下拟合 d⊥。",
+    "Maxima and minima evenly spaced in k′z = k√(sin²αf − sin²αc): Δk′z = 2π/d⊥. Without the film's αc, d⊥ was fitted at αc = 0 and at {critical}° ({why}): the two agree within their errors, so the film's αc does not change it here. The ± comes from the fringe positions and half the difference of the two.":
+        "极大和极小在 k′z = k√(sin²αf − sin²αc) 中等间距：Δk′z = 2π/d⊥。没有薄膜的 αc 时，d⊥ 在 αc = 0 和 {critical}°（{why}）各拟合一次：两者在误差内一致，所以这里薄膜的 αc 不改变它。± 来自条纹位置和两者之差的一半。",
     "the exit angle of the Yoneda band": "Yoneda 带的出射角",
     "the largest critical angle of common films at this wavelength": "此波长下常见薄膜的最大临界角",
     "none: {reason}": "无：{reason}",

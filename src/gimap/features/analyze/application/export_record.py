@@ -686,10 +686,38 @@ def write_fit_input(writer, analysis: FrameAnalysis, destination: Path, halves: 
     return writer.write_xy(curve, path, metadata)
 
 
+def ring_correction_line(region: Mapping[str, Any]) -> str:
+    """What the intensities of an exported I(χ) are divided by and what was left out, in words (the region JSON
+    above it gives the numbers); "" for a curve that is not a ring profile."""
+    if not region or "q_window" not in region:
+        return ""
+    factor = region.get("polarization")
+    if factor is None:
+        parts = ["not divided by a polarisation factor"]
+    else:
+        source = ", ".join(str(item) for item in (region.get("polarization_source"), region.get("polarization_line"))
+                           if item)
+        unpolarised = " (unpolarised: one value around the ring, so the shape of I(chi) is unchanged)"
+        kind = unpolarised if float(factor) == 0.0 else ""
+        parts = [f"divided by the polarisation factor of P = {float(factor):g}{kind}"
+                 + (f", {source}" if source else "")]
+    sampling = region.get("radial_sampling") or {}
+    limits = sampling.get("factor_range")
+    if limits:
+        parts.append(f"each 1 deg bin divided by its radial-sampling factor ({limits[0]:.3g} to {limits[1]:.3g})")
+    else:
+        parts.append("no radial-sampling correction")
+    if region.get("min_exit_deg") is not None:
+        parts.append(f"pixels with alpha_f < {float(region['min_exit_deg']):g} deg left out")
+    if region.get("tilt_solid_angle"):
+        parts.append("divided by the solid angle of the tilted detector")
+    return "I(chi) corrections: " + "; ".join(parts)
+
+
 __all__ = [
     "GEOMETRY_CONVENTION", "MERGE_RULE", "PIXEL_SCATTER", "POISSON", "Q_LABEL", "SCALED_POISSON", "SOFTWARE",
     "analysis_metadata", "binning", "calibration_origin", "error_model", "export_stem", "fit_input_curve", "fit_input_metadata", "flat_field_record",
     "fit_input_observation", "write_fit_input", "frame_cuts", "frame_name", "frame_name_of", "frame_stem", "intensity_lines",
-    "provenance_lines",
+    "provenance_lines", "ring_correction_line",
     "source_files",
 ]

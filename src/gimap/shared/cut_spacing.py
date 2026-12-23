@@ -80,10 +80,15 @@ class Spacing:
 
 def ordered_structure(peaks, *, q_min: float, step: float) -> Optional[Structure]:
     """The ordered structure the sharp side maxima of I(qy) beyond ``q_min`` are consistent with (``shared.mesophase``:
-    the ratios of their positions, δ half a bin), or None when they name none."""
-    positions = sorted(abs(float(peak.q)) for peak in peaks
-                       if abs(peak.q) >= q_min and not NOT_REFLECTIONS.intersection(peak.flags))
-    found = structure(positions, 0.5 * float(step or 0.0))
+    the ratios of their positions, δ half a bin), or None when they name none. When not all of them fit one
+    structure, its prominent maxima are judged (their significance as their strength): a weak maximum between the
+    reflections, such as a lobe of the particles' form factor, then does not hide the lattice."""
+    kept = sorted((abs(float(peak.q)), float(peak.snr)) for peak in peaks
+                  if abs(peak.q) >= q_min and not NOT_REFLECTIONS.intersection(peak.flags))
+    positions, delta = [q for q, _snr in kept], 0.5 * float(step or 0.0)
+    found = structure(positions, delta)
+    if not found.ok:
+        found = structure(positions, delta, [snr for _q, snr in kept])
     return found if found.ok else None
 
 
@@ -344,7 +349,7 @@ def cut_spacing(q, intensity, sigma, pixels, side: Optional[str] = None, *, min_
     """2π/q* and the ordered structure of the signed cut (``side``: the half a fit takes, ``choose_halves`` when
     ``None``)."""
     if side is None:
-        side = choose_halves(q, intensity, pixels).fit_side
+        side = choose_halves(q, intensity, pixels, sigma=sigma).fit_side
     prepared = prepare_cut(q, intensity, sigma, pixels, side)
     _marginal, error = prepared.errors_or_estimate()
     search = find_peaks(Profile.of(prepared.q, prepared.intensity, error),

@@ -36,6 +36,7 @@ HALVES_SENTENCES = (
     "Both halves are usable (points in {a} and {b} of their |qy| ranges) and {agree}: they are averaged where both "
     "exist{extend}.",
     "agree within {percent} %",
+    "differ by {percent} % (median) but agree within {within} % where well measured: the rest is counting noise",
     "; beyond {q} Å⁻¹ the longer {side} half continues alone to {reach} Å⁻¹",
     "mean of both halves up to |qy| = {q} Å⁻¹",
     "then the {side} half alone to {q} Å⁻¹",

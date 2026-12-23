@@ -14,6 +14,8 @@ Z_VALUE = 12
 MAX_LABELS = 60
 """hkl labels per phase at most (the strongest)."""
 SMALLEST, LARGEST = 5.0, 17.0
+LINE_LABEL_HEIGHTS = (0.92, 0.74, 0.56)
+"""Where along a vertical line (a fraction of the plot's height) its label sits, in turn from line to line."""
 
 
 @dataclass
@@ -99,12 +101,13 @@ class ReflectionLayer:
         self.lines, self._line_labels = tuple(lines), labels
         for color, xs, ys in arcs:
             self._add(pg.PlotDataItem(xs, ys, pen=pg.mkPen(color, width=1.2, style=Qt.DashLine), connect="finite"))
-        for color, x, text in lines:
+        for index, (color, x, text) in enumerate(sorted(lines, key=lambda entry: float(entry[1]))):
             line = self._add(pg.InfiniteLine(pos=float(x), angle=90, movable=False,
                                              pen=pg.mkPen(color, width=1, style=Qt.DashLine)))
             line.setToolTip(text)
-            if labels and text:
-                label = pg.InfLineLabel(line, text=text, position=0.92, rotateAxis=(1, 0), anchor=(1, 1))
+            if labels and text:  # neighbours at three heights, so that close lines keep readable labels
+                label = pg.InfLineLabel(line, text=text, position=LINE_LABEL_HEIGHTS[index % len(LINE_LABEL_HEIGHTS)],
+                                        rotateAxis=(1, 0), anchor=(1, 1))
                 label.setColor(color)
         for group in spots:
             if not group.x:

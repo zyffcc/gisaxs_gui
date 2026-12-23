@@ -16,7 +16,7 @@ from src.gimap.app.presentation.i18n import DEFAULT_LANGUAGE, current_language, 
 from src.gimap.shared import fit_names
 from src.gimap.shared.model_free_words import row_words
 from src.gimap.shared.numbers import FACTOR
-from src.gimap.shared.orientation_notes import COVERAGE_WARNING, NO_EXCESS, TWO_SHARES
+from src.gimap.shared.orientation_notes import COVERAGE_WARNING, NO_EXCESS, RANDOM_RESOLVED, TWO_SHARES
 
 from ..domain.orientation import (CONSTANT_F, FLAT_RING, MINOR_NORMAL, MINOR_PLANE, NO_ORIENTED_PART, PART_NORMAL,
                                   PART_PLANE)
@@ -38,7 +38,7 @@ from ..application.calibrant_check import AGREES, AGREES_WHY, NOT_PAIRED, OFF, O
 from ..application.powder_procedure import (INDEXED_LINE, OUTSIDE, PEAKS_LINE, PEAKS_LINE_ONE, POWDER_DECISION, SECOND,
                                             POWDER_WHY, WIDTHS_DECISION, WIDTHS_DECISION_ONE, WIDTHS_LINE,
                                             WIDTHS_LINE_ONE)
-from src.gimap.shared.mesophase_text import ALSO, NOT_SEEN, ORDERS_VALUE, STRUCTURE_VALUE
+from src.gimap.shared.mesophase_text import ALSO, NOT_JUDGED, NOT_SEEN, ORDERS_VALUE, STRUCTURE_VALUE
 from ..application.transmission_procedure import (BEAM_STOP_FAILED, BEAM_STOP_LARGE, BEAM_STOP_MASKED,
                                                    BEAM_STOP_MASKED_HOLDER, BEAM_STOP_MASKED_HOLDER_ONE,
                                                   INCIDENCE_NOT_USED, INCIDENCE_NOT_USED_WHY, SHADOW_FOUND,
@@ -74,6 +74,7 @@ SENTENCES = (
     COARSE_WHY,
     UNCORROBORATED_WHY, COMBINED_ONLY_WHY, UNCORROBORATED_HINT, SINGLE_FEATURE_WHY, SUPPORTED,
     "q = {q} Å⁻¹.", COVERAGE_WARNING, NO_EXCESS,  # (NO_RING has no value: translated as it is)
+    RANDOM_RESOLVED,  # a range of f across 0 whose pole fit resolves an oriented part
     ABSORPTION_WHY, REFRACTION_WHY, REFRACTION_WHY_NO_PEAK, REFRACTION_HINT, SATURATION_WHY,  # giwaxs_checks:
     REFRACTION_WHY_KEPT, REFRACTION_WHY_NO_PEAK_KEPT, BELOW_CRITICAL_WHY, BELOW_CRITICAL_MEASURED,
     PEAK_EDGE_WHY,  # the points to check of a GIWAXS run
@@ -118,6 +119,7 @@ SENTENCES = (
     "Both halves are usable (points in {a} and {b} of their |qy| ranges) and {agree}: they are averaged where both "
     "exist{extend}.",
     "agree within {percent} %",
+    "differ by {percent} % (median) but agree within {within} % where well measured: the rest is counting noise",
     "; beyond {q} Å⁻¹ the longer {side} half continues alone to {reach} Å⁻¹",
     "mean of both halves up to |qy| = {q} Å⁻¹",
     "then the {side} half alone to {q} Å⁻¹",
@@ -255,7 +257,7 @@ SENTENCES = (
     "q is computed with the calibration's.",
     POWDER_DECISION, POWDER_WHY, WIDTHS_DECISION, PEAKS_LINE, WIDTHS_LINE, INDEXED_LINE, RINGS_KEPT,  # powder rings
     WIDTHS_DECISION_ONE, PEAKS_LINE_ONE, WIDTHS_LINE_ONE, RINGS_KEPT_ONE,
-    ORDERS_VALUE, STRUCTURE_VALUE, NOT_SEEN, ALSO, OUTSIDE, SECOND,  # a powder run's ordered structure
+    ORDERS_VALUE, STRUCTURE_VALUE, NOT_SEEN, NOT_JUDGED, ALSO, OUTSIDE, SECOND,  # a powder run's ordered structure
     BEAM_STOP_LARGE, BEAM_STOP_FAILED, BEAM_STOP_MASKED,  # transmission_procedure: the beam stop of a SAXS frame
     BEAM_STOP_MASKED_HOLDER, BEAM_STOP_MASKED_HOLDER_ONE,
     SHADOW_FOUND, SHADOW_FOUND_PX,  # transmission_procedure: a shadow at the detector's edge

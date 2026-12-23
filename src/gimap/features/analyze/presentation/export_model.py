@@ -21,6 +21,7 @@ from ..application import (
     row_label,
     series_row,
 )
+from ..application.gisaxs_model_free import numbers_without_model
 from ..application.series_reproduction import spool_row
 
 EXPORT_FOLDER = "gimap_analysis"
@@ -103,7 +104,7 @@ class ExportModelMixin:
         if source:
             extra_metadata = {**(extra_metadata or {}), "settings_geometry_source": dict(source)}
         extra_metadata = {**(extra_metadata or {}), **self.export_notes, **self.review_notes,
-                          **self.lattice_notes} or None
+                          **self.lattice_notes, **numbers_without_model(analysis)} or None
         # its curve for Fitting says the Cuts step's halves
         return self._export(analysis, target, extra_metadata, halves=self.fit_side, nxcansas=self.export_nxcansas,
                             methods_translate=tr if current_language() == "zh" else None)  # the Methods in both

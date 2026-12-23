@@ -19,12 +19,18 @@ FEATURE_REQUESTS_FILE = "assistant_feature_requests.jsonl"
 RUNS_FOLDER = "assistant_runs"
 
 
-def _atomic_write(path: Path, text: str) -> Path:
+SHARED_MODE = 0o644
+"""Reports and tables written for the user are readable like any file they save (a temporary file is 600)."""
+
+
+def _atomic_write(path: Path, text: str, shared: bool = False) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
     handle, temporary = tempfile.mkstemp(prefix=f".{path.name}.", dir=str(path.parent))
     try:
         with os.fdopen(handle, "w", encoding="utf-8", newline="\n") as stream:
             stream.write(text)
+        if shared:
+            os.chmod(temporary, SHARED_MODE)
         os.replace(temporary, path)
     except BaseException:
         Path(temporary).unlink(missing_ok=True)
@@ -168,10 +174,11 @@ class JsonResultStore:
 
     def write_tables(self, folder: str, stem: str, payload: dict) -> str:
         path = Path(folder) / f"{stem}_assistant.json"
-        return str(_atomic_write(path, json.dumps({**payload, "software_version": SOFTWARE}, indent=2, ensure_ascii=False) + "\n"))
+        text = json.dumps({**payload, "software_version": SOFTWARE}, indent=2, ensure_ascii=False) + "\n"
+        return str(_atomic_write(path, text, shared=True))
 
     def save_text(self, path: str | Path, text: str) -> str:
-        return str(_atomic_write(Path(path), text))
+        return str(_atomic_write(Path(path), text, shared=True))
 
     def save_run(self, record: dict) -> Optional[str]:
         """Keep the full record of a run (steps, results, transcript) for later review."""

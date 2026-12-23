@@ -22,7 +22,8 @@ from typing import Callable, Optional, Sequence
 import numpy as np
 
 from ....shared.numbers import format_number
-from ....shared.orientation_notes import CHI2_ABOVE, NOT_CONVERGED, NOT_IDENTIFIABLE, two_directions_found, two_shares
+from ....shared.orientation_notes import (BROADEST_PART, CHI2_ABOVE, NOT_CONVERGED, NOT_IDENTIFIABLE, RANDOM_MARGIN,
+                                          two_directions_found, two_shares)
 from ....shared.ring_profile import SHADOW_FRACTION, fold_levels, fold_ring, measured_hermans
 from ....shared.ring_sectors import ChiBackground
 from .profiles import Profile, estimate_background
@@ -426,14 +427,43 @@ NO_ORIENTED_PART = ("no preferred orientation: the pole fit finds no oriented pa
 FLAT_RING = ("no preferred orientation: I(χ) is flat within its errors and f agrees with a random ring over the "
              "measured |χ|")
 """The same for a ring of a few counts whose pole fit cannot identify an oriented part."""
-BROADEST_ORIENTED = 100.0
-RANDOM_MARGIN = 0.03
+BROADEST_ORIENTED = BROADEST_PART
 """|f − f_iso| below max(``RANDOM_MARGIN``, 3σ_f) is needed to call a ring random (``random_texture``): a broad but
 real texture lies further from f_iso."""
 FLAT_CHI2, FLAT_FLOOR = 2.5, 0.02
 """A random ring's I(χ) is flat: the reduced χ² of a constant with ``FLAT_FLOOR`` of each bin's intensity added to its
 error at most ``FLAT_CHI2``. A ring with maxima at χ ≈ 0° and 90° (two directions) gives f ≈ f_iso but is not flat."""
 """An oriented part broader than this FWHM (°) is not told from a random one."""
+
+
+ORIENTED_NORMAL = "{percent} % of the ring with these planes parallel to the substrate"
+ORIENTED_PLANE = "{percent} % of the ring with these planes perpendicular to the substrate"
+ORIENTED_TILTED = "{percent} % of the ring with these planes tilted {angle}° from the substrate"
+ORIENTED_SOME = "{percent} % of the ring oriented"
+"""The pole fit's oriented share with the direction of its planes (``oriented_share``)."""
+
+
+def oriented_share(pole: dict, format_text: Callable[..., str] = str.format) -> str:
+    """The pole fit's oriented share with the direction of its planes: parallel or perpendicular to the substrate when
+    χ0 lies within ``DIRECTION_WITHIN`` of the normal or the plane, else tilted by |χ0| (with its error); "" without
+    an oriented fraction."""
+    share = pole.get("oriented_fraction")
+    if share is None:
+        return ""
+    error = float(pole.get("oriented_fraction_err") or 0.0)
+    percent = format_number(100 * float(share), 100 * error if error > 0 and math.isfinite(error) else None)
+    direction = pole.get("chi0_deg")
+    if direction is None or not math.isfinite(float(direction)):
+        return format_text(ORIENTED_SOME, percent=percent)
+    direction = abs(float(direction))
+    if direction <= DIRECTION_WITHIN:
+        return format_text(ORIENTED_NORMAL, percent=percent)
+    if abs(direction - 90.0) <= DIRECTION_WITHIN:
+        return format_text(ORIENTED_PLANE, percent=percent)
+    spread = pole.get("chi0_deg_err")
+    known = spread is not None and math.isfinite(float(spread)) and float(spread) > 0
+    angle = format_number(direction, float(spread) if known else None)
+    return format_text(ORIENTED_TILTED, percent=percent, angle=angle)
 
 
 def two_direction_texture(pole: Optional[dict]) -> Optional[str]:
@@ -529,8 +559,8 @@ def random_texture(ring: RingOrientation, pole: Optional[dict]) -> Optional[str]
 
 __all__ = [
     "BROADEST_ORIENTED", "CONSTANT_F", "DIRECTION_WITHIN", "FLAT_CHI2", "FLAT_FLOOR", "FLAT_RING", "ISOTROPIC_NOISE",
-    "MINOR_NORMAL", "MINOR_PLANE", "MINOR_SHARE", "NO_CLEAR", "NO_ORIENTED_PART", "PART_NORMAL", "PART_PLANE",
-    "RANDOM_MARGIN", "RingOrientation",
+    "MINOR_NORMAL", "MINOR_PLANE", "MINOR_SHARE", "NO_CLEAR", "NO_ORIENTED_PART", "ORIENTED_NORMAL", "ORIENTED_PLANE",
+    "ORIENTED_SOME", "ORIENTED_TILTED", "PART_NORMAL", "PART_PLANE", "RANDOM_MARGIN", "RingOrientation",
     "SHADOW_FRACTION", "SectorComparison", "compare_sectors", "constant_background_note", "herman_decimals",
-    "minor_texture", "random_texture", "ring_orientation", "signed", "two_direction_texture",
+    "minor_texture", "oriented_share", "random_texture", "ring_orientation", "signed", "two_direction_texture",
 ]

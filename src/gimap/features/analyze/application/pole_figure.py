@@ -19,7 +19,7 @@ import numpy as np
 from ....shared.orientation_notes import (NO_EXCESS, NO_RING, NO_RING_BELOW, NO_RING_GIVEN, RING_STANDS,
                                           crystallinity_text, measured_f_text, orientation_notes)
 from ..domain.crystal import GAUSSIAN, MAIER_SAUPE, MODELS, PoleFit, fit_pole_figure, fold_profile
-from ..domain.crystal.pole_figure import CHI_MAX, crystallinity, over_band
+from ..domain.crystal.pole_figure import CHI_MAX, automatic_direction, crystallinity, over_band
 from ..domain.crystal.pole_systematics import orientation_systematics
 from ..domain.crystal.pole_two_directions import TwoDirections, fit_two_directions
 from ..domain.giwaxs import q_from_two_theta
@@ -66,6 +66,8 @@ class PoleFigure:
     """The measured f with b constant in χ instead, when the background changes around the ring."""
     two_directions: Optional[TwoDirections] = None
     """The ring read as crystallites along the film normal, in the plane and random (``pole_two_directions``)."""
+    direction_from_bins: bool = False
+    """χ0 was chosen from the strongest measured bins (``AUTO_DIRECTION``); ``chi0_request`` holds the choice."""
 
     @property
     def background_range(self) -> Optional[tuple[float, float]]:
@@ -165,7 +167,11 @@ def ring_stands(rdoc, rdoc_err, excess: Optional[dict]) -> Optional[str]:
     return None
 
 
-def pole_figure(analysis: Optional[FrameAnalysis], *, model: str = GAUSSIAN, chi0_deg: Optional[float] = 0.0,
+AUTO_DIRECTION = "from the strongest bins"
+"""``chi0_deg`` of ``pole_figure`` that chooses the direction from the ring's strongest measured bins."""
+
+
+def pole_figure(analysis: Optional[FrameAnalysis], *, model: str = GAUSSIAN, chi0_deg: Optional[float] | str = 0.0,
                 background: Optional[float] = None, fraction_iso: Optional[float] = None,
                 chi_max: float = CHI_MAX) -> PoleFigure:
     """The pole figure of the I(χ) ring of ``analysis`` and its fit (ValueError without a GIWAXS ring)."""
@@ -198,6 +204,9 @@ def pole_figure(analysis: Optional[FrameAnalysis], *, model: str = GAUSSIAN, chi
         constant = fold_profile(curve.x, curve.intensity, curve.sigma, value,
                                 horizon_chi_deg=settings.get("horizon_chi_deg"))
         constant = replace(constant, measured=constant.measured & (constant.chi <= chi_max)).herman_measured()
+    automatic = chi0_deg == AUTO_DIRECTION
+    if automatic:
+        chi0_deg = automatic_direction(profile)
     fit = fit_pole_figure(profile, model, chi0_deg=chi0_deg, fraction_iso=fraction_iso, chi_max=chi_max)
     if fit.ok and chi0_deg is None:
         direction = fit.values.get("chi0_deg", 45.0)
@@ -224,7 +233,7 @@ def pole_figure(analysis: Optional[FrameAnalysis], *, model: str = GAUSSIAN, chi
                       tilt_solid_angle=bool(settings.get("tilt_solid_angle")),
                       ring_excess=settings.get("ring_excess"), ring_centre_q=settings.get("ring_centre_q"),
                       background_chi=None if varying is None else varying.record(),
-                      herman_constant_background=constant, two_directions=two)
+                      herman_constant_background=constant, two_directions=two, direction_from_bins=automatic)
 
 
 def two_directions_summary(two: TwoDirections) -> dict:
@@ -285,5 +294,5 @@ def _plain(value):
     return value
 
 
-__all__ = ["CHI_MAX", "GAUSSIAN", "MAIER_SAUPE", "MODELS", "PoleFigure", "pole_figure", "pole_figure_csv", "ring_background",
-           "two_directions_summary"]
+__all__ = ["AUTO_DIRECTION", "CHI_MAX", "GAUSSIAN", "MAIER_SAUPE", "MODELS", "PoleFigure", "pole_figure",
+           "pole_figure_csv", "ring_background", "two_directions_summary"]

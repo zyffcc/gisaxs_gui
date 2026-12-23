@@ -604,7 +604,7 @@ class AnalyzeStepsView:
         self.export_all_button.setObjectName("analyzeBatchExportButton")
         self.export_fit_button = QPushButton("Send to Fitting", page)
         self.export_series_button = QPushButton("Send Series to Fitting…", page)
-        self.export_all_button.setProperty("gimapRole", "primary")
+        self.export_curves_button.setProperty("gimapRole", "primary")  # (the step's own action: this frame's files)
         self.export_nxcansas_check = QCheckBox("Also as NXcanSAS (.h5)", page)
         self.export_nxcansas_check.setObjectName("analyzeExportNxcansas")
         self.export_nxcansas_check.setToolTip(NXCANSAS_TIP)

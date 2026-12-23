@@ -71,6 +71,14 @@ INDEXING_ZH = {
     "In the plane (χ0 = 90°)": "在面内（χ0 = 90°）",
     "Set χ0": "指定 χ0",
     "Fitted direction": "拟合方向",
+    "Direction from the strongest measured bins (χ ≈ {chi}°): along the normal, χ0 = 0°.":
+        "方向按实测最强的分箱（χ ≈ {chi}°）选定：沿法线，χ0 = 0°。",
+    "Direction from the strongest measured bins (χ ≈ {chi}°): in the plane, χ0 = 90°.":
+        "方向按实测最强的分箱（χ ≈ {chi}°）选定：在面内，χ0 = 90°。",
+    "Direction from the strongest measured bins (χ ≈ {chi}°, between 20° and 70°): fitted.":
+        "方向按实测最强的分箱（χ ≈ {chi}°，在 20° 与 70° 之间）选定：拟合方向。",
+    "The strongest measured bins lie at χ ≈ {chi}°, away from the direction set ({set}°): choose Direction ▸ Fitted direction and fit again.":
+        "实测最强的分箱在 χ ≈ {chi}°，偏离设定的方向（{set}°）：选择 方向 › 拟合方向 后重新拟合。",
     "N(χ) ∝ crystallites per degree": "N(χ) ∝ 每度的晶粒数",
     "not fitted": "未拟合",
     # messages of the window
@@ -103,8 +111,9 @@ INDEXING_ZH = {
     "Pole figure, q = {low}–{high} Å⁻¹": "极图，q = {low}–{high} Å⁻¹",
     "Ring of I(χ): q = {low}–{high} Å⁻¹ (drag the purple band over I(q), or choose a reflection).":
         "I(χ) 的环：q = {low}–{high} Å⁻¹（拖动 I(q) 上的紫色带，或选择一个衍射）。",
-    "{model}: oriented fraction {fraction}, FWHM {fwhm}°, direction χ0 = {chi0}°":
-        "{model}：取向分数 {fraction}，半高宽 {fwhm}°，方向 χ0 = {chi0}°",
+    "{model}: oriented fraction {fraction}, FWHM {fwhm}, direction χ0 = {chi0}":
+        "{model}：取向分数 {fraction}，半高宽 {fwhm}，方向 χ0 = {chi0}",
+    "{value}° (set)": "{value}°（设定）",
     "Hermans f = {f} (fitted distribution, missing wedge filled; oriented part {f_oriented}); from the measured bins "
     "{f_measured}": "Hermans f = {f}（拟合的分布，缺失楔由模型补全；取向部分 {f_oriented}）；只用测到的分档为 {f_measured}",
     "2D order 2<cos²χ> − 1 = {order}; χ²_red = {chi2} over {points} bins up to χ = {chi_max}°; weighted coverage "

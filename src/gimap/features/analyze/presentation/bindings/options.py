@@ -285,6 +285,10 @@ class OptionsMixin(NormalisationMixin, ReductionErrorsMixin, CorrectionSpreadMix
         typed by hand stays."""
         factor = self.view_model.state.corrections.polarization
         geometry = getattr(analysis, "geometry", None)
+        untouched = self.polarization_spin.value() in (0.0, SYNCHROTRON_POLARIZATION)
+        if factor is None and geometry is not None and untouched:
+            with QSignalBlocker(self.polarization_spin):  # (unticked: show the factor a tick would use for this source)
+                self.polarization_spin.setValue(assumed_polarization(geometry.wavelength_angstrom)[0])
         if factor is None or geometry is None or not getattr(self, "_polarization_proposed", False):
             return False
         proposed, source, line = assumed_polarization(geometry.wavelength_angstrom)

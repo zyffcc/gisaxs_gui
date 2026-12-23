@@ -7,6 +7,8 @@ MESOPHASE_ZH = {
         "与{structure}一致（{ratios}）：d{index} = {d} nm，{length} {a} nm",
     "{ratios} not seen (a form factor can extinguish reflections)": "未见 {ratios}（形状因子可使反射消光）",
     "also consistent with {structure} if {unseen} is too weak to see": "若 {unseen} 太弱而看不到，也与{structure}一致",
+    "the maxima at q = {q} Å⁻¹ are not its reflections: weaker than {share} % of the strongest (a side lobe of the particles' form factor, or another phase)":
+        "q = {q} Å⁻¹ 处的极大不是它的反射：弱于最强者的 {share} %（颗粒形状因子的旁瓣，或另一种相）",
     "the fitted rings at q = {q} Å⁻¹ are not its reflections (another phase, or weaker rings)":
         "q = {q} Å⁻¹ 处拟合的环不是它的反射（另一相，或较弱的环）",
     "the fitted rings at q = {q} Å⁻¹ are consistent with a second lamellar series, d = {d} nm from {count} orders at "
@@ -37,6 +39,8 @@ MESOPHASE_ZH = {
         "还有峰）；平行于基底的层状结构沿 qy 没有峰（它们的峰沿 qz）",
     # the results of a GISAXS run whose cut along qy names a structure (assistant/presentation/guided_glance.py)
     "Ordered structure": "有序结构",
+    "{structure}: maxima at {ratios}, d{index} = {d} nm, {length} {a} nm":
+        "{structure}：极大位于 {ratios}，d{index} = {d} nm，{length} {a} nm",
     "{structure}: maxima at {ratios}, {length} {a} nm": "{structure}：极大位于 {ratios}，{length} {a} nm",
     "The maxima of I(qy) stand at the ratios of this lattice's reflections: the cut is consistent with it, which does "
     "not prove it. Fit Peaks in a Window (Analyze menu) fits the reflections: the spacing with its uncertainty and the "
@@ -100,6 +104,9 @@ MESOPHASE_ZH = {
     "refraction.": "αc = 0（真空）：要计入折射，请在这里给出薄膜的 αc，或勾选掩膜与校正 ▸ 薄膜内的折射。",
     "αi ≤ αc of the film: the incident wave does not enter the film (evanescent), and T and R coincide.":
         "αi ≤ 薄膜的 αc：入射波不进入薄膜（倏逝波），T 和 R 重合。",
+    "Set from the horizontal cut of this frame, taking the standing orientation (compare the rods with the image): "
+    "{structure}, d₁ = 2π/q₁ = {d} nm.":
+        "由本帧的水平切线设定，取垂直立着的取向（请把棒与图像对照）：{structure}，d₁ = 2π/q₁ = {d} nm。",
     "None of these reflections lies on the frame: check d₁ (in nm) and the structure.":
         "这些反射都不在帧上：请检查 d₁（单位 nm）和结构。",
     "given here": "在此给出",

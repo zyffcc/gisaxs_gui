@@ -29,6 +29,9 @@ def orientation_methods(setup: Any, frames: Sequence[dict]) -> Optional[str]:
         source = first.get("polarization_source") or "frame"
         pixels = f", each pixel divided by the polarisation factor (P = {float(first['polarization']):g}, {source})"
         curves = "" if source == "frame" else " The exported curves are not divided by it."
+        if float(first["polarization"]) == 0.0:  # (an unpolarised beam: (1 + cos² 2θ)/2, one value along a ring)
+            curves += (" For an unpolarised beam this factor is the same all around a ring and changes neither the "
+                       "shape of I(χ) nor f.")
     if first.get("tilt_solid_angle"):
         pixels += " and by the solid angle of the tilted detector"
     sentences.append(f"The orientation of the ring at q = {low:.4f}–{high:.4f} Å⁻¹ was measured in every frame from "

@@ -150,7 +150,7 @@ class Structure:
     def record(self) -> dict:
         if not self.ok:
             return {"structure": None, "reason": self.reason.format(**self.reason_values) if self.reason else ""}
-        return {"structure": self.lattice.key, "ratios": self.ratios(), "q1_inv_A": self.q1,
+        return {"structure": self.lattice.key, "name": self.lattice.name, "ratios": self.ratios(), "q1_inv_A": self.q1,
                 "q1_err_inv_A": self.q1_err, "d1_A": self.d1, "d1_err_A": self.d1_err,
                 "first_reflection": self.lattice.first, "a_A": self.a, "a_err_A": self.a_err,
                 "a_is": self.lattice.length, "not_seen": self.ratios(self.missing) if self.missing else "",

@@ -326,8 +326,8 @@ def test_a_beam_centre_set_for_the_analysis_is_said_with_the_profile_s():
     record["geometry"].update(beam_center_x_px=793.02, beam_center_y_px=1308.0)
     record["instrument_profile"] = {"geometry": {"beam_center_x_px": 798.0, "beam_center_y_px": 1308.0}}
     record["geometry_resolution"]["beam_center_source"] = "session"
-    said = ("The beam centre was set to (x, y) = (793.0, 1308.0) px for this analysis (the saved instrument "
-            "geometry has (798.0, 1308.0) px).")
+    said = ("The beam centre was set to (x, y) = (793.0, 1308.0) px for this analysis, instead of (798.0, 1308.0) px "
+            "of the instrument geometry.")
     assert said in methods_text(record)
     record["geometry"]["beam_center_x_px"] = 798.02
     assert "beam centre was set" not in methods_text(record)

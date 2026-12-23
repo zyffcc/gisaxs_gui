@@ -36,7 +36,7 @@ def test_rings_without_a_phase_say_their_orientation() -> None:
     ring_line = next(line for line in lines if line.startswith("Rings without a phase"))
     # A poor pole fit leaves f as measured: it only takes away the width.
     assert ring_line == ("Rings without a phase — 1.0000, 2.0000 Å⁻¹ · no clear preferred orientation (f = 0.1400 ± "
-                         "0.0030) / 2.5000 Å⁻¹ · preferred in plane (f = -0.3000 ± 0.0030)")
+                         "0.0030) / 2.5000 Å⁻¹ · preferred in plane (f = −0.3000 ± 0.0030)")
 
 
 def test_the_summary_says_whether_the_sectors_show_preferred_orientation() -> None:

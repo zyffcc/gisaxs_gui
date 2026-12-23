@@ -29,7 +29,7 @@ class ExportReportMixin:
     """Needs ``export_report_check``, ``export_report_note``, ``view_model`` and ``_status``."""
 
     _report_scope: Optional[Callable[[], tuple[str, str]]] = None
-    _write_report: Optional[Callable[[Path], Optional[str]]] = None
+    _write_report: Optional[Callable[[Path], list[str]]] = None
 
     def set_automatic_report(self, scope: Callable[[], tuple[str, str]], write: Callable[[Path], Optional[str]]) -> None:
         """``scope()``: ``("this_frame" | "other_frame" | "none", name)`` of the results shown; ``write(folder)``: writes
@@ -57,20 +57,20 @@ class ExportReportMixin:
         note.setText(text)
         note.setVisible(bool(text))
 
-    def _export_report(self, folder: Path) -> tuple[Optional[Path], str]:
-        """After Export Curves into ``folder``: ``(the report written, the line the toast adds)``; nothing when the
-        box is off or there is no report of this frame."""
+    def _export_report(self, folder: Path) -> tuple[list[Path], str]:
+        """After Export Curves into ``folder``: ``(the report and ring table written, the line the toast adds)``;
+        nothing when the box is off or there is no report of this frame."""
         if (self._write_report is None or self._report_state()[0] != "this_frame"
                 or not self.export_report_check.isChecked()):
-            return None, ""
+            return [], ""
         try:
-            written = self._write_report(Path(folder))
+            written = [Path(path) for path in self._write_report(Path(folder)) or () if path]
         except OSError as exc:
             self._status(trf(REPORT_FAILED, error=message_text(exc.strerror or str(exc))), "warning")
-            return None, trf(REPORT_FAILED, error=message_text(exc.strerror or str(exc)))
+            return [], trf(REPORT_FAILED, error=message_text(exc.strerror or str(exc)))
         if not written:
-            return None, ""
-        return Path(written), trf(REPORT_WRITTEN, name=Path(written).name)
+            return [], ""
+        return written, trf(REPORT_WRITTEN, name=", ".join(path.name for path in written))
 
 
 __all__ = ["ExportReportMixin", "REPORT_ELSEWHERE", "REPORT_FAILED", "REPORT_OTHER", "REPORT_OTHER_FRAMES",
