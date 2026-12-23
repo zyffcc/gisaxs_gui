@@ -3124,7 +3124,13 @@ window through the background b under the ring (§7.7): on the public P08 frame 
 1 − φ = 0.32–0.49 for windows 0.012–0.038 Å⁻¹ wide, each with σ = 0.04–0.08, so frames are compared with the same
 window, which the result states with its source (automatic, (7.21), or the I(χ) band). The saved record gives the replacement ΔBIC, the fraction correlation and the original fitted width.
 
-The reported crystal Hermans factor is Σₐ pₐ ∫ Kₐ(γ) P₂(cos γ) sin γ dγ over the hemisphere, with P₂(x) = (3x²−1)/2. The sum includes the resolved populations, and each population’s own axis defines γ. Each ring also reports its model-free f over the measured bins (§7.7). When the fit fails the quality criteria, its axes, widths and fractions are diagnostic estimates.
+The reported crystal Hermans factor is Σₐ pₐ ∫ Kₐ(γ) P₂(cos γ) sin γ dγ over the hemisphere, with P₂(x) = (3x²−1)/2. The sum includes the resolved populations, and each population’s own axis defines γ, so with populations about different planes f is named as of each population's own plane. Each ring also reports its model-free f over the measured bins (§7.7). When the fit fails the quality criteria, its axes, widths and fractions are diagnostic estimates.
+
+With **Fit up to χ** below 90° the fit is repeated with the cutoff 5° lower and 5° higher (at most 90°) on the same
+peaks and windows. A determined orientation holds when both repeats are determined with the same planes; otherwise
+it is reported as not determined, with the cutoff at which it fails, and its planes and widths are conditional. The
+bins near the plane carry the largest refraction and absorption corrections, so an orientation that appears or
+changes within 5° of the cutoff rests on where the cut is made rather than on the frame.
 
 For the public P08 frame (λ = 0.688801 Å), the MAPbI₃ formula with four units per cell gives ρₑ = 1.0423 e Å⁻³, δ = 2.183 × 10⁻⁶, β = 1.269 × 10⁻⁷ and αc = 0.1197°. The benchmark CIF has refined positions for Pb and I only, and with automatic frame angles the roll stays at 0°. The fit to the film pole angles has joint reduced χ² = 2.27 (2.95 with counting errors alone); the 1.990 Å⁻¹ ring has 6.42. The preferred candidate has two (001) populations, 4.9 ± 0.5% with FWHM 27.1 ± 1.8° and 2.05 ± 0.24% with FWHM 8.73 ± 0.48°; 93.1 ± 0.7% of the phase is isotropic. The orientation is undetermined. [Public-frame benchmark](../tools/benchmarks/README.md#p08-crystal-orientation-with-internal-film-angles)
 
@@ -8409,7 +8415,8 @@ phases (§7.11): for each phase, its rings with their q, the window (±max(0.75 
 or the band chosen on I(q)) and the local background (varying with χ where the sectors differed); the pole density
 N(χ) = I(χ) sin χ in 1° bins with the polarisation correction when it was made and the exit angles used (every one
 above the horizon with film optics, else those above the threshold of §7.7), and, when **Fit up to χ** was below
-90°, the |χ| up to which the fit and each ring's Hermans factor used the bins; the film optics (δ, β from the CIF
+90°, the |χ| up to which the fit and each ring's Hermans factor used the bins and the cutoffs 5° either side at
+which it was repeated, an orientation being reported as found only when it is determined with the same planes there; the film optics (δ, β from the CIF
 at λ, thick-film limit, thickness or fitted depth; χ inside the film) or that they were not available; the model
 (an isotropic part and up to two Gaussian mosaic populations within the width bounds, |h|, |k|, |l| ≤ 2, the
 reflection weights: |F|² from the CIF, equal per reflection without atom sites, or fitted per family); the BIC

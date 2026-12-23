@@ -132,4 +132,8 @@ GLANCE_ZH = {
         "只由一个峰指标化的物相没有第二个反射来确认：任何在该 q 处有反射的物相都同样吻合。“物相 ▸ 相排序”给出偶然吻合的可能性；q 范围更大的帧，或该物相其他强反射，才能确定。",
     "On one peak only: {phases}; no second reflection confirms the phase.":
         "仅靠一个峰：{phases}；没有第二个反射来确认该物相。",
+    " · with a cell edited from its CIF: see To check":
+        " · 晶胞改自 CIF：见“待查看”",
+    "A cell changed until the peaks index can hide an error of the distance or the wavelength, which moves every q the same way: To check gives the change.":
+        "为使峰能被指标化而改动的晶胞，可能掩盖距离或波长的误差（它们使所有 q 同向移动）：“待查看”中写出了改动。",
 }

@@ -105,14 +105,40 @@ UNASSIGNED = "{n} clear peak(s) match none of the phases given: q = {q} Å⁻¹ 
 """A phase matched some peaks and an unflagged peak is left: another phase, or an intermediate, may be there."""
 UNASSIGNED_NEXT = ("Phases ▸ Rank Phases… ranks the CIF files of a folder against the peaks left unexplained; peaks at "
                    "q, 2q, 3q along the normal are the orders of one layer spacing.")
-PHASE_SCALE = ("{phase} explains {own} at its own cell, but {n} peaks ({hkl} at q = {q} Å⁻¹) if every d is "
-               "{change} % {direction}: an error of the sample–detector distance or the wavelength gives this, as "
+PHASE_SCALE = ("{phase} explains {own} at its own cell, but {n} peaks ({hkl} at q = {q} Å⁻¹) with every one of its "
+               "d {change} % {direction}: an error of the sample–detector distance or the wavelength gives this, as "
                "does a lattice changed by the same factor (chance among the scales searched p = {p})")
 """A phase given that explains the peaks at one common scale of every d (``scale_matches``, Physics and Methods
 7.10)."""
 PHASE_SCALE_NEXT = ("Check the geometry before reading this as strain: Geometry… ▸ Distance from a known peak on a "
                     "reflection of the substrate or a calibrant, or a calibration image taken in the same set-up. "
                     "With the geometry checked, Phases ▸ Unit Cell refines the cell.")
+EDITED_CELL = ("The cell of {phase} is edited from its CIF ({changes}) and indexes {n} peak(s): an error of the "
+               "sample–detector distance or the wavelength moves every q the same way, as does a lattice changed by "
+               "the same factor")
+"""A phase whose cell was changed from its CIF's (a trial cell) indexes peaks: the change may be the geometry's."""
+CELL_PARTS = (("a", "Å"), ("b", "Å"), ("c", "Å"), ("α", "°"), ("β", "°"), ("γ", "°"))
+EDITED_NAME = ", cell edited: "
+"""How Analyze names a phase with an edited cell (``PbTe, cell edited: a = 6.9 Å``): the point says the name once."""
+
+
+def edited_cell_changes(phase: dict) -> str:
+    """``a = b = c 6.462 → 6.91 Å (+6.9 %)``: the parameters of a phase record's cell that differ from its CIF's
+    (``reference_cell``), equal changes named together; ``""`` when the cell is the CIF's."""
+    groups: dict[tuple, list[str]] = {}
+    for (name, unit), value, own in zip(CELL_PARTS, phase.get("cell") or (), phase.get("reference_cell") or ()):
+        if value is None or own is None:
+            continue
+        value, own = float(value), float(own)
+        if abs(value - own) > 1e-6 * max(abs(own), 1.0):
+            groups.setdefault((own, value, unit), []).append(name)
+    parts = []
+    for (own, value, unit), names in groups.items():
+        change = f" ({100.0 * (value / own - 1.0):+.1f} %)" if unit == "Å" and own > 0 else ""
+        parts.append(f"{' = '.join(names)} {own:.6g} → {value:.6g} {unit}{change}")
+    return "; ".join(parts)
+
+
 ASSIGN_RULE = (
     "Nearest powder-ring position of the phases given ({phases}) within max(3 σ(q0), FWHM/2). "
     "Multiple reflection families in the window make the assignment ambiguous."
@@ -174,6 +200,12 @@ class PhaseStepsMixin:
             d = ", ".join(f"{2 * math.pi / peak.q:.3g}" for _, peak in clear)
             self._attention("unassigned peaks", UNASSIGNED.format(n=len(clear), q=q, d=d), None, UNASSIGNED_NEXT)
         self._phase_scales(found, search)
+        for phase in found["phases"]:
+            count = sum(item.get("phase") == phase.get("name") for item in assigned)
+            if count and (changes := edited_cell_changes(phase)):
+                name = str(phase.get("name") or "").split(EDITED_NAME)[0]
+                self._attention("edited cell", EDITED_CELL.format(phase=name, changes=changes, n=count), None,
+                                PHASE_SCALE_NEXT)
         names = ", ".join(phase.get("name", "?") for phase in found["phases"])
         incidence = (self.catalog.results.status or {}).get("incidence_measurement")
         axis = axis_text(found.get("q_axis") or {}, incidence)

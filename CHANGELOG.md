@@ -967,6 +967,16 @@ the end of this version before you update.
 
 ### Analyze
 
+- **Pole Figure ▸ crystal orientation: a cutoff is checked 5° either side.** With **Fit up to χ** below 90° the fit is
+  repeated with the cutoff 5° lower and higher on the same peaks. An orientation that holds there (the same planes,
+  determined) says so under the verdict; one found only at this cutoff is reported as not determined, with the cutoff
+  at which it fails. **Copy Methods Text** names the repeats (*Physics and Methods* 7.11). The crystal Hermans f of populations about different planes is named as of
+  each population's own plane.
+- **Legends under exported figures stay inside the file.** A long phase name (one with an edited cell) makes the legend
+  under I(q) and under the q map take fewer columns, then two lines, then a smaller font, instead of being cut off at
+  both sides.
+- **Fit Peaks and d Along the Ring: Save Table starts in the export folder** (`gimap_analysis/` beside the data, or the
+  folder chosen for Export), as the other saves do.
 - **Save Image and Plots as One Figure: the I(q) panel keeps its height** with many phases and curves: the reflection
   strip sits under the curve and the legend under the strip, minor tick labels are 7 pt, and the q-map legend takes one
   row.
@@ -2023,6 +2033,10 @@ the end of this version before you update.
 
 ### Geometry and calibration
 
+- **A profile saved from a .poni is named after its detector** when the frame's header names none
+  (*Pilatus300k 487×619* rather than *Detector 487×619*).
+- **Find Calibration Automatically after a run keeps that run's results** when the geometry and the other inputs stay
+  as the run had them; when they change, the geometry is shown alone and the peaks and phases need a new run.
 - **A profile saved by Apply in the Calibration window counts as made in this session.** Run Automatic Analysis no
   longer says it was picked from the saved profiles by detector and asks to check it, as after Save to Profile.
 - **Calibration window.** Return confirms the value typed in any field and never starts a calibration. File names
@@ -2135,6 +2149,10 @@ the end of this version before you update.
 
 ### Automatic analysis and AI
 
+- **A phase indexed with a cell edited from its CIF is a point to check.** *To check* gives the change
+  (*a = b = c 6.462 → 6.91 Å (+6.9 %)*) and asks to check the distance and the wavelength first: they move every q the
+  same way; the Phases row of the results points there instead of showing a tick. The common scale of d is worded as
+  the phase's: *with every one of its d 7.0 % larger*.
 - **An αi taken from the frame says so everywhere.** After **Review αi ▸ Use frame αi**, *Review αi* reads *Entered
   αi … · from the frame estimate* and names the angle it replaced; the report's *Decisions*, the Results summary and
   the Methods paragraph give the frame estimate with its ± and the features it rests on, and the nominal angle it

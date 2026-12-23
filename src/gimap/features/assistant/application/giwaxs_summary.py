@@ -17,6 +17,7 @@ WARNING_TOPICS = {
     "unassigned peaks": "peaks without a phase",
     "values": "parameter values",
     "phase scale": "a phase that fits only with every d scaled",
+    "edited cell": "a phase indexed with a cell edited from its CIF",
 }
 
 

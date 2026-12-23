@@ -158,6 +158,56 @@ def fit_axis_label(axes, *, smallest: float = 6.0) -> None:
         label.set_size(size)
 
 
+def _broken(text: str) -> str:
+    """``text`` on two lines, at the ", " or " (" nearest its middle (unchanged when it has neither or is broken)."""
+    if "\n" in text:
+        return text
+    cuts = [index + 1 for index in range(1, len(text) - 1) if text[index:index + 2] in (", ", " (")]
+    cuts += [index + 1 for index in range(1, len(text) - 1) if text[index] in "，；"]
+    cuts += [index for index in range(1, len(text) - 1) if text[index] == "（"]  # (before the parenthesis)
+    if not cuts:
+        return text
+    cut = min(cuts, key=lambda index: abs(index - len(text) / 2))
+    return text[:cut].rstrip() + "\n" + text[cut:].lstrip()
+
+
+def legend_within(owner, handles, *, columns: int, smallest: float = 5.0, **options):
+    """A legend of ``handles`` on ``owner`` (axes or figure) that stays inside the figure: fewer columns (down to two),
+    then long labels on two lines (from the most columns again, down to one), then a smaller font (down to
+    ``smallest`` pt). The handles' own labels are left as they are. A phase named with an edited cell made the legend
+    under the panel wider than the figure, and both its ends were cut off in the file."""
+    from matplotlib.figure import FigureBase
+
+    figure = owner if isinstance(owner, FigureBase) else owner.figure
+    cjk_fallback(figure)
+    size = float(options.pop("fontsize", 7.0))
+    labels = [str(handle.get_label()) for handle in handles]
+    most = max(1, min(columns, len(handles)))
+
+    def place(ncols: int, names: list[str]):
+        legend = owner.legend(handles=handles, labels=names, ncols=ncols, fontsize=size, **options)
+        figure.canvas.draw()  # (the layout places the legend)
+        box, width = legend.get_window_extent(figure.canvas.get_renderer()), figure.bbox.width
+        return legend, box.x0 >= -0.5 and box.x1 <= width + 0.5
+
+    broken = [_broken(label) for label in labels]
+    trials = [(ncols, labels) for ncols in range(most, 1, -1)] + [(ncols, broken) for ncols in range(most, 0, -1)]
+    legend = None
+    for ncols, names in trials:
+        if legend is not None:
+            legend.remove()
+        legend, inside = place(ncols, names)
+        if inside:
+            return legend
+    while size > smallest:
+        legend.remove()
+        size = max(smallest, size - 0.5)
+        legend, inside = place(1, broken)
+        if inside:
+            break
+    return legend
+
+
 def save_figure(figure, path: str | Path, *, dpi=None) -> Path:
     """Write ``figure``; raster formats at :data:`RASTER_DPI`, vector formats as vectors.
 
@@ -182,6 +232,7 @@ __all__ = [
     "break_at_gaps",
     "cjk_fallback",
     "fit_axis_label",
+    "legend_within",
     "publication_figure",
     "save_figure",
     "style_publication_axes",

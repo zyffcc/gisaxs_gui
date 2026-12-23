@@ -116,6 +116,35 @@ def _percent(value, error) -> str:
     return trf(AT_LOWER if bound == 0 else AT_UPPER, value=text, reach=reach)
 
 
+CUTOFF_HOLDS = "Holds with Fit up to χ {chis}°: the same planes, determined."
+CUTOFF_FAILS = "With Fit up to χ {chi}° {what}: the planes and widths below rest on where the cut is made."
+CUTOFF_UNDETERMINED = "the orientation is not determined"
+CUTOFF_OTHER = "the planes are {axes}"
+OWN_AXES = "each population's own plane"
+"""What the crystal Hermans f is of when the populations lie about different planes (``herman_crystal_reference``)."""
+
+
+def _cutoff_line(phase) -> str:
+    """Whether a determined orientation fitted up to |χ| below 90° holds 5° either side (``cutoff_check``)."""
+    checks = phase.get("cutoff_check") or ()
+    if not checks:
+        return ""
+    if phase.get("cutoff_holds"):
+        return trf(CUTOFF_HOLDS, chis=" / ".join(f"{item['chi_max_deg']:g}" for item in checks))
+    item = next((item for item in checks if not item.get("same_axes")), checks[0])
+    what = (trf(CUTOFF_OTHER, axes=_axes(list(dict.fromkeys(map(tuple, item["axes"])))))
+            if item.get("determined") else tr(CUTOFF_UNDETERMINED))
+    return trf(CUTOFF_FAILS, chi=f"{item['chi_max_deg']:g}", what=what)
+
+
+def _crystal_plane(phase) -> str:
+    """The plane the crystal Hermans f is of: the populations' one plane, else each population's own."""
+    axes = list(dict.fromkeys(tuple(p["axis"]) for p in phase.get("populations") or ()))
+    if not axes:
+        return "—"
+    return _axes([axes[0]]) if len(axes) == 1 else tr(OWN_AXES)
+
+
 def _summary(phase, ring):
     status = tr("Orientation determined") if phase["determined"] else tr("Orientation not determined")
     reasons = [tr(reason) for reason in phase.get("reasons", [])]
@@ -145,6 +174,7 @@ def _summary(phase, ring):
                               ring=stats["ring"])
     lines = [
         " · ".join((f"{phase['phase']} · {status}", *reasons)),
+        *([line] if (line := _cutoff_line(phase)) else []),
         *([] if phase["determined"] else [tr("Parameters are conditional on the preferred candidate.")]),
         *populations,
         *[trf("Near-random · {reason}", reason=tr(p["reason"])) for p in near_random],
@@ -154,7 +184,7 @@ def _summary(phase, ring):
         comparison,
         _window_text(ring),
         (trf(CRYSTAL_F if reach else CRYSTAL_F_REACH_UNKNOWN, crystal=format_number(phase["herman_crystal"]),
-             plane=_axes([phase["populations"][0]["axis"]]) if phase.get("populations") else "—",
+             plane=_crystal_plane(phase),
              ring=format_number(ring["herman_measured"], ring.get("herman_measured_err")), chi=reach)
          if phase["determined"] else
          trf(CRYSTAL_F_OPEN if reach else CRYSTAL_F_OPEN_REACH_UNKNOWN,
@@ -322,7 +352,7 @@ class CrystalOrientationMixin:
                    action=(tr("Show"), lambda: self._page.show_methods_text(text, name)))
 
     def _fit_crystal_orientation(self):
-        from ..application.crystal_orientation import frame_crystal_orientation
+        from ..application.crystal_orientation import checked_crystal_orientation
 
         analysis = self._page.view_model.state.analysis
         if analysis is None or analysis.reduction is None:
@@ -346,7 +376,8 @@ class CrystalOrientationMixin:
 
         self._page.tasks.submit(
             CRYSTAL_MODE,
-            lambda: frame_crystal_orientation(analysis, phases, chi_max=cap, frame_source=frames, check_cancel=check_cancel),
+            lambda: checked_crystal_orientation(analysis, phases, chi_max=cap, frame_source=frames,
+                                                check_cancel=check_cancel),  # (below 90°: again at the cutoff ± 5°)
             on_done=self._crystal_ready, on_error=self._crystal_failed,
         )
 

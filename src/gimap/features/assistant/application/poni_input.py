@@ -38,6 +38,8 @@ def inspect_poni(explorer, path, shape):
     }
     if geometry.insufficient_support:
         values["insufficient_support"] = True
+    if geometry.detector:  # (names the profile when the frame's header has no detector name)
+        values["detector_name"] = geometry.detector
     if geometry.tilt is not None:  # dropped by the flat geometry: Analyze says what that costs in |q|
         values["detector_tilt"] = geometry.tilt.to_dict()
     payload = {

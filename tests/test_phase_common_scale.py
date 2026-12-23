@@ -90,7 +90,7 @@ def test_the_public_xeuss_pbte_frame_says_the_rock_salt_rings_match_if_every_d_i
 
     apply_language("zh")
     try:
-        assert words(point["why"]).startswith("PbTe (bulk rock salt) 按自己的晶胞能解释的峰：没有；但如果每个 d 都大 ")
+        assert words(point["why"]).startswith("PbTe (bulk rock salt) 按自己的晶胞能解释的峰：没有；但它的每个 d 都大 ")
     finally:
         apply_language("en")
     assert "Distance from a known peak" in point["hint"]
@@ -121,3 +121,36 @@ def test_the_matcher_pairs_each_peak_with_its_nearest_ring_in_any_order() -> Non
     looped = [(i, int(np.argmin(np.abs(rings - v)))) for i, v in enumerate(peaks)
               if np.min(np.abs(rings - v)) <= windows[i]]
     assert _matches(peaks, windows, rings) == looped == [(1, 1), (2, 2), (4, 3)]
+
+
+def test_a_phase_indexed_with_a_cell_edited_from_its_cif_is_a_point_to_check():
+    """A trial cell 7 % larger than the CIF's that indexes the peaks hides the common scale of d: the run lists it
+    under To check with the change and the geometry check, and says it in Chinese too."""
+    from src.gimap.app.presentation.i18n import apply_language
+    from src.gimap.features.assistant.application.pipeline_phases import EDITED_CELL, edited_cell_changes
+    from src.gimap.features.assistant.presentation.guided_words import words
+
+    phase = {"name": "Rock salt (invented)", "cell": [6.91, 6.91, 6.91, 90, 90, 90],
+             "reference_cell": [6.462, 6.462, 6.462, 90, 90, 90]}
+    assert edited_cell_changes(phase) == "a = b = c 6.462 → 6.91 Å (+6.9 %)"
+    assert edited_cell_changes(dict(phase, cell=phase["reference_cell"])) == ""
+    text = EDITED_CELL.format(phase=phase["name"], changes=edited_cell_changes(phase), n=2)
+    apply_language("zh")
+    try:
+        assert words(text).startswith("Rock salt (invented) 的晶胞改自其 CIF（a = b = c 6.462 → 6.91 Å (+6.9 %)）")
+    finally:
+        apply_language("en")
+
+
+def test_the_phases_row_of_an_edited_cell_is_to_check():
+    """Both peaks indexed by a phase with an edited cell: the Phases row is not a tick, it points to To check."""
+    from src.gimap.features.assistant.presentation.guided_glance import CHECK, EDITED_CELL, giwaxs_rows
+
+    peaks = [{"q": 1.68, "phase": "Rock salt (invented), cell edited: a = 6.91 Å", "hkl": "111"},
+             {"q": 1.94, "phase": "Rock salt (invented), cell edited: a = 6.91 Å", "hkl": "200"}]
+    report = {"peaks": peaks, "needs_attention": [{"item": "edited cell", "why": "", "option": None, "hint": ""}]}
+    row = next(row for row in giwaxs_rows(report) if row.name == "Phases")
+    assert row.mark == CHECK and row.value.endswith(EDITED_CELL) and "distance or the wavelength" in row.tip
+    report["needs_attention"] = []
+    assert next(row for row in giwaxs_rows(report) if row.name == "Phases").mark != CHECK
+

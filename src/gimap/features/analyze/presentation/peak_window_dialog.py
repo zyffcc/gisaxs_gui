@@ -873,7 +873,7 @@ class PeakWindowDialog(ResolutionMixin, QDialog, PeakWindowView):
         analysis = self._page.view_model.state.analysis
         stem = Path(str(analysis.path)).stem if analysis is not None else "peaks"
         curve = self._result.setup.curve or "curve"  # (fits of two curves of a frame do not overwrite each other)
-        folder = self._page.start_folder() or self._data_folder()
+        folder = self._page.export_target() or self._data_folder()  # (gimap_analysis/, as the other exports)
         path, _ = QFileDialog.getSaveFileName(self, tr("Save the peaks"),
                                               str(Path(folder) / f"{stem}_{curve}_peaks.csv"),
                                               tr("CSV files (*.csv)"))

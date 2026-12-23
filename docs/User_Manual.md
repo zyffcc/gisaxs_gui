@@ -1144,7 +1144,11 @@ An existing file is not overwritten: the suggested name then ends in `_copy`.
    `powder`, `std` or `calib`), fitted and accepted when the standard's lines land within 0.5 % of
    their q.
 
-The search ignores JSON files that are not calibrations.
+The search ignores JSON files that are not calibrations. A profile saved from a `.poni` takes the detector name from
+the frame's header, else from the file's `Detector:` line (*Pilatus300k 487×619*), else *Detector* with the frame
+size. After **Run Automatic Analysis**, a search that leaves the geometry and the other inputs as that run had them
+shows its results again; a search that changes them shows only the geometry, and the run is made again for the
+peaks and phases.
 
 **Check the experiment before fitting.** In the desktop window, **Choose calibration…** selects a file
 for the current input. If automatic search finds several different calibration files in the frame's
@@ -2793,7 +2797,7 @@ largest αc common at the wavelength (*… · 3.066 ± 0.013 nm with αc 0.385°
 the two; with αc given, the second is without refraction (*… · 2.84–2.97 nm without refraction*). The row is marked as
 fine only when you gave αc, not computed from a crystal's density and not left at the field's starting value, since a
 film with pores or ligands has a smaller αc than its crystal. Give the film's αc under **Mask & corrections ▸ Corrections ▸ Refraction in the film, αc**
-(**From composition…** beside it computes it) before you report D. A phase scale under **To check** is named on the
+(**From composition…** beside it computes it) before you report D. A common scale of d under **To check** is named on the
 row too: an error of the geometry moves D by the same share. The *Methods* section of the report describes how D
 was found. **Fit Peaks in a Window** on the orders gives the coherence length from their widths
 ([Physics and Methods 7.4](Physics_Manual.md#74-peak-profile-fit-and-its-uncertainties)).
@@ -4089,7 +4093,10 @@ group, greyed: its symmetry operations set the extinctions. Under **Selected Pha
 **Orientation**. A cell changed from the CIF's renames the phase in every table, plot and report
 (*PbTe (bulk rock salt), cell edited: a = 6.9 Å*), and the assignment also gives each peak's Δd/d against the CIF's
 own cell (in the report and the tooltip of Δq), so a match to a trial cell is not read as a match to the published
-structure; the CIF's cell again gives back the name. The orientation is one of **Powder (random orientation)**, **Plane (hkl) parallel to the substrate** or **Axis [uvw] along the
+structure; the CIF's cell again gives back the name. When such a phase indexes peaks, the automatic analysis lists it
+under **To check** with the change (*a = b = c 6.462 → 6.91 Å (+6.9 %)*), and its **Phases** row points there: an
+error of the distance or the wavelength moves every q the same way, so check the geometry before reading the change
+as the lattice's. The orientation is one of **Powder (random orientation)**, **Plane (hkl) parallel to the substrate** or **Axis [uvw] along the
 surface normal**, with the three indices. Click the **Show** cell to hide or show a phase. When switching samples, check the visible phases before running the analysis. Each phase has its colour; the names are
 written in the corner of the image. **Overlay** sets **q max** (3 Å⁻¹), the **hkl labels**, and **Shift the fibre spots
 for refraction in the film**, with **αc of the film** (0: the αc of the refraction correction, section 5.2) and
@@ -4216,9 +4223,11 @@ Check ΔBIC and the reduced χ² for the joint fit and the displayed ring; above
 The phase's line in the automatic analysis's results then says where the fit misses most: at 60° or more from the
 surface normal, near the horizon where refraction, absorption and the sample's edge bend the measured pole figure, it
 suggests a **Fit up to χ** about 10° below that angle; elsewhere, to look at the pole figure there.
-The verdict and the measured ring f depend on **Fit up to χ**: leaving out the bins near the plane raises f. Quote an
-orientation found with a cutoff only when it also holds with the cutoff 5° either side; **Copy Methods Text** states
-the cutoff. A fit in this window is its own: the results and report of **Run Automatic Analysis** keep the fit of the
+The verdict and the measured ring f depend on **Fit up to χ**: leaving out the bins near the plane raises f. Below
+90° the fit is repeated with the cutoff 5° lower and higher, and the line under the verdict says whether the
+orientation holds there (*Holds with Fit up to χ 65 / 75°: the same planes, determined.*). One found only at this
+cutoff is reported as **Orientation not determined**, and the line names the cutoff at which it fails. **Copy Methods
+Text** states the cutoff and the repeats. A fit in this window is its own: the results and report of **Run Automatic Analysis** keep the fit of the
 run (with every χ), and **Export** and **Copy Methods Text** here carry this one. When the frame is analysed again
 (another αi, mask or correction), a pole figure fitted before goes, and the line asks to fit again.
 When the orientation is undetermined, all listed planes, widths and fractions are conditional on the preferred candidate. A broad fraction below three standard errors with absolute correlation above 0.99 with the isotropic fraction is pooled in a two-population fit.
@@ -4228,7 +4237,8 @@ their total share are then judged together: when one of the two shares is below 
 The line under the comparison gives the ring's q window and where it comes from: automatic, or the I(χ) band set on
 I(q). The oriented share depends on that window through the background under the ring; on the public P08 frame,
 PbI₂ (001) gives 32–49 % for bands 0.012–0.038 Å⁻¹ wide. Compare frames with the same window.
-The crystal Hermans factor describes the fitted distribution of fibre axes (of the plane named beside it); the
+The crystal Hermans factor describes the fitted distribution of fibre axes (of the plane named beside it, or of
+each population's own plane when they differ); the
 measured ring f describes that ring's own poles over the angles fitted, without a model, so the two differ for a
 ring whose poles lie at an angle to the fibre axis; it is given with the largest |χ| of those bins, since **Fit up
 to χ** changes it. While the orientation is not determined the crystal f reads
@@ -4253,7 +4263,8 @@ spacing difference Δd/d. **Unassigned** means no reflection matched. The **Phas
 results and identifies the q axis used, including the film critical angle if refraction was applied. A phase given
 that explains no peak, or one, at its own cell is tried at one common scale of every d (up to ±10 %): when its rings
 then explain three or more peaks and none of its strong rings lacks a peak, **Phases** in Results says so
-(*None at its own cell; PbTe (bulk rock salt) matches 3 peaks if every d is 7.0 % larger: check the distance first*)
+(*None at its own cell; PbTe (bulk rock salt) matches 3 peaks with every one of its d 7.0 % larger: check the distance
+first*)
 and **Needs attention** names the peaks, their hkl and the chance of such a match. A wrong distance or wavelength
 gives this, and so does a lattice larger or smaller by that factor: check the geometry with **Geometry… ▸ Distance
 from a known peak** on a calibrant or substrate reflection before reading it as strain

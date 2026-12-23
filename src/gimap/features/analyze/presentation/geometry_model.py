@@ -281,12 +281,15 @@ class GeometryModelMixin:
             parts.append(f"λ {old.wavelength_angstrom:.5g} → {geometry.wavelength_angstrom:.5g} Å")
         return ", ".join(parts)
 
-    def suggested_profile_name(self) -> str:
+    def suggested_profile_name(self, detector: Optional[str] = None) -> str:
+        """``<detector> <width×height>``: the frame's detector name, else ``detector`` (a .poni's ``Detector:``, unless
+        pyFAI's generic one), else ``Detector``."""
         analysis = self.state.analysis
         if analysis is None:
             return "Detector"
-        detector = " ".join(str(analysis.detector_name or "").split()) or "Detector"
-        return f"{detector} {size_text(analysis.shape)}"
+        given = " ".join(str(detector or "").split())
+        name = " ".join(str(analysis.detector_name or "").split()) or (given if given != "Detector" else "")
+        return f"{name or 'Detector'} {size_text(analysis.shape)}"
 
     def fitting_geometry(self) -> Optional[DetectorGeometry]:
         """The former Cut & Fitting geometry in the canonical frame of this frame, if stored."""

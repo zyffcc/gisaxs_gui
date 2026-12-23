@@ -86,8 +86,11 @@ def test_peaks_in_a_window_from_the_curves_tab(page, tmp_path: Path, monkeypatch
 
     target = tmp_path / "out" / "film_peaks.csv"
     target.parent.mkdir()
-    monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *_args, **_kw: (str(target), ""))
+    offered = []
+    monkeypatch.setattr(QFileDialog, "getSaveFileName",
+                        lambda *args, **_kw: offered.append(args[2]) or (str(target), ""))
     dialog.save_table()
+    assert Path(offered[0]).parent == page.export_target()  # (gimap_analysis/, where the other exports start)
     text = target.read_text(encoding="utf-8")
     assert "# source: film_00000.edf" in text and "q (1/A)" in text and "every L is a lower bound" in text
     assert "area (% of largest)" in text and "# area: the integral of a peak over q, in the curve's intensity" in text

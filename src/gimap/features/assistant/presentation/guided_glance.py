@@ -515,10 +515,10 @@ def powder_rows(report: dict) -> list[Row]:
     return rows
 
 
-SCALE_LARGER = ("None at its own cell; {phase} matches {n} peaks if every d is {change} % larger: check the distance "
-                "first")
-SCALE_SMALLER = ("None at its own cell; {phase} matches {n} peaks if every d is {change} % smaller: check the distance "
-                 "first")
+SCALE_LARGER = ("None at its own cell; {phase} matches {n} peaks with every one of its d {change} % larger: check the "
+                "distance first")
+SCALE_SMALLER = ("None at its own cell; {phase} matches {n} peaks with every one of its d {change} % smaller: check "
+                 "the distance first")
 SCALE_WHY = ("A wrong sample–detector distance or wavelength scales every d by nearly one factor, as a lattice larger "
              "or smaller by that factor does. Needs attention says which peaks and how likely chance is; check the "
              "geometry (Geometry… ▸ Distance from a known peak) before reading it as strain.")
@@ -551,8 +551,12 @@ def giwaxs_rows(report: dict) -> list[Row]:
         single = one_peak_phases(matched)
         if single:
             value += " · " + trf(ONE_PEAK, phases=", ".join(single))
-        rows.append(Row(tr("Phases"), value, CHECK if ambiguous else PARTIAL if single else OK,
-                        tr(ONE_PEAK_TIP) if single else ""))
+        edited = any(item.get("item") == "edited cell" for item in report.get("needs_attention") or ())
+        if edited:
+            value += tr(EDITED_CELL)
+        tips = [tr(ONE_PEAK_TIP)] * bool(single) + [tr(EDITED_CELL_TIP)] * edited
+        rows.append(Row(tr("Phases"), value, CHECK if ambiguous or edited else PARTIAL if single else OK,
+                        "\n".join(tips)))
     elif peaks:
         if report.get("phase_scale"):
             rows.append(Row(tr("Phases"), scale_text(report["phase_scale"][0]), CHECK, tr(SCALE_WHY)))
@@ -567,6 +571,9 @@ def giwaxs_rows(report: dict) -> list[Row]:
 
 
 ONE_PEAK = "{phases} on one peak only"
+EDITED_CELL = " · with a cell edited from its CIF: see To check"
+EDITED_CELL_TIP = ("A cell changed until the peaks index can hide an error of the distance or the wavelength, which "
+                   "moves every q the same way: To check gives the change.")
 ONE_PEAK_TIP = ("A phase indexed by a single peak is not confirmed by a second reflection: any phase with a reflection "
                 "at that q fits as well. Phases ▸ Rank Phases says how likely a chance match is; a frame reaching "
                 "further in q, or the phase's other strong reflections, would decide it.")
@@ -581,7 +588,7 @@ LAYER_VACUUM = " · {other} without refraction"
 LAYER_FILM = " · {other} with αc {critical}°"
 LAYER_OTHER = "{period} nm"
 LAYER_OTHER_RANGE = "{low}–{high} nm"
-LAYER_SCALE = " · see the phase scale under To check"
+LAYER_SCALE = " · see the common scale of d under To check"
 LAYER_AXIS = " · q_z in a film of αc {critical}° (αc not given)"
 LAYER_NONE_VACUUM = " · no series without refraction"
 LAYER_NONE_FILM = " · no series with αc {critical}°"

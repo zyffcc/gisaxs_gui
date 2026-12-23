@@ -30,7 +30,7 @@ from ..application.pipeline_geometry import FILE_COMMENTS
 from ..application.pipeline_layers import (CRYSTAL_CRITICAL, CRYSTAL_ONLY, DEFAULT_CRITICAL, FILM_AXIS, FILM_NONE,
                                            FILM_TOO, LAYER_RANGE, LAYER_STRICT, LEFT_OUT, OFFSET, OTHER_RANGE,
                                            OTHER_STRICT, POOR_FIT, POOR_FITS, SCALE_TOO, VACUUM_TOO)
-from ..application.pipeline_phases import PHASE_SCALE, TWO_DECIDED
+from ..application.pipeline_phases import EDITED_CELL, PHASE_SCALE, TWO_DECIDED
 from ..application.powder_procedure import (INDEXED_LINE, OUTSIDE, PEAKS_LINE, PEAKS_LINE_ONE, POWDER_DECISION, SECOND,
                                             POWDER_WHY, WIDTHS_DECISION, WIDTHS_DECISION_ONE, WIDTHS_LINE,
                                             WIDTHS_LINE_ONE)
@@ -55,6 +55,7 @@ SENTENCES = (
     ABOVE_ANY, ABOVE_ANY_CUT, ABOVE_ANY_HINT, REFLECTED_HINT, SYMMETRY_FAILED, SYMMETRY_FAR, SYMMETRY_FAR_DECISION,
     SYMMETRY_SHIFT,
     PHASE_SCALE,  # a phase given that matches at one common scale of every d (pipeline_phases)
+    EDITED_CELL,  # a phase indexed with a cell edited from its CIF (pipeline_phases)
     LAYER_STRICT, LAYER_RANGE, POOR_FIT, POOR_FITS, LEFT_OUT, OFFSET,  # a layer period (pipeline_layers)
     VACUUM_TOO, CRYSTAL_CRITICAL, CRYSTAL_ONLY, DEFAULT_CRITICAL, FILM_TOO, FILM_NONE, FILM_AXIS, OTHER_STRICT,
     OTHER_RANGE, SCALE_TOO,

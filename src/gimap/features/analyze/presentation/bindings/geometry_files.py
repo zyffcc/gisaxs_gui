@@ -109,7 +109,7 @@ class GeometryFilesMixin:
                 self._set_geometry_editor_status(dialog, "Read {name}: check the values, then Save Profile.", "info",
                                                  name=name)
             return True
-        profile_name = self.view_model.suggested_profile_name()
+        profile_name = self.view_model.suggested_profile_name(poni.detector)  # (the frame's own name first)
         profile = poni_profile(poni, path, name=profile_name, detector_name=analysis.detector_name,
                                shape=analysis.shape, incidence_deg=incidence,
                                source_template=OPENED_SOURCE if opened else LOADED_SOURCE)

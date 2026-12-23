@@ -76,4 +76,16 @@ CRYSTAL_ORIENTATION_ZH = {
     "the width or isotropic limit is at a bound": "展宽达到边界或模型达到各向同性极限",
     "Fitting crystal orientation": "正在拟合晶体取向",
     "Crystal orientation of {phase} not determined: {reasons}": "{phase} 的晶体取向未确定：{reasons}",
+    "Holds with Fit up to χ {chis}°: the same planes, determined.":
+        "拟合到 χ = {chis}° 时仍成立：晶面相同，取向已确定。",
+    "With Fit up to χ {chi}° {what}: the planes and widths below rest on where the cut is made.":
+        "拟合到 χ = {chi}° 时{what}：下面的晶面和展宽取决于截止角设在哪里。",
+    "Determined only at this Fit up to χ, not with the cutoff 5° lower or higher.":
+        "只在这个“拟合到 χ”下确定，截止角低 5° 或高 5° 时不成立。",
+    "the orientation is not determined":
+        "取向未能确定",
+    "the planes are {axes}":
+        "晶面为 {axes}",
+    "each population's own plane":
+        "各组分各自的晶面",
 }

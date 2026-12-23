@@ -38,3 +38,32 @@ def test_inputs_the_stopped_run_changed_leave_the_results_tab_empty():
     guided.report, guided._before_run = stopped, (dict(complete, frame="/data/film_0002.tif"), None, ("inputs",))
     GuidedAnalysis.discard(guided)
     assert guided.report is None and shown == [None]
+
+
+def test_a_geometry_only_run_that_kept_the_inputs_shows_the_full_results_again(tmp_path):
+    """Find Calibration Automatically after a full run: when it leaves Analyze's inputs as they were (the same
+    calibration), the full run's peaks and phases come back; when it changed them, its own report is shown."""
+    from PyQt5.QtWidgets import QApplication
+
+    from src.gimap.features.assistant.presentation.guided_analysis import GEOMETRY_KEPT
+
+    QApplication.instance() or QApplication([])
+    frame = str(tmp_path / "film_0001.tif")
+    full = dict(ok=True, frame=frame, procedure="giwaxs", geometry={"incidence_deg": .2}, needs_attention=[])
+    geometry = dict(ok=True, frame=frame, procedure="geometry", geometry={"incidence_deg": .2})
+    guided = GuidedAnalysis(lambda: None)
+    try:
+        guided._snapshot = lambda: ("inputs",)
+        guided._finished(full)
+        guided._before_run = (full, None, ("inputs",))  # (as a run started after it sets it)
+        heard = []
+        guided.finished.connect(heard.append)
+        guided._finished(geometry)
+        assert guided.report is full and guided.results.report is full and heard == [full]  # (Analyze hears it)
+        assert guided.status_label.text() == GEOMETRY_KEPT and guided._before_run is None
+        guided._before_run = (full, None, ("inputs",))
+        guided._snapshot = lambda: ("another calibration",)
+        guided._finished(geometry)
+        assert guided.report is geometry and guided.results.report is geometry
+    finally:
+        guided.deleteLater()

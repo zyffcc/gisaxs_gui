@@ -255,10 +255,11 @@ def test_a_phase_scale_is_named_beside_d():
 
     scale = {"phase": "PbTe", "relative_d": -0.07}
     layer, = layer_series(_rows([h * Q1 for h in range(1, 4)], side="out"), scales=[scale])
-    assert layer["check"] and layer["text"].endswith("(PbTe: every d 7.0 % smaller) is a changed lattice or an error "
-                                                     "of the geometry; an error of the geometry moves D by the same "
-                                                     "share.")
-    assert _layer_row(layer).mark == CHECK and _layer_row(layer).value.endswith("see the phase scale under To check")
+    assert layer["check"] and layer["text"].endswith("(PbTe: every one of its d 7.0 % smaller) is a changed lattice or "
+                                                     "an error of the geometry; an error of the geometry moves D by "
+                                                     "the same share.")
+    assert _layer_row(layer).mark == CHECK
+    assert _layer_row(layer).value.endswith("see the common scale of d under To check")
 
 
 def test_the_decision_reads_in_chinese():

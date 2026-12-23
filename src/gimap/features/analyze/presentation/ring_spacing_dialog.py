@@ -354,7 +354,7 @@ class RingSpacingDialog(QDialog, RingSpacingView):
             return
         analysis = self._analysis
         stem = Path(str(analysis.path)).stem if analysis is not None else "ring"
-        folder = self._page.view_model.last_export_folder() or (
+        folder = self._page.export_target() or (  # (gimap_analysis/, as the other exports)
             Path(str(analysis.path)).parent if analysis is not None else Path.home())
         name = f"{stem}_peak{self._result.peak + 1}_d_along_ring.csv"
         path, _ = QFileDialog.getSaveFileName(self, tr("Save d along the ring"), str(Path(folder) / name),

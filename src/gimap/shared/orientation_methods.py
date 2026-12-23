@@ -36,6 +36,9 @@ POLE_DENSITY = ("Pole densities N(χ) = I(χ) sin|χ| were formed in 1° bins of
 REACH = "The fit, and the Hermans factor of each ring, used the bins up to |χ| = {chi}°."
 REACH_PHASES = "For {phases} the fit, and the Hermans factor of each ring, used the bins up to |χ| = {chi}°."
 """Said when Fit up to χ was below 90° (``fitted_up_to_chi_deg``): the orientation, its verdict and f depend on it."""
+CUTOFF_CHECKED = ("The fit was repeated up to |χ| = {chis}°; an orientation is reported as found only when it is "
+                  "determined with the same planes there as well.")
+"""Said when the fit was repeated 5° either side of the cutoff (``cutoff_check``, Pole Figure)."""
 POLARISED = ", after correction for polarisation"
 EXIT_HORIZON = "from every exit angle above the sample horizon"
 EXIT_LIMIT = "from exit angles of at least {limit}° ({source})"
@@ -172,6 +175,9 @@ def orientation_methods_sentences(phases: Iterable[Mapping[str, Any]]) -> list[P
     sentences.append(Phrase(POLE_DENSITY, {"polarisation": Phrase(POLARISED) if polarised else "",
                                            "exits": _exits(settings)}))
     sentences += _reach(usable)
+    checked = sorted({float(item["chi_max_deg"]) for phase in usable for item in phase.get("cutoff_check") or ()})
+    if checked:
+        sentences.append(Phrase(CUTOFF_CHECKED, {"chis": Listing(tuple(f"{chi:g}" for chi in checked))}))
     first = usable[0]
     low, high = (first.get("width_bounds_deg") or (2.0, 120.0))[:2]
     search = first.get("search_settings") or {}

@@ -147,4 +147,6 @@ GUIDED_INPUTS_ZH = {
         "它取代了 αi {value}°（{source}）",
     "The stopped run was discarded: the results from before it are shown again.":
         "已丢弃停止的运行：重新显示此前的结果。",
+    "Find Calibration Automatically kept the geometry these results were made with: they are shown again.":
+        "自动查找标定保留了这些结果所用的几何：结果重新显示。",
 }

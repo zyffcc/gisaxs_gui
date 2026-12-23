@@ -51,8 +51,8 @@ GIVE_CRITICAL = ("Give the film's critical angle (Mask & corrections ▸ Correct
 OTHER_STRICT = "D = {period} nm (orders {orders})"
 OTHER_RANGE = "D between {low} and {high} nm (orders {orders})"
 OTHER_NONE = "no series of one spacing"
-SCALE_TOO = ("A phase scale ({phase}: every d {change} % {direction}) is a changed lattice or an error of the "
-             "geometry; an error of the geometry moves D by the same share.")
+SCALE_TOO = ("A common scale of d ({phase}: every one of its d {change} % {direction}) is a changed lattice or an "
+             "error of the geometry; an error of the geometry moves D by the same share.")
 CRYSTAL_SOURCE = "crystal density of a CIF"
 """Part of ``series_depth.composition_source`` for an αc computed from a CIF: the αc of a dense film."""
 LAYER_RULE = ("orders q_h = h q₁ of one spacing among the reliable peaks (q₁ below 0.5 Å⁻¹), out-of-plane and in-plane "

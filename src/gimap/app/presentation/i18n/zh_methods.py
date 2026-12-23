@@ -836,4 +836,6 @@ METHODS_ZH = {
         "{phases} 没有任何候选模型满足这些判据，因此其取向报告为未确定。",
     "For {phases} no candidate met these criteria, so their orientations are reported as not determined.":
         "{phases} 没有任何候选模型满足这些判据，因此它们的取向报告为未确定。",
+    "The fit was repeated up to |χ| = {chis}°; an orientation is reported as found only when it is determined with the same planes there as well.":
+        "拟合又在 |χ| 上限为 {chis}° 时各重复一次；只有在这些截止角下也以相同晶面确定时，取向才报告为已找到。",
 }

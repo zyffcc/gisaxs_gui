@@ -374,6 +374,12 @@ ASSISTANT_ZH = {
     "cell refinement": "晶胞精修",
     "Phase that fits only with every d scaled": "所有 d 等比缩放后才吻合的物相",
     "a phase that fits only with every d scaled": "所有 d 等比缩放后才吻合的物相",
+    "Phase indexed with a cell edited from its CIF": "用改过的晶胞（非 CIF 原值）指标化的物相",
+    "a phase indexed with a cell edited from its CIF": "用改过的晶胞（非 CIF 原值）指标化的物相",
+    ("The cell of {phase} is edited from its CIF ({changes}) and indexes {n} peak(s): an error of the sample–detector "
+     "distance or the wavelength moves every q the same way, as does a lattice changed by the same factor"):
+        "{phase} 的晶胞改自其 CIF（{changes}），并指标化了 {n} 个峰：样品–探测器距离或波长的误差会使所有 q 同向移动，"
+        "晶格按同一比例变化也会如此",
     "Calibration standard": "标定标样",
     "calibration standard": "标定标样",
     "calibration": "标定",
@@ -389,10 +395,10 @@ ASSISTANT_ZH = {
     "fit in the title (PNG, TIFF, SVG or PDF).":
         "把所选的解存为图：拟合的点及其 σ、拟合曲线、下方的残差，标题写明拟合的状态（PNG、TIFF、SVG 或 PDF）。",
     "Δd/d against the CIF's own cell: {value}": "相对 CIF 原有晶胞的 Δd/d：{value}",
-    "{phase} explains {own} at its own cell, but {n} peaks ({hkl} at q = {q} Å⁻¹) if every d is {change} % "
+    "{phase} explains {own} at its own cell, but {n} peaks ({hkl} at q = {q} Å⁻¹) with every one of its d {change} % "
     "{direction}: an error of the sample–detector distance or the wavelength gives this, as does a lattice changed by "
     "the same factor (chance among the scales searched p = {p})":
-        "{phase} 按自己的晶胞能解释的峰：{own}；但如果每个 d 都{direction} {change} %，它能解释 {n} 个峰（{hkl}，位于 "
+        "{phase} 按自己的晶胞能解释的峰：{own}；但它的每个 d 都{direction} {change} % 时，它能解释 {n} 个峰（{hkl}，位于 "
         "q = {q} Å⁻¹）：样品–探测器距离或波长的误差会造成这种情况，晶格常数按同一比例变化也会（在搜索的比例中偶然"
         "吻合的 p = {p}）",
     "{why}; the file's own comments: {comments}": "{why}；文件自身的注释：{comments}",
@@ -403,10 +409,11 @@ ASSISTANT_ZH = {
     "Unit Cell refines the cell.":
         "在把它当作应变之前先检查几何：用 几何… ▸ 由已知峰求距离（Distance from a known peak）测衬底或标样的一个衍射，或在同一装置下"
         "拍一张标定图像。几何确认后，物相 ▸ 晶胞（Unit Cell）会精修晶胞。",
-    "None at its own cell; {phase} matches {n} peaks if every d is {change} % larger: check the distance first":
-        "按自身晶胞无匹配；如果每个 d 都大 {change} %，{phase} 能匹配 {n} 个峰：先检查距离",
-    "None at its own cell; {phase} matches {n} peaks if every d is {change} % smaller: check the distance first":
-        "按自身晶胞无匹配；如果每个 d 都小 {change} %，{phase} 能匹配 {n} 个峰：先检查距离",
+    "None at its own cell; {phase} matches {n} peaks with every one of its d {change} % larger: check the distance first":
+        "按自身晶胞无匹配；{phase} 的每个 d 都放大 {change} % 时能匹配 {n} 个峰：先检查距离",
+    "None at its own cell; {phase} matches {n} peaks with every one of its d {change} % smaller: check the distance "
+    "first":
+        "按自身晶胞无匹配；{phase} 的每个 d 都缩小 {change} % 时能匹配 {n} 个峰：先检查距离",
     "A wrong sample–detector distance or wavelength scales every d by nearly one factor, as a lattice larger or "
     "smaller by that factor does. Needs attention says which peaks and how likely chance is; check the geometry "
     "(Geometry… ▸ Distance from a known peak) before reading it as strain.":
@@ -453,12 +460,12 @@ ASSISTANT_ZH = {
         "每一级离 h q₁ 都不超过 q₁ 的 2 %（或 3σ）时给出 ±，否则在四级或更多级都在 5 % 以内时给出 2π h/q_h 的范围；"
         "面外的序列在两种 q_z 轴给出的值不同时也给出另一种（真空中，或常见薄膜中最大 αc 的薄膜内）。D 是堆叠的重复距离"
         "（一层加上它的间隔层），不是单层的厚度；± 不含波长和距离的误差",
-    "A phase scale ({phase}: every d {change} % {direction}) is a changed lattice or an error of the geometry; an error "
-    "of the geometry moves D by the same share.":
-        "物相比例（{phase}：每个 d {direction} {change} %）来自晶格的变化或几何的误差；几何的误差使 D 以同样的比例变化。",
+    "A common scale of d ({phase}: every one of its d {change} % {direction}) is a changed lattice or an error of the "
+    "geometry; an error of the geometry moves D by the same share.":
+        "d 的共同比例（{phase}：它的每个 d {direction} {change} %）来自晶格的变化或几何的误差；几何的误差使 D 以同样的比例变化。",
     " · {other} without refraction": " · 不计折射时为 {other}",
     " · {other} with αc {critical}°": " · αc 为 {critical}° 时为 {other}",
-    " · see the phase scale under To check": " · 见“待查看”中的物相比例",
+    " · see the common scale of d under To check": " · 见“待查看”中 d 的共同比例",
     " · q_z in a film of αc {critical}° (αc not given)": " · 按 αc {critical}° 的薄膜内的 q_z（未给出 αc）",
     "This D is with q_z inside a film of αc = {critical}° (the largest of common films at this wavelength): in vacuum "
     "q_z these peaks are no series of one spacing, as refraction moves the low orders most.":

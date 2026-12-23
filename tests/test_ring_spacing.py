@@ -251,8 +251,11 @@ def test_the_window_gives_d_perp_and_d_par_of_a_strained_frame_and_says_how_far_
         apply_language("en")
         target = tmp_path / "out" / "ring.csv"
         target.parent.mkdir()
-        monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *args, **kwargs: (str(target), ""))
+        offered = []
+        monkeypatch.setattr(QFileDialog, "getSaveFileName",
+                            lambda *args, **kwargs: offered.append(args[2]) or (str(target), ""))
         dialog.save_table()
+        assert Path(offered[0]).parent == page.export_target()  # (where the other exports start)
         lines = target.read_text(encoding="utf-8").splitlines()
         assert any(line.startswith("# source: film_00001.tif") for line in lines)
         assert any(line.startswith("# software: ") for line in lines)

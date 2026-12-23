@@ -81,6 +81,9 @@ from .guided_text import (
 KEPT_STOPPED = "Given before the run was stopped: running again uses it."
 """The particle shape or substrate answered before a stop that came before the fit: its field stays to change it."""
 RESTORED = "The stopped run was discarded: the results from before it are shown again."
+GEOMETRY_KEPT = ("Find Calibration Automatically kept the geometry these results were made with: they are shown "
+                 "again.")
+"""A geometry-only run that left Analyze's inputs as the full run before it had them: that run's results stand."""
 KEPT_REPORTS = 24
 """Reports kept per file for this session (a file shown again gets its results back)."""
 _TOOL_NAME = re.compile(r"[a-z][a-z0-9_]*")
@@ -424,10 +427,10 @@ class GuidedAnalysis(GuidedInputsMixin, GuidedFoldersMixin, GuidedFramesMixin, Q
         self._say(lambda: tr("The results of the stopped run were discarded."))
         self._sync_actions()
 
-    def _bring_back(self, before: tuple) -> bool:
+    def _bring_back(self, before: tuple, said: str = RESTORED) -> bool:
         """Show ``before`` (``_before_run``) again, as a file analysed before comes back (``_restore``), when it is of
-        the stopped run's frame and the inputs are still its own (the stopped run may have changed them); ``False``
-        otherwise."""
+        the last run's frame and the inputs are still its own (a stopped or geometry-only run may have changed them),
+        and say ``said``; ``False`` otherwise."""
         report, start, inputs = before
         key = frame_key(report.get("frame"))
         if key is None or key != frame_key(self.report.get("frame")) or inputs != self._snapshot():
@@ -436,7 +439,7 @@ class GuidedAnalysis(GuidedInputsMixin, GuidedFoldersMixin, GuidedFramesMixin, Q
         self._reports[key] = (report, start)
         self._snapshots[key] = inputs
         self._restore(report, start)
-        self._say(lambda: tr(RESTORED))
+        self._say(lambda: tr(said))
         self._sync_actions()
         return True
 
@@ -539,6 +542,7 @@ class GuidedAnalysis(GuidedInputsMixin, GuidedFoldersMixin, GuidedFramesMixin, Q
 
     def _finished(self, report: dict) -> None:
         self._done()
+        before = self._before_run
         try:
             self._expired = False
             if not report.get("stopped"):
@@ -560,8 +564,11 @@ class GuidedAnalysis(GuidedInputsMixin, GuidedFoldersMixin, GuidedFramesMixin, Q
             self._frames_elsewhere = False
             self.results.show_report(report, self.start_report)
             self._sync_actions()
+            if (report.get("procedure") == "geometry" and report.get("ok") and before is not None
+                    and before[0].get("procedure") != "geometry"):  # (its peaks and phases still hold)
+                self._bring_back(before, GEOMETRY_KEPT)
         finally:  # Analyze always hears how a run it was told about ended (it re-enables its buttons then)
-            self.finished.emit(report)
+            self.finished.emit(self.report if self.report is not None else report)  # (the results brought back)
             self._after_run()
 
     def _compared(self, report: dict) -> None:

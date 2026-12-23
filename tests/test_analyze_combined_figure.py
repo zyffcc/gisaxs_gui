@@ -93,3 +93,38 @@ def test_the_page_saves_the_q_map_with_its_regions_and_both_plots(tmp_path, monk
     finally:
         page.dispose()
         page.close()
+
+
+def test_a_long_phase_name_keeps_the_legend_inside_the_figure(tmp_path, monkeypatch):
+    """A phase named with its edited cell is long: the legend under the I(q) panel takes fewer columns, then two
+    lines, instead of running off both sides of the file."""
+    from src.gimap.features.analyze.infrastructure.adapters import combined_figure
+
+    captured = {}
+    monkeypatch.setattr(combined_figure, "save_figure", lambda figure, path: captured.setdefault("figure", figure))
+    q = np.linspace(0.1, 4.8, 300)
+    curves = [(name, q, 10 + q) for name in ("full ring", "in plane", "out of plane")]
+    long_name = "Invented rock salt (bulk reference), cell edited: a = 6.91 Å, b = 6.91 Å, c = 6.91 Å"
+    marks = [("#e6a800", x, "200", 0.5) for x in (1.0, 2.0)]
+    plot = {"curves": curves, "x_label": "q (Å⁻¹)", "y_label": "I (counts/pixel)", "title": "I(q)", "marks": marks,
+            "mark_names": [(long_name, "#e6a800")]}
+    write_image_and_plots(tmp_path / "f.png", np.ones((30, 40)), plots=[plot, _plot("I(χ)", "χ")],
+                          extent=(-1, 3, 0, 3), origin_upper=False)
+    figure = captured["figure"]
+    figure.canvas.draw()
+    titled = {axes.get_title(): axes for axes in figure.axes}
+    (strip,) = titled["I(q)"].child_axes
+    renderer = figure.canvas.get_renderer()
+    box = strip.get_legend().get_window_extent(renderer)
+    assert box.x0 >= -0.5 and box.x1 <= figure.bbox.width + 0.5
+    assert box.y0 > titled["I(χ)"].get_tightbbox(renderer).y1  # (above panel (c))
+    assert any(text.get_text().replace("\n", " ") == long_name for text in strip.get_legend().get_texts())
+
+
+def test_a_long_label_breaks_at_a_comma_or_before_a_parenthesis():
+    from src.gimap.shared.figures import _broken
+
+    assert _broken("Rock salt (bulk), cell edited: a = 6.91 Å") == "Rock salt (bulk),\ncell edited: a = 6.91 Å"
+    assert _broken("钙钛矿薄膜样品（改过的晶胞）") == "钙钛矿薄膜样品\n（改过的晶胞）"
+    assert _broken("short") == "short"
+

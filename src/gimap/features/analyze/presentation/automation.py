@@ -596,7 +596,7 @@ class AnalyzeAutomation(IndexingAutomationMixin, SampleRollAutomationMixin, Geom
         except (KeyError, TypeError, ValueError) as exc:
             done(False, f"The geometry is not valid: {exc}")
             return
-        profile_name = (name or "").strip() or page.view_model.suggested_profile_name()
+        profile_name = (name or "").strip() or page.view_model.suggested_profile_name(values.get("detector_name"))
         tilt = DetectorTilt.from_dict(values.get("detector_tilt"))  # a .poni's tilt the flat geometry leaves out
         page.view_model.save_profile(profile_name, geometry, source=source, dropped_tilt=tilt,
                                      sample_roll_measurement=values.get("sample_roll_measurement"),

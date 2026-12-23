@@ -204,3 +204,59 @@ def frame_crystal_orientation(analysis, specs, *, chi_max=90.0, frame_source=Non
             record["film_optics"] = optics
         result.append(record)
     return result
+
+
+CUTOFF_STEP = 5.0
+"""How far either side of Fit up to χ the fit is repeated (``checked_crystal_orientation``): an orientation found with
+a cutoff is quoted only when it holds there too (Physics and Methods 7.11)."""
+
+
+CUTOFF_ONLY = "Determined only at this Fit up to χ, not with the cutoff 5° lower or higher."
+"""The reason a determined orientation becomes not determined when it does not hold 5° either side of the cutoff."""
+
+
+def cutoff_neighbours(chi_max: float) -> tuple[float, ...]:
+    """The cutoffs 5° either side of ``chi_max`` (at most 90°, above 0°); none for 90° itself."""
+    if not chi_max < 90.0:
+        return ()
+    return tuple(sorted(chi for chi in {chi_max - CUTOFF_STEP, min(chi_max + CUTOFF_STEP, 90.0)} if chi > 0.0))
+
+
+def _axis_set(axes) -> frozenset:
+    return frozenset(tuple(int(v) for v in axis) for axis in axes or ())
+
+
+def checked_crystal_orientation(analysis, specs, *, chi_max=90.0, frame_source=None, check_cancel=None):
+    """``frame_crystal_orientation`` up to ``chi_max`` and, below 90°, again up to ``chi_max`` ± 5° on the same peaks:
+    each determined phase gets ``cutoff_check`` (per cutoff: ``chi_max_deg``, ``determined``, ``axes``,
+    ``same_axes``) and ``cutoff_holds`` (determined with the same planes at both). One that does not hold is not
+    determined (``CUTOFF_ONLY`` among its reasons, ``determined_at_cutoff`` True): it rests on where the cut is."""
+    records = frame_crystal_orientation(analysis, specs, chi_max=chi_max, frame_source=frame_source,
+                                        check_cancel=check_cancel)
+    neighbours = cutoff_neighbours(chi_max)
+    determined = {record["phase"] for record in records if record.get("determined")}
+    if not neighbours or not determined:
+        return records
+    assignment = _assign(analysis, [spec for spec in specs if spec.visible])  # (the same peaks and windows)
+    checked = [spec for spec in specs if spec.name in determined]
+    checks: dict[str, list[dict]] = {}
+    for chi in neighbours:
+        for other in frame_crystal_orientation(analysis, checked, chi_max=chi, frame_source=frame_source,
+                                               check_cancel=check_cancel, assignment=assignment):
+            checks.setdefault(other["phase"], []).append(
+                {"chi_max_deg": chi, "determined": bool(other.get("determined")),
+                 "axes": [list(axis) for axis in other.get("axes") or ()]})
+    for record in records:
+        items = checks.get(record["phase"])
+        if not record.get("determined") or not items:
+            continue
+        own = _axis_set(record.get("axes"))
+        for item in items:
+            item["same_axes"] = item["determined"] and _axis_set(item["axes"]) == own
+        record["cutoff_check"] = items
+        record["cutoff_holds"] = all(item["same_axes"] for item in items)
+        if not record["cutoff_holds"]:
+            record.update(determined=False, determined_at_cutoff=True,
+                          parameter_status="conditional on the preferred candidate",
+                          reasons=[*record.get("reasons", []), CUTOFF_ONLY])
+    return records

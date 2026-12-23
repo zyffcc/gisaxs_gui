@@ -14,6 +14,7 @@ import numpy as np
 from src.gimap.shared.figures import (
     COLUMN_WIDTH_CM,
     break_at_gaps,
+    legend_within,
     publication_figure,
     save_figure,
     style_publication_axes,
@@ -380,10 +381,9 @@ def draw_curves(axes, curves, *, log_y: bool = True, log_x: bool = False, sides=
     if handles:  # (on a light ground: over dense reflection lines a frameless legend cannot be read)
         if marks:  # under the panel, below its x label: the reflections' labels stand along the top
             below = sticks if sticks is not None else axes
-            below.legend(handles=handles, fontsize=legend_pt, frameon=False, loc="upper center",
-                         bbox_to_anchor=(0.5, 0.0), bbox_transform=below.transAxes,
-                         borderaxespad=LEGEND_BELOW, ncols=min(len(handles), 3), columnspacing=1.0,
-                         handlelength=1.6)
+            legend_within(below, handles, columns=3, fontsize=legend_pt, frameon=False, loc="upper center",
+                          bbox_to_anchor=(0.5, 0.0), bbox_transform=below.transAxes,
+                          borderaxespad=LEGEND_BELOW, columnspacing=1.0, handlelength=1.6)
             return
         legend = axes.legend(handles=handles, fontsize=legend_pt, frameon=True, framealpha=0.85, fancybox=False,
                              borderpad=0.3, handlelength=1.6, ncols=2 if len(handles) > 3 else 1, columnspacing=1.0)

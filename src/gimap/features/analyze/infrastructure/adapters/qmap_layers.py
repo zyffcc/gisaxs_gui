@@ -2,6 +2,8 @@
 
 from matplotlib.lines import Line2D
 
+from src.gimap.shared.figures import legend_within
+
 
 def draw_layers(axes, layers, font_pt):
     axes.set_xlim(layers["limits"][0])
@@ -27,5 +29,5 @@ def draw_layers(axes, layers, font_pt):
         style = {"marker": "o", "markersize": 4, "linestyle": "none"} if color in spot_colors else {"linestyle": "--"}
         entries.append(Line2D([], [], color=color, label=name, lw=0.8, **style))
     if entries:
-        axes.figure.legend(handles=entries, loc="outside lower center", ncols=min(len(entries), 5),
-                           fontsize=max(4, font_pt - 1), frameon=False, columnspacing=1.2)
+        legend_within(axes.figure, entries, columns=5, loc="outside lower center", fontsize=max(4, font_pt - 1),
+                      frameon=False, columnspacing=1.2)
