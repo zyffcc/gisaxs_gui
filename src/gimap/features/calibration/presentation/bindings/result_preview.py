@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import re
 
 from typing import Optional
 
@@ -11,7 +12,7 @@ import numpy as np
 
 from matplotlib.patches import Ellipse
 
-from PyQt5.QtCore import QSignalBlocker, QTimer
+from PyQt5.QtCore import QSignalBlocker, Qt, QTimer
 
 from src.gimap.app.presentation.i18n import tr, trf
 from src.gimap.app.presentation.theme import set_role
@@ -58,6 +59,15 @@ TILT_ROW = "{angles} · Δq/q ≤ {effect} %"
 WITHIN_TWO_SIGMA = "An angle smaller than twice its 1σ is consistent with zero."
 TILT_EFFECT = ("With these angles q differs by up to {effect} % from an untilted detector at the same beam centre and "
                "distance, beyond the lowest matched ring of this image.")
+
+
+def _short_standard(text: str) -> str:
+    """The formula a standard's name ends with, in parentheses (“Silver behenate (AgBH)” → “AgBH”, also with
+    full-width parentheses and a leading “⚠ ”); other names unchanged."""
+    match = re.search(r"[(（]([^()（）]+)[)）]\s*$", text)
+    if match is None:
+        return text
+    return ("⚠ " if text.startswith("⚠ ") else "") + match.group(1)
 
 class ResultPreviewMixin:
     """Own result preview presentation behavior."""
@@ -515,12 +525,22 @@ class ResultPreviewMixin:
         table = self.candidate_table
         metrics = table.fontMetrics()
         available = table.viewport().width()
+        rows = [table.item(r, 0) for r in range(table.rowCount()) if table.item(r, 0) is not None]
+        full = [str(item.data(Qt.UserRole) or item.text()) for item in rows]  # measured from the full name always
         widths = []
         for col in range(table.columnCount()):
             texts = [table.horizontalHeaderItem(col).text()]
-            texts.extend(table.item(r, col).text() for r in range(table.rowCount()) if table.item(r, col))
+            texts.extend(full if col == 0 else
+                         (table.item(r, col).text() for r in range(table.rowCount()) if table.item(r, col)))
             widths.append(max(metrics.horizontalAdvance(t) for t in texts) + 16)
         needed = sum(widths)
+        short = [_short_standard(text) for text in full]
+        narrower = max(metrics.horizontalAdvance(t) for t in (table.horizontalHeaderItem(0).text(), *short)) + 16
+        shorten = needed > available and narrower < widths[0]  # every row names the standard: its formula alone
+        for item, name, formula in zip(rows, full, short):  # keeps the ring count and confidence shown
+            item.setText(formula if shorten else name)
+        if shorten:
+            needed -= widths[0] - narrower
         for column in (2, 4, 3, 5):
             compact = needed > available
             table.setColumnHidden(column, compact)

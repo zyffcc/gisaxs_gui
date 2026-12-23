@@ -130,4 +130,8 @@ SAXS_RUN_ZH = {
     "L is a lower bound: the instrument widens every peak. Fit Peaks in a Window (Analyze menu) removes it when you "
     "give the instrument's FWHM, which a calibrant's peaks show.":
         "L 是下限：仪器会展宽每个峰。给出仪器的 FWHM（标样的峰就是它）后，窗口内拟合峰（分析菜单）会扣除它。",
+    "calibrant check":
+        "标样核对",
+    "not checked":
+        "未核对",
 }

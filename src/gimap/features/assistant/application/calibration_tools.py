@@ -577,7 +577,9 @@ class CalibrationToolsMixin:
         source = profile_source(self.actor, named + origin, arguments.get("path") or values.get("source_image"))
         if self.results.provider:
             source += f" ({self.results.provider} · {self.results.model})"
-        status = self.workbench.use_geometry(values, arguments.get("profile_name"), source)
+        file = arguments.get("path") or values.get("source_image")
+        named_after = {**values, "calibration_file": file} if file else values  # (the profile is named after it)
+        status = self.workbench.use_geometry(named_after, arguments.get("profile_name"), source)
         self.results.clear_measurements()
         self.results.geometry_used = {**values, "source": origin}
         self.results.status = status

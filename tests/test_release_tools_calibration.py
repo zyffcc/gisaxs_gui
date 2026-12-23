@@ -20,7 +20,7 @@ from types import SimpleNamespace
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import pytest
-from PyQt5.QtCore import QCoreApplication, QEvent
+from PyQt5.QtCore import QCoreApplication, QEvent, Qt
 from PyQt5.QtWidgets import QApplication, QFileDialog, QMessageBox
 
 from src.gimap.app import AppContext
@@ -149,9 +149,12 @@ def test_the_english_result_texts_are_unchanged(tmp_path) -> None:
         # Selected solution box. No image is open: the image the result was made on.
         assert dialog.preview_info_label.text() == "scan_agbh.cbf"
         # The centre of the fit (index 123.5, 234.5) in the pixels of Analyze: + 0.5.
-        assert [dialog.candidate_table.item(0, column).text() for column in range(6)] == [
-            "Silver behenate (AgBH)", "1456.7 mm", "124, 235", "3", "1.25 px", "Medium",
+        assert [dialog.candidate_table.item(0, column).text() for column in range(1, 6)] == [
+            "1456.7 mm", "124, 235", "3", "1.25 px", "Medium",
         ]
+        named = dialog.candidate_table.item(0, 0)  # a narrow table names the standard by its formula
+        assert named.data(Qt.UserRole) == "Silver behenate (AgBH)"
+        assert named.text() in ("Silver behenate (AgBH)", "AgBH")
         assert _legend(dialog) == "━━ Center ┄┄┄ Detected ━━ Matched ╌╌╌ Other theoretical"
         _show(dialog, _result(tmp_path / "scan_agbh.cbf", warnings=[ONE_RING_WARNING, COVERAGE_WARNING]))
         # A warning looks like one (the engine's sentences unchanged), and its tooltip says why it matters.
@@ -200,7 +203,8 @@ def test_a_result_is_shown_in_chinese_and_kept_in_english(tmp_path, chinese) -> 
         assert dialog.result_warning.text() == f"⚠ {ZH[ONE_RING_WARNING]} {ZH[COVERAGE_WARNING]}"
         assert dialog.result_warning.toolTip().startswith("匹配到的环点只覆盖很少的方位角")
         assert dialog.preview_info_label.text() == "scan_agbh.cbf"
-        assert dialog.candidate_table.item(0, 0).text() == "山嵛酸银（AgBH）"
+        named = dialog.candidate_table.item(0, 0)  # (its formula alone in a narrow table)
+        assert named.data(Qt.UserRole) == "山嵛酸银（AgBH）" and named.text() in ("山嵛酸银（AgBH）", "AgBH")
         assert dialog.candidate_table.item(0, 5).text() == "中"
         assert dialog.candidate_table.item(0, 1).text() == "1456.7 mm"  # values and units stay
         assert _legend(dialog) == "━━ 中心 ┄┄┄ 检测到的环 ━━ 匹配的环 ╌╌╌ 其他理论环"

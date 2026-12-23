@@ -471,6 +471,7 @@ def test_reopening_legacy_manual_records_does_not_restore_stale_metrics(tmp_path
 
 def test_enter_confirms_a_manual_distance_without_starting_another_fit(window, tmp_path):
     from PyQt5.QtCore import Qt
+    from PyQt5.QtWidgets import QApplication, QLineEdit
     from PyQt5.QtTest import QTest
 
     _show(window, _result(tmp_path / "frame.cbf", 122.456789, 234.987654))
@@ -480,7 +481,7 @@ def test_enter_confirms_a_manual_distance_without_starting_another_fit(window, t
     window.calibrate_button.clicked.disconnect()
     window.calibrate_button.clicked.connect(lambda: started.append(True))
     window.activateWindow()
-    window.calibrate_button.setDefault(True)
+    assert not window.calibrate_button.isDefault()
     window.calibrate_button.setEnabled(True)
     field = window.manual_distance
     field.setFocus()
@@ -506,7 +507,17 @@ def test_enter_confirms_a_manual_distance_without_starting_another_fit(window, t
     for spin in (window.energy_spin, window.wavelength_spin, window.pixel_x_spin):
         spin.setFocus()
         QTest.keyClick(spin, Qt.Key_Return)
+        QTest.keyClick(spin.findChild(QLineEdit), Qt.Key_Return)  # sent to the field's own line edit
     assert not started and field.value() == 1600.0
+    # Nothing with the focus (a value typed, then the field left): Return goes to the window and starts nothing.
+    window.setFocus()
+    QApplication.focusWidget() and QApplication.focusWidget().clearFocus()
+    QTest.keyClick(window, Qt.Key_Return)
+    QTest.keyClick(window, Qt.Key_Enter)
+    assert not started
+    window.calibrate_button.setFocus()  # a button with the focus is still pressed with Return
+    QTest.keyClick(window, Qt.Key_Return)
+    assert started == [True]
 
 
 def test_revised_import_updates_the_selected_row_and_keeps_original_evidence(window, tmp_path, monkeypatch):

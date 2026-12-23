@@ -128,6 +128,7 @@ class MainWindowComponents(LazyPagesMixin, HandoverMixin):
     def _create_analyze_page(self):
         from src.gimap.features.analyze.bootstrap import create_analyze_view_model
         from src.gimap.features.analyze.presentation.page import AnalyzePage
+        from src.gimap.features.calibration.bootstrap import create_standard_frame_check
 
         page = AnalyzePage(
             create_analyze_view_model(self.ui.app_context),
@@ -136,6 +137,7 @@ class MainWindowComponents(LazyPagesMixin, HandoverMixin):
             send_to_fitting=self._send_curve_to_fitting,
             send_series_to_fitting=self._send_series_to_fitting,
             assistant=self.ask_ai,
+            check_standard=create_standard_frame_check(),
         )
         page_index = self._replace_page_host("analyzePageHost", page)
         self.ui.analyzePage = page

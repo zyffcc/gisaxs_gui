@@ -54,3 +54,12 @@ def create_headless_calibration() -> HeadlessCalibration:
         run_calibration=RunCalibration(LegacyCalibrationRunnerAdapter()),
         import_calibration=ImportCalibration(JsonCalibrationStorageAdapter(), images),
     )
+
+
+def create_standard_frame_check():
+    """Analyze's check of a frame whose file name names a standard against the geometry in use:
+    ``(path, data, valid, geometry) → record or None`` (``application/standard_frame.py``)."""
+    from .application.standard_frame import check_standard_frame
+
+    return check_standard_frame
+

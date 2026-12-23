@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import html
 import json
+from dataclasses import replace
 from pathlib import Path
 from typing import Optional
 
@@ -42,8 +43,13 @@ POWDER_NOTE = ("This frame shows {rings} complete sharp rings (a powder, calibra
                "Porod exponent describe particles, not Bragg rings. Run Automatic Analysis fits every ring's peak; Fit "
                "Peaks in a Window (Analyze menu) fits one.")
 """Above the rows of a transmission frame with powder rings (``ModelFreeReport.powder_rings``)."""
-LINKS = {"critical_angle": "show_film_critical_angle"}
+LINKS = {"critical_angle": "show_film_critical_angle", "calibrate": "_open_calibration"}
 """A row's ``action`` and the Analyze page's method that opens its control."""
+STANDARD_NEXT = ("Calibrate on this image: with this geometry the rings of the standard the file name names lie off "
+                 "its lines (Geometry step), and every q with them")
+"""Under the rows that move with the distance, on a frame whose geometry puts a named standard's rings off its lines."""
+GEOMETRY_ROWS = ("rg", "spacing", "invariant", "in_plane", "thickness", "yoneda")
+"""Rows that move with a wrong distance (every q and angle does); the Porod exponent, a slope in log–log, does not."""
 GISAXS_TITLE = "Without a model: the cuts of the GISAXS frame"
 GISAXS_SOURCE = "{file} · αi = {incidence}° · vertical cut over columns {columns} · horizontal cut over rows {rows}"
 GISAXS_PLOTS = (("fringes", "Vertical cut and its fringes"),
@@ -242,7 +248,10 @@ class ModelFreePanel(QFrame):
             widget.deleteLater()
         self._row_widgets = []
         line = 0
+        off = self._standard_off()
         for row in report.rows:
+            if off and row.key in GEOMETRY_ROWS and row.mark in ("ok", "partial"):
+                row = replace(row, mark="check", next=STANDARD_NEXT, action="calibrate")
             name = QLabel(tr(row.name), self)
             name.setProperty("gimapRole", "muted")
             symbol, role = MARKS.get(row.mark, MARKS["none"])
@@ -280,6 +289,11 @@ class ModelFreePanel(QFrame):
                 self.grid.addWidget(hint, line, 1)
                 self._row_widgets.append(hint)
                 line += 1
+
+    def _standard_off(self) -> bool:
+        """The Geometry step found the rings of the standard the file name names off its lines with this geometry."""
+        note = getattr(self._page, "_standard_step_note", None)
+        return bool(note()) if callable(note) else False
 
     def _follow(self, action: str) -> None:
         method = getattr(self._page, LINKS.get(action, ""), None)

@@ -28,6 +28,7 @@ from ..application import (
 from ..application.absolute_scale import CalibrateStandard
 from ..application.detector_response import effective_response
 from src.gimap.shared.geometry.conventions import size_text
+from src.gimap.shared.detector_io.module_gaps import SHAPES as LAYOUT_NAMES
 
 SECTION = "analyze"
 HEADER_CENTER_KEY = "use_header_beam_center"
@@ -38,6 +39,11 @@ FIT_SIDES = (BOTH, "mean", "negative", "positive")
 their average, or one half.  Fitting's own q view applies it."""
 FRAME_SHOWN = object()
 """``set_beam_center(shape=…)`` default: the shape of the frame shown."""
+
+
+def _spelt(name: str) -> str:
+    """A detector name without case, spaces, hyphens or underscores (*Pilatus1M* and *PILATUS 1M* are one)."""
+    return "".join(character for character in name.lower() if character.isalnum())
 
 
 class GeometryModelMixin:
@@ -281,15 +287,25 @@ class GeometryModelMixin:
             parts.append(f"λ {old.wavelength_angstrom:.5g} → {geometry.wavelength_angstrom:.5g} Å")
         return ", ".join(parts)
 
-    def suggested_profile_name(self, detector: Optional[str] = None) -> str:
-        """``<detector> <width×height>``: the frame's detector name, else ``detector`` (a .poni's ``Detector:``, unless
-        pyFAI's generic one), else ``Detector``."""
+    def suggested_profile_name(self, detector: Optional[str] = None, file=None) -> str:
+        """``<detector> <width×height>``, and `` · <file name>`` for a geometry read from a file (a .poni, a calibration
+        or an image of a standard), so profiles from different files are told apart and none replaces another. The
+        detector: the frame's own name as its header gives it, else ``detector`` (a .poni's ``Detector:``, unless
+        pyFAI's generic one), else ``Detector``; without a header name a Pilatus frame of a known module layout takes
+        the data-sheet name (*Pilatus 1M*, as Geometry Calibration names it) when the .poni spells that detector
+        otherwise (*Pilatus1M*) or names none."""
         analysis = self.state.analysis
         if analysis is None:
             return "Detector"
         given = " ".join(str(detector or "").split())
-        name = " ".join(str(analysis.detector_name or "").split()) or (given if given != "Detector" else "")
-        return f"{name or 'Detector'} {size_text(analysis.shape)}"
+        header = " ".join(str(analysis.detector_name or "").split())
+        name = header or (given if given != "Detector" else "")
+        shape = tuple(int(value) for value in analysis.shape[:2])
+        layout = LAYOUT_NAMES.get(shape) or LAYOUT_NAMES.get(shape[::-1])
+        if not header and layout and (not name or _spelt(name) == _spelt(layout)):
+            name = layout
+        base = f"{name or 'Detector'} {size_text(analysis.shape)}"
+        return f"{base} · {Path(str(file)).name}" if file else base
 
     def fitting_geometry(self) -> Optional[DetectorGeometry]:
         """The former Cut & Fitting geometry in the canonical frame of this frame, if stored."""

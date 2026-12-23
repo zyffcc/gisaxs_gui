@@ -136,4 +136,10 @@ GLANCE_ZH = {
         " · 晶胞改自 CIF：见“待查看”",
     "A cell changed until the peaks index can hide an error of the distance or the wavelength, which moves every q the same way: To check gives the change.":
         "为使峰能被指标化而改动的晶胞，可能掩盖距离或波长的误差（它们使所有 q 同向移动）：“待查看”中写出了改动。",
+    "{standard} (named in the file name): {count} rings on its lines, median {offset} %":
+        "{standard}（文件名所指）：{count} 个环落在其标准线上，中位数 {offset} %",
+    "{standard} (named in the file name): {count} rings {offset} % from its lines with this geometry; the Results step asks for a calibration made on this image":
+        "{standard}（文件名所指）：用这个几何时 {count} 个环偏离其标准线 {offset} %；结果步骤请你给出在这张图上做的标定",
+    "A frame of a calibration standard checks the geometry in use: a geometry made on this image puts the standard's rings within about 0.1 % of its lines; a geometry from another set-up scales every q, and every d with it.":
+        "标样的图可以核对当前使用的几何：在这张图上做的几何会让标样的环落在其标准线的约 0.1 % 以内；来自另一套装置的几何会按比例改变每个 q，每个 d 也随之改变。",
 }

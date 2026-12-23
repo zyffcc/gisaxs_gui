@@ -17,6 +17,24 @@ HIGH_COVERAGE = 0.18
 of at least ``HIGH_COVERAGE`` (and, with a fitted tilt, a ring-point RMS below ``TILT_RMS_LIMIT_PX``)."""
 TILT_WARNING = "Tilt fit misses ring points by at least 1 px RMS. Check the outer rings around the detector before applying."
 INNER_PEAK = "A strong inner radial peak is unexplained by this harmonic assignment."
+MISSING_ORDERS = ("Orders this solution predicts between the matched rings are missing in the image: a solution at a "
+                  "fraction of the distance (most often half) predicts rings between the real ones. Check the overlay: "
+                  "each dashed ring should lie on a ring of the image.")
+ORDERS_HIGH = 0.75
+ORDERS_LOW = 0.6
+"""AgBH shows every order between its lowest and highest ring seen: with fewer than ``ORDERS_HIGH`` of the orders in
+that span matched a solution is not High, and at or below ``ORDERS_LOW`` it is Low (a half-distance alias matches every
+other predicted order: about 0.5; one order on a detector gap among five leaves 0.83). The weak high orders beyond the
+last ring seen are not counted: they fade on real frames."""
+
+
+def missing_orders(candidate: CalibrationCandidate) -> float | None:
+    """For AgBH, the matched orders over the span from the lowest to the highest matched order; ``None`` for other
+    standards or without matched rings."""
+    if candidate.standard_key != "agbh" or not candidate.matched_rings:
+        return None
+    indices = sorted({match.theoretical_index for match in candidate.matched_rings})
+    return len(indices) / (indices[-1] - indices[0] + 1)
 
 RING_PROMINENCE_FULL = 0.1
 """Prominence of a matched ring (in the log1p-scaled radial profile: about its relative contrast, 0.1 = 10 %) from
@@ -111,7 +129,9 @@ def score_candidate(candidate: CalibrationCandidate, estimated_distance_mm: floa
     # Median offsets of opposing arcs can cancel even when individual points miss the fitted cone.
     rms = max(candidate.rms_residual_px, candidate.point_rms_px or 0.0)
     poor_tilt = candidate.tilt_refined and (candidate.point_rms_px or 0.) >= TILT_RMS_LIMIT_PX
-    if rings >= HIGH_RINGS and rms <= HIGH_RMS_PX and candidate.azimuthal_coverage >= HIGH_COVERAGE and not poor_tilt:
+    orders = missing_orders(candidate)
+    if (rings >= HIGH_RINGS and rms <= HIGH_RMS_PX and candidate.azimuthal_coverage >= HIGH_COVERAGE and not poor_tilt
+            and (orders is None or orders >= ORDERS_HIGH)):
         candidate.confidence = "High"
     elif (
         rings >= 2 and rms <= 6.0
@@ -127,10 +147,13 @@ def score_candidate(candidate: CalibrationCandidate, estimated_distance_mm: floa
         candidate.confidence = "Medium"
     else:
         candidate.confidence = "Low"
+    if orders is not None and orders <= ORDERS_LOW:
+        candidate.confidence = "Low"
     if rings == 1:
         _add_warning(candidate, "Only one ring is matched; center and distance remain ambiguous.")
     assignment_warnings = {
         INNER_PEAK,
+        MISSING_ORDERS,
         TILT_WARNING,
         FAR_FROM_ESTIMATE,
         "Matched rings have very limited azimuthal coverage; verify the overlay before applying.",
@@ -147,6 +170,8 @@ def score_candidate(candidate: CalibrationCandidate, estimated_distance_mm: floa
         _add_warning(candidate, "Matched rings are partial GISAXS arcs; verify the overlay before applying.")
     if inner_unmatched:
         _add_warning(candidate, INNER_PEAK)
+    if orders is not None and orders < ORDERS_HIGH:
+        _add_warning(candidate, MISSING_ORDERS)
     return candidate
 
 
@@ -165,6 +190,10 @@ def short_of_high(candidate: CalibrationCandidate) -> list[tuple[str, dict]]:
     if candidate.tilt_refined and (candidate.point_rms_px or 0.0) >= TILT_RMS_LIMIT_PX:
         short.append(("the tilt fit misses the ring points by {rms} px RMS (High needs less than {limit} px)",
                       {"rms": f"{candidate.point_rms_px:.2f}", "limit": f"{TILT_RMS_LIMIT_PX:g}"}))
+    orders = missing_orders(candidate)
+    if orders is not None and orders < ORDERS_HIGH:
+        short.append(("{share} % of the AgBH orders expected in the image are matched (High needs at least {limit} %)",
+                      {"share": f"{100 * orders:.0f}", "limit": f"{100 * ORDERS_HIGH:.0f}"}))
     return short
 
 

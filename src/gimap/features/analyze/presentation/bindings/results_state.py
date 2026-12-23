@@ -65,6 +65,13 @@ def other_frames(frames, analysis) -> Optional[tuple[int, int]]:
     return first, first + summed - 1
 
 
+
+FOUND_KEPT = "Find Calibration Automatically kept the geometry in use: {where}, {distance} mm."
+FOUND_NEW = "Find Calibration Automatically set the geometry: {where}, {distance} mm (was {before} mm)."
+FOUND_SET = "Find Calibration Automatically set the geometry: {where}, {distance} mm."
+"""The status line after Find Calibration Automatically, which leaves the tab the person chose in front."""
+
+
 class ResultsPrompt(QObject):
     """Fill the right tab only when neither a report nor its progress/error panel is shown."""
 
@@ -266,8 +273,10 @@ class ResultsStateMixin:
                 self.show_right("results")
             if state != "ok":
                 self.show_step("results")
-            # The status line: a run that needs a person is said there too; one that went through, not again.
-            self._status(*((detail, "warning") if state != "ok" else ("", "info")))
+            # The status line: a run that needs a person is said there too; one that went through, not again,
+            # unless it was Find Calibration Automatically, started where its result is not shown: it says what it did.
+            found = self._geometry_found() if getattr(self, "_geometry_run", False) else ""
+            self._status(*((detail, "warning") if state != "ok" else (found, "ok") if found else ("", "info")))
             return
         if shown is None:  # nothing on screen: the step as before any run; the file gets them back when shown
             self.set_step_state("results", "pending")
@@ -278,6 +287,23 @@ class ResultsStateMixin:
         else:  # the frame shown is another file's
             self._show_results_elsewhere()
         self._status(tr(RESULTS_ELSEWHERE).format(name=Path(str(path)).name), "info")
+
+    def _geometry_found(self) -> str:
+        """What Find Calibration Automatically did to the geometry, for the status line: kept it, or replaced it (with
+        the distance before); ``""`` without a geometry."""
+        analysis = self.view_model.state.analysis
+        geometry = getattr(analysis, "geometry", None)
+        if geometry is None:
+            return ""
+        profile = analysis.resolution.profile if analysis.resolution is not None else None
+        where = trf("profile “{name}”", name=profile.name) if profile is not None else tr("the geometry in use")
+        before = getattr(self, "_geometry_before_find", None)
+        distance = f"{geometry.distance_m * 1e3:.1f}"
+        if before is not None and before == geometry:
+            return trf(FOUND_KEPT, where=where, distance=distance)
+        if before is None or f"{before.distance_m * 1e3:.1f}" == distance:  # (the centre or tilt changed)
+            return trf(FOUND_SET, where=where, distance=distance)
+        return trf(FOUND_NEW, where=where, distance=distance, before=f"{before.distance_m * 1e3:.1f}")
 
     def automatic_failed(self, message: str) -> None:
         if self._end_run():

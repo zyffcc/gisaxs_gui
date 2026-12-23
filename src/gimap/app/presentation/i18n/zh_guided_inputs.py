@@ -149,4 +149,6 @@ GUIDED_INPUTS_ZH = {
         "已丢弃停止的运行：重新显示此前的结果。",
     "Find Calibration Automatically kept the geometry these results were made with: they are shown again.":
         "自动查找标定保留了这些结果所用的几何：结果重新显示。",
+    "The geometry set in Analyze ({profile}) replaces {name}, the calibration chosen for the run: the next run uses it. Choose calibration… to use the file again.":
+        "在分析页设置的几何（{profile}）取代了为运行选择的标定 {name}：下一次运行使用它。要再用这个文件，请点“选择标定…”。",
 }

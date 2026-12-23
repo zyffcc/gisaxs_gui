@@ -17,6 +17,7 @@ from ..application.peak_export import reported_incidence
 from ..application.pipeline_roll import FRAME_INCIDENCE_ITEM
 from .guided_angle import AngleReview, features_text, kept_line
 from .guided_expiry import changed_parts
+from .guided_folders import REPLACED_IN_ANALYZE
 from .guided_frames import frame_key
 from .guided_text import ANGLE_KEPT_NOTE
 from .guided_questions import answer_text, calibration_filters
@@ -419,6 +420,10 @@ class GuidedInputsMixin:
             return
         status = self._status()
         geometry = status.get("geometry") or {}
+        replaced = None if self._busy() else self._replaced_in_analyze(status)
+        if replaced:
+            said = {"profile": geometry.get("instrument_profile"), "name": Path(replaced).name}
+            self._say(lambda: trf(REPLACED_IN_ANALYZE, **said))
         selected = path = self._answer("calibration")
         source = status.get("profile_source") or ""
         ref = geometry.get("poni_reference") or {}

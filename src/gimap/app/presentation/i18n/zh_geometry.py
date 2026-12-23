@@ -286,6 +286,44 @@ GEOMETRY_ZH = {
         "光束中心是占位值，并非测得：输入或标定之前 q 值是错的。",
     "Distance and beam centre are placeholders, not measured: the q values are wrong until they are entered or "
     "calibrated.": "距离和光束中心是占位值，并非测得：输入或标定之前 q 值是错的。",
+    "{standard} (named in the file name): {count} rings within {largest} % of its lines with this geometry.":
+        "{standard}（文件名所指）：用这个几何时 {count} 个环与其标准线相差都在 {largest} % 以内。",
+    "{standard} (named in the file name): if this is an image of it, its {count} rings lie {offset} % from its lines with this geometry, so the geometry was not made on this image. Its distance {distance} mm would be about {matching} mm for these rings.":
+        "{standard}（文件名所指）：如果这张图拍的是它，那么用这个几何时它的 {count} 个环偏离其标准线 {offset} %，这个几何就不是在这张图上做的。它的距离 {distance} mm，对这些环来说应约为 {matching} mm。",
+    "Calibrate on this image…":
+        "在这张图上标定…",
+    "Geometry off the standard's rings":
+        "几何与标样的环不符",
+    "{name} beside the frame not used (a profile is picked in Instrument profile)":
+        "帧旁边的 {name} 未使用（在“仪器配置”里选了一个配置）",
+    "Find Calibration Automatically kept the geometry in use: {where}, {distance} mm.":
+        "“自动查找标定”保留了正在使用的几何：{where}，{distance} mm。",
+    "Find Calibration Automatically set the geometry: {where}, {distance} mm (was {before} mm).":
+        "“自动查找标定”设置了几何：{where}，{distance} mm（原为 {before} mm）。",
+    "Find Calibration Automatically set the geometry: {where}, {distance} mm.":
+        "“自动查找标定”设置了几何：{where}，{distance} mm。",
+    "profile “{name}”":
+        "配置“{name}”",
+    "the geometry in use":
+        "正在使用的几何",
+    "Calibrate on this image: with this geometry the rings of the standard the file name names lie off its lines (Geometry step), and every q with them":
+        "在这张图上标定：用这个几何时，文件名所指标样的环偏离其标准线（几何步骤），每个 q 也随之偏离",
+    ".poni loaded: {path}": "载入的 .poni：{path}",
+    ".poni beside the frame: {path}": "帧旁的 .poni：{path}",
+    ".poni opened with the frames: {path}": "与帧一起打开的 .poni：{path}",
+    "distance: entered by hand": "距离：手动输入",
+    "distance: file header": "距离：文件头",
+    "distance: placeholder, not measured": "距离：占位值，未测量",
+    "distance: {name}": "距离：{name}",
+    "beam centre: entered by hand": "光束中心：手动输入",
+    "beam centre: file header": "光束中心：文件头",
+    "beam centre: placeholder, not measured": "光束中心：占位值，未测量",
+    "beam centre: {name}": "光束中心：{name}",
+    "wavelength: entered by hand": "波长：手动输入",
+    "wavelength: file header": "波长：文件头",
+    "wavelength: placeholder, not measured": "波长：占位值，未测量",
+    "wavelength: {name}": "波长：{name}",
+    "wavelength: profile {name}": "波长：仪器配置 {name}",
 }
 
 __all__ = ["GEOMETRY_ZH"]

@@ -147,6 +147,9 @@ def test_the_engine_finds_the_tilt_of_a_synthetic_lab6_frame_and_records_it() ->
     poni = read_poni(text)  # Export Calibration… as .poni gives the same geometry back
     assert text.startswith("# Written by GIMaP from a calibration on Lanthanum hexaboride (LaB6) of ")
     assert f"(D cos rot1 cos rot2); GIMaP's distance D, along the direct beam, is {best.distance_mm:.2f} mm" in text
+    # pyFAI's format has no place for the 1σ and the energy's source: comments, which a reader skips
+    assert f"\n# 1σ (ring jackknife): distance D {best.distance_sigma_mm:.2g} mm; beam centre x, y " in text
+    assert "; rot1, rot2 " in text and "\n# X-ray energy: entered by user; not fitted by the calibration\n" in text
     tilted = math.cos(geometry.rot1_rad) * math.cos(geometry.rot2_rad)
     assert poni.tilt.distance_m == pytest.approx(geometry.distance_m * tilted, rel=1e-12)  # what the comment says
     back = poni.geometry()
@@ -154,6 +157,10 @@ def test_the_engine_finds_the_tilt_of_a_synthetic_lab6_frame_and_records_it() ->
         (geometry.beam_center_x_px, geometry.beam_center_y_px, geometry.distance_m), rel=1e-12)
     assert (back.rot1_rad, back.rot2_rad) == pytest.approx((geometry.rot1_rad, geometry.rot2_rad), abs=1e-15)
     assert poni.shape == (1200, 1200) and poni.wavelength_angstrom == pytest.approx(geometry.wavelength_angstrom)
+    named = calibration_poni_text(CalibrationResult.from_dict({**record, "detector_name": "Pilatus 1M"}))
+    # pyFAI would read a model name in Detector: with its own pixels and mask; the model goes into a comment
+    assert "# Detector model: Pilatus 1M (written as pyFAI's generic Detector" in named
+    assert "\nDetector: Detector\n" in named and "Detector model" not in text
 
 
 def test_fixed_rotation_survives_when_ring_tilt_is_disabled():

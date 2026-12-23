@@ -59,7 +59,8 @@ ATTENTION_TITLES = {"model": "Model choice", "values": "Parameter values", "fit"
                     "detector distance": "Detector distance", "technique": "Technique", "pole figure": "Pole Figure",
                     "unassigned peaks": "Peaks without a phase",
                     "phase scale": "Phase that fits only with every d scaled",
-                    "edited cell": "Phase indexed with a cell edited from its CIF"}
+                    "edited cell": "Phase indexed with a cell edited from its CIF",
+                    "calibrant check": "Calibration standard against the geometry"}
 """Readable titles of the points a run asks a person to check (the report's item keys)."""
 RUN_TEXT, RUN_ANYWAY_TEXT = "Run Automatic Analysis", "Run as GIWAXS Anyway"
 GISAXS_NOTE = (
@@ -138,8 +139,11 @@ def badge(text: str, role: str, parent: QWidget) -> QLabel:
 def attention_title(item: dict) -> str:
     """The title of a point a run asks about, in words (not the report's key)."""
     key = str(item.get("item") or "")
-    title = ATTENTION_TITLES.get(key, key[:1].upper() + key[1:])
-    return tr(title)
+    if key in ATTENTION_TITLES:
+        return tr(ATTENTION_TITLES[key])
+    title = key[:1].upper() + key[1:]
+    shown = tr(title)
+    return tr(key) if shown == title and tr(key) != key else shown  # a name translated as the run writes it
 
 
 def step_summary(tool: str, arguments, summary: str, language: str) -> str:

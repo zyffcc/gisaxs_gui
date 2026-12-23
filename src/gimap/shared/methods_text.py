@@ -70,9 +70,8 @@ INCIDENCE_ZERO = ("The incidence angle was recorded as 0°, so q_z, the exit ang
                   "used.")
 TILT = "The detector tilt of {tilt}° was included in the conversion to q."
 CALIBRATED = ("The geometry was calibrated on {standard} ({rings} rings; ring-point RMS {rms} px): distance "
-              "{distance} ± {sigma} mm, beam centre ± {sigma_x} px horizontally and ± {sigma_y} px vertically "
-              "(1σ, {method}); the statistical uncertainty of the distance adds at most σ_D/D = {relative} % to the "
-              "relative error of a d-spacing.")
+              "{distance} ± {sigma} mm, beam centre (x, y) = ({x}, {y}) px (1σ, {method}); the statistical "
+              "uncertainty of the distance adds at most σ_D/D = {relative} % to the relative error of a d-spacing.")
 CALIBRATED_PLAIN = "The geometry was calibrated on {standard} ({rings} rings)."
 HEADER_GEOMETRY = {
     ("distance",): ("The sample–detector distance was taken from the file header and not checked against a "
@@ -100,10 +99,12 @@ WAVELENGTH_SOURCES = {"typed": "The wavelength was entered by hand.",
                       "header": "The wavelength was taken from the file header."}
 """``_unchecked`` for the wavelength of a profile saved from the Enter Geometry dialog, when the frame still has it."""
 LINES_WITHIN = ("On the calibration image integrated with this geometry, the {lines} lines of the standard lie within "
-                "{largest} % of their q (mean {mean} %): the systematic uncertainty this calibration gives absolute q "
-                "values and d-spacings within the q range of those lines, to which the sample's position and the "
-                "peak shape add.")
-TILT_FITTED = "The detector tilt was fitted with it: rot1 = {rot1}°, rot2 = {rot2}° (pyFAI angles; 1σ)."
+                "{largest} % of their q (mean {mean} %). This bounds the error the calibration adds to absolute q "
+                "values and d-spacings within the q range of those lines; the sample's position and the peak shape "
+                "add to it.")
+TILT_FITTED = ("The detector tilt was fitted with it and included in the conversion to q: rot1 = {rot1}°, "
+               "rot2 = {rot2}° (pyFAI angles; 1σ).")
+"""In place of ``TILT``: the fitted angles with their 1σ, not the total tilt without one."""
 ENERGY_UNCHECKED = ("The X-ray energy was {source} and not fitted: at small angles the rings of a standard fix only "
                     "the product of distance and wavelength.")
 ENERGY_UNCHECKED_PLAIN = ("The X-ray energy was not fitted: at small angles the rings of a standard fix only the "
@@ -291,7 +292,7 @@ def _recorded(record: Mapping[str, Any]) -> list:
     kind = record.get("measurement")
     technique = {"giwaxs": GIWAXS_WORDS, "gisaxs": GISAXS_WORDS}.get(kind, TRANSMISSION_WORDS)
     values = {"technique": Phrase(technique), "detector": _detector(record, geometry), "wavelength": f"{wavelength:.6g}",
-              "energy": f"{HC_KEV_A / wavelength:.2f}", "distance": f"{distance * 1e3:.1f}"}
+              "energy": f"{HC_KEV_A / wavelength:.5g}", "distance": f"{distance * 1e3:.1f}"}  # (12.398, not 12.40)
     preview = (record.get("geometry_resolution") or {}).get("incidence_preview")
     incidence = _number(geometry.get("incidence_deg"))
     if kind in ("giwaxs", "gisaxs") and not preview and incidence is not None and incidence > 0:  # 0°: not known
@@ -310,8 +311,10 @@ def _recorded(record: Mapping[str, Any]) -> list:
     roll = _number(geometry.get("sample_roll_deg")) or 0.0
     if kind in ("giwaxs", "gisaxs") and abs(roll) >= TILT_SAID_DEG:
         sentences.append(Phrase(ROLL, {"roll": _g(roll, 3)}))
-    return sentences + _centre_set(record, geometry) + _unchecked(record, geometry) + _calibrated(record, distance,
-                                                                                                wavelength)
+    calibrated = _calibrated(record, distance, wavelength)
+    if any(phrase.template == TILT_FITTED for phrase in calibrated):  # the fitted angles say the tilt, with their 1σ
+        sentences = [phrase for phrase in sentences if phrase.template != TILT]
+    return sentences + _centre_set(record, geometry) + _unchecked(record, geometry) + calibrated
 
 
 def _unchecked(record: Mapping[str, Any], geometry: Mapping[str, Any]) -> list:
@@ -389,7 +392,8 @@ def _calibrated(record: Mapping[str, Any], distance_m: float, wavelength: float)
     if found is None:
         return []
     distance = _number(found.get("distance_mm"))
-    standard = standard_in_sentence(str(found.get("standard_name") or found.get("standard") or ""))
+    # The standard's name as a phrase of its own: translated with the templates ("silver behenate (AgBH)").
+    standard = Phrase(standard_in_sentence(str(found.get("standard_name") or found.get("standard") or "")))
     rings = int(found.get("rings") or 0)
     sigma, rms = _number(found.get("distance_sigma_mm")), _number(found.get("point_rms_px"))
     centre = [_number(value) for value in (list(found.get("center_sigma_px") or []) + [None, None])[:2]]
@@ -411,8 +415,16 @@ def _calibrated(record: Mapping[str, Any], distance_m: float, wavelength: float)
         "standard": standard, "rings": str(rings), "rms": f"{rms:.2g}",
         "distance": format_number(distance, sigma, value_only=True),
         "sigma": format_number(distance, sigma).split(" ± ")[-1],
-        "sigma_x": f"{centre[0]:.2g}", "sigma_y": f"{centre[1]:.2g}",
+        "x": _centre_value(geometry.get("beam_center_x_px"), centre[0]),
+        "y": _centre_value(geometry.get("beam_center_y_px"), centre[1]),
         "method": Phrase(method), "relative": f"{100 * sigma / distance:.2g}"})] + fitted + within + energy
+
+
+def _centre_value(value, sigma: float) -> str:
+    """A beam centre coordinate with its 1σ, ``179.736 ± 0.076`` (as Analyze shows the centre); ``± 0.076`` alone
+    when the record has no centre."""
+    value = _number(value)
+    return f"± {sigma:.2g}" if value is None else format_number(value, sigma)
 
 
 def _same_centre_and_tilt(frame: Mapping[str, Any], calibrated: Mapping[str, Any]) -> bool:

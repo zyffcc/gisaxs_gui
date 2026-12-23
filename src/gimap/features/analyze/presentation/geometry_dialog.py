@@ -52,6 +52,41 @@ PROFILE_CALIBRATED = "Saved profile {name}: calibrated in GIMaP on {standard} ({
 PROFILE_CALIBRATED_UNDATED = "Saved profile {name}: calibrated in GIMaP on {standard} ({rings} rings)."
 PROFILE_FROM = "Saved profile {name}: {source}."
 """The same line for the geometry of a saved profile: how the profile was made (``profile_line``)."""
+SOURCE_PARTS = ((".poni loaded: ", ".poni loaded: {path}"),
+                (".poni beside the frame: ", ".poni beside the frame: {path}"),
+                (".poni opened with the frames: ", ".poni opened with the frames: {path}"))
+"""The parts of a profile's stored source (English, as it was saved) that are shown in the interface language."""
+FIELD_PARTS = {"distance": "distance: {name}", "beam centre": "beam centre: {name}", "wavelength": "wavelength: {name}"}
+"""Where a value of a profile saved here came from (``source_text``): a file's name; the fixed words ("entered by
+hand", "file header", "placeholder, not measured") have their whole part in the tables."""
+
+
+def shown_source(source: str) -> str:
+    """A profile's stored source with its known parts translated (a file's path or name as it is)."""
+    parts = []
+    for part in str(source or "").split(" · "):
+        label, _sep, value = part.partition(": ")
+        for prefix, template in SOURCE_PARTS:
+            if part.startswith(prefix):
+                part = trf(template, path=part[len(prefix):])
+                break
+        else:
+            if tr(part) != part:  # a part the tables know: a standard's name, "distance: entered by hand" …
+                part = tr(part)
+            elif label == "wavelength" and value.startswith("profile "):
+                part = trf("wavelength: profile {name}", name=value[len("profile "):])
+            elif label in FIELD_PARTS and value:
+                part = trf(FIELD_PARTS[label], name=value)  # a .poni's name
+        parts.append(part)
+    return " · ".join(parts)
+
+
+def shown_profile_line(line: tuple[str, dict]) -> str:
+    """The line of ``profile_line`` in the interface language: its standard and its stored source translated."""
+    template, values = line
+    shown = {**values, **{key: tr(values[key]) for key in ("standard",) if key in values},
+             **({"source": shown_source(values["source"])} if "source" in values else {})}
+    return trf(template, **shown)
 
 
 def profile_line(profile) -> Optional[tuple[str, dict]]:
@@ -231,8 +266,7 @@ class GeometryDialog(QDialog, GeometryDialogView, KnownPeakControls):
         lines = [tr(texts[found]) for texts, found in ((GEOMETRY_PLACEHOLDER, placeholder),
                                                        (GEOMETRY_FROM_HEADER, header)) if found]
         if self._profile_line is not None and not self._geometry_sources:
-            template, values = self._profile_line
-            lines.append(trf(template, **values))
+            lines.append(shown_profile_line(self._profile_line))
         self.geometry_source_label.setText("\n".join(lines))
         self.geometry_source_label.setVisible(bool(lines))
         set_role(self.geometry_source_label, "warning" if placeholder else None)

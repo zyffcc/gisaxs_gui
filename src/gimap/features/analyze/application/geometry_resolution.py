@@ -123,6 +123,14 @@ def _same_shape(first, second) -> bool:
     return tuple(int(value) for value in first) == tuple(int(value) for value in second)
 
 
+def _same_file(first, second) -> bool:
+    """Whether two paths name one file (links and ``/private`` on macOS, case on Windows resolved)."""
+    try:
+        return Path(str(first)).resolve() == Path(str(second)).resolve()
+    except (OSError, RuntimeError, ValueError):
+        return str(first) == str(second)
+
+
 class ResolveGeometry:
     """Pick the geometry for a frame.
 
@@ -152,7 +160,8 @@ class ResolveGeometry:
             if profile is not None:
                 fits = profile.detector_shape is None or _same_shape(profile.detector_shape, shape)
                 if fits or force_profile:
-                    return profile, "chosen", None, None
+                    return profile, "chosen", None, None, self._unused_beside(profile, shape, path, pixel_size_m,
+                                                                              detector_name)
                 refused = profile
         matched = self.profiles.match(detector_name=detector_name, shape=shape) if self.profiles is not None else None
         beside = self.sibling(path, shape, pixel_size_m, detector_name) if self.sibling is not None and path else None
@@ -164,10 +173,26 @@ class ResolveGeometry:
             if incidence and not beside.geometry.incidence_deg:
                 # A .poni carries no incident angle: the profile of this detector keeps giving it.
                 beside = replace(beside, geometry=beside.geometry.with_incidence(float(incidence)))
-            return beside, "file", refused, None
+            return beside, "file", refused, None, None
         if matched is not None:
-            return matched, "matched", refused, None
-        return None, "missing", refused, held
+            return matched, "matched", refused, None, None
+        return None, "missing", refused, held, None
+
+    def _unused_beside(self, profile, shape, path, pixel_size_m, detector_name) -> Optional[str]:
+        """The name of the ``.poni`` beside the frame that fits it but is not the file the picked profile was read
+        from (``None``: no such file): the Geometry step says it is not used."""
+        if self.sibling is None or not path:
+            return None
+        beside = self.sibling(path, shape, pixel_size_m, detector_name)
+        if beside is None:
+            return None
+        here, picked = beside.poni_reference or {}, profile.poni_reference or {}
+        file = here.get("path") or beside.source.split(": ", 1)[-1]
+        if here.get("sha256") and here.get("sha256") == picked.get("sha256"):
+            return None  # the profile was read from this file (or a copy of it)
+        if file and picked.get("path") and _same_file(picked["path"], file):
+            return None
+        return Path(str(file)).name or None
 
     def __call__(
         self,
@@ -186,7 +211,8 @@ class ResolveGeometry:
         pixel_size_m=None,
         force_profile: bool = False,
     ) -> GeometryResolution:
-        profile, how, refused, held = self._pick(profile_name, detector_name, shape, path, pixel_size_m, force_profile)
+        profile, how, refused, held, unused = self._pick(profile_name, detector_name, shape, path, pixel_size_m,
+                                                         force_profile)
         refusal = dict(refused_profile=refused.name, refused_shape=tuple(refused.detector_shape)) if refused else {}
         if held is not None:
             refusal.update(held_profile=held.name, held_folders=held.calibration_folders())
@@ -211,7 +237,8 @@ class ResolveGeometry:
             geometry = geometry.with_sample_roll(sample_roll_deg)
         if distance_m is not None:
             geometry = replace(geometry, distance_m=float(distance_m))
-        return GeometryResolution(geometry, profile, how, source, header_center, ignored, **refusal)
+        return GeometryResolution(geometry, profile, how, source, header_center, ignored, **refusal,
+                                  unused_beside=unused)
 
 
 PROFILE_REFUSED = ("Profile “{name}” is for {profile_shape} frames; this {shape} frame is from another detector, so it "

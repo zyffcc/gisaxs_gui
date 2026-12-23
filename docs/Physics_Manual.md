@@ -781,6 +781,12 @@ becomes Medium. The denominator excludes sectors without usable flanks or search
 point RMS can result from fitting only the intersections of the predicted and measured rings.
 The horizontal-band warning is checked again at the final beam centre.
 
+For AgBh every order between the lowest and the highest matched order shows on the image at the true distance (the
+weak orders above the last ring seen are not counted). A solution that matches fewer than 75 % of the orders in that
+span is not High; at 60 % or fewer it is Low. Both warn: *Orders this solution predicts between the matched rings are
+missing in the image*. A solution at half the distance matches every other order (50 %). On the public AgBh frame the
+solution at 816 mm (orders 2, 4, 6, 8 and 10) is Low, the one at 1633 mm (orders 1–5) High.
+
 An automatic assignment with too few confirmed orders is marked unverified, as a warning of the selected
 candidate in a GIMaP calibration JSON and as a comment in a PONI written by GIMaP. Automatic analysis does
 not adopt such a calibration for fitting or for a saved profile, and its report says why.
@@ -2122,6 +2128,32 @@ scatter of the side pixels; a sector with fewer than 3 band or 6 side pixels is 
 no value. A spike (not a flat-topped box) that shows in at least 80 % of the counted sectors is kept as a peak, and
 the report says how many were kept. A hot pixel or a zinger shows in one sector. The GIWAXS analysis makes the same
 check over the sectors above the horizon.
+
+**A frame of a calibration standard.** When the file name of a frame names a calibration standard, its rings check
+the geometry in use: in Run Automatic Analysis the fitted peaks without a caveat; in Analyze's step Geometry, with any
+geometry, the maxima of the azimuthal mean that stand out by at least 0.05 in log(1 + I − I_min), each fitted with a
+Gaussian on a sloping background within half the gap to its neighbours (at most 0.025 Å⁻¹) and kept when its
+amplitude exceeds five times the noise. Each ring q within 6 % of a line q_line of the standard gives a trial factor
+f = q/q_line; the factor that pairs the most rings within 0.3 % of it is kept (each line once; ties: the factor nearest
+1), and at least three paired rings are needed. The geometry fits the image when the median of q/q_line − 1 lies within
+0.5 %, the limit of a usable calibration (§3.4); a geometry fitted on the image gives about 0.1 %. Otherwise the run
+lists a point to check and the step Geometry is marked, with the distance that puts the paired rings on their lines on
+a flat detector,
+
+```
+L′ = L · median(tan 2θ_ring / tan 2θ_line),                                               (6.24)
+```
+
+where 2θ follows from q with the wavelength in use (below 2θ = 90°, where r = L tan 2θ holds; beyond it the ratio
+q/q_line is used). The check knows the standard only from the file name: a sample of the same material named like it
+(nanoparticles with an expanded lattice, a strained or grazing-incidence film) can lie off the lines by more than
+0.5 % with a correct geometry, so the texts say *if this is an image of it*. The public silver behenate frame with its `.poni` (a test
+geometry, L = 1583.3 mm) gives +3.16 % on its five fitted rings in the run and L′ = 1633.5 mm (+3.18 % and
+1633.7 mm on six rings in Analyze); the calibration of the frame gives 1633.42 ± 0.35 mm, and with it the rings lie
+within 0.06 % of their lines in Analyze (five rings) and within 0.11 % in the run (five fitted rings, median −0.03 %),
+while the line check of the calibration window gives 0.077 %. The three locate the peaks differently (a Gaussian on
+the azimuthal mean, the run's peak fits, the calibration's own integration), so they agree to the error of a peak
+position, a few hundredths of a percent here, not to the digit.
 
 On a synthetic frame of an invented cubic powder (a = 10 Å, six rings of FWHM 0.012 Å⁻¹ between q = 0.63 and
 1.54 Å⁻¹, λ = 1 Å, 0.2 m, 172 µm pixels, Poisson noise) the six rings are 2.3 bins wide and kept as peaks; their centres

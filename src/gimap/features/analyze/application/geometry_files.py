@@ -27,7 +27,8 @@ from pathlib import Path
 from typing import Optional
 
 from src.gimap.shared.geometry import DetectorGeometry, InstrumentProfile
-from src.gimap.shared.geometry.poni import UNVERIFIED_RINGS, PoniFile, format_poni, read_poni
+from src.gimap.shared.geometry.poni import (
+    POINT_OF_NORMAL_INCIDENCE, UNVERIFIED_RINGS, PoniFile, format_poni, read_poni)
 from src.gimap.shared.file_digest import captured_file
 from src.gimap.shared.geometry.conventions import size_text
 
@@ -118,6 +119,8 @@ def write_poni_file(geometry: DetectorGeometry, path, *, shape=None, source: str
     comments = ("Written by GIMaP (Analyze ▸ Geometry ▸ Export .poni…)",) + ((f"Geometry: {source}",) if source else ())
     if UNVERIFIED_RINGS in source:
         comments += (UNVERIFIED_RINGS,)
+    if geometry.rot1_rad or geometry.rot2_rad:  # (untilted, pyFAI's Distance is D)
+        comments += (POINT_OF_NORMAL_INCIDENCE.format(distance=f"{geometry.distance_m * 1e3:.2f}"),)
     target = Path(path)
     target.write_text(format_poni(geometry, shape=shape, comments=comments,
                                   sample_roll_measurement=sample_roll_measurement), encoding="utf-8")

@@ -166,6 +166,8 @@ class CalibrationRunMixin:
             for column, value in enumerate(values):
                 item = QTableWidgetItem(value)
                 item.setToolTip(standard if column == 0 else value)
+                if column == 0:  # the full name, which a narrow table shortens to the formula
+                    item.setData(Qt.UserRole, value)
                 if column == 0 and candidate.insufficient_support:
                     item.setToolTip(tr("Unverified estimate") + " · " + standard)
                 if column == 4:  # the residual of the geometry shown: which one, on hover

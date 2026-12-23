@@ -348,7 +348,6 @@ class GeometryCalibrationDialogView(GeometryCalibrationSections, GeometryCalibra
         self.calibrationRunActions = QtWidgets.QHBoxLayout()
         self.calibrationRunActions.setObjectName("calibrationRunActions")
         self.calibrate_button = QtWidgets.QPushButton(self.calibrationRunContent)
-        self.calibrate_button.setDefault(True)
         self.calibrate_button.setObjectName("calibrate_button")
         self.calibrationRunActions.addWidget(self.calibrate_button, 1)
         self.cancel_button = QtWidgets.QPushButton(self.calibrationRunContent)

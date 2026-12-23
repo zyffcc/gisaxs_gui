@@ -136,6 +136,8 @@ class GeometryResolution:
     other folders only (``InstrumentProfile.confirmed_for``): one click confirms it for this folder."""
     held_folders: tuple[str, ...] = ()
     """The folders ``held_profile`` was confirmed for."""
+    unused_beside: Optional[str] = None
+    """The name of a ``.poni`` beside the frame that fits it but is not used, because a profile was picked by hand."""
 
 
 @dataclass(frozen=True)

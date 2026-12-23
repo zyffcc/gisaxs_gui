@@ -502,9 +502,11 @@ def powder_rows(report: dict) -> list[Row]:
     """Powder rings in transmission: the peaks, their widths and the phases they were indexed to (no orientation)."""
     rows = giwaxs_rows(report)
     powder = report.get("powder") or {}
+    calibrant = powder.get("calibrant") or {}
+    off = calibrant.get("ok") is False  # a standard's rings off its lines: the geometry, not the spacing, is wrong
     if said := structure_said(powder, tr):  # a mesophase: its spacing from all orders, not a crystal phase to give
         rows = [row for row in rows if not (row.name == tr("Phases") and row.mark == NONE)]
-        rows.insert(1, Row(tr("Ordered structure"), said, OK, tr(STRUCTURE_WHY)))
+        rows.insert(1, Row(tr("Ordered structure"), said, CHECK if off else OK, tr(STRUCTURE_WHY)))
     widths = powder.get("fwhm_range")
     if widths:
         count = powder.get("fitted") or 0
@@ -512,7 +514,21 @@ def powder_rows(report: dict) -> list[Row]:
         value = trf("FWHM {low}–{high} Å⁻¹ ({count} rings)" if count > 1 else "FWHM {low} Å⁻¹ (1 ring)",
                     low=low, high=high, count=count)
         rows.insert(1, Row(tr("Peak widths"), value, OK, tr(WIDTHS_TIP)))
+    if calibrant.get("ok") is not None:
+        values = {"standard": tr(calibrant.get("standard", "")), "count": calibrant.get("count", 0),
+                  "offset": f"{100 * calibrant.get('offset', 0.0):+.2f}"}
+        rows.insert(1, Row(tr("Calibration standard"), trf(CALIBRANT_OFF if off else CALIBRANT_ON, **values),
+                           CHECK if off else OK, tr(CALIBRANT_TIP)))
     return rows
+
+
+CALIBRANT_ON = "{standard} (named in the file name): {count} rings on its lines, median {offset} %"
+CALIBRANT_OFF = ("{standard} (named in the file name): {count} rings {offset} % from its lines with this geometry; "
+                 "the Results step asks for a calibration made on this image")
+CALIBRANT_TIP = ("A frame of a calibration standard checks the geometry in use: a geometry made on this image puts the "
+                 "standard's rings within about 0.1 % of its lines; a geometry from another set-up scales every q, and "
+                 "every d with it.")
+"""The row of a frame of a calibration standard whose rings were checked against its lines (``calibrant_check``)."""
 
 
 SCALE_LARGER = ("None at its own cell; {phase} matches {n} peaks with every one of its d {change} % larger: check the "

@@ -41,6 +41,7 @@ from .bindings.series import SeriesMixin
 from .bindings.series_stages import SeriesStagesMixin
 from .bindings.batch_run import BatchRunMixin
 from .bindings.session_memory import SessionMemoryMixin
+from .bindings.standard_check import StandardCheckMixin
 from .bindings.undo import UndoMixin
 from .bindings.workspace import WorkspaceMixin, show_card
 from .source_texts import FORMATS, OPEN_FILTER
@@ -77,6 +78,7 @@ class AnalyzePage(
     SeriesMixin,
     SeriesStagesMixin,
     ProfileActionsMixin,
+    StandardCheckMixin,
     KnownPeakMixin,
     BatchWatchMixin,
     BatchExportMixin,
@@ -118,6 +120,7 @@ class AnalyzePage(
         assistant: Optional[Callable[[], None]] = None,
         find_geometry: Optional[Callable[[], None]] = None,
         run_pipeline: Optional[Callable[[], None]] = None,
+        check_standard: Optional[Callable] = None,
         parent: Optional[QWidget] = None,
     ):
         super().__init__(parent)
@@ -129,6 +132,7 @@ class AnalyzePage(
         self._assistant = assistant
         self._find_geometry = find_geometry
         self._run_pipeline = run_pipeline
+        self._check_standard = check_standard  # (path, data, valid, geometry) → record or None (standard_check.py)
         self._automation = None
         self._batch_then = None
         self._started_at = 0.0
@@ -225,6 +229,7 @@ class AnalyzePage(
         self.watch_button.clicked.connect(self._watch_clicked)
         self.auto_export_check.toggled.connect(lambda _checked: self._remember())
         self.calibrate_button.clicked.connect(self._open_calibration)
+        self.geometry_standard_label.linkActivated.connect(self._calibrate_from_standard_line)
         self.banner_calibrate_button.clicked.connect(self._open_calibration)
         self.use_fitting_button.clicked.connect(self._use_fitting_geometry)
         self.enter_geometry_button.clicked.connect(self._enter_geometry)
@@ -667,6 +672,7 @@ class AnalyzePage(
             self.tasks.cancel(task)
         self._stop_check_ended()
         self._shadow_check_ended()
+        self._standard_check_ended()
         self.shape_layer.cancel_drawing()
         self.shutdown_batch()
         self._reset_series_fit()

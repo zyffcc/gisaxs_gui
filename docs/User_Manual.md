@@ -957,14 +957,17 @@ states them, and a wavelength), its geometry is used ahead of a profile matched 
 since such a profile may come from another experiment with the same detector. **Geometry** then says
 *galaxi_bornagain.poni beside the frame*. A beam centre or geometry you save while that file is in use
 names it, and from then on your saved profile is used. A `.poni` put into the folder later is used from the next
-frame read (in a folder of thousands of frames, within a few seconds).
+frame read (in a folder of thousands of frames, within a few seconds). A profile you pick yourself in **Instrument
+profile** comes before the file; **Geometry** then says *beamline.poni beside the frame not used (a profile is picked
+in Instrument profile)*, so that a calibration lying beside the data is not overlooked.
 
 **A profile picked for another detector is not used.** A profile chosen in **Instrument profile** (or
 kept from a project) is set aside for frames of another frame size. Those frames take the `.poni`
 beside them or the profile that matches them, and the banner says which profile was not used and why.
 **Use “…” Anyway** in the banner uses it for frames of that size all the same.
 
-The step **Geometry** shows the geometry in use (`811.8 mm · λ 0.6888 Å · αi 0°`). Its field
+The step **Geometry** shows the geometry in use (`811.8 mm · λ 0.6888 Å · αi 0°`); a distance fitted by a
+GIMaP calibration carries its 1σ while the frame's geometry is still the calibrated one. Its field
 **Instrument profile** is set to **Automatic (match detector)**; choose a profile there to use it
 instead.
 
@@ -1122,12 +1125,27 @@ a calibration opened with the frames is used without a search.
 
 **Load .poni…** reads a pyFAI `.poni` you choose. If the file states another frame size, or a pixel size
 more than 1 % from the frame header's, GIMaP gives the reason and asks before using it. A file with a
-wavelength becomes the instrument profile of this detector (with its tilt) and is selected in
-**Instrument profile**, and the frame is analysed again. A file without a wavelength opens
+wavelength becomes an instrument profile of this detector (with its tilt), named after the detector, the frame size
+and the file (*Pilatus 1M 981×1043 · beamline.poni*), so that it does not replace a profile from another
+calibration; it is selected in **Instrument profile**, and the frame is analysed again. A file without a wavelength opens
 **Detector geometry** filled with its values, the wavelength marked *Required*. **Export .poni…** writes
 the geometry in use (or, in the dialog, its fields) as a pyFAI `.poni` (version 2.1: pixel sizes, frame
 size, distance, PONI, rot1–rot3, wavelength) for pyFAI, GIXSGUI and other programs. A `.poni` holds no αi.
-An existing file is not overwritten: the suggested name then ends in `_copy`.
+For a tilted detector its distance is pyFAI's, D cos rot1 cos rot2, and a comment line gives the distance D
+along the direct beam that GIMaP shows. An existing file is not overwritten: the suggested name then ends in `_copy`.
+
+**A frame of a calibration standard.** When the file name of the frame names a standard (*agbh_0001.edf*,
+*LaB6_…*), the step **Geometry** checks the geometry in use against the standard's rings, wherever the geometry came
+from: a `.poni`, a profile or a calibration. A geometry made on this image puts the rings within about 0.1 % of the
+standard's lines, and a line under the step says so (*Silver behenate (AgBH) (named in the file name): 5 rings within
+0.06 % of its lines with this geometry.*). A geometry of another set-up, most often of another distance, moves every
+ring by nearly one factor, and every q and d with it. The step is then marked *Geometry off the standard's rings*,
+and the line gives the offset and the distance these rings ask for, with **Calibrate on this image…**. The public
+silver behenate frame with the `.poni` beside it (a test geometry, not a calibration of this frame) gives *its 6 rings
+lie +3.18 % from its lines … Its distance 1583.3 mm would be about 1633.7 mm*; the calibration of the frame gives
+1633.4 mm. The check goes by the file name only, so the line says *if this is an image of it*: a sample of the same
+material named like the standard (*CeO2_nanoparticles_…*, a LaB₆ film) can lie off the standard's lines through its
+own lattice, strain or the grazing geometry, and then keeps its geometry.
 
 **Find Calibration Automatically.** GIMaP checks these sources in order, asking for confirmation as described below:
 
@@ -1144,9 +1162,11 @@ An existing file is not overwritten: the suggested name then ends in `_copy`.
    `powder`, `std` or `calib`), fitted and accepted when the standard's lines land within 0.5 % of
    their q.
 
-The search ignores JSON files that are not calibrations. A profile saved from a `.poni` takes the detector name from
-the frame's header, else from the file's `Detector:` line (*Pilatus300k 487×619*), else *Detector* with the frame
-size. After **Run Automatic Analysis**, a search that leaves the geometry and the other inputs as that run had them
+The search ignores JSON files that are not calibrations. A profile saved from a calibration file takes the detector
+name from the frame's header, else from the file's `Detector:` line, else *Detector*; then the frame size and the file
+name (*Eiger2 1M 1030×1065 · run_geometry.poni*), so that profiles of different files do not replace one another.
+Without a header name, a Pilatus frame of a known module layout takes the data-sheet name (*Pilatus 1M*), as Geometry
+Calibration names it. After **Run Automatic Analysis**, a search that leaves the geometry and the other inputs as that run had them
 shows its results again; a search that changes them shows only the geometry, and the run is made again for the
 peaks and phases.
 
@@ -1158,7 +1178,11 @@ analysis matches by detector alone. A `.json` and a `.poni` of the same calibrat
 distance, wavelength and tilt) count as one, and the `.json` is used; when their contents differ, GIMaP
 reports the conflict. Compare the file paths, distances, wavelengths and beam centres with the
 measurement log, and leave the choice open if the record does not identify a file. Once you have
-confirmed a calibration for a folder, new files from that folder use it without asking. An αi answered in
+confirmed a calibration for a folder, new files from that folder use it without asking. A geometry you then set in
+Analyze yourself (a calibration applied there, **Load .poni…**, or another profile in **Instrument profile**) replaces
+that choice: the Results step says so, and the next run uses the geometry of Analyze; **Choose calibration…** uses the
+file again. **Find Calibration Automatically** says in the status line which geometry it kept or set (with the
+distance before). An αi answered in
 the Results step stays when you move to a frame of another folder, but the summary above the steps marks it
 as carried over from the folder it was answered for, and the report lists it under *Decisions*, until you
 click **Confirm αi** or enter another value; an αi you change in the command bar replaces the answer.
@@ -1426,8 +1450,11 @@ Start page (*Calibrate the detector*).
    it was found (*± 1σ (ring jackknife): beam centre 0.076, 0.15 px · distance 0.35 mm*); a manual geometry has
    none. **Candidate solutions** below lists the other solutions; select a row
    to draw its rings and to show its centre, ring count, residual and confidence in
-   **Selected solution**. An alternative that the rings on the image support much less than the best solution has
-   Low confidence.
+   **Selected solution**. A narrow window names the standard by its formula (*AgBH*) and leaves out the centre and
+   residual columns first, then the ring count and confidence. An alternative that the rings on the image support much less than the best solution has
+   Low confidence. A silver behenate solution that leaves orders between its matched rings unseen is not High: one
+   at half the distance matches every other ring, is Low, and warns *Orders this solution predicts between the
+   matched rings are missing in the image*.
    **Clean image** hides all overlays for a moment, to compare the rings with the frame. **Reset view**
    shows the whole detector mosaic again after zooming or panning, and **Focus image** hides the result
    panels to give tall WAXS mosaics more room. The horizontal divider can be dragged. The save button of the
@@ -1469,8 +1496,9 @@ Start page (*Calibrate the detector*).
 
    ![Checking a manual geometry before export](manual_images/en/calibration_manual.png)
 9. Click **Apply** to save the geometry as the instrument profile of the detector, named after the detector the
-   file names (or else the one chosen in **Detector model**, or else the detector of that frame size) and the frame size in rows × columns, as Analyze
-   shows it (*Pilatus 1M 981×1043*). One note says what
+   file names (or else the one chosen in **Detector model**, or else the detector of that frame size) and the frame size, width × height, as Analyze
+   shows it (*Pilatus 1M 981×1043*). A Pilatus frame of a known module layout takes the data-sheet
+   name (*Pilatus 1M*) also when the file spells it otherwise (*Pilatus1M*). One note says what
    was applied and which profile Analyze will use. When the result moves the beam centre of a saved
    profile by more than 10 px or its distance by more than 5 %, the window asks before it overwrites
    that profile. Until the result shown is applied, the Close button reads **Close Without Applying**: Analyze
@@ -2364,7 +2392,10 @@ whenever the frame or a setting changes. The line under the title names the file
 
 On a frame with three or more complete sharp rings (a powder, calibrant or ordered mesophase) a line above the rows
 says that R_g and the Porod exponent describe particles, not Bragg rings, and that **Run Automatic Analysis** fits
-every ring's peak (section 5.5).
+every ring's peak (section 5.5). When the step **Geometry** finds the rings of the standard the file name names off its
+lines (section 4.2), R_g, the spacing and the invariant are marked ! with a link to calibrate on this image: each moves
+with the distance (on a GISAXS frame the in-plane length, the thickness and the Yoneda band too). The Porod exponent,
+a slope in log–log, does not.
 
 A number that is not determined says why, and the muted line under it says what to do next (mask the beam stop, a
 longer or shorter distance, **Send to Fitting** to fit the particles; oscillations or peaks in the high-q range leave
@@ -2710,6 +2741,10 @@ powder in transmission has no surface normal:
   **Characteristic length 2π/q*** of the numbers without a model then gives this spacing for the frame, marked
   *from the fitted ring peaks of Run Automatic Analysis (the maxima of the curve gave d = …)*, so the frame has one
   spacing and the number it replaces stays in sight;
+- **Calibration standard**: when the file name names a standard, how far its rings lie from the standard's lines
+  with the geometry in use, as the step **Geometry** checks it (section 4.2). Off by more than 0.5 %, this row and
+  **Ordered structure** are marked to check, and the Results step asks for a calibration made on this image, with the
+  offset and the distance the rings ask for written under the field. The spacing of a standard measured with the geometry of another set-up carries that geometry's error;
 - **Phases**: the rings indexed to the phases given in **Phases** (section 5.9).
 
 The size L of each peak is a Scherrer lower bound. A ring narrower than three bins and far above the background,
@@ -3082,8 +3117,8 @@ open for later reports) follows the selected row.
   which opens the curve in Fitting with that solution drawn.
 
 **Questions only you can answer** (αi, the energy, the pixel size, the calibration file and its
-standard, the GISAXS model) become fields in the Results step. If a calibration list appears,
-check the measurement log, select the matching file and click **Apply and Run Analysis**.
+standard, the GISAXS model) become fields in the Results step, each with the reason under it. If a calibration
+list appears, check the measurement log, select the matching file and click **Apply and Run Analysis**.
 If the notes mention several different energies in keV and there is no header or explicit energy,
 the desktop run pauses: enter the acquisition energy in **X-ray energy (keV)**. Editing notes that
 mention an energy clears this answer. On success the line below the notes shows the wavelength in use.
@@ -3966,8 +4001,8 @@ the uncertainties are; and the release of GIMaP with its address. An unknown inc
 measured on the frame is said with the features it rests on and its ±, beside the nominal value when that was used, or
 as the frame estimate that replaced the nominal value after **Review αi ▸ Use frame αi**. Only
 what the record holds is written: no file names, folders or instrument-profile names. A geometry calibrated in GIMaP
-is said with its standard, its 1σ, how far the standard's lines lie from their q, the fitted tilt with its 1σ and
-where the energy came from (the energy is not fitted), unless its beam centre or tilt was changed
+is said with its standard, its distance and beam centre with their 1σ, how far the standard's lines lie from their q,
+the fitted tilt angles with their 1σ (in place of the total tilt) and where the energy came from (the energy is not fitted), unless its beam centre or tilt was changed
 afterwards. Without such a calibration, a distance or beam centre from the file header is said as *not checked against a
 calibration standard*, a placeholder as *not measured: the q values are not to be used*, and a value typed in
 **Enter Geometry…** as *entered by hand, not refined on a calibration standard in GIMaP*; the wavelength of such a
@@ -7179,7 +7214,7 @@ Open **Help ▸ Open User Data Folder** to find settings and saved runs (section
 | 2D Prediction ▸ **Save** | the values as `<run>_values.csv`, the course and the pattern as PNG, TIFF, SVG or PDF | a file you choose (starts in the record's folder) | `#` header lines in the CSV |
 | 2D Prediction ▸ **Try the Example Run** | the simulated run: `example_runs/spray_on_silicon/` (44 MB; safe to delete, made again when needed) | GIMaP's local folder (Windows `%LOCALAPPDATA%\GIMaP`) | `example.json` (says that it is simulated) |
 | 2D Prediction ▸ **Options ▸ Install a Network…** | `<network>.npz` + `.json` | user data folder: `networks/` | the JSON (SHA-256 of the network, how it was trained) |
-| Geometry Calibration ▸ **Export .poni…** | `<image>.gimap-calibration.poni` | beside the standard image by default | pyFAI geometry and wavelength |
+| Geometry Calibration ▸ **Export .poni…** | `<image>.gimap-calibration.poni` | beside the standard image by default | pyFAI geometry and wavelength, with pyFAI's generic detector (its pixel sizes and frame shape); the detector model, the 1σ of distance, beam centre and tilt, and the source of the energy in comments |
 | Geometry Calibration ▸ **Export Calibration…** | `<image>.gimap-calibration.json` | next to the calibrant image | the file (beam centre counted from pixel centres at 0, 0.5 px lower than the windows show; `metadata.center_convention`) |
 | Geometry Calibration ▸ **Apply** | the instrument profile | user data folder: `instrument_profiles.json` | — |
 | **Tools ▸ Settings… ▸ Assistant** ▸ **API key** ▸ **Save** | API credential for the selected provider. **Remove** deletes it. | OS credential store when available, otherwise `claude_api_key.txt` or `assistant_provider_keys.json` in plain text in the user data folder | section 10.1 |

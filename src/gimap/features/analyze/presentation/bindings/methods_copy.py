@@ -58,12 +58,13 @@ class MethodsCopyMixin:
 
     def show_methods_text(self, text: str, file_name: str, exported: bool = False) -> MethodsTextWindow:
         """The paragraph copied, read-only and selectable, in a window of its own; Save As… starts where Export writes
-        for the frame, else beside the data. ``exported``: Export Curves writes it as ``file_name`` too."""
+        for the frame (also before Export has made that folder), else beside the data. ``exported``: Export Curves
+        writes it as ``file_name`` too."""
         window = getattr(self, "_methods_window", None)
         if window is not None:
             window.close()
             window.deleteLater()
-        folder = self.start_folder()
+        folder = self.export_target() or self.start_folder()
         window = self._methods_window = MethodsTextWindow(self.window(), text, file_name, folder, exported)
         window.show()
         return window

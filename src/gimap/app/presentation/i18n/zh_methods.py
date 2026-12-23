@@ -29,22 +29,15 @@ METHODS_ZH = {
     "The incidence angle was recorded as 0°, so q_z, the exit angles and the Yoneda band are not to be used.":
         "记录的入射角为 0°，因此 q_z、出射角和 Yoneda 带不可使用。",
     "The detector tilt of {tilt}° was included in the conversion to q.": "换算 q 时计入了 {tilt}° 的探测器倾斜。",
-    "The geometry was calibrated on {standard} ({rings} rings; ring-point RMS {rms} px): distance {distance} ± "
-    "{sigma} mm, beam centre ± {sigma_x} px horizontally and ± {sigma_y} px vertically (1σ, {method}); the statistical "
-    "uncertainty of the distance adds at most σ_D/D = {relative} % to the relative error of a d-spacing.":
-        "几何由 {standard} 标定（{rings} 个环；环上点的 RMS 为 {rms} px）：距离 {distance} ± {sigma} mm，光束中心水平方向"
-        " ± {sigma_x} px、竖直方向 ± {sigma_y} px（1σ，{method}）；距离的统计不确定度使 d 间距的相对误差至多增加 "
-        "σ_D/D = {relative} %。",
+    "The geometry was calibrated on {standard} ({rings} rings; ring-point RMS {rms} px): distance {distance} ± {sigma} mm, beam centre (x, y) = ({x}, {y}) px (1σ, {method}); the statistical uncertainty of the distance adds at most σ_D/D = {relative} % to the relative error of a d-spacing.":
+        "几何由 {standard} 标定（{rings} 个环；环上点的 RMS 为 {rms} px）：距离 {distance} ± {sigma} mm，光束中心 (x, y) = ({x}, {y}) px（1σ，{method}）；距离的统计不确定度使 d 间距的相对误差至多增加 σ_D/D = {relative} %。",
     "The geometry was calibrated on {standard} ({rings} rings).": "几何由 {standard} 标定（{rings} 个环）。",
-    "On the calibration image integrated with this geometry, the {lines} lines of the standard lie within {largest} % "
-    "of their q (mean {mean} %): the systematic uncertainty this calibration gives absolute q values and d-spacings "
-    "within the q range of those lines, to which the sample's position and the peak shape add.":
-        "用这个几何积分标定图像，标准样的 {lines} 条谱线与其 q 的偏差在 {largest} % 以内（平均 {mean} %）：这是这次标定在这些"
-        "谱线的 q 范围内给绝对 q 值和 d 间距带来的系统不确定度，样品位置和峰形还会再加上一些。",
+    "On the calibration image integrated with this geometry, the {lines} lines of the standard lie within {largest} % of their q (mean {mean} %). This bounds the error the calibration adds to absolute q values and d-spacings within the q range of those lines; the sample's position and the peak shape add to it.":
+        "用这个几何积分标定图像，标准样的 {lines} 条谱线与其 q 的偏差在 {largest} % 以内（平均 {mean} %）。这限定了标定在这些谱线的 q 范围内给绝对 q 值和 d 间距带来的误差；样品位置和峰形会在此之上再增加误差。",
     "leaving out one ring at a time": "每次去掉一个环",
     "leaving out one ring at a time, and least squares": "每次去掉一个环，以及最小二乘",
-    "The detector tilt was fitted with it: rot1 = {rot1}°, rot2 = {rot2}° (pyFAI angles; 1σ).":
-        "探测器倾斜与之一同拟合：rot1 = {rot1}°，rot2 = {rot2}°（pyFAI 角度；1σ）。",
+    "The detector tilt was fitted with it and included in the conversion to q: rot1 = {rot1}°, rot2 = {rot2}° (pyFAI angles; 1σ).":
+        "探测器倾斜与之一同拟合，并在换算 q 时计入：rot1 = {rot1}°，rot2 = {rot2}°（pyFAI 角度；1σ）。",
     "The X-ray energy was {source} and not fitted: at small angles the rings of a standard fix only the product of "
     "distance and wavelength.":
         "X 射线能量{source}，未经拟合：小角度下标样的衍射环只确定距离与波长的乘积。",
@@ -838,4 +831,12 @@ METHODS_ZH = {
         "{phases} 没有任何候选模型满足这些判据，因此它们的取向报告为未确定。",
     "The fit was repeated up to |χ| = {chis}°; an orientation is reported as found only when it is determined with the same planes there as well.":
         "拟合又在 |χ| 上限为 {chis}° 时各重复一次；只有在这些截止角下也以相同晶面确定时，取向才报告为已找到。",
+    "silver behenate (AgBH)": "山嵛酸银（AgBH）",
+    "lanthanum hexaboride (LaB6)": "六硼化镧（LaB6）",
+    "cerium dioxide (CeO2)": "二氧化铈（CeO2）",
+    "LaB6 + CeO2 mixture": "LaB6 + CeO2 混合物",
+    "silicon (Si)": "硅（Si）",
+    "gold (Au)": "金（Au）",
+    "corundum (Al2O3)": "刚玉（Al2O3）",
+    "chromium oxide (Cr2O3)": "氧化铬（Cr2O3）",
 }

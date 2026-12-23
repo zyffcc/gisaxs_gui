@@ -86,6 +86,11 @@ class HeadlessCalibration:
     def standards(self) -> dict[str, str]:
         return {standard.key: standard.display_name for standard in standard_options()}
 
+    def standard_lines(self, key: str) -> tuple[float, ...]:
+        """The q of a standard's lines (Å⁻¹), as the calibration fits them; empty for an unknown key."""
+        standard = STANDARDS.get(key)
+        return tuple(standard.q_values_inv_angstrom) if standard is not None else ()
+
     def calibrate(
         self,
         path: str,

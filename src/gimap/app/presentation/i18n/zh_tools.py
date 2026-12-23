@@ -580,6 +580,12 @@ TOOLS_ZH = {
     "Centre of the ROI in detector pixels, the same as in Analyze: pixel j spans [j, j+1] (the centre of the first pixel is 0.5). The exported CSV counts pixel centres from 0: its roi_center values are 0.5 px lower.":
         "ROI 中心在探测器上的像素位置，与分析页相同：第 j 个像素覆盖 [j, j+1]（第一个像素的中心是 0.5）。导出的 CSV 按像素中心从 0 数：其中的 roi_center 值小 0.5 px。",
     "This calibration file states a beam-centre convention this version does not know.": "这个标定文件注明的光束中心坐标约定，这个版本不认识。",
+    "Orders this solution predicts between the matched rings are missing in the image: a solution at a fraction of the distance (most often half) predicts rings between the real ones. Check the overlay: each dashed ring should lie on a ring of the image.":
+        "这个解在已匹配的环之间预测的级次在图中缺失：距离只有真实值一部分（最常见的是一半）的解，会在真实的环之间预测出额外的环。请检查叠加：每个虚线环都应落在图中的一个环上。",
+    "{share} % of the AgBH orders expected in the image are matched (High needs at least {limit} %)":
+        "图中应出现的 AgBH 级次只匹配了 {share} %（“高”需要至少 {limit} %）",
+    "Could not read {name}: {shown} is still shown.": "无法读取 {name}：仍显示 {shown}。",
+    "Could not read {name}: {shown} and its solution are still shown.": "无法读取 {name}：仍显示 {shown} 及其解。",
 }
 
 __all__ = ["TOOLS_ZH"]

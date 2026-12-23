@@ -18,6 +18,7 @@ WARNING_TOPICS = {
     "values": "parameter values",
     "phase scale": "a phase that fits only with every d scaled",
     "edited cell": "a phase indexed with a cell edited from its CIF",
+    "calibrant check": "a calibration standard whose rings miss its lines with the geometry in use",
 }
 
 

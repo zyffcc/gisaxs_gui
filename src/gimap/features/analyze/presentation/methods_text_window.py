@@ -6,8 +6,11 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Optional
 
+from PyQt5.QtCore import QUrl
+from PyQt5.QtGui import QDesktopServices
 from PyQt5.QtWidgets import QDialog, QDialogButtonBox, QFileDialog, QLabel, QPlainTextEdit, QVBoxLayout, QWidget
 
+from src.gimap.app.presentation.components.toast import show_toast
 from src.gimap.app.presentation.i18n import tr, trf
 
 TITLE = "Methods Text"
@@ -20,8 +23,8 @@ NOT_SAVED = "Could not save {name}: {error}"
 
 class MethodsTextWindow(QDialog):
     """Read-only, selectable: the paragraph as copied; Save As… writes it (UTF-8) where the person chooses, starting
-    from ``folder`` with ``file_name``. ``exported``: Export Curves writes this paragraph as ``file_name`` too (the
-    frame's paragraph; not those of a fit or a panel)."""
+    from ``folder`` (made for the dialog when it is not there yet) with ``file_name``. ``exported``: Export Curves
+    writes this paragraph as ``file_name`` too (the frame's paragraph; not those of a fit or a panel)."""
 
     def __init__(self, parent: QWidget, text: str, file_name: str, folder: Optional[Path] = None,
                  exported: bool = False):
@@ -46,8 +49,20 @@ class MethodsTextWindow(QDialog):
         layout.addWidget(buttons)
 
     def save_as(self) -> None:
+        made = None  # the export folder, made for the dialog to start in; removed again if nothing is saved there
+        if not self._folder.exists():
+            try:
+                self._folder.mkdir(parents=True)
+                made = self._folder
+            except OSError:
+                pass
         path, _ = QFileDialog.getSaveFileName(self, tr(SAVE_TITLE), str(self._folder / self._file_name),
                                               tr("Text files (*.txt)"))
+        if made is not None and (not path or Path(path).parent.resolve() != made.resolve()):
+            try:
+                made.rmdir()
+            except OSError:  # something else was put there meanwhile
+                pass
         if not path:
             return
         try:
@@ -55,8 +70,10 @@ class MethodsTextWindow(QDialog):
         except OSError as exc:
             self.note.setText(trf(NOT_SAVED, name=Path(path).name, error=str(exc)))
             return
-        self._folder = Path(path).parent
+        self._folder = folder = Path(path).parent
         self.note.setText(trf(SAVED, name=Path(path).name))
+        show_toast(self, trf(SAVED, name=Path(path).name), level="ok",
+                   action=(tr("Open Folder"), lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(folder)))))
 
 
 __all__ = ["COPIED_ONLY", "MethodsTextWindow", "SAVED_TOO", "TITLE"]

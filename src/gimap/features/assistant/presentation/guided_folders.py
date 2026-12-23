@@ -21,12 +21,23 @@ AUTOMATIC_SOURCE = "automatic analysis:"
 CARRIED_ITEM = "incidence angle"
 CARRIED_DECISION = "{value}° carried over from the folder {folder}, not confirmed for this one"
 CARRIED_WHY = "answered for a frame in another folder; the αi of these data may differ, and qz depends on it"
+REPLACED_IN_ANALYZE = ("The geometry set in Analyze ({profile}) replaces {name}, the calibration chosen for the run: "
+                       "the next run uses it. Choose calibration… to use the file again.")
+"""Said when the person applies another geometry in Analyze after a run used the calibration chosen for it."""
 
 
 def folder_key(path) -> Optional[str]:
     """The folder of a file as the answers know it (``frame_key`` of the file, without its name)."""
     key = frame_key(path)
     return os.path.dirname(key) if key else None
+
+
+def geometry_key(status: dict) -> tuple:
+    """What names the geometry Analyze uses: its instrument profile, the calibration file it refers to and where it
+    came from (a beam centre a run refines leaves it unchanged)."""
+    geometry = (status or {}).get("geometry") or {}
+    return (geometry.get("instrument_profile"), (geometry.get("poni_reference") or {}).get("path"),
+            geometry.get("calibration_origin"))
 
 
 def profile_calibration(status: dict) -> Optional[str]:
@@ -50,10 +61,13 @@ class GuidedFoldersMixin:
         """The folder the answers were last given or kept for."""
         self._angle_folder: Optional[str] = None
         """The folder the αi answer was given or confirmed for."""
+        self._applied_geometry: dict[str, tuple] = {}
+        """The geometry (``geometry_key``) each folder's applied calibration gave Analyze when the run ended."""
 
     def _forget_folders(self) -> None:
         self._folder_choices.clear()
         self._applied_choices.clear()
+        self._applied_geometry.clear()
         self._answer_folder = self._angle_folder = None
 
     def _enter_folder(self, key) -> None:
@@ -87,7 +101,26 @@ class GuidedFoldersMixin:
             return
         self._folder_choices[folder] = choice
         self._applied_choices.add((folder, frame_key(choice)))
+        self._applied_geometry[folder] = geometry_key(self._status())
         self.questions.suggestion = None
+
+    def _replaced_in_analyze(self, status: dict) -> Optional[str]:
+        """The calibration answer a geometry applied in Analyze since the run replaced (Calibrate…, Load .poni…,
+        another profile), withdrawn so the next run does not put the file back; ``None`` when nothing was replaced."""
+        folder, choice = folder_key(self._shown_path), self._answer("calibration")
+        before = self._applied_geometry.get(folder) if folder else None
+        now = geometry_key(status)
+        if not choice or before is None or (folder, frame_key(choice)) not in self._applied_choices \
+                or now[0] is None or now == before:
+            return None
+        self._answers.pop("calibration", None)
+        self._folder_choices.pop(folder, None)
+        self._applied_choices.discard((folder, frame_key(choice)))
+        self._applied_geometry.pop(folder, None)
+        field = self.questions.fields.get("calibration")
+        if field is not None and hasattr(field, "setText"):
+            field.setText("")
+        return choice
 
     def _choice_pending(self, choice: str) -> bool:
         """The calibration answer has not been applied to this folder yet: the curves shown do not use it."""

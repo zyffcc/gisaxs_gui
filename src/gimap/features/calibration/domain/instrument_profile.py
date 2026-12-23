@@ -18,9 +18,8 @@ from .manual_refinement import geometry_change_is_significant
 from .models import CalibrationCandidate, CalibrationResult
 from .standard_selection import standard_display_name
 from src.gimap.shared.geometry.conventions import size_text
+from src.gimap.shared.geometry.poni import POINT_OF_NORMAL_INCIDENCE
 
-POINT_OF_NORMAL_INCIDENCE = ("Distance is pyFAI's: from the sample to the point of normal incidence on the detector "
-                             "(D cos rot1 cos rot2); GIMaP's distance D, along the direct beam, is {distance} mm")
 
 ROTATION_NOTE_LIMIT_DEG = 0.05
 """Detector tilt the flat, perpendicular DetectorGeometry cannot represent."""
@@ -85,14 +84,44 @@ def calibration_source(result: CalibrationResult) -> str:
     return source
 
 
+DETECTOR_MODEL = ("Detector model: {name} (written as pyFAI's generic Detector with the pixel sizes and frame shape "
+                  "below)")
+"""A comment of an exported ``.poni``: pyFAI would read a model name in ``Detector:`` with its own pixels and mask."""
+
+
+UNCERTAINTY = "1σ ({method}): {values}"
+"""A comment of an exported ``.poni`` (pyFAI's format has no place for them): the 1σ of the fitted geometry."""
+ENERGY = "X-ray energy: {source}; not fitted by the calibration"
+
+
+def _uncertainty_comment(record: dict) -> tuple:
+    """The 1σ of a fitted geometry (``calibration_record``) as one comment; none for a manual or unverified one."""
+    if record.get("distance_sigma_mm") is None:
+        return ()
+    values = [f"distance D {record['distance_sigma_mm']:.2g} mm"]
+    centre = record.get("center_sigma_px") or [None, None]
+    if None not in centre:
+        values.append(f"beam centre x, y {centre[0]:.2g}, {centre[1]:.2g} px")
+    tilt = record.get("tilt_sigma_deg") or [None, None]
+    if None not in tilt:
+        values.append(f"rot1, rot2 {tilt[0]:.2g}°, {tilt[1]:.2g}°")
+    return (UNCERTAINTY.format(method=record.get("uncertainty_method") or "fit", values="; ".join(values)),)
+
+
 def calibration_poni_text(result: CalibrationResult) -> str:
     """The selected geometry as a pyFAI ``.poni`` (``shared/geometry/poni.format_poni``): pixel sizes, frame shape,
-    distance, PONI, rot1–rot3 and wavelength; the standard and the image as comments."""
+    distance, PONI, rot1–rot3 and wavelength; the standard, the image, the 1σ and the energy's source as comments."""
     candidate = result.selected_candidate
+    record = calibration_record(result)
     comments = (f"Written by GIMaP from a calibration on {standard_display_name(candidate.standard_key)} of "
                 f"{result.source_image}",
                 f"Calibration done on {result.calibration_timestamp}",
-                POINT_OF_NORMAL_INCIDENCE.format(distance=f"{float(candidate.distance_mm):.2f}"))
+                POINT_OF_NORMAL_INCIDENCE.format(distance=f"{float(candidate.distance_mm):.2f}"),
+                *_uncertainty_comment(record),
+                *((ENERGY.format(source=record["energy_source"]),) if record.get("energy_source") else ()))
+    name = " ".join(str(result.detector_name or "").split())
+    if name and name != "Detector":  # pyFAI's generic detector below keeps the pixel sizes and shape of this frame
+        comments += (DETECTOR_MODEL.format(name=name),)
     if candidate.manually_adjusted:
         comments += ("Manual geometry, unverified. The calibration image precedes the adjustment.",)
     elif candidate.insufficient_support:

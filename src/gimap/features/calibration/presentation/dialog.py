@@ -9,7 +9,9 @@ from typing import Optional
 from PyQt5.QtCore import QThread, QTimer, Qt, pyqtSignal
 
 from PyQt5.QtWidgets import (
+    QApplication,
     QDialog,
+    QPushButton,
 )
 
 from ..application import (
@@ -114,3 +116,11 @@ class GeometryCalibrationDialog(
         self._set_running(False)
         self._bind_pixels()
         self._bind_energy_source()
+
+    def keyPressEvent(self, event) -> None:  # noqa: N802 (Qt)
+        """Return or Enter presses only a button that has the focus: never Auto Calibration from a field (a value
+        typed and confirmed there, or no widget with the focus), which would start a fit nobody asked for."""
+        if event.key() in (Qt.Key_Return, Qt.Key_Enter) and not isinstance(QApplication.focusWidget(), QPushButton):
+            event.accept()
+            return
+        super().keyPressEvent(event)

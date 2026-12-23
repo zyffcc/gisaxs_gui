@@ -1,22 +1,31 @@
-"""A frame whose header names no detector, calibrated with a .poni that does (``Detector: Pilatus300k``): the
-instrument profile saved for it is named after the .poni's detector, not ``Detector <width×height>``; pyFAI's generic
-``Detector`` and a header's own name keep their old roles."""
+"""A frame whose header names no detector, calibrated with a .poni that does (``Detector: Eiger2 1M``): the
+instrument profile saved for it is named after the .poni's detector, not ``Detector <width×height>``, and after the
+file; pyFAI's generic ``Detector`` and a header's own name keep their old roles. Without a header name a Pilatus frame
+of a known module layout takes the data-sheet name, as Geometry Calibration names it."""
 
 from types import SimpleNamespace
 
 from src.gimap.features.analyze.presentation.geometry_model import GeometryModelMixin
 
 
-def _model(detector_name):
-    model = SimpleNamespace(state=SimpleNamespace(analysis=SimpleNamespace(detector_name=detector_name,
-                                                                         shape=(619, 487))))
-    return lambda given=None: GeometryModelMixin.suggested_profile_name(model, given)
+def _model(detector_name, shape=(1065, 1030)):
+    model = SimpleNamespace(state=SimpleNamespace(analysis=SimpleNamespace(detector_name=detector_name, shape=shape)))
+    return lambda given=None, file=None: GeometryModelMixin.suggested_profile_name(model, given, file=file)
 
 
 def test_the_profile_takes_the_poni_detector_name_when_the_header_has_none():
-    assert _model(None)("Pilatus300k") == "Pilatus300k 487×619"
-    assert _model(None)("Detector") == "Detector 487×619" and _model(None)() == "Detector 487×619"
-    assert _model("PILATUS 300K")("Pilatus300k") == "PILATUS 300K 487×619"
+    assert _model(None)("Eiger2 1M") == "Eiger2 1M 1030×1065"
+    assert _model(None)("Detector") == "Detector 1030×1065" and _model(None)() == "Detector 1030×1065"
+    assert _model("EIGER2 X 1M")("Eiger2 1M") == "EIGER2 X 1M 1030×1065"
+    assert _model(None)("Eiger2 1M", file="/beam/time/run_geometry.poni") == "Eiger2 1M 1030×1065 · run_geometry.poni"
+
+
+def test_a_pilatus_frame_without_a_header_name_takes_the_data_sheet_name():
+    pilatus = (619, 487)  # a Pilatus 300K: 3 modules of 195 × 487 pixels, 17 rows apart
+    assert _model(None, pilatus)("Pilatus300k") == "Pilatus 300K 487×619"  # as Geometry Calibration names it
+    assert _model(None, pilatus)() == "Pilatus 300K 487×619" == _model(None, pilatus)("Detector")
+    assert _model(None, pilatus)("Eiger 500K") == "Eiger 500K 487×619"  # another detector named: kept
+    assert _model("PILATUS 300K", pilatus)("Pilatus300k") == "PILATUS 300K 487×619"  # the header's own name
 
 
 def test_the_poni_values_carry_the_detector_name():

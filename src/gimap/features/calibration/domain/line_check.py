@@ -117,6 +117,67 @@ def check_lines(
     }
 
 
+RING_PROMINENCE = 0.05
+"""Prominence of a maximum of the log-scaled azimuthal mean (log1p above its minimum: about the relative contrast)
+from which ``ring_positions`` fits it as a ring; a significance of ``MIN_SIGNIFICANCE`` times the noise is asked of
+the fit as well (the rings of a calibrant stand out by 10 % and more)."""
+MAX_RINGS = 24
+
+
+def ring_positions(data: np.ndarray, valid: np.ndarray, geometry: DetectorGeometry,
+                   q_lines: Sequence[float]) -> list[float]:
+    """q (Å⁻¹) of the clear rings of an image with ``geometry``, wherever they are: the maxima of the azimuthal mean
+    (bins as ``check_lines`` takes them for these lines), each fitted with a Gaussian on a sloping background within
+    half the gap to its neighbours (at most ``WINDOW``) and kept when it stands out as ``check_lines`` asks."""
+    bin_width = line_bin(q_lines, geometry.distance_m * 1e3,
+                         0.5 * (geometry.pixel_size_x_m + geometry.pixel_size_y_m), geometry.wavelength_angstrom)
+    if not (bin_width > 0 and math.isfinite(bin_width)):
+        return []
+    narrowest = NARROWEST * min(1.0, bin_width / BIN_WIDTH)
+    q = transmission_map(data.shape[:2], geometry).q
+    keep = valid & np.isfinite(data) & np.isfinite(q)
+    if not keep.any():
+        return []
+    q_values, intensity = q[keep], np.asarray(data, dtype=np.float64)[keep]
+    edges = np.arange(float(q_values.min()), float(q_values.max()) + bin_width, bin_width)
+    counts, _ = np.histogram(q_values, edges)
+    sums, _ = np.histogram(q_values, edges, weights=intensity)
+    centers = 0.5 * (edges[1:] + edges[:-1])
+    finite = counts >= MIN_PIXELS_PER_BIN
+    if finite.sum() < 12:
+        return []
+    profile = np.where(finite, sums / np.maximum(counts, 1), np.nan)
+    scaled = np.log1p(np.where(finite, profile, np.nanmin(profile)) - np.nanmin(profile))
+    from scipy.signal import find_peaks
+
+    found, properties = find_peaks(scaled, prominence=RING_PROMINENCE, distance=3)
+    found = np.sort(found[np.argsort(properties["prominences"])[::-1][:MAX_RINGS]])
+    positions = []
+    for number, index in enumerate(found):
+        gaps = [abs(centers[index] - centers[other]) for other in (found[number - 1:number].tolist()
+                                                                   + found[number + 1:number + 2].tolist())]
+        half = max(6 * bin_width, min([WINDOW, *(0.5 * gap for gap in gaps)]))
+        inside = finite & (np.abs(centers - centers[index]) < half)
+        if inside.sum() < 8:
+            continue
+        xs, ys = centers[inside], profile[inside]
+        start = (float(ys.max() - np.median(ys)), float(centers[index]), min(0.004, 3.0 * bin_width),
+                 float(np.median(ys)), 0.0)
+        try:
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore", OptimizeWarning)
+                params, _ = curve_fit(_gaussian_line, xs, ys, p0=start, maxfev=4000)
+        except (RuntimeError, ValueError):
+            continue
+        amplitude, center, width = params[0], params[1], abs(params[2])
+        outside = np.abs(xs - center) > 3 * width
+        noise = float(np.std(ys[outside])) if outside.sum() > 4 else float(np.std(ys))
+        if amplitude > MIN_SIGNIFICANCE * noise and abs(center - centers[index]) < 0.5 * half \
+                and narrowest < width < 0.015:
+            positions.append(float(center))
+    return positions
+
+
 def best_by_lines(checks: Sequence[Optional[dict]], minimum_lines: int = 3, *,
                   compare_reference_lines: Optional[Sequence[bool]] = None) -> Optional[int]:
     """Choose the smallest relative error, comparing the same indexed lines for a confirmed guided fit."""

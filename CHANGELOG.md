@@ -967,6 +967,9 @@ the end of this version before you update.
 
 ### Analyze
 
+- **Numbers without a model follow the check of a standard's frame.** When the Geometry step finds a named standard's
+  rings off its lines, R_g, the spacing and the invariant are marked to check, with a link to calibrate on this image
+  (on a GISAXS frame the in-plane length, the thickness and the Yoneda band too); the Porod exponent, a slope, is not.
 - **Pole Figure ▸ crystal orientation: a cutoff is checked 5° either side.** With **Fit up to χ** below 90° the fit is
   repeated with the cutoff 5° lower and higher on the same peaks. An orientation that holds there (the same planes,
   determined) says so under the verdict; one found only at this cutoff is reported as not determined, with the cutoff
@@ -2033,8 +2036,40 @@ the end of this version before you update.
 
 ### Geometry and calibration
 
-- **A profile saved from a .poni is named after its detector** when the frame's header names none
-  (*Pilatus300k 487×619* rather than *Detector 487×619*).
+- **A frame of a calibration standard checks the geometry in use.** When the file name names a standard (AgBH, LaB₆,
+  CeO₂, …), the Geometry step compares its rings with the standard's lines, whatever the geometry came from (a .poni,
+  a profile or a calibration). A geometry of another set-up, which moves every ring by nearly one factor, marks the
+  step *Geometry off the standard's rings* and gives the offset and the distance the rings ask for, with **Calibrate
+  on this image…**; the public silver behenate frame with its test .poni reads *+3.18 %*, *1583.3 mm would be about
+  1633.7 mm*.
+- **A silver behenate solution at half the distance is no longer rated High.** A solution that leaves orders between
+  its matched rings unseen is at most Medium, and Low at every other order, with the warning *Orders this solution
+  predicts between the matched rings are missing in the image*.
+- **A profile saved from a .poni is named after its detector and the file** when the frame's header names no detector
+  (*Eiger2 1M 1030×1065 · run_geometry.poni* rather than *Detector 1030×1065*), so that profiles of different files no
+  longer replace one another; a Pilatus frame of a known module layout takes the data-sheet name (*Pilatus 1M*) also
+  when the file spells it otherwise, as Geometry Calibration names it.
+- **A .poni beside the frame that is not used is named.** When a profile picked in Instrument profile comes before it,
+  the Geometry step says *beamline.poni beside the frame not used (a profile is picked in Instrument profile)*.
+- **Find Calibration Automatically says what it did** in the status line: the geometry kept or set, with the distance
+  before.
+- **Return in a field of the calibration window confirms the value** also when it reaches the field's text box
+  directly, or when no field has the focus; it never starts Auto Calibration.
+- **The Methods sentence of a calibrated geometry** gives the beam centre with its 1σ and the fitted tilt angles with
+  theirs, in place of the total tilt without one.
+- **An exported .poni names the detector model, the 1σ and the energy's source** in comments; the file keeps pyFAI's
+  generic detector with the pixel sizes and frame shape, which pyFAI and other programs read as written. A .poni of a
+  tilted detector from Analyze's **Export .poni…** also gives, in a comment, the distance D along the direct beam
+  that GIMaP shows; the file's Distance is pyFAI's, D cos rot1 cos rot2.
+- **The Geometry step shows a calibrated distance with its 1σ** (the public silver behenate frame: *1633.42 ± 0.35
+  mm*) while the frame's distance, wavelength, beam centre and tilt are still those of the calibration.
+- **The Methods text gives the X-ray energy to five significant figures** (*1 Å (12.398 keV)*), as precisely as the
+  wavelength beside it, instead of two decimals (*12.40 keV*).
+- **A narrow candidate table** names the standard by its formula, so the ring count and confidence of each solution
+  stay in view; the values of the selected solution wrap instead of being cut off.
+- **A file Geometry Calibration cannot read** leaves the image and solution of the last read on screen, and the status
+  now names them; the path bar shows that image again.
+- **The geometry dialog in Chinese** shows the source of a saved profile and its standard in Chinese.
 - **Find Calibration Automatically after a run keeps that run's results** when the geometry and the other inputs stay
   as the run had them; when they change, the geometry is shown alone and the peaks and phases need a new run.
 - **A profile saved by Apply in the Calibration window counts as made in this session.** Run Automatic Analysis no
@@ -2149,6 +2184,18 @@ the end of this version before you update.
 
 ### Automatic analysis and AI
 
+- **A geometry set in Analyze replaces the calibration chosen for the run.** After a run used a calibration chosen with
+  Choose calibration…, applying another geometry in Analyze (a calibration, Load .poni…, another profile) withdraws
+  the choice; the Results step says so, and the next run uses the geometry of Analyze.
+- **Methods Text ▸ Save As… starts in the folder Export Curves writes to**, also before anything was exported, and
+  confirms the file saved.
+- **The rings of a calibration standard check the geometry.** A powder run of a frame whose file name names a standard
+  pairs its fitted rings with the standard's lines; off by more than 0.5 %, the Results step asks for a calibration
+  made on this image and gives the offset and the distance the rings ask for, and the results show a *Calibration
+  standard* row and mark *Ordered structure* to check: the spacing of a standard measured with another set-up's
+  geometry carries that geometry's error.
+- **A question the results wait for says why under its field** (the calibration, the energy, αi …), not only in a
+  tooltip.
 - **A phase indexed with a cell edited from its CIF is a point to check.** *To check* gives the change
   (*a = b = c 6.462 → 6.91 Å (+6.9 %)*) and asks to check the distance and the wavelength first: they move every q the
   same way; the Phases row of the results points there instead of showing a tick. The common scale of d is worded as

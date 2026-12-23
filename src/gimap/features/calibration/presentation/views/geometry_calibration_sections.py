@@ -192,6 +192,9 @@ class GeometryCalibrationSections:
             setattr(self, title_name, title)
             setattr(self, value_name, value)
             self.result_rows.append((title, value))
+        # Long values wrap in their cell: one that does not would widen the grid past the scroll area and cut
+        # off the end of every row (the matched rings with their |Δq/q|, the tilt with its effect on q).
+        self.result_rings.setWordWrap(True)
         self.result_rotation.setWordWrap(True)
         self.result_warning.setWordWrap(True)
         # The ± line scrolls with the rows: a small window must not cut it off below them.

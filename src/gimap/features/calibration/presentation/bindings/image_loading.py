@@ -58,6 +58,15 @@ def read_error_text(name: str, exc: BaseException) -> str:
     return trf("Could not read {name}: {error}", name=name, error=detail)
 
 
+
+KEPT_IMAGE = "Could not read {name}: {shown} is still shown."
+KEPT_SOLUTION = "Could not read {name}: {shown} and its solution are still shown."
+"""A failed read leaves the image (and the solution) of the last read: the status names them."""
+
+
+def _name(path) -> str:
+    return str(path).replace("\\", "/").rstrip("/").rsplit("/", 1)[-1]
+
 class ImageLoadingMixin:
     """Own image loading presentation behavior."""
 
@@ -216,6 +225,11 @@ class ImageLoadingMixin:
             self._set_running(False)
             return
         self.job_status.set_state("failed", "Failed to load image.", progress=0.0)
+        if self.image is not None and not isinstance(exc, AmbiguousImageDatasetError):
+            shown = self.image.source_path  # the path bar names the image still shown, and the status says so
+            self.path_edit.setText(str(shown))
+            self.job_status.set_state("failed", trf(KEPT_SOLUTION if self.result is not None else KEPT_IMAGE,
+                                                    name=_name(path), shown=_name(shown)), progress=0.0)
         if isinstance(exc, AmbiguousImageDatasetError):
             from PyQt5.QtWidgets import QInputDialog
 

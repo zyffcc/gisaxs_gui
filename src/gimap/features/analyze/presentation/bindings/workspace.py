@@ -7,6 +7,7 @@ drawn on the image; exports say where they went, with a button to open the folde
 
 from __future__ import annotations
 
+from dataclasses import asdict, is_dataclass
 from pathlib import Path
 from typing import Callable, Optional
 
@@ -18,7 +19,8 @@ from PyQt5.QtWidgets import QFileDialog, QMenu, QShortcut, QSizePolicy
 from src.gimap.app.presentation.components import show_toast
 from src.gimap.app.presentation.i18n import tr, trf
 from src.gimap.shared.geometry.poni import UNVERIFIED_RINGS
-from src.gimap.shared.numbers import applied_angle
+from src.gimap.shared.methods_text import calibration_in_use
+from src.gimap.shared.numbers import applied_angle, format_number
 
 from ...application import GISAXS, TRANSMISSION, FrameAnalysis, export_stem, source_labels
 from ...application.frame_preprocessing import floating
@@ -75,6 +77,7 @@ GUARD_OTHER = "· gap guard {px} px (kept between sessions; usually {default} px
 """The gap guard, said when it is not the usual one (it is kept between sessions) or the frame is combined."""
 CENTRE_MOVED = "Centre moved this session: x {x0} → {x1}, y {y0} → {y1} px"
 CENTRE_MOVED_X = "Centre x {x0} → {x1} px (this session)"
+BESIDE_NOT_USED = "{name} beside the frame not used (a profile is picked in Instrument profile)"
 RUN_MOVE_TO_CHECK_PX = 1.0
 """A beam centre a run moved by more than this (px, either axis) marks the Geometry step to check; a smaller move
 (a cut's symmetry axis refined to a fraction of a pixel) is said beside the geometry, not marked."""
@@ -84,6 +87,20 @@ every frame of this shape is reduced with it until Save to Profile or Back to Pr
 GAPS_FILLED_BY = "· frames taken with the detector moved fill the gaps: Analyze ▸ Combine Detector Positions…"
 GAPS_SAID = 0.01
 """Detector gaps above this share of the pixels name the frames that can fill them."""
+
+
+def calibrated_distance(analysis, geometry) -> str:
+    """The distance in use (mm), with the 1σ of the calibration it was fitted by while the frame's distance,
+    wavelength, beam centre and tilt are still the calibrated ones (``calibration_in_use``, as the Methods text)."""
+    plain = f"{geometry.distance_m * 1e3:.1f}"
+    profile = analysis.resolution.profile if getattr(analysis, "resolution", None) is not None else None
+    found = getattr(profile, "geometry_calibration", None)
+    if not found or not is_dataclass(geometry) or not is_dataclass(getattr(profile, "geometry", None)):
+        return plain
+    used = calibration_in_use({"geometry": asdict(geometry), "instrument_profile": {
+        "geometry": asdict(profile.geometry), "geometry_calibration": found}})
+    sigma = (used or {}).get("distance_sigma_mm")
+    return format_number(geometry.distance_m * 1e3, sigma) if sigma else plain
 
 class EvenSplit(QObject):
     """Steps | image | curves and results: of what the steps leave the image takes ``IMAGE_SHARE`` (it is the
@@ -320,6 +337,7 @@ class WorkspaceMixin:
             show_card(self.mask_summary_label, "")  # nothing is left out of no frame
             self._check_beam_stop(None)
             self._check_edge_shadow(None)
+            self._check_standard_frame(None)
             self.corrections_spread_label.hide()
             self.background_scale_label.hide()
             self.background_ratio_label.hide()
@@ -334,7 +352,8 @@ class WorkspaceMixin:
     def _show_step_states(self, analysis: FrameAnalysis) -> None:
         """What the Data, Geometry, Mask and Cuts steps found for ``analysis`` (also after a language switch)."""
         self._show_data_info(analysis, self.file_list.count())
-        self._show_geometry_state(analysis)
+        self._check_standard_frame(analysis)  # a standard named in the file name against the geometry: first, so
+        self._show_geometry_state(analysis)  # the step does not keep what the check found for the frame before
         self._offer_mask_beside(analysis)
         self._check_beam_stop(analysis)  # with no user mask, a dark area at the beam (stop_check.py)
         self._check_edge_shadow(analysis)  # in transmission, a dark region at the detector's edge (shadow_check.py)
@@ -356,7 +375,7 @@ class WorkspaceMixin:
             self.position_note(None)
             self.set_step_state("geometry", "warn", tr("Previous geometry · Run again"))
             return
-        detail = f"{geometry.distance_m * 1e3:.1f} mm · λ {geometry.wavelength_angstrom:.4g} Å"
+        detail = f"{calibrated_distance(analysis, geometry)} mm · λ {geometry.wavelength_angstrom:.4g} Å"
         if analysis.kind != TRANSMISSION:  # SAXS has no incidence angle
             detail += f" · αi {incidence_angle_text(analysis)}°"
         if geometry.sample_roll_deg:  # a roll in use is said where it is set (the Geometry step's field)
@@ -375,6 +394,8 @@ class WorkspaceMixin:
         notes = [tr("Check wavelength" if wave else "Check distance")] if wave or distance else []
         notes += [position] if position else []
         notes += [tr("Unverified calibration")] if unverified else []
+        standard = self._standard_step_note()  # (a standard's rings off its lines with this geometry: to check)
+        notes += [standard] if standard else []
         placeholder = unchecked_fields(analysis).get("placeholder")  # (a wrong q until replaced: to check)
         notes += [tr(PLACEHOLDER[placeholder])] if placeholder else []
         moved = self._centre_moved_note()
@@ -383,7 +404,9 @@ class WorkspaceMixin:
         notes += [tr(carried)] if carried else []
         notes += [tr("αi missing · 0° used")] if getattr(analysis, "incidence_preview", False) else []
         said = moved and not far  # one the person set, or a run's fraction of a pixel: said, nothing to check
-        detail = " · ".join((*notes, *([moved] if said else []), detail))
+        unused = analysis.resolution.unused_beside if analysis.resolution is not None else None
+        beside = [trf(BESIDE_NOT_USED, name=unused)] if unused else []  # (a profile picked by hand comes first)
+        detail = " · ".join((*notes, *([moved] if said else []), detail, *beside))
         review = bool(notes) or (flat is not None and flat.needs_attention)
         self.set_step_state("geometry", "warn" if review else "ok", detail)
 
@@ -689,6 +712,7 @@ class WorkspaceMixin:
         if self._find_geometry is not None and not self._needs_frame():
             self.show_step("geometry")
             self._geometry_run = True  # its progress is the status line's: the tab the person chose stays
+            self._geometry_before_find = getattr(self.view_model.state.analysis, "geometry", None)
             self._find_geometry()
 
     def _run_pipeline_clicked(self) -> None:

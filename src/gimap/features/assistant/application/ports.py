@@ -167,7 +167,8 @@ class AnalysisWorkbench(Protocol):
 
         ``values``: distance_mm, wavelength_angstrom, beam_center_x_px and
         beam_center_y_px (canonical pixels), optional pixel_size_x_m,
-        pixel_size_y_m and incidence_deg.  Returns the new ``status()``.
+        pixel_size_y_m, incidence_deg and calibration_file (the file the values were read from: the profile is
+        named after it).  Returns the new ``status()``.
         """
         ...
 
@@ -222,6 +223,10 @@ class GeometryCalibrator(Protocol):
     """
 
     def standards(self) -> dict[str, str]: ...
+
+    def standard_lines(self, key: str) -> tuple[float, ...]:
+        """The q of a standard's lines (Å⁻¹). Optional: without it a frame of a standard is not checked against them."""
+        ...
 
     def calibrate(
         self,

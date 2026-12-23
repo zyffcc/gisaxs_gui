@@ -53,11 +53,11 @@ GIWAXS = {
 
 GIWAXS_TEXT = (
     "Grazing-incidence wide-angle X-ray scattering (GIWAXS) patterns were recorded on a Pilatus 1M detector "
-    "(981 × 1043 pixels of 172 µm) at a wavelength of 1 Å (12.40 keV), 284.5 mm from the sample, at an incidence angle "
-    "of 0.15°. 2 frames were summed (total exposure 20 s). A dark frame was subtracted. A background frame scaled by "
-    "the ratio of the two frames' exposure times (3) was subtracted. The intensities were divided by a flat field. "
-    "The reduction left out 3 hot pixels, 1 dead pixel, the gaps between the detector modules and the pixels of a "
-    "mask image. The intensities were corrected for the pixels' solid angle, the polarisation of the beam "
+    "(981 × 1043 pixels of 172 µm) at a wavelength of 1 Å (12.398 keV), 284.5 mm from the sample, at an incidence "
+    "angle of 0.15°. 2 frames were summed (total exposure 20 s). A dark frame was subtracted. A background frame "
+    "scaled by the ratio of the two frames' exposure times (3) was subtracted. The intensities were divided by a flat "
+    "field. The reduction left out 3 hot pixels, 1 dead pixel, the gaps between the detector modules and the pixels of "
+    "a mask image. The intensities were corrected for the pixels' solid angle, the polarisation of the beam "
     "(horizontal fraction 0.95) and absorption in a 300 nm film (attenuation length 12 µm). q_z was calculated inside "
     "the film, with a critical angle of 0.12°, for the refracted incident and exit beams. The patterns were converted "
     "to q = (4π/λ) sin θ (2θ the scattering angle) and azimuthally averaged above the sample horizon into 1500 bins "
@@ -183,15 +183,20 @@ def test_a_calibrated_geometry_says_its_standard_and_one_sigma_but_no_file_name(
     record["instrument_profile"]["geometry_calibration"] = calibration
     text = methods_text(record)
     assert ("The geometry was calibrated on silver behenate (AgBH) (5 rings; ring-point RMS 0.14 px): distance "
-            "284.500 ± 0.070 mm, beam centre ± 0.11 px horizontally and ± 0.21 px vertically (1σ, leaving out one ring "
+            "284.500 ± 0.070 mm, beam centre (x, y) = (612.40 ± 0.11, 88.25 ± 0.21) px (1σ, leaving out one ring "
             "at a time); the statistical uncertainty of the distance adds at most σ_D/D = 0.025 % to the relative "
-            "error of a d-spacing. The detector tilt was fitted with it: rot1 = -0.21 ± 0.15°, rot2 = 0.59 ± 0.18° "
-            "(pyFAI angles; 1σ). On the calibration image integrated with this geometry, the 5 lines of the standard "
-            "lie within 0.075 % of their q (mean 0.026 %): the systematic uncertainty this calibration gives absolute "
-            "q values and d-spacings within the q range of those lines, to which the sample's position and the peak "
-            "shape add. The X-ray energy was entered by hand and not fitted: at small "
-            "angles the rings of a standard fix only the product of distance and wavelength.") in text
+            "error of a d-spacing. The detector tilt was fitted with it and included in the conversion to q: "
+            "rot1 = -0.21 ± 0.15°, rot2 = 0.59 ± 0.18° (pyFAI angles; 1σ). On the calibration image integrated with "
+            "this geometry, the 5 lines of the standard lie within 0.075 % of their q (mean 0.026 %). This bounds the "
+            "error the calibration adds to absolute q values and d-spacings within the q range of those lines; the "
+            "sample's position and the peak shape add to it. The X-ray energy was entered by hand and not fitted: at "
+            "small angles the rings of a standard fix only the product of distance and wavelength.") in text
+    assert "The detector tilt of" not in text  # the fitted angles with their 1σ, not the total tilt without one
     assert "AgBh_calib" not in text and ".edf" not in text
+    from src.gimap.features.analyze.presentation.bindings.methods_copy import in_chinese
+
+    chinese = methods_text(record, in_chinese)  # the standard's name in Chinese too
+    assert "山嵛酸银（AgBH）" in chinese and "silver behenate" not in chinese
     for change in ({"distance_mm": 300.0}, {"wavelength_A": 1.54}, {"status": "manual"}):
         other = copy.deepcopy(record)
         other["instrument_profile"]["geometry_calibration"].update(change)
@@ -302,7 +307,7 @@ def test_a_gisaxs_preview_says_the_incidence_is_not_known_and_names_its_cuts():
     text = methods_text(GISAXS)
     assert text.startswith(
         "Grazing-incidence small-angle X-ray scattering (GISAXS) patterns were recorded on an area detector "
-        "(1475 × 1679 pixels of 172 µm) at a wavelength of 0.954 Å (13.00 keV), 4500.0 mm from the sample. The "
+        "(1475 × 1679 pixels of 172 µm) at a wavelength of 0.954 Å (12.996 keV), 4500.0 mm from the sample. The "
         "incidence angle was not known: 0° was assumed, so q_z, the exit angles and the Yoneda band are not to be "
         "used. The detector tilt of 0.573° was included in the conversion to q. A sample roll of 0.2° about the beam "
         "was included in the conversion to q. The reduction left out the gaps between the detector modules. Masked "
@@ -340,7 +345,7 @@ def test_a_transmission_record_averages_the_full_ring_and_says_nothing_of_grazin
               "curves": [{"key": "radial", "region": {"sector": "full", "chi_deg": [-180, 180]}}]}
     assert methods_text(record) == (
         "Transmission X-ray scattering patterns were recorded on an area detector (981 × 1043 pixels of 75 × 172 µm) "
-        "at a wavelength of 1 Å (12.40 keV), 1583.3 mm from the sample. The exposure time was 20 s. The patterns were "
+        "at a wavelength of 1 Å (12.398 keV), 1583.3 mm from the sample. The exposure time was 20 s. The patterns were "
         "converted to q = (4π/λ) sin θ (2θ the scattering angle) and azimuthally averaged over the full ring into "
         "1111 bins between 0.000409 and 0.758 Å⁻¹. The uncertainties are the standard errors of the mean from the "
         f"scatter of the pixels in each point. The data were reduced with GIMaP v0.2.0 ({REPOSITORY_URL}).")
@@ -351,7 +356,7 @@ def test_an_incomplete_record_leaves_out_what_it_lacks():
     record = {"measurement": "giwaxs", "geometry": {"distance_m": 0.3, "wavelength_angstrom": 1.5406}}
     text = methods_text(record)
     assert "None" not in text and "?" not in text and "on an area detector at a wavelength of 1.541 Å" not in text
-    assert "recorded on an area detector at a wavelength of 1.5406 Å (8.05 keV)" in text  # no size: none invented
+    assert "recorded on an area detector at a wavelength of 1.5406 Å (8.0478 keV)" in text  # no size: none invented
     assert text.endswith(f"({REPOSITORY_URL}).")
     assert "bins" not in text and "uncertainties" not in text and "intensities were divided" not in text
 
@@ -502,6 +507,9 @@ def test_copy_methods_text_puts_the_paragraph_on_the_clipboard(tmp_path, qt_appl
         actions.append(action)
 
     monkeypatch.setattr(methods_copy, "show_toast", toast)
+    from src.gimap.features.analyze.presentation import methods_text_window
+
+    monkeypatch.setattr(methods_text_window, "show_toast", toast)
     page = _page(tmp_path)
     try:
         page.copy_methods_text()
@@ -533,9 +541,11 @@ def test_copy_methods_text_puts_the_paragraph_on_the_clipboard(tmp_path, qt_appl
         monkeypatch.setattr(QFileDialog, "getSaveFileName",
                             lambda _parent, _title, start, _filter: offered.append(start) or (str(target), ""))
         window.save_button.click()
-        assert offered == [str(tmp_path / "film_methods.txt")]  # (beside the data: nothing exported yet)
+        # where Export writes, made for the dialog although nothing was exported yet, and gone again when unused
+        assert offered == [str(tmp_path / "gimap_analysis" / "film_methods.txt")]
+        assert not (tmp_path / "gimap_analysis").exists()
         assert target.read_text(encoding="utf-8") == QApplication.clipboard().text() + "\n"
-        assert window.note.text() == "Saved as methods.txt."
+        assert window.note.text() == "Saved as methods.txt." and toasts[-1] == "Saved as methods.txt."
         window.close()
         page.keep_export_folder(target.parent)  # a folder chosen for Export: Save As… starts there, not by the data
         fit = page.show_methods_text("The peaks were fitted.", "film_peaks_methods.txt")

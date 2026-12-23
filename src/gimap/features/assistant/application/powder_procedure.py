@@ -22,6 +22,7 @@ from src.gimap.shared.numbers import format_number
 
 from ..domain import reliable as is_reliable
 from ..domain import standard_from_name
+from .calibrant_check import check_calibrant
 from .giwaxs_decisions import correction_spread_decision, flat_field_decision, uncertainty_decision
 from .giwaxs_summary import review_count
 from .peak_status import MORE_DATA, RETRY, no_detection, search_problem
@@ -85,6 +86,9 @@ class PowderProcedureMixin:
         for peak in reliable:
             self._call("crystallite_size", {"q_center": float(peak.q)})
         self._structure(reliable, search.step)
+        calibrant = check_calibrant(self, [peak.q for peak in reliable])
+        if calibrant is not None:
+            self._powder["calibrant"] = calibrant
         if reliable:
             low, high = min(peak.fwhm for peak in reliable), max(peak.fwhm for peak in reliable)
             self._powder.update({"fwhm_range": [float(low), float(high)], "fitted": len(reliable),

@@ -358,6 +358,14 @@ class AnalyzeStepsView:
         self.summary_label.setObjectName("analyzeGeometrySummary")
         card.hide()  # shown with a frame
         layout.addWidget(card)
+        # A frame of a calibration standard: whether the geometry fits its rings (bindings/standard_check.py).
+        self.geometry_standard_label = QLabel("", page)
+        self.geometry_standard_label.setObjectName("analyzeGeometryStandard")
+        self.geometry_standard_label.setWordWrap(True)
+        self.geometry_standard_label.setTextFormat(Qt.RichText)
+        self.geometry_standard_label.setProperty("gimapRole", "hint")
+        self.geometry_standard_label.hide()
+        layout.addWidget(self.geometry_standard_label)
         self.find_geometry_button = QPushButton("Find Calibration Automatically", page)
         self.find_geometry_button.setObjectName("analyzeFindGeometryButton")
         self.find_geometry_button.setProperty("gimapRole", "primary")

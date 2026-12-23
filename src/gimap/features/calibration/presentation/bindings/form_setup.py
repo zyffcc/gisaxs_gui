@@ -16,6 +16,7 @@ from PyQt5.QtCore import QCoreApplication, QEvent, QSignalBlocker, QSize, QTimer
 
 from PyQt5.QtWidgets import (
     QHeaderView,
+    QLineEdit,
 )
 
 
@@ -282,8 +283,13 @@ class FormSetupMixin:
         self._confirm_edits = (*self._geometry_edits, self.energy_spin, self.wavelength_spin,
                                self.estimated_distance_spin, self.pixel_x_spin, self.pixel_y_spin,
                                self.custom_min_spin, self.custom_max_spin)
+        self._confirm_lines = {}  # a field's own line edit: Return sent to it directly confirms the field too
         for widget in self._confirm_edits:
             widget.installEventFilter(self)
+            line = widget.findChild(QLineEdit)
+            if line is not None:
+                self._confirm_lines[line] = widget
+                line.installEventFilter(self)
         for widget in fields:
             widget.valueChanged.connect(self._manual_entry_changed)
         self.refine_ring_button.clicked.connect(self.fit_selected_ring)
@@ -358,11 +364,12 @@ class FormSetupMixin:
                 self.standard_combo.setItemData(index, tr(note), Qt.ToolTipRole)
 
     def eventFilter(self, watched, event) -> bool:
+        field = getattr(self, "_confirm_lines", {}).get(watched, watched)
         if (event.type() == QEvent.KeyPress and event.key() in (Qt.Key_Return, Qt.Key_Enter)
-                and watched in getattr(self, "_confirm_edits", ())):
+                and field in getattr(self, "_confirm_edits", ())):
             # Confirm the typed value without passing Return on to the dialog's default action.
-            watched.interpretText()
-            watched.selectAll()
+            field.interpretText()
+            field.selectAll()
             event.accept()
             return True
         if event.type() == QEvent.Resize and hasattr(self, "candidate_table") and watched is self.candidate_table.viewport():

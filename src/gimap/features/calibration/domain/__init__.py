@@ -8,7 +8,7 @@ from .models import (
     MatchedRing,
 )
 from .requests import CalibrationRequest
-from .line_check import best_by_lines, check_lines
+from .line_check import best_by_lines, check_lines, ring_positions
 from .instrument_profile import (
     calibration_poni_text,
     calibrated_geometry,
@@ -46,6 +46,7 @@ from .standard_selection import (
 )
 
 __all__ = [
+    "ring_positions",
     "tilted_ring_grid",
     "STANDARDS",
     "CalibrationCandidate",

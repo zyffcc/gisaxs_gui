@@ -191,6 +191,11 @@ def tilt_from_geometry(geometry: DetectorGeometry, *, shape=None) -> DetectorTil
                         shape if geometry.orientation != 3 else None)
 
 
+POINT_OF_NORMAL_INCIDENCE = ("Distance is pyFAI's: from the sample to the point of normal incidence on the detector "
+                             "(D cos rot1 cos rot2); GIMaP's distance D, along the direct beam, is {distance} mm")
+"""The comment a ``.poni`` of a tilted detector carries: its ``Distance`` is not the distance GIMaP shows."""
+
+
 def format_poni(
     geometry: DetectorGeometry, *, shape: Optional[tuple[int, int]] = None, detector: str = "Detector",
     comments: tuple[str, ...] = (), sample_roll_measurement: Optional[dict] = None,
@@ -222,5 +227,6 @@ def format_poni(
     return "\n".join(lines) + "\n"
 
 
-__all__ = ["DETECTOR_PIXELS_M", "MISSING_VALUES", "PoniFile", "format_poni", "poni_comments", "poni_values",
+__all__ = ["DETECTOR_PIXELS_M", "MISSING_VALUES", "POINT_OF_NORMAL_INCIDENCE", "PoniFile", "format_poni",
+           "poni_comments", "poni_values",
            "read_poni", "tilt_from_geometry"]

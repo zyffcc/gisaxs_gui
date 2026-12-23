@@ -33,7 +33,7 @@ from src.gimap.app.presentation.i18n import tr, trf
 from src.gimap.shared.material_optics import MATERIALS, SUBSTRATES
 
 from ..application import READABLE_IMAGE_SUFFIXES, SUPPORTED_STANDARDS
-from .guided_text import OPTION_FIELDS, answerable, label, listed, required
+from .guided_text import OPTION_FIELDS, OPTIONAL_OPTIONS, answerable, label, listed, required
 from .guided_words import words
 
 STANDARD_LABELS = {"agbh": "AgBH", "lab6": "LaB6", "ceo2": "CeO2", "lab6_ceo2": "LaB6 + CeO2", "si": "Si", "au": "Au",
@@ -230,9 +230,9 @@ class AnswerForm(QFrame):
             title, placeholder = OPTION_FIELDS[option]
             field, shown = self._field(option, placeholder)
             field.setObjectName(f"guidedAnswer_{option}")
+            asked = [point for point in self._attention if point.get("option") == option]
             field.setToolTip("\n\n".join(
-                f"{words(point.get('why'))}\n{words(point.get('hint'))}".strip()
-                for point in self._attention if point.get("option") == option))
+                f"{words(point.get('why'))}\n{words(point.get('hint'))}".strip() for point in asked))
             candidates = self._offered(item) if option == "calibration" else None
             if option == "calibration":
                 self._suggest_into(field, candidates)
@@ -253,6 +253,12 @@ class AnswerForm(QFrame):
                 choices.setToolTip(tr("Check the full path against the measurement log before choosing a file."))
                 self.form.addRow(choices)
             self.form.addRow(tr(title), shown)  # built after the window was translated
+            reasons = [words(point.get("why")) for point in asked if point.get("why")]
+            if reasons and option not in OPTIONAL_OPTIONS:  # why the results wait for it, under the field (an
+                # optional offer keeps its reason in the tooltip: it comes with every fit)
+                reason = label("\n".join(dict.fromkeys(reasons)), self, role="muted")
+                reason.setObjectName(f"guidedReason_{option}")
+                self.form.addRow(reason)
             self.fields[option] = field
         self._show_earlier_answers()
         self.setVisible(bool(self.fields))

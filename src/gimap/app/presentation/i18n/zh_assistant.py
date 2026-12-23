@@ -505,6 +505,20 @@ ASSISTANT_ZH = {
      "critical angle of any material, so no Yoneda band. Check the beam centre and αi."):
         "在镜面反射杆旁最亮的一行（αf = {alpha}°），第 {rows} 行：高于任何材料的临界角，所以不是 Yoneda 带。"
         "请检查光束中心和 αi。",
+    "{count} fitted rings of {standard} within {spread} % of its lines (median {offset} %)":
+        "{standard} 拟合出的 {count} 个环与其标准线相差都在 {spread} % 以内（中位数 {offset} %）",
+    "the file name names the standard, so its fitted rings check the geometry in use: a geometry made on this image puts them within about 0.1 % of their q":
+        "文件名指明了这个标样，所以它拟合出的环可以核对当前使用的几何：在这张图上做的几何会让这些环落在其 q 的约 0.1 % 以内",
+    "The file name names {standard}. If this is an image of it, its rings lie {offset} % from the standard's lines with the geometry in use ({count} rings, each within {spread} % of that offset), so the geometry was not made on this image: its distance, {distance} mm, would be about {matching} mm for these rings.":
+        "文件名指明了 {standard}。如果这张图拍的是它，那么用当前几何时它的环偏离标样的标准线 {offset} %（{count} 个环，各自与这个偏离相差都在 {spread} % 以内），这个几何就不是在这张图上做的：它的距离 {distance} mm，对这些环来说应约为 {matching} mm。",
+    "Calibrate on this image: Calibrate… in Analyze's Geometry step (or Tools ▸ Geometry Calibration), then run again. Keep the other geometry only if this image is not the standard its name says: a sample of the same material, such as nanoparticles or a film, can lie off the standard's lines.":
+        "在这张图上标定：分析页几何步骤里的“标定…”（或“工具 ▸ 几何标定”），然后再运行一次。只有这张图不是文件名所说的标样时，才保留另一个几何：同种材料的样品（例如纳米颗粒或薄膜）可能偏离标样的标准线。",
+    "fewer than {count} fitted rings pair with the lines of {standard} at one common factor: the geometry is not checked against it":
+        "能在同一个公共比例下与 {standard} 的标准线配对的拟合环少于 {count} 个：当前几何没有用它核对",
+    "Calibration standard against the geometry":
+        "标样与几何的核对",
+    "a calibration standard whose rings miss its lines with the geometry in use":
+        "用当前几何时，环偏离标准线的标定标样",
 }
 
 __all__ = ["ASSISTANT_ZH"]
