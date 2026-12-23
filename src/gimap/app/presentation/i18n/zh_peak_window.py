@@ -419,8 +419,8 @@ PEAK_WINDOW_ZH = {
         "{peak} 首次显著（面积至少为其误差的 {times} 倍）是在 {frame}",
     "{peak} stands out in no frame (area below {times} × its error)":
         "{peak} 在任何一帧都不显著（面积低于其误差的 {times} 倍）",
-    "The peak is broad (FWHM {fwhm} Å⁻¹ = {share} of its q), as the correlation peak of particles or domains on a surface is: its width is the spread of their distances, not a size. 2π/FWHM ≈ {length} nm is about the length over which their positions stay correlated.":
-        "峰很宽（FWHM {fwhm} Å⁻¹，为其 q 的 {share}），表面上颗粒或畴的关联峰就是这样：它的宽度反映它们间距的分散，不是尺寸。2π/FWHM ≈ {length} nm 大致是它们的位置保持关联的长度。",
+    "The peak is broad (FWHM {fwhm} Å⁻¹ = {share} of its q), as the correlation peak of particles or domains on a surface is: its width is the spread of their distances, not a size. 2π/FWHM ≈ {length} nm is about the length over which their positions stay correlated. A falling form factor moves so broad a peak to lower q, so 2π/q is an in-plane length scale, typically larger than their mean centre distance (a model fit in Fitting gives the distance).":
+        "峰很宽（FWHM {fwhm} Å⁻¹，为其 q 的 {share}），表面上颗粒或畴的关联峰就是这样：它的宽度反映它们间距的分散，不是尺寸。2π/FWHM ≈ {length} nm 大致是它们的位置保持关联的长度。下降的形状因子把这么宽的峰推向低 q，所以 2π/q 是一个面内长度尺度，通常大于它们的平均中心间距（距离由 Fitting 中的模型拟合给出）。",
     "no size: the centre stopped at an edge of the window":
         "无尺寸：峰心停在窗口边缘",
     "Fitted, but peak {numbers} stopped at an edge of the window, so its position is not determined: move or widen the window, or remove that starting peak.":
@@ -463,4 +463,10 @@ PEAK_WINDOW_ZH = {
         "窗口未移动：峰的半高宽相对上一次跟随的帧变化了 {factor} 倍（最多 2.5 倍）",
     "how far {axis} moves with the window's edges is not known (the fits with an edge moved 5 % failed): the ± is the fit's statistical error only":
         "{axis} 随窗口边缘移动多少未知（窗口一边移动 5 % 后的拟合都失败了）：± 只是拟合的统计误差",
+    "Fitted in the window the batch moved to for this frame, q = {low} to {high} Å⁻¹.":
+        "在批量为这一帧移动后的窗口内拟合，q = {low} 至 {high} Å⁻¹。",
+    "Fitted in the window as set up: the batch moves it with the peak from frame to frame, so on a frame where the peak has moved it fits another window than this trial.":
+        "在设定的窗口内拟合：批量会让窗口逐帧随峰移动，所以在峰已经移动的帧上，批量拟合的窗口与这次试算不同。",
+    "in {k} frame(s) ({frames}; χ²ᵣ up to {top}) the peak and the straight background do not follow the cut closely: a GISAXS cut is a form factor times a structure factor, not a peak on a line; fit the series in Fitting for R and D (CHECK in the README)":
+        "{k} 帧（{frames}；χ²ᵣ 最高 {top}）中峰和直线背景没有紧贴切线：GISAXS 切线是形状因子乘以结构因子，不是直线上的一个峰；R 和 D 请在 Fitting 中拟合这个序列（见 README 中的 CHECK）",
 }

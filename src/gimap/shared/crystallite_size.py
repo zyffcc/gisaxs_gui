@@ -30,7 +30,9 @@ BROAD_HALO = ("The peak is a broad halo (FWHM {fwhm} Å⁻¹ = {share} of its q)
               "crystallites. Its correlation length 2π/FWHM ≈ {length} nm is not a crystal size.")
 LATERAL_HALO = ("The peak is broad (FWHM {fwhm} Å⁻¹ = {share} of its q), as the correlation peak of particles or "
                 "domains on a surface is: its width is the spread of their distances, not a size. 2π/FWHM ≈ {length} "
-                "nm is about the length over which their positions stay correlated.")
+                "nm is about the length over which their positions stay correlated. A falling form factor moves so "
+                "broad a peak to lower q, so 2π/q is an in-plane length scale, typically larger than their mean centre "
+                "distance (a model fit in Fitting gives the distance).")
 """``BROAD_HALO`` on an in-plane cut of GISAXS (``lateral``): no crystallites there to speak of."""
 NOT_RESOLVED = ("The peak (FWHM {fwhm} Å⁻¹) is not broader than the instrumental width {width} Å⁻¹, so its size "
                 "cannot be resolved.")

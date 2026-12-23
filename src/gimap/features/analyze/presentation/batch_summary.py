@@ -29,6 +29,7 @@ from src.gimap.app.presentation.i18n import tr, trf
 from src.gimap.app.presentation.question_box import ACCEPT, DESTRUCTIVE, REJECT, QuestionBox
 
 from ..application import (
+    FIT_MODEL,
     NO_PERMISSION,
     NO_SUCH_PLACE,
     NOT_A_FOLDER,
@@ -249,7 +250,7 @@ class BatchFolderMixin:
             names = ", ".join(titles[:CURVES_SHOWN]) + (" " + trf("+ {n} more", n=more) if more > 0 else "")
             parts.append(trf("curves: {names}", names=names))
         # (the cut every frame gets: the Cuts row above says it)
-        if self._gisaxs and (self._for_fitting or choices.fit_input or choices.fit != "none"):
+        if self._gisaxs and (self._for_fitting or choices.fit_input or choices.fit == FIT_MODEL):  # (else unused)
             parts.append(trf("a fit takes: {halves}", halves=halves_text(choices.fit_halves)))
         lines = [" · ".join(parts)]
         if self._cost is not None:

@@ -118,7 +118,9 @@ class BatchLiveMixin:
 
     def _batch_live_finish(self) -> None:
         if self._batch_live:
-            self._batch_live_redraw(force=True)
+            forced, self._batch_forced_rows = getattr(self, "_batch_forced_rows", None), None
+            if forced != len(self._series_rows):  # (unless the end of the batch drew every row already)
+                self._batch_live_redraw(force=True)
             series, ref = self._series_map, self._batch_return_ref
             self._batch_return_ref = None
             if ref is not None and series is not None and self.batch_panel.follow_check.isChecked():

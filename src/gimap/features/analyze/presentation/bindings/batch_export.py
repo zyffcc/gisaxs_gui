@@ -681,15 +681,24 @@ class BatchExportMixin(SettingsImportMixin):
         named = trf(TRIED_ON, frame=frame_name(analysis)) if analysis is not None else ""
 
         start, said = self.view_model.window_trial_start(analysis, choices)  # (here, not on the worker)
-        said = {TRIAL_CHAINED: TRIED_AS_BATCH, TRIAL_OWN: TRIED_FROM_OWN}.get(said, "")
+        window = self.view_model.window_trial_setup(analysis, choices)
+        setup = self.view_model.peak_window_setup
+        small = getattr(getattr(analysis, "reduction", None), "kind", None) == GISAXS
+        moving = choices.fit == FIT_WINDOW and choices.fit_follow and can_follow(setup) and small
+        first = {TRIAL_CHAINED: TRIED_AS_BATCH, TRIAL_OWN: TRIED_FROM_OWN}.get(said, "")
+        said = [tr(first)] if first else []
+        if window is not None:  # (the window the batch moved to for this frame)
+            said.append(trf(TRIED_MOVED, low=f"{window.window[0]:.4g}", high=f"{window.window[1]:.4g}"))
+        elif moving:  # (a frame no batch fitted: the window as set up, which the batch moves with the peak)
+            said.append(tr(TRIED_SET_UP))
 
         def done(result) -> None:
             text, level = fit_summary(result, choices)
-            show("\n".join(part for part in (text, named, tr(said) if said else "") if part), level)
+            show("\n".join(part for part in (text, named, *said) if part), level)
 
         self.tasks.submit(
             "batch-try-fit",
-            lambda: self.view_model.try_fit(analysis, choices, start=start),
+            lambda: self.view_model.try_fit(analysis, choices, start=start, window=window),
             on_done=done,
             on_error=lambda message, _details: show(try_failed_text(message), "warning"),
         )
@@ -699,6 +708,9 @@ TRIED_AS_BATCH = "Started from the values the last batch fitted this frame from.
 TRIED_FROM_OWN = ("Started from the window's own values, which the batch uses only for its first frame: on a frame "
                   "far from where the window was set up, the peaks can differ from the batch's. After a batch, a trial "
                   "of one of its frames starts as the batch did.")
+TRIED_MOVED = "Fitted in the window the batch moved to for this frame, q = {low} to {high} Å⁻¹."
+TRIED_SET_UP = ("Fitted in the window as set up: the batch moves it with the peak from frame to frame, so on a frame "
+                "where the peak has moved it fits another window than this trial.")
 HALO_SAID = {"none": "no halo", "gaussian": "broad Gaussian halo", "reference": "measured amorphous curve"}
 WINDOW_SETUP = "{curve}, q = {low} to {high} Å⁻¹, {peaks} peaks, {halo}"
 WINDOW_SETUP_ONE = "{curve}, q = {low} to {high} Å⁻¹, 1 peak, {halo}"

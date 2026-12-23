@@ -201,9 +201,11 @@ MODEL_FREE_ZH = {
     "If the substrate is Si or glass, check αi and the beam centre (Geometry).": "如果基底是 Si 或玻璃，请检查几何中的 αi 和光束中心。",
     "The Yoneda band lies where the exit angle equals the critical angle of the layer that makes it: αc = √(2δ), "
     "ρe = π sin²αc / (r_e λ²). Absorption moves the maximum slightly below αc, the angular resolution slightly "
-    "above. αi = {incidence}° was measured on the frame from the specular reflection or the sample horizon.":
+    "above. αi = {incidence}° was measured on the frame from the specular reflection or the sample horizon. "
+    "The ± of αc adds the error of the measured αi to that of the band's position.":
         "Yoneda 带位于出射角等于产生它的那一层的临界角处：αc = √(2δ)，ρe = π sin²αc / (r_e λ²)。吸收使极大略低于"
-        " αc，角分辨率使它略高于 αc。αi = {incidence}° 由当前帧的镜面反射或样品地平线测得。",
+        " αc，角分辨率使它略高于 αc。αi = {incidence}° 由当前帧的镜面反射或样品地平线测得。"
+        "αc 的 ± 是谱带位置的误差加上测得的 αi 的误差。",
     "at αf = {angle}° (exit angle)": "在 αf = {angle}°（出射角）",
     "at αf = {angle}° (exit angle), the brighter of two bands; the other at αf = {other}°":
         "在 αf = {angle}°（出射角），两条带中较亮的一条；另一条在 αf = {other}°",
@@ -212,9 +214,10 @@ MODEL_FREE_ZH = {
         "两条 Yoneda 带中较亮的一条：αc = {critical}°（表观值），电子密度 {rho} e⁻/Å³；另一条：αc = {other}°，"
         "{rho_other} e⁻/Å³：分别来自薄膜和衬底",
     "The exit angle of the brightest diffuse row between the horizon and αf = 1.5°, at the critical angle of the film "
-    "or the substrate. αi = {incidence}° as set, not measured on the frame.":
+    "or the substrate. αi = {incidence}° as set, not measured on the frame; the ± is that of the band's position "
+    "alone, at this αi.":
         "地平线与 αf = 1.5° 之间最亮的漫散射行的出射角，位于薄膜或衬底的临界角处。αi = {incidence}° 为设定值，"
-        "不是在当前帧上测得的。",
+        "不是在当前帧上测得的；± 只是谱带位置的误差，对应这个 αi。",
     "The exit angle of the brightest diffuse row between the horizon and αf = 1.5°, at the critical angle of the film "
     "or the substrate. αi = {incidence}° was measured from this band, with a critical angle assumed, so the band "
     "cannot give the critical angle back.":
@@ -315,10 +318,11 @@ MODEL_FREE_ZH = {
     ("The Yoneda band lies where the exit angle equals the critical angle of the layer that makes it: "
      "αc = √(2δ), ρe = π sin²αc / (r_e λ²). Absorption moves the maximum slightly below αc, the angular "
      "resolution slightly above. αi = {incidence}° as set; the specular reflection or the sample "
-     "horizon on the frame gives {measured}°, which agrees."):
+     "horizon on the frame gives {measured}°, which agrees. The ± of αc adds the error of the measured "
+     "αi to that of the band's position."):
         ("Yoneda 带位于出射角等于产生它的那一层的临界角处：αc = √(2δ)，ρe = π sin²αc / (r_e λ²)。吸收使极大略低于"
          " αc，角分辨率使它略高于 αc。αi = {incidence}° 为设定值；当前帧的镜面反射或样品地平线给出 {measured}°，"
-         "与之一致。"),
+         "与之一致。αc 的 ± 是谱带位置的误差加上测得的 αi 的误差。"),
     "a more significant maximum lies farther out, at |qy| = {q} Å⁻¹ (2π/q {d} nm): another length of the sample, a maximum of the form factor or a second order; a model fit tells which":
         "更外侧的 |qy| = {q} Å⁻¹ 处还有一个更显著的极大（2π/q 为 {d} nm）：是样品的另一个长度、形状因子的极大还是二级峰，由模型拟合判断",
     "this frame's Yoneda band lies at row {row} (αf {angle}°), outside the horizontal cut (rows {low}–{high}): 2π/q* is read at another exit angle and can differ from the band's; Auto Cuts (Cuts) puts the cut on the band":

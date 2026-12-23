@@ -524,7 +524,7 @@ def fit_window(
             notes.append(AS_WIDE)
         elif kernels[k] is not None and w <= (1.0 + 0.1) * bounds[0][3 * k + 1]:
             notes.append(AT_NARROWEST)
-        if not unresolved[k] and min(c - bounds[0][3 * k], bounds[1][3 * k] - c) <= AT_LIMIT * span:
+        if min(c - bounds[0][3 * k], bounds[1][3 * k] - c) <= AT_LIMIT * span:  # (overlapping or not: no position)
             notes.append(AT_EDGE)
         reach = GAP_REACH * math.hypot(w, added[k])
         if any(right > c - reach and left < c + reach for left, right in gaps):

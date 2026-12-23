@@ -164,6 +164,10 @@ class BatchRun:
     incidence_measured: Optional[tuple[str, dict]] = None
     """What the live map found of αi measured in each frame, where it differs from the angle entered: the ``#`` line
     and the record (``IncidenceOffsets.line`` / ``record``; never applied)."""
+    check_series: Any = None
+    """The live map of every frame at the end of the batch, read (not changed) when the tables are written."""
+    map_checks: list = field(default_factory=list)
+    """What that map says needs a look (``batch_series_checks.map_checks``): README CHECK lines and table notes."""
     detector_clipping: list[dict] = field(default_factory=list)
     converted_frames: list[dict] = field(default_factory=list)
     frame_normalisations: list[dict] = field(default_factory=list)
@@ -436,7 +440,15 @@ SCATTERED_LINE = ("CHECK: the peak shape and the straight background do not foll
                   "fitted frames ({frames}; reduced chi2 above {limit:g}, up to {top:.0f}): their errors are scaled by "
                   "sqrt(chi2) and include how far each peak moves with the window's edges. Narrow the window around "
                   "the peak, or fit the series in Fitting (Analyze > Send Series to Fitting...).")
+SCATTERED_LINE_GISAXS = ("CHECK: the peak shape and the straight background do not follow the cut closely in {k} "
+                         "of {n} fitted frames ({frames}; reduced chi2 above {limit:g}, up to {top:.0f}): a GISAXS cut "
+                         "is the product of the particles' form factor and their structure factor, not a peak on a "
+                         "straight line, and chi2 grows with the counts. The errors are scaled by sqrt(chi2); fit the "
+                         "series in Fitting for R and D (Analyze > Send Series to Fitting...), or narrow the window if "
+                         "the beam tail entered it.")
 """A window fit whose points scatter about it far more than their σ in some frames (``peak_window.SCATTERED``)."""
+SCATTERED_NOTE = ("check: reduced chi2 above {limit:g} in {k} of {n} fitted frames ({frames}; up to {top:.0f}): the "
+                  "peak shape and the straight background do not follow the cut closely there (README.txt, CHECK)")
 
 
 def number_ranges(numbers: Sequence[int]) -> str:
@@ -462,7 +474,8 @@ def scattered_frames(frames: Sequence[Mapping[str, Any]]) -> Optional[dict[str, 
     named = (number_ranges(numbers) if all(isinstance(number, int) for number in numbers)
              else ", ".join(str(frame.get("frame")) for frame in high[:5]) + (" …" if len(high) > 5 else ""))
     return {"k": len(high), "n": len(fitted), "frames": named, "limit": SCATTERED_CHI2,
-            "top": max(float(frame["chi2"]) for frame in high)}
+            "top": max(float(frame["chi2"]) for frame in high),
+            "gisaxs": all(frame.get("small_angle") for frame in high)}
 
 
 def result_lines(run: BatchRun, names: Mapping[str, str]) -> list[str]:
@@ -497,13 +510,18 @@ def result_lines(run: BatchRun, names: Mapping[str, str]) -> list[str]:
                      f"frames are in doubt. Check them (Geometry > Measure from frame) and export again.")
     scattered = scattered_frames(run.fit_frames)
     if scattered:  # (peaks in a window: χ²ᵣ above 10 in some frames)
-        lines.append(SCATTERED_LINE.format(**scattered))
+        lines.append((SCATTERED_LINE_GISAXS if scattered["gisaxs"] else SCATTERED_LINE).format(**scattered))
     followed = followed_line(run.fit_frames)
     if followed:  # (peaks in a window: the window moved with the one peak)
         lines.append(followed[0].upper() + followed[1:] + ".")
     texture = texture_change_line([frame.get("texture") for frame in run.fit_frames])
     if texture:  # (peaks in a window: Xc of the full ring follows a texture that changes)
         lines.append(texture)
+    if run.incidence_measured is not None:  # (the angle the numbers were converted with differs in some frames)
+        lines.append(f"CHECK: Incidence angle measured in each frame (specular spot, shadow edge): "
+                     f"{run.incidence_measured[0]}. The cuts and numbers use the angle entered; check the logbook "
+                     "for these frames.")
+    lines += [f"CHECK: {line}" for line in run.map_checks]  # (the map of every frame: a band, odd frames)
     return lines
 
 
@@ -591,10 +609,6 @@ def readme_text(choices: BatchChoices, *, batch: str, frame: str, frames: int, c
         lines += geometry_lines(run, choices.per_frame) + cut_lines(run, names["record"]) + sum_lines(run)
         if choices.fit == FIT_NUMBERS and run.fit_table is not None:  # how the band moved along the frames
             lines += yoneda_lines(run.fit_table)
-        if run.incidence_measured is not None:  # (the angle the numbers were converted with differs in some frames)
-            lines += ["", f"Incidence angle measured in each frame (specular spot, shadow edge): "
-                          f"{run.incidence_measured[0]}. The cuts and numbers use the angle entered; check the "
-                          "logbook for these frames."]
         methods = methods_text(run.first_metadata or {})
         where = "its _analysis.json" if choices.per_frame else f'"frame_geometry" of {names["record"]}'
         differ = differing_geometry_lines(run.frame_geometry, where)
@@ -667,6 +681,8 @@ def batch_record(run: BatchRun, files: Sequence[Path]) -> dict[str, Any]:
                                     for frame, values in run.frame_geometry]
     if run.incidence_measured is not None:
         record["incidence_measured_in_frames"] = run.incidence_measured[1]
+    if run.map_checks:
+        record["map_checks"] = list(run.map_checks)
     if run.converted_frames:
         record["converted_frames"] = run.converted_frames
     if run.suffixes:
@@ -720,6 +736,7 @@ def is_gisaxs(run: BatchRun) -> bool:
 
 
 __all__ = [
-    "BatchRun", "FAILED_LISTED", "NAMES", "batch_record", "cut_lines", "earlier_lines", "is_gisaxs", "readme_text",
-    "result_lines", "sum_lines", "written_kinds",
+    "BatchRun", "FAILED_LISTED", "NAMES", "SCATTERED_LINE", "SCATTERED_LINE_GISAXS", "SCATTERED_NOTE", "batch_record",
+    "cut_lines", "earlier_lines", "is_gisaxs", "readme_text", "result_lines", "scattered_frames", "sum_lines",
+    "written_kinds",
 ]

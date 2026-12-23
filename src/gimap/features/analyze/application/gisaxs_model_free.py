@@ -123,11 +123,13 @@ NEXT_DENSER = "If the substrate is Si or glass, check αi and the beam centre (G
 CRITICAL_TIP = ("The Yoneda band lies where the exit angle equals the critical angle of the layer that makes it: "
                 "αc = √(2δ), ρe = π sin²αc / (r_e λ²). Absorption moves the maximum slightly below αc, the angular "
                 "resolution slightly above. "
-                "αi = {incidence}° was measured on the frame from the specular reflection or the sample horizon.")
+                "αi = {incidence}° was measured on the frame from the specular reflection or the sample horizon. "
+                "The ± of αc adds the error of the measured αi to that of the band's position.")
 CRITICAL_TIP_SET = ("The Yoneda band lies where the exit angle equals the critical angle of the layer that makes it: "
                     "αc = √(2δ), ρe = π sin²αc / (r_e λ²). Absorption moves the maximum slightly below αc, the angular "
                     "resolution slightly above. αi = {incidence}° as set; the specular reflection or the sample "
-                    "horizon on the frame gives {measured}°, which agrees.")
+                    "horizon on the frame gives {measured}°, which agrees. The ± of αc adds the error of the measured "
+                    "αi to that of the band's position.")
 """CRITICAL_TIP when the αi in use was set (typed, or the profile's) and the frame's measurement agrees with it within
 3σ: the reader sees both numbers, not a typed value said as measured."""
 EXIT_VALUE = "at αf = {angle}° (exit angle)"
@@ -136,7 +138,8 @@ EXIT_TWO = "at αf = {angle}° (exit angle), the brighter of two bands; the othe
 CRITICAL_TWO = ("αc = {critical}° (apparent), electron density {rho} e⁻/Å³ at the brighter of two Yoneda bands; "
                 "αc = {other}°, {rho_other} e⁻/Å³ at the other: a film and its substrate")
 EXIT_TIP = ("The exit angle of the brightest diffuse row between the horizon and αf = 1.5°, at the critical angle of the "
-            "film or the substrate. αi = {incidence}° as set, not measured on the frame.")
+            "film or the substrate. αi = {incidence}° as set, not measured on the frame; the ± is that of the band's "
+            "position alone, at this αi.")
 EXIT_TIP_BAND = ("The exit angle of the brightest diffuse row between the horizon and αf = 1.5°, at the critical angle "
                  "of the film or the substrate. αi = {incidence}° was measured from this band, with a critical angle "
                  "assumed, so the band cannot give the critical angle back.")

@@ -24,8 +24,12 @@ class BatchFinishMixin:
         run.seconds = time.monotonic() - self._batch_started
         if not run.not_started and not run.write_error:
             run.stopped = self._batch_stopping = False
+        if self._batch_live:  # (the map of every frame, not of those drawn last: its checks go into the README)
+            self._batch_live_redraw(force=True)
+            self._batch_forced_rows = len(self._series_rows)
         offsets = incidence_offsets(self._series_map) if self._batch_live and self._series_map is not None else None
         run.incidence_measured = None if offsets is None else (offsets.line(), offsets.record())
+        run.check_series = self._series_map if self._batch_live else None
         if run.frames and not self._batch_map_only:
             self._batch_finishing = True
             self.batch_panel.pause_button.setEnabled(False)

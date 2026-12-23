@@ -1020,9 +1020,10 @@ def saturated_pixels(result: Optional["WindowResult"]) -> int:
 def relative_areas(rows) -> list[Optional[float]]:
     """Each peak's area in % of the largest (the strongest peak: 100); ``None`` for an area that is not a positive
     number or of a peak whose centre stopped at an edge of the window (the tail of something outside it, not a peak
-    to compare with), and for all when none is."""
+    to compare with), and for all when none is, or one of several (nothing to compare it with)."""
     areas = [row.area if row.area is not None and math.isfinite(row.area) and row.area > 0
              and AT_EDGE not in row.note.split("; ") else None for row in rows]
+    areas = areas if len(rows) < 2 or sum(area is not None for area in areas) >= 2 else [None] * len(rows)
     largest = max((area for area in areas if area is not None), default=None)
     return [None if area is None or largest is None else 100.0 * area / largest for area in areas]
 
@@ -1252,7 +1253,7 @@ def window_row(label: str, setup: WindowSetup, result: Optional[WindowResult], r
         texture = result.texture if ok else None
         row.update(texture_columns(texture))
         notes.append(texture_note(texture))
-    row["eta"] = fit.eta if ok and setup.profile == PSEUDO_VOIGT else nan
+    row["eta"] = (round(fit.eta, 12) + 0.0) if ok and setup.profile == PSEUDO_VOIGT else nan  # (3e-19: 0, a Gaussian)
     row["chi2 red"] = fit.chi2_red if ok else nan
     row["note"] = "; ".join(note for note in notes if note)
     return row

@@ -13,6 +13,7 @@ import math
 from typing import Any, Callable, Mapping, Optional, Sequence
 
 from src.gimap.shared.methods_text import SENTENCES, Listing, Phrase, render, value_range
+from src.gimap.shared.radial_peaks import BROAD_RELATIVE_WIDTH
 
 from .peak_window_follow import moved_windows
 
@@ -23,6 +24,9 @@ FITTED_LATERAL = ("The peaks in q_y = {low}–{high} Å⁻¹ of the curve {curve
 FITTED_AXIS = ("The peaks in {axis} = {window} Å⁻¹ of a cut along {axis} through the q box q∥ = {par} Å⁻¹, "
                "q_z = {z} Å⁻¹ were fitted by {method} with {profiles} on a straight-line background; 2π/|{axis}| is "
                "the spacing of the reflecting planes measured along {axis}.")
+LENGTH_LATERAL = ("2π/q_y of a broad peak is given as an in-plane length scale: it is not corrected for the form "
+                  "factor of the particles, which, falling with q_y, moves so broad a peak to lower q_y, so it is "
+                  "typically larger than their mean centre distance.")
 CUT_FOLDED = "The curve averages |χ| = {low}–{high}° on both sides of the surface normal (χ = 0° along the normal)."
 CUT_ONE_SIDE = "The curve averages χ = {chi}° on one side of the surface normal (χ = 0° along the normal)."
 WEIGHTED = "weighted least squares (weights 1/σ² of the points)"
@@ -97,6 +101,12 @@ def _number(value: Any) -> Optional[float]:
     return number if math.isfinite(number) else None
 
 
+def _broad(peak: Mapping[str, Any]) -> bool:
+    """A peak wider than ``BROAD_RELATIVE_WIDTH`` of its q (FWHM / q)."""
+    q, fwhm = _number(peak.get("q")), _number(peak.get("fwhm"))
+    return q is not None and fwhm is not None and q > 0 and fwhm > BROAD_RELATIVE_WIDTH * q
+
+
 def _profiles(shape: str, count: int) -> Phrase:
     many, one = {"Gaussian": (GAUSSIAN, GAUSSIAN_ONE), "Lorentzian": (LORENTZIAN, LORENTZIAN_ONE)}.get(
         shape, (PSEUDO_VOIGT, PSEUDO_VOIGT_ONE))
@@ -153,6 +163,8 @@ def window_methods_sentences(record: Mapping[str, Any]) -> list[Phrase]:
         cut = _cut_sentence(record.get("cut") or {})
         if cut is not None:
             sentences.append(cut)
+        if lateral and any(_broad(peak) for peak in peaks):  # (a correlation peak: its 2π/q is not the distance)
+            sentences.append(Phrase(LENGTH_LATERAL))
     if record.get("halo") is not None:
         width = _number(setup.get("halo_fwhm_at_least_A^-1"))
         sentences.append(Phrase(HALO_GAUSSIAN, {"width": f"{width:.3g}"}) if width is not None
@@ -163,6 +175,10 @@ def window_methods_sentences(record: Mapping[str, Any]) -> list[Phrase]:
         if record.get("sectors"):
             sentences.append(Phrase(SECTORS))
     size = _size(record, setup, lateral)
+    sized = (any(_number(peak.get("size_nm")) is not None for peak in peaks)
+             or not any("size_nm" in peak for peak in peaks))  # (a record without sizes in it: as before)
+    if size is not None and not sized and size.template != SIZE_ACROSS:
+        size = None  # (no sentence on how sizes were made when the fit gave none)
     if size is not None:
         sentences.append(size)
         footprint = record.get("footprint") or {}

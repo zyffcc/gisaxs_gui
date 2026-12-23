@@ -19,7 +19,7 @@ def _frames():
 def test_frames_with_a_reduced_chi2_above_ten_are_named_in_the_end_line_and_the_readme() -> None:
     assert number_ranges([7, 3, 4, 5, 1]) == "1, 3–5, 7"
     found = scattered_frames(_frames())
-    assert found == {"k": 4, "n": 7, "frames": "3–5, 7", "limit": 10.0, "top": 191.0}
+    assert found == {"k": 4, "n": 7, "frames": "3–5, 7", "limit": 10.0, "top": 191.0, "gisaxs": False}
     text = _window_end_text(_frames())
     assert "in 4 frame(s) (3–5, 7; χ²ᵣ up to 191) the peak and the straight background do not follow" in text
     assert scattered_frames([frame for frame in _frames() if (frame["chi2"] or 0) < 10]) is None

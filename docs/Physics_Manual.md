@@ -3306,7 +3306,9 @@ q_y often fills its window). Another frame, while the dialog is open or when it 
 keeps the window and finds the starting peaks again. On a cut along q_y
 the window opens at the first minimum of the smoothed curve beyond q_y = 0, past the specular reflection and the beam
 tail, and a peak broader than 15 % of its q is said as the correlation peak of particles or domains, whose width is
-the spread of their distances, not a size (2π/FWHM: about the length over which their positions stay correlated). A Gaussian halo is started at the window's
+the spread of their distances, not a size (2π/FWHM: about the length over which their positions stay correlated),
+and whose 2π/q is an in-plane length scale: a falling form factor moves so broad a peak to lower q, so 2π/q is
+typically larger than the mean centre distance (§8.4); the Methods paragraph says so. A Gaussian halo is started at the window's
 centre, quarter and three quarters, and the lowest χ² is kept. In a batch a frame can start from the last frame
 whose fit was clean: fitted, Xc determined, and no peak at a limit of its width or position or below 3 × its error.
 When the fit from that start is not clean, the frame is also fitted afresh and the clean fit, else the one of lower
@@ -8540,8 +8542,9 @@ measured curve scaled, not shifted) with the background kept non-negative, the d
 corrected for, and the two sectors when they were fitted; how the sizes were made (7.8): K, the instrumental FWHM
 subtracted in quadrature and whether it was measured on a calibrant, or the footprint and instrument convolved into
 the fit, or neither, in which case the sentence says that the sizes are lower bounds (at grazing incidence it also says
-that the footprint was not removed); on a cut along q_y the lateral
-coherence length; the χ and q range the curve averages; on a cut of a q box along q_z or q_∥ the box, no coherence
+that the footprint was not removed), only when the fit gives a size; on a cut along q_y the lateral
+coherence length, and for a peak broader than 15 % of its q that its 2π/q_y is a length scale not corrected for the
+form factor, typically larger than the mean centre distance (8.4); the χ and q range the curve averages; on a cut of a q box along q_z or q_∥ the box, no coherence
 lengths when the cut runs more than 15° from |q|, and the largest s / w_k when a ring's slope makes them too small; the phases the peaks were assigned to with the rule of (7.42) (by |q| alone on a χ sector); and the uncertainties
 (the covariance scaled by max(1, χ²ᵣ), or by the residual variance for a curve without σ; the calibration not
 included). Xc is called a one-dimensional area ratio not corrected for preferred orientation, structure or

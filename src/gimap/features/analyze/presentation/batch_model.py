@@ -75,7 +75,9 @@ from ..application import (
 )
 from ..application.batch_fit import START_FRESH, ChainedStarts, chain_frame
 from ..application.peak_window_follow import WindowFollower, followed_line, with_window
-from ..application.batch_report import SHARES_PANEL
+from ..application.batch_series_checks import map_checks
+from ..application.batch_window_lengths import broad_length_lines
+from ..application.batch_report import SHARES_PANEL, SCATTERED_NOTE, scattered_frames
 from ..application.fit_trend import STANDS_OUT
 from ..application.batch_orientation import (
     NO_RING,
@@ -202,7 +204,11 @@ def _trend_panels(table: FitTable, kind: str, setup=None) -> list:
     if kind in (FIT_PEAKS, FIT_WINDOW):  # with the errors of the fit as bars
         panels = [("Xc", _xc_trend(table))] if kind == FIT_WINDOW else []
         positions = _named(_weak(table, table.trend(" q (1/A)", " q err")), setup if kind == FIT_WINDOW else None)
-        panels.append((SHIFT_PANEL, _shift_trend(positions)) if len(positions) > 1 else ("q (Å⁻¹)", positions))
+        lengths = _named(_weak(table, table.trend(" 2pi/q (nm)", " 2pi/q err")), setup) if kind == FIT_WINDOW else []
+        if len(positions) == 1 and lengths:  # (one peak of GISAXS frames: its length 2π/q in nm, as the table)
+            panels.append(("2π/q (nm)", lengths))
+        else:
+            panels.append((SHIFT_PANEL, _shift_trend(positions)) if len(positions) > 1 else ("q (Å⁻¹)", positions))
         panels += [(label, _named(_weak(table, table.trend(suffix, error)), setup if kind == FIT_WINDOW else None))
                    for label, suffix, error in (("FWHM (Å⁻¹)", " FWHM (1/A)", " FWHM err"),
                                                 (AREA_PANEL, " area", " area err"))]
@@ -504,7 +510,8 @@ class BatchModelMixin:
             chain = self.chained_starts
             if chain is not None and chain.matches(run.window_setup, run.starts.start):  # (its start, for a trial)
                 source, index = outcome_ref(outcome)
-                chain.remember(chain_frame(source, index, outcome.metadata.get("summed_frames")), run.starts)
+                chain.remember(chain_frame(source, index, outcome.metadata.get("summed_frames")), run.starts,
+                               window=setup if follower is not None else None)
             result = with_saturation(fit_peaks_in_window(outcome.window_curve, setup,
                                                          start=run.starts.for_key(WINDOW_KEY),
                                                          sectors=getattr(outcome, "window_sectors", None)),
@@ -528,7 +535,8 @@ class BatchModelMixin:
         chi2 = float(result.fit.chi2_red) if fitted and result.fit.weighted else None
         run.fit_frames.append({"frame": label, "number": outcome.number, "state": "ok" if fitted else "failed",
                                "window": tuple(setup.window) if follower is not None else None,
-                               "reason": reason, "chi2": chi2 if chi2 is not None and math.isfinite(chi2) else None,
+                               "small_angle": small, "reason": reason,
+                               "chi2": chi2 if chi2 is not None and math.isfinite(chi2) else None,
                                "xc_determined": bool(fitted and math.isfinite(values["Xc"])) if "Xc" in values else None,
                                "texture": result.texture.summary() if fitted and result.texture is not None else {},
                                "substrate": bool(fitted and result.substrate_note),
@@ -644,10 +652,20 @@ class BatchModelMixin:
         starts = None if chain is None else chain.for_frame(frame, self.peak_window_setup, choices.fit_start)
         return (None, TRIAL_OWN) if starts is None else (starts.for_key(WINDOW_KEY), TRIAL_CHAINED)
 
-    def try_fit(self, analysis, choices: BatchChoices, start: Optional[dict] = None):
+    def window_trial_setup(self, analysis, choices: BatchChoices):
+        """The window a batch of this set-up and start rule fitted the frame on screen in, when it moved with the peak
+        (a trial then fits that window, as the batch did); ``None``: the window as set up."""
+        chain = self.chained_starts
+        if choices.fit != FIT_WINDOW or analysis is None or chain is None:
+            return None
+        frame = chain_frame(analysis.path, analysis.frame_index, getattr(analysis, "summed_frames", ()))
+        return chain.window_for(frame, self.peak_window_setup, choices.fit_start)
+
+    def try_fit(self, analysis, choices: BatchChoices, start: Optional[dict] = None, window=None):
         """Thread-safe: the fit of the frame on screen with these choices (peaks: ``[(target, PeakFit)]``;
         model: the solutions), so the settings can be checked before the batch; ``start``: a window fit's starting
-        values (``window_trial_start``)."""
+        values (``window_trial_start``); ``window``: the set-up a batch moved the window to for this frame
+        (``window_trial_setup``)."""
         if analysis is None or analysis.reduction is None:
             raise ValueError("Open a frame with a geometry first.")
         if choices.fit == FIT_ORIENTATION:
@@ -660,7 +678,7 @@ class BatchModelMixin:
                 raise ValueError(NOT_GISAXS)
             return report
         if choices.fit == FIT_WINDOW:
-            setup = self.peak_window_setup
+            setup = window or self.peak_window_setup
             if setup is None:
                 raise ValueError("Set up the window first: Curves ▸ Fit Peaks in a Window…, then Use in Batch Export.")
             curve = window_curve_of(analysis, setup.curve)
@@ -680,6 +698,9 @@ class BatchModelMixin:
         """What a table of every frame must say besides its numbers: a batch that was stopped, the frames that
         failed (their columns are missing), sums of different sizes (their intensities are not alike)."""
         notes = conflict_lines(run.header_checks)
+        if run.incidence_measured is not None:
+            notes.append(f"check: incidence angle measured in each frame: {run.incidence_measured[0]}")
+        notes += [f"check: {line}" for line in run.map_checks]
         requested = run.requested or len(run.frames) + len(run.failed)
         if run.stopped or run.write_error:
             notes.append(f"the batch ended early: {len(run.frames)} of {requested} frames are here")
@@ -700,6 +721,7 @@ class BatchModelMixin:
         """Write the curve tables, the fit table and its trend plot, ``README.txt`` and ``<stem>_batch.json`` —
         the batch as it went (``application/batch_report.py``). Returns what was written here."""
         choices, destination, stem = run.choices, run.destination, run.stem
+        run.map_checks = map_checks(run.check_series)  # (here, on the worker: the odd frames take a moment)
         writer = self._export.writer
         fit_key = run.fit_keys[0] if run.fit_keys else None
         names = output_names(choices, batch=stem, frame=run.first_frame or "frame",
@@ -711,6 +733,7 @@ class BatchModelMixin:
         halves = choices.fit_halves if is_gisaxs(run) else None
         if run.fit_table is not None and run.fit_table.rows:
             comments = [*window_comments(run.window_setup, choices.fit_start, run.fit_frames),
+                        *broad_length_lines(run.fit_table.rows),
                         *filter(None, [followed_line(run.fit_frames)])] if choices.fit == FIT_WINDOW else (
                 numbers_comments(run.fit_table.rows, run.fit_frames) if choices.fit == FIT_NUMBERS else None) or (
                 orientation_comments(run.orientation_setup, run.fit_table.rows,
@@ -734,6 +757,10 @@ class BatchModelMixin:
                     "points Predict parameters fitted (it leaves out those below the network's q window), with the "
                     "curve's sigma; the number Fitting shows for the same solution")
                 comments.extend(model_table_lines(run.fit_table.rows))
+            scattered = scattered_frames(run.fit_frames) if choices.fit == FIT_WINDOW else None
+            if scattered:  # (frames to check, in the table as in the README)
+                comments.append(SCATTERED_NOTE.format(**scattered))
+            comments += [line for line in self._table_notes(run) if line.startswith("check: ")]
             written.append(run.fit_table.write(writer, destination / names["fit"], [*provenance, *comments]))
             panels = _trend_panels(run.fit_table, choices.fit, run.window_setup)
             if panels and self.figures is not None:

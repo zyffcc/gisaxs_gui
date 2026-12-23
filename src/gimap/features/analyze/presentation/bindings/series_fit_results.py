@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections import Counter
+
 import math
 import re
 import time
@@ -254,6 +256,7 @@ class SeriesFitResultsMixin:
         painted = self._series_fit_painted
         kept = painted[1] if painted is not None and painted[0] == columns else []
         keys = [_row_key(entry) for entry in entries]
+        files = Counter(entry.ref[0] for entry in entries)  # (a file of one frame: its name alone, no "Frame 1")
         with QSignalBlocker(table):
             table.setUpdatesEnabled(False)
             try:
@@ -273,8 +276,10 @@ class SeriesFitResultsMixin:
                             value = tr({"mean": "Mean of both halves", "positive": "q > 0 half", "negative": "q < 0 half"}.get(value, value))
                         text = _cell_text(column, value, entry.values, entry.intervals.get(column))
                         item = QTableWidgetItem(text)
-                        item.setToolTip(trf("{file}\nFrame {n}", file=entry.ref[0], n=entry.ref[1] + 1) if column == "frame"
-                                        else text)
+                        several = files[entry.ref[0]] > 1 or entry.ref[1] > 0
+                        tip = (trf("{file}\nFrame {n}", file=entry.ref[0], n=entry.ref[1] + 1) if several
+                               else str(entry.ref[0]))
+                        item.setToolTip(tip if column == "frame" else text)
                         if column == "state" and not entry.ok:
                             item.setData(Qt.UserRole, "failed")
                         table.setItem(row, index, item)

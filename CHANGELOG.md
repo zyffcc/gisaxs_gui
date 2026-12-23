@@ -986,7 +986,17 @@ the end of this version before you update.
 - **The batch window moves with a GISAXS peak.** On GISAXS frames with one peak and no halo, Batch Export scales the
   window by the peak's q in the last frame it was fitted well in (**Move the window with the peak**, on by default),
   so the correlation peak of growing islands stays inside it as it moves inward and narrows. The table gives each
-  frame's window; a peak that jumps by more than 25 % keeps the window, with a note.
+  frame's window; a peak that jumps by more than 25 % keeps the window, with a note. Try on This Frame fits a batch
+  frame in the window the batch moved to for it, and says when it fits the window as set up.
+- **A broad GISAXS peak gives a length scale.** For a peak broader than 15 % of its q, Fit Peaks in a Window, the
+  batch table and the Methods paragraph say that 2π/q is a length scale, typically larger than the particles' mean
+  centre distance, and that its width gives no size. The trend plot of one GISAXS peak shows 2π/q in nm.
+- **What the Series map finds is in the README.** After a Batch Export with a live Series map, frames whose αi
+  measured in the frame differs from the angle entered, a Yoneda band outside the cut held and frames odd for their
+  shape or intensity are listed under CHECK in the README and in `#` lines of the tables; the frames whose χ²ᵣ
+  exceeds 10 are named in the window table too.
+- **A peak at the window's edge.** A peak whose centre stopped at an edge of the window has no position also when it
+  overlaps another peak, and is not called the strongest.
 - **Why 2π/q\* exceeds the centre distance.** The tooltip of the in-plane length says that for particles it is often
   larger than their centre distance, since a form factor that falls under a broad peak pulls its maximum inward;
   Physics and Methods 8.4 derives the shift and its limits.

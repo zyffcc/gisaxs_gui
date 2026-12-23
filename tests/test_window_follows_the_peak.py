@@ -236,3 +236,32 @@ def test_a_frame_whose_peak_jumped_keeps_the_start_of_the_next_frame(tmp_path) -
             kept = run.starts.for_key(WINDOW_KEY)
     assert "the window stayed: the peak moved by 2" in run.fit_table.rows[-1]["note"]
     assert run.starts.for_key(WINDOW_KEY) == kept  # (not the other peak's)
+
+
+def test_a_trial_of_a_batch_frame_fits_the_window_the_batch_moved_to(tmp_path) -> None:
+    from pathlib import Path
+    from types import SimpleNamespace
+
+    from src.gimap.features.analyze.application import FIT_WINDOW, BatchChoices, FitStarts, FitTable
+    from src.gimap.features.analyze.application.batch_fit import ChainedStarts
+    from src.gimap.features.analyze.application.batch_job import FrameOutcome
+    from src.gimap.features.analyze.application.batch_report import BatchRun
+    from src.gimap.features.analyze.application.peak_window_follow import WindowFollower
+    from src.gimap.features.analyze.presentation.batch_model import BatchModelMixin
+
+    setup = _setup()
+    choices = BatchChoices(tables=False, fit=FIT_WINDOW)
+    model = SimpleNamespace(chained_starts=ChainedStarts(setup, choices.fit_start), peak_window_setup=setup,
+                            _remember_batch_preview=lambda run, preview: None)
+    run = BatchRun(choices=choices, destination=tmp_path, stem="series")
+    run.window_setup, run.window_follower = setup, WindowFollower.start(setup)
+    run.fit_table, run.starts = FitTable(FIT_WINDOW), FitStarts(choices.fit_start)
+    for number, centre in enumerate(CENTRES, start=1):
+        outcome = FrameOutcome(index=number - 1, label=f"f{number}", stem=f"f{number}", window_curve=_cut(centre),
+                               number=number, metadata={"source_file": "series.h5", "frame_index": number - 1})
+        BatchModelMixin._window_outcome(model, outcome, run)
+    last = SimpleNamespace(path=Path("series.h5"), frame_index=len(CENTRES) - 1, summed_frames=())
+    moved = BatchModelMixin.window_trial_setup(model, last, choices)
+    assert moved is not None and moved.window == pytest.approx(run.fit_frames[-1]["window"])
+    other = SimpleNamespace(path=Path("other.h5"), frame_index=0, summed_frames=())
+    assert BatchModelMixin.window_trial_setup(model, other, choices) is None  # (a frame no batch fitted)

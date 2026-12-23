@@ -177,13 +177,23 @@ class ChainedStarts:
     def __init__(self, setup: Any, start: str):
         self.setup, self.start = setup, start
         self._starts: dict = {}
+        self._windows: dict = {}
+        """The set-up a batch fitted a frame in, when its window moved with the peak (``peak_window_follow``)."""
 
     def matches(self, setup: Any, start: str) -> bool:
         return setup is self.setup and start == self.start
 
-    def remember(self, frame: tuple, starts: FitStarts) -> None:
+    def remember(self, frame: tuple, starts: FitStarts, window: Any = None) -> None:
         if frame in self._starts or len(self._starts) < CHAINED_FRAMES:
             self._starts[frame] = starts.copy()
+            if window is not None:
+                self._windows[frame] = window
+            else:
+                self._windows.pop(frame, None)
+
+    def window_for(self, frame: tuple, setup: Any, start: str) -> Any:
+        """The set-up a batch fitted ``frame`` in when its window moved with the peak; ``None`` otherwise."""
+        return self._windows.get(frame) if self.matches(setup, start) else None
 
     def for_frame(self, frame: tuple, setup: Any, start: str) -> Optional[FitStarts]:
         """The starts a batch fitted ``frame`` from; ``None`` for another setup or start rule, each frame found anew

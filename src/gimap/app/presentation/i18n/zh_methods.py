@@ -845,4 +845,6 @@ METHODS_ZH = {
     "chromium oxide (Cr2O3)": "氧化铬（Cr2O3）",
     "In each frame the window was the one above scaled by q_k/q_1, with q_1 the position of the peak in the first frame it was fitted well in and q_k its position in the last earlier frame in which it stayed inside its limits, had an area of at least 3 times its error, moved by at most 25 % and changed its FWHM at most 2.5-fold; the window moved from {first} to {last} Å⁻¹.":
         "每一帧的窗口是上述窗口乘以 q_k/q_1，其中 q_1 是峰在第一个拟合良好的帧中的位置，q_k 是此前最后一个满足以下条件的帧中的峰位：峰在限制以内、面积至少为误差的 3 倍、移动不超过 25 %、半高宽变化不超过 2.5 倍；窗口从 {first} 移到 {last} Å⁻¹。",
+    "2π/q_y of a broad peak is given as an in-plane length scale: it is not corrected for the form factor of the particles, which, falling with q_y, moves so broad a peak to lower q_y, so it is typically larger than their mean centre distance.":
+        "宽峰的 2π/q_y 作为面内长度尺度给出：它没有对颗粒的形状因子作校正；形状因子随 q_y 下降，把这么宽的峰推向低 q_y，所以它通常大于颗粒的平均中心间距。",
 }

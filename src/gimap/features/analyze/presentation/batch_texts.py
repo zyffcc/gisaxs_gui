@@ -190,6 +190,9 @@ NEVER_STANDS_OUT = "{peak} stands out in no frame (area below {times} × its err
 
 SCATTERED_FRAMES = ("in {k} frame(s) ({frames}; χ²ᵣ up to {top}) the peak and the straight background do not follow "
                     "the cut closely: narrow the window around the peak (CHECK in the README)")
+SCATTERED_FRAMES_GISAXS = ("in {k} frame(s) ({frames}; χ²ᵣ up to {top}) the peak and the straight background do not "
+                           "follow the cut closely: a GISAXS cut is a form factor times a structure factor, not a peak "
+                           "on a line; fit the series in Fitting for R and D (CHECK in the README)")
 
 
 WINDOW_MOVED = "the window moved with the peak from {first} to {last} Å⁻¹ (the table gives each frame's)"
@@ -205,7 +208,8 @@ def _window_end_text(frames) -> str:
             for reason, count in reasons.most_common(REASONS_SHOWN)]
     scattered = scattered_frames(frames)
     if scattered:  # (the points scatter about the fit far more than their σ: said with the frames, CHECK in the README)
-        said.append(trf(SCATTERED_FRAMES, k=scattered["k"], frames=scattered["frames"], top=f"{scattered['top']:.0f}"))
+        template = SCATTERED_FRAMES_GISAXS if scattered["gisaxs"] else SCATTERED_FRAMES
+        said.append(trf(template, k=scattered["k"], frames=scattered["frames"], top=f"{scattered['top']:.0f}"))
     first, last = moved_windows(frames)
     if first is not None:  # (one peak on GISAXS frames: the window followed it)
         said.append(trf(WINDOW_MOVED, first=f"{first[0]:.4g}–{first[1]:.4g}", last=f"{last[0]:.4g}–{last[1]:.4g}"))
@@ -528,7 +532,7 @@ def batch_end_text(run, *, seconds: float, tables_error: str = "") -> tuple[str,
 __all__ = [
     "WINDOW_MOVED",
     "HALVES_FITTED", "HALVES_KEPT", "HALVES_NOTES", "HALVES_TEXTS", "HALVES_UNUSED", "MODEL_LINES", "ONE_HALF_REASONS",
-    "POOR_FITS", "SCATTERED_FRAMES",
+    "POOR_FITS", "SCATTERED_FRAMES", "SCATTERED_FRAMES_GISAXS",
     "CURVE_FIT_REASONS", "FAILED_SHOWN", "SENT_GIWAXS", "SENT_TO_FITTING", "TRY_OTHER_HALVES", "batch_end_text", "end_title",
     "end_toast_text", "failed_line", "failed_lines", "failure_reason", "fit_end_text", "fit_reason_text",
     "fit_toast_text", "fits_failed", "halves_text", "latest_fit_text", "made_of_text", "short_folder", "try_failed_text",

@@ -2418,7 +2418,7 @@ the file, αi and the columns and rows of the two cuts.
 |---|---|---|
 | **Thickness or height d⊥** | From evenly spaced fringes along the vertical cut, as a film with correlated interfaces or a layer of objects of one height gives them. One value with the film's critical angle (**Mask & corrections ▸ Corrections ▸ Refraction in the film, αc**), with the αc it was read at and how much it falls for an αc 0.01° higher (the ± leaves out the error of αc); without it a range between αc = 0 and the exit angle of the Yoneda band (or the largest critical angle of common films at the wavelength), whose **Next:** line opens the αc setting | No fringes: the row reads *none*, a result (the cut shows no layer of one thickness), not a missing value; fewer than three, or unevenly spaced (objects of several heights: fit the vertical cut with **Analyze ▸ Send Both Cuts to Fitting**); too few points above twice the critical angle (move or widen the vertical cut) |
 | **In-plane length 2π/q*** | The side maximum of the horizontal cut, read as Run Automatic Analysis reads it: a length scale, not necessarily the distance between particles. A resolved peak has the ± of its position; a broad peak (the correlation peak of particles usually is one) and a shoulder (the slope of the falling cut flattens, no peak) are marked ≈, without ±; an ordered film names its structure. For particles the length is often larger than their centre distance: a form factor that falls under a broad peak pulls its maximum inward (by 12 % on an invented cut; Physics and Methods 8.4). Of several broad maxima the innermost gives the length (the correlation peak of particles lies inside the first maximum of their form factor); a more significant one farther out is named after it, with its own 2π/q. When the frame's Yoneda band lies outside the horizontal cut (a cut held for every frame, or set by hand), the length says so: it is read at another exit angle and can differ from the band's | No side maximum or change of slope away from qy = 0 (the bend of a central peak is none). **Next:** Send to Fitting fits particles and the distance between them. When the cut rises to the end of the measured range, a peak the detector cuts off: a bound, *2π/q\* is at most … nm* (scattering near the edge of the detector rises too: the image shows which). **Next:** a shorter sample–detector distance, or the frames in which the peak has moved inside |
-| **Yoneda band** | Its exit angle. With αi measured on the frame from the specular reflection or the sample horizon (**Geometry ▸ Measure from frame**), or set and agreeing with that measurement (the tooltip gives both), the critical angle αc (apparent) and the electron density of the layer that makes the band, with those of Si, SiO₂ and glass at the beam's energy beside it and which it matches within 2σ: below all three, a less dense layer on the substrate (or a polymer substrate such as Kapton) makes it, and the row gives the layer's δ for **Top layer ▸ Typed δ, β** in Fitting; between them, the substrate, unless 2σ exceeds 10 % of the density (then too uncertain to tell); above all three, a denser substrate, or check αi and the beam centre | No band between the horizon and αf = 1.5° (also when the brightest row lies at the end of that range or at the top of the frame: the intensity still rises there), or the brightest row at or below the horizon or above the critical angle of any material (0.44° per Å of wavelength; check the beam centre, whose y counts from the top edge of the image, and αi); no αi |
+| **Yoneda band** | Its exit angle. With αi measured on the frame from the specular reflection or the sample horizon (**Geometry ▸ Measure from frame**), or set and agreeing with that measurement (the tooltip gives both), the critical angle αc (apparent; its ± adds the error of the measured αi to that of the band's position, so it is larger than that of the exit angle alone) and the electron density of the layer that makes the band, with those of Si, SiO₂ and glass at the beam's energy beside it and which it matches within 2σ: below all three, a less dense layer on the substrate (or a polymer substrate such as Kapton) makes it, and the row gives the layer's δ for **Top layer ▸ Typed δ, β** in Fitting; between them, the substrate, unless 2σ exceeds 10 % of the density (then too uncertain to tell); above all three, a denser substrate, or check αi and the beam centre | No band between the horizon and αf = 1.5° (also when the brightest row lies at the end of that range or at the top of the frame: the intensity still rises there), or the brightest row at or below the horizon or above the critical angle of any material (0.44° per Å of wavelength; check the beam centre, whose y counts from the top edge of the image, and αi); no αi |
 
 **Plots** shows the vertical cut against αf with its maxima and minima, the fringes' k′z against their order with the
 straight line through them, and the horizontal cut with q*. **Save…** writes the rows as `<stem>_model_free.csv` with
@@ -3787,8 +3787,9 @@ onto the first frame's x, without crossing a gap or extrapolating. The table hea
 folder always gets `README.txt` (what each file is, the curve names, the units, the geometry of the first frame
 with its calibration file and αi and where it came from, the cut, the sum, the frames that failed, for **Numbers
 without a model** whether the Yoneda band moved along the frames by more than 3 times its error, with a live Series
-map the frames whose αi, measured in the frame, differs from the angle entered, and the Methods
-paragraph of the first frame, section 5.8) and `<name>_batch.json` (the choices, the frames, every failed frame with its reason,
+map what it finds after the batch — frames whose αi, measured in the frame, differs from the angle entered, a Yoneda
+band outside the cut held, frames odd for their shape or intensity — under **CHECK** (the tables name them in `#`
+lines), and the Methods paragraph of the first frame, section 5.8) and `<name>_batch.json` (the choices, the frames, every failed frame with its reason,
 every file written, the cut of every frame, and the first frame's full settings). Where the frames differ in sample
 roll, αi, beam centre, distance or wavelength (a ψ that **Run Automatic Analysis** measured is used only on its
 frame), the README says so under the Methods paragraph, *Not the same in every frame: Sample roll: -0.417° in
@@ -3858,14 +3859,20 @@ scan, without `_m01`.
   for every peak q, d (of GISAXS frames `2pi/q (nm)`), FWHM and area with errors and the Scherrer size `L (nm)`, η,
   χ²ᵣ and a note. A value that was not determined is NaN, and the note says why (*Xc not determined: …*, a frame
   without the curve); the end of the batch says in how many frames it happened. Frames with χ²ᵣ above 10, in which
-  the peaks and the straight background do not follow the cut closely, are named at the end of the batch and in the
-  README (**CHECK**): narrow the window around the peak. On GISAXS frames with one peak and no halo, **Move the
+  the peaks and the straight background do not follow the cut closely, are named at the end of the batch, in the
+  README (**CHECK**) and in a `#` line of the table: narrow the window around the peak. On GISAXS frames the cut is
+  the particles' form factor times their structure factor, not a peak on a straight line, and χ²ᵣ grows with the
+  counts: the advice there is to fit the series in Fitting for R and D. A peak of a GISAXS frame
+  broader than 15 % of its q is the correlation peak of the particles: a `#` line of the table and the Methods
+  paragraph say that its `2pi/q` is an in-plane length scale, typically larger than their mean centre distance because
+  a falling form factor moves so broad a peak to lower q, and that its width gives no `L` (Physics and Methods 8.4; a model fit in Fitting gives
+  the distance). On GISAXS frames with one peak and no halo, **Move the
   window with the peak** (on by default) scales the window by the peak's q in the last frame it was fitted well in,
   so the correlation peak of growing islands, which moves inward and narrows, stays inside the window with its flanks
   (Physics and Methods 7.14). The table then gives each frame's window (`window from (1/A)`, `window to (1/A)`), and
   the end of the batch says where it went. A peak that jumps by more than 25 % keeps the window, and the note asks
   whether another peak entered it; untick the choice to fit one fixed window. The trend plot shows Xc and the peaks against frame
-  (or the Frame axis of the Series map): the peaks carry the phase and hkl Fit Peaks assigned them (*PbI2 001*; the
+  (or the Frame axis of the Series map; one peak of GISAXS frames as its `2pi/q` in nm): the peaks carry the phase and hkl Fit Peaks assigned them (*PbI2 001*; the
   columns keep `peak 1`, and a `#` line of the table gives each name), the area is in the curve's intensity × Å⁻¹,
   and with several peaks the positions are drawn as the change of d (axis Δd/d₀ (%)), each peak from its own d₀ in the first
   frame it stands out in (a peak that appears later starts there); the error bars are those of each frame, and a
@@ -3900,7 +3907,9 @@ scan, without `_m01`.
 - **Try on This Frame** fits the frame on screen with these choices before the batch. With **Peaks in a window**, a
   frame that a batch with the same window and start choice fitted starts from the values the batch started it with
   (so the trial gives the batch's answer); another frame starts from the window's own values, which the batch uses only for its first frame, so on a
-  frame far from where the window was set up its peaks can differ from the batch's. The result says which.
+  frame far from where the window was set up its peaks can differ from the batch's. The result says which. When the
+  batch moved the window with the peak, a trial of one of its frames fits the window the batch moved to for it; a
+  trial of another GISAXS frame fits the window as set up, and says so.
   **Also save the fitted curve of each frame** writes `fits/<frame>_<curve>_fit.csv` (peaks) or
   `fits/<frame>_model_fit.csv` (the particle model: the points fitted, in nm⁻¹, with the fit) or
   `fits/<frame>_orientation_fit.csv` (the orientation: χ, the measured N(χ) and the pole model).
