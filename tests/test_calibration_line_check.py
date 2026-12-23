@@ -110,7 +110,13 @@ def test_the_window_shows_the_largest_offset_beside_the_matched_rings_and_each_l
         assert dialog.result_labels["Detector rotation"].text() == "-0.20 ± 0.15°, 0.60 ± 0.18° · Δq/q ≤ 0.12 %"
         tilt_tip = dialog.result_labels["Detector rotation"].toolTip()
         assert "differs by up to 0.12 % from an untilted detector" in tilt_tip
-        assert "An angle smaller than twice its 1σ is consistent with zero." in tilt_tip  # rot1: 0.20 < 2 × 0.15
+        assert "rot1 lies 1.3σ from zero, rot2 3.3σ; an angle within 2σ of zero is consistent with no tilt." in tilt_tip
+        candidate.rot1_deg = -0.31  # just beyond 2σ (as on the public frame): still said, in σ
+        _show(dialog, _result(candidate))
+        assert "rot1 lies 2.1σ from zero, rot2 3.3σ;" in dialog.result_labels["Detector rotation"].toolTip()
+        candidate.rot1_sigma_deg = 0.0  # no 1σ to divide by: nothing said in σ
+        _show(dialog, _result(candidate))
+        assert "σ from zero" not in dialog.result_labels["Detector rotation"].toolTip()
         plain = CalibrationCandidate("agbh", 123.5, 234.5, 1456.7, matched_ring_count=3, rms_residual_px=1.25,
                                      confidence="High")  # read from a file: the count alone
         _show(dialog, _result(plain))

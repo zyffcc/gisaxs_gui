@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import math
 import re
 
 from typing import Optional
@@ -56,7 +57,8 @@ CENTRE_CONVENTION = ("Pixels from the left edge (X) and the top edge (Y) of the 
                      "the same pixels.")
 
 TILT_ROW = "{angles} · Δq/q ≤ {effect} %"
-WITHIN_TWO_SIGMA = "An angle smaller than twice its 1σ is consistent with zero."
+SIGMA_FROM_ZERO = "rot1 lies {rot1}σ from zero, rot2 {rot2}σ; an angle within 2σ of zero is consistent with no tilt."
+"""How far each fitted angle is from an untilted detector, in units of its 1σ (Physics and Methods 3.4)."""
 TILT_EFFECT = ("With these angles q differs by up to {effect} % from an untilted detector at the same beam centre and "
                "distance, beyond the lowest matched ring of this image.")
 
@@ -283,9 +285,10 @@ class ResultPreviewMixin:
                              rot1=format_number(candidate.rot1_sigma_deg, candidate.rot1_sigma_deg, value_only=True),
                              rot2=format_number(candidate.rot2_sigma_deg, candidate.rot2_sigma_deg, value_only=True),
                              method=tr(candidate.tilt_uncertainty_method))
-            if any(abs(value) < 2 * sigma for value, sigma in ((candidate.rot1_deg, candidate.rot1_sigma_deg),
-                                                                (candidate.rot2_deg, candidate.rot2_sigma_deg))):
-                tip += " " + tr(WITHIN_TWO_SIGMA)
+            ratios = [abs(value) / sigma if sigma > 0 else math.inf for value, sigma in (
+                (candidate.rot1_deg, candidate.rot1_sigma_deg), (candidate.rot2_deg, candidate.rot2_sigma_deg))]
+            if all(math.isfinite(ratio) for ratio in ratios):  # (each said, also at 2σ, where a rule alone is mute)
+                tip += " " + trf(SIGMA_FROM_ZERO, rot1=f"{ratios[0]:.1f}", rot2=f"{ratios[1]:.1f}")
         if effect is not None:
             tip += "\n" + trf(TILT_EFFECT, effect=f"{100 * effect:.2g}")
         label.setToolTip(trf("rot1, rot2 = {angles}\n{tip}", angles=angles, tip=tip))

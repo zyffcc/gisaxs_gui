@@ -9,7 +9,7 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Optional
 
-from PyQt5.QtCore import QSignalBlocker
+from PyQt5.QtCore import QSignalBlocker, Qt
 from PyQt5.QtWidgets import QMessageBox
 
 from src.gimap.app.presentation.i18n import tr, trf
@@ -30,6 +30,11 @@ REPLACE_MATCHED = ("“{name}” was matched to this frame by its detector, and 
                    "Save Profile again to replace it, or enter a new name to keep both.")
 
 
+AUTO_FILE = "Automatic: the .poni beside the frame"
+AUTO_MATCHED = "Automatic: {name}"
+"""The Instrument list's first entry once Automatic has picked a geometry for the frame shown."""
+
+
 class ProfileActionsMixin(GeometryEditorMixin, GeometryFilesMixin, FitHandoverMixin, DistanceReviewMixin):
     """Own the Instrument combo, the no-geometry banner actions and preferences."""
 
@@ -42,6 +47,22 @@ class ProfileActionsMixin(GeometryEditorMixin, GeometryFilesMixin, FitHandoverMi
                 self.profile_combo.addItem(name, name)
             index = self.profile_combo.findData(current) if current else 0
             self.profile_combo.setCurrentIndex(max(0, index))
+        self._show_automatic_choice(self.view_model.state.analysis)  # (the refilled entry says the pick again)
+
+    def _show_automatic_choice(self, analysis) -> None:
+        """With Automatic selected, its entry says what it picked for this frame: the ``.poni`` beside it or a
+        matched profile (``GeometryResolution.how``); else the mode alone."""
+        resolution = getattr(analysis, "resolution", None)
+        how = getattr(resolution, "how", None)
+        if how == "file":
+            text = tr(AUTO_FILE)
+        elif how == "matched" and getattr(resolution, "profile", None) is not None:
+            text = trf(AUTO_MATCHED, name=resolution.profile.name)
+        else:
+            text = tr(AUTO_PROFILE_TEXT)
+        if self.profile_combo.count() and self.profile_combo.itemData(0) is None:
+            self.profile_combo.setItemText(0, text)
+            self.profile_combo.setItemData(0, text, Qt.ToolTipRole)
 
     def _profile_chosen(self, _index: int) -> None:
         name = self.profile_combo.currentData()

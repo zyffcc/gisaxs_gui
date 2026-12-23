@@ -176,7 +176,7 @@ image to **q map** or **Cake** to see the rings in q; **Sources** shows which pi
 ![GIWAXS results](manual_images/en/07_giwaxs_results.png)
 *The Results tab answers first: the peaks, the phases, each analysed ring and the angle used, each with its mark, then the points to check.*
 
-**5. Send to Fitting.** Press **Send to Fitting** in the command bar (*Send Curve* when the window is narrow). For a
+**5. Send to Fitting.** Press **Send to Fitting** in the command bar (*To Fitting* when the window is narrow). For a
 GIWAXS frame it first asks whether to find diffraction peaks or to send I(q) to a particle model: choose
 **Send I(q)**. GIMaP writes `gimap_analysis/S121_MAI_A2_00841_fit_input.dat` next to the frame (columns q, I, σ,
 pixels; q in Å⁻¹; the `#` header lines say where the points come from), with its record
@@ -611,7 +611,7 @@ tooltips. Rest the pointer on the control or on the section title (the pointer s
 where a title has a tooltip).
 
 When Analyze's command bar is narrow, the long button texts are shortened (*Run Analysis*, *AI…*, *Export*,
-*Batch…*, *Send Curve*). When you narrow the window further, the actions move to a second row.
+*Batch…*, *To Fitting*). When you narrow the window further, the actions move to a second row.
 Hover over a button for details.
 
 **Entering numbers.** Clicking a number field selects the whole value, so typing replaces it; click
@@ -968,8 +968,9 @@ beside them or the profile that matches them, and the banner says which profile 
 
 The step **Geometry** shows the geometry in use (`811.8 mm · λ 0.6888 Å · αi 0°`); a distance fitted by a
 GIMaP calibration carries its 1σ while the frame's geometry is still the calibrated one. Its field
-**Instrument profile** is set to **Automatic (match detector)**; choose a profile there to use it
-instead.
+**Instrument profile** is set to **Automatic (match detector)**; for a frame it then names what it picked
+(*Automatic: the .poni beside the frame*, or *Automatic:* and the matched profile). Choose a profile there to use
+it instead.
 
 **αi** in the command bar shows the angle used for the current frame. An incidence angle with a unit
 in a mini-CBF or NeXus sample header, or the `Sample Alpha Stage` of a 7.3.3 side file (section 5.1), comes before
@@ -1439,7 +1440,8 @@ Start page (*Calibrate the detector*).
    **Selected solution** shows the beam centre, the distance, **Detector tilt** (rot1 and rot2, for
    example *-0.30 ± 0.15°, 0.67 ± 0.18° · Δq/q ≤ 0.15 %* on the public silver behenate frame, in a row across
    the section, or *not refined*;
-   with their 1σ, an angle smaller than twice its 1σ is consistent with zero, and Δq/q is the most the tilt changes q
+   with their 1σ; the tooltip says how many σ each lies from zero, and an angle within 2σ is consistent with zero;
+   Δq/q is the most the tilt changes q
    on this image), the matched rings, **Ring-point RMS**, the confidence and the warnings (marked ⚠;
    the tooltip says why each matters). **Matched rings** also gives how far the standard's lines lie from their q on
    the image integrated with this geometry, as the largest |Δq/q| (*5 · |Δq/q| ≤ 0.077 %*); its tooltip lists every
@@ -1643,7 +1645,7 @@ The page has five parts (the picture in section 3.1 shows them with a GIWAXS fra
 
 | Part | What it holds |
 |---|---|
-| Command bar | **Open…** (its arrow: **Open Folder…**), ↶ ↷ (Undo / Redo), ‹ › (previous / next frame, when more than one frame is listed), the mode **Auto / GISAXS / GIWAXS / SAXS**, αi, **Run Automatic Analysis** (with **Stop** while it runs), **Ask AI…**, **Export Curves** ▾ (its arrow: **Export Folder: …**, **Batch Export…**, **Export New Frames While Watching**, settings and figures), **Batch Export…** (when more than one frame is listed), **Send to Fitting** ▾ (**Send Curve** in a narrow window) |
+| Command bar | **Open…** (its arrow: **Open Folder…**), ↶ ↷ (Undo / Redo), ‹ › (previous / next frame, when more than one frame is listed), the mode **Auto / GISAXS / GIWAXS / SAXS**, αi, **Run Automatic Analysis** (with **Stop** while it runs), **Ask AI…**, **Export Curves** ▾ (its arrow: **Export Folder: …**, **Batch Export…**, **Export New Frames While Watching**, settings and figures), **Batch Export…** (when more than one frame is listed), **Send to Fitting** ▾ (**To Fitting** in a narrow window) |
 | Steps (left) | **Data**, **Geometry**, **Mask & corrections**, **Cuts**, **Results**, **Export**. Each shows its state (✓, !, × or …, as in 3.3) and one line of what it found; click a step for its controls. Rarely used options are folded away. |
 | Image (middle) | **Detector**, **q map** or **Cake** (GIWAXS), **Log**, **Levels** ▾ (with the colour map), **Marks**, Zoom, **Fit view**, **Sources**, **Phases** (not on a GISAXS frame), **Save** ▾, **Panels** ▾ (these two in **⋯** when the panel is narrow). Below the image, two lines give the values under the cursor: the pixel and its value, q with q_y or q_∥ and q_z, then 2θ, χ, αf (grazing incidence) and d = 2π/q (on the q map and the cake the point is given in q); on a GIWAXS frame also the 2θ of that d on a laboratory diffractometer, *lab XRD (Cu Kα): 2θ = …°*, to compare with a powder pattern. The image is the widest panel; **Panels ▾** hides the steps or the curves and results to give it the whole room, and shows them again |
 | Tabs (right) | **Curves** (an upper and a lower plot), **Results** (what the automatic analysis or the AI found, with its evidence), **Series** (every frame as intensity against frame and q) |
@@ -2726,7 +2728,8 @@ instead of giving R_g and the Porod exponent. The outcome line reads *Powder rin
 FWHM 0.011–0.013 Å⁻¹*. **Results** shows these rows and the peak table, with no in-/out-of-plane column, since a
 powder in transmission has no surface normal:
 
-- **Peaks**: how many were fitted, and how many carry a warning;
+- **Peaks**: how many were fitted, and how many carry a warning. On a standard's frame whose rings lie on its lines,
+  shape misfits alone read *with a shape misfit, usual on the strong rings of a calibrant*, not as a point to check;
 - **Peak widths**: the range of the FWHM. The widths include the instrument's broadening: on a calibrant they are
   the instrument's resolution. **Use as Instrument Resolution** under the peak table gives them to Fit Peaks in a
   Window (Analyze menu), which then fills **Instrument FWHM** from them, interpolated at its window, on frames

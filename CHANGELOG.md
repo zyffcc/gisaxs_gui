@@ -967,6 +967,15 @@ the end of this version before you update.
 
 ### Analyze
 
+- **Automatic names its pick.** With **Automatic (match detector)** selected, the Instrument profile list says
+  what it picked for the frame shown: *Automatic: the .poni beside the frame*, or the matched profile.
+- **The geometry's tooltip above the image reads as text**: a saved calibration's source is shown one part per
+  line, its time as *2026-12-23 02:14 UTC*, without the internal name of the standard; records and exports keep
+  the source as stored.
+- **A narrow command bar shortens Send to Fitting to *To Fitting*** (it read *Send Curve*), so the short text
+  still says where the curve goes.
+- **Energies are shown to five significant figures** in the Geometry step's summary and the report's
+  geometry (*λ = 1.0000 Å (12.398 keV)*), as precisely as the wavelength beside them.
 - **Numbers without a model follow the check of a standard's frame.** When the Geometry step finds a named standard's
   rings off its lines, R_g, the spacing and the invariant are marked to check, with a link to calibrate on this image
   (on a GISAXS frame the in-plane length, the thickness and the Yoneda band too); the Porod exponent, a slope, is not.
@@ -2065,6 +2074,8 @@ the end of this version before you update.
   mm*) while the frame's distance, wavelength, beam centre and tilt are still those of the calibration.
 - **The Methods text gives the X-ray energy to five significant figures** (*1 Å (12.398 keV)*), as precisely as the
   wavelength beside it, instead of two decimals (*12.40 keV*).
+- **The detector tilt says how far each angle is from zero**: its tooltip gives rot1 and rot2 in units of their
+  1σ (the public silver behenate frame: *rot1 lies 2.1σ from zero, rot2 3.8σ*), also near the 2σ limit.
 - **A narrow candidate table** names the standard by its formula, so the ring count and confidence of each solution
   stay in view; the values of the selected solution wrap instead of being cut off.
 - **A file Geometry Calibration cannot read** leaves the image and solution of the last read on screen, and the status
@@ -2184,6 +2195,9 @@ the end of this version before you update.
 
 ### Automatic analysis and AI
 
+- **Shape misfits on a calibrant are no point to check.** On a standard's frame whose rings lie on its lines, peaks
+  flagged only as shape misfits make the Peaks row read *with a shape misfit, usual on the strong rings of a
+  calibrant* instead of a point to check; another flag, or rings off the lines, still asks for a look.
 - **A geometry set in Analyze replaces the calibration chosen for the run.** After a run used a calibration chosen with
   Choose calibration…, applying another geometry in Analyze (a calibration, Load .poni…, another profile) withdraws
   the choice; the Results step says so, and the next run uses the geometry of Analyze.

@@ -284,7 +284,7 @@ class AnalyzePageView(AnalyzeStepsView, OptionsPanelView, RegionsView, SeriesVie
             hidden=(self.previous_file_button, self.next_file_button, self.file_position_label, self.file_meta),
             # (shortened in this order, as few as the room needs: the clearest short texts first)
             texts=((self.run_pipeline_button, "Run Automatic Analysis", "Run Analysis"),
-                   (self.fit_button, "Send to Fitting", "Send Curve"),
+                   (self.fit_button, "Send to Fitting", "To Fitting"),
                    (self.export_button, "Export Curves", "Export"),
                    (self.batch_export_button, "Batch Export…", "Batch…"),
                    (self.assistant_button, "Ask AI…", "AI…")),

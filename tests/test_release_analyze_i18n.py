@@ -363,17 +363,17 @@ def test_the_short_button_texts_come_back_exactly_after_a_switch_from_chinese(ch
         for _ in range(4):
             _app().processEvents()
         bar = page.command_bar
-        assert bar.short and page.fit_button.text() == "发送曲线" and page.run_pipeline_button.text() == "运行分析"
+        assert bar.short and page.fit_button.text() == "送至拟合" and page.run_pipeline_button.text() == "运行分析"
         apply_language("en", [page])
         page.refresh_language()
-        assert (page.run_pipeline_button.text(), page.fit_button.text()) == ("Run Analysis", "Send Curve")
+        assert (page.run_pipeline_button.text(), page.fit_button.text()) == ("Run Analysis", "To Fitting")
         for _ in range(4):
             _app().processEvents()
         spin = page.incidence_spin  # “αi from profile” is wider than “αi 来自配置”: the field follows
         assert spin.text() == "αi from profile" and spin.width() >= spin.sizeHint().width()
         apply_language("zh", [page])
         page.refresh_language()
-        assert page.fit_button.text() == "发送曲线"
+        assert page.fit_button.text() == "送至拟合"
         page.resize(1500, 700)  # room for the full texts: in the language of now
         for _ in range(4):
             _app().processEvents()

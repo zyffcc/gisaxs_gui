@@ -68,7 +68,7 @@ HANDOVER_ZH = {
     "Opened {name} in Fitting. The folder of the data cannot be written: the file is in {folder}":
         "已在拟合中打开 {name}。数据所在的文件夹不可写：文件位于 {folder}",
     "Cannot write in {folder} ({error}); export to…": "无法写入 {folder}（{error}）；导出到…",
-    "Send Curve": "发送曲线",
+    "To Fitting": "送至拟合",
     "GIWAXS analysis": "GIWAXS 分析",
     "Find diffraction peaks or send I(q) to a particle model?": "要查找衍射峰，还是把 I(q) 发送到颗粒模型？",
     "Go to Peaks": "查看衍射峰",

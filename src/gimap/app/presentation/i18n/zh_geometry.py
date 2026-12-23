@@ -324,6 +324,8 @@ GEOMETRY_ZH = {
     "wavelength: placeholder, not measured": "波长：占位值，未测量",
     "wavelength: {name}": "波长：{name}",
     "wavelength: profile {name}": "波长：仪器配置 {name}",
+    "Automatic: the .poni beside the frame": "自动：帧旁的 .poni",
+    "Automatic: {name}": "自动：{name}",
 }
 
 __all__ = ["GEOMETRY_ZH"]

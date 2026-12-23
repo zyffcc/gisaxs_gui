@@ -81,3 +81,43 @@ def test_a_standards_rings_check_the_geometry_in_use(tmp_path, monkeypatch, qt_a
         assert row.mark == "check"
         assert row.value.endswith(" % from its lines with this geometry; the Results step asks for a calibration made "
                                   "on this image")
+
+
+def _peaks_row(calibrant_ok, flags, caveat=None):
+    from src.gimap.features.assistant.presentation.guided_glance import powder_rows
+
+    peaks = [{"q": 0.1 * (index + 1), "flags": list(flag)} for index, flag in enumerate(flags)]
+    if caveat:
+        peaks[0]["caveat"] = caveat
+    report = {"procedure": "transmission", "peaks": peaks,
+              "powder": {"calibrant": {"standard": "Silver behenate (AgBH)", "count": 5, "offset": -2.6e-4,
+                                       "ok": calibrant_ok}}}
+    from src.gimap.app.presentation.i18n import tr
+
+    return next(row for row in powder_rows(report) if row.name == tr("Peaks"))
+
+
+def test_shape_misfits_on_a_standard_on_its_lines_are_no_point_to_check(qt_application) -> None:
+    """The strong rings of a standard whose rings lie on its lines: shape misfits only make the Peaks row a hint;
+    another flag, or a standard off its lines, keeps it a point to check."""
+    row = _peaks_row(True, [("poor_fit",), ("poor_fit",), ()])
+    assert row.mark == "partial"
+    assert row.value == "3 found · 2 with a shape misfit, usual on the strong rings of a calibrant"
+    assert "√χ²_r" in row.tip
+    assert _peaks_row(True, [("poor_fit",), ("at_edge",)]).mark == "check"
+    assert _peaks_row(True, [("poor_fit", "overlap")]).mark == "check"
+    assert _peaks_row(False, [("poor_fit",)]).mark == "check"
+    assert _peaks_row(True, [(), ()]).mark == "ok"
+    assert _peaks_row(True, [("poor_fit",)], caveat="weak: below 3σ of the background").mark == "check"
+
+
+def test_shape_misfits_on_a_standard_read_in_chinese(qt_application) -> None:
+    from src.gimap.app.presentation.i18n import apply_language
+
+    apply_language("zh")
+    try:
+        row = _peaks_row(True, [("poor_fit",), ()])
+        assert row.name == "峰" and row.value == "找到 2 个 · 1 个峰形不符，这在标样的强环上很常见"
+        assert row.tip.startswith("计数很多时，环的轻微不对称就会显示为峰形不符")
+    finally:
+        apply_language("en")

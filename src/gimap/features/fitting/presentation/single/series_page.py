@@ -243,7 +243,7 @@ class FitSeriesPage(FitSeriesProjectMixin, FitSeriesImportsMixin, FitSeriesLoadi
     def model_elsewhere(self) -> str:
         """The file name of the curve the model of Single analysis was set up on, when that is no curve of this
         series (another sample or run, whose model and fitting range Start would carry over): "" when it is one of
-        them (by file name: Send Curve and Send Series name a frame's curve alike), or with nothing listed."""
+        them (by file name: Send to Fitting and Send Series name a frame's curve alike), or with nothing listed."""
         single, session = self.single, self.single.session
         curve = session.curve
         if curve is None or not self.paths:

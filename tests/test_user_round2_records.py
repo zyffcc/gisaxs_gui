@@ -53,7 +53,7 @@ def test_the_report_states_pixel_size_energy_and_what_the_asymmetry_is(galaxi) -
     report, folder = galaxi
     text = (folder / "report.md").read_text(encoding="utf-8")
     geometry = text.split("## Geometry")[1].split("## ")[0]
-    assert "- pixel size 172 µm, energy 9.25 keV" in geometry
+    assert "- pixel size 172 µm, energy 9.2526 keV" in geometry  # 5 significant figures, as λ
     assert f"  - {ASYMMETRY_DEFINITION}" in text and ASYMMETRY_DEFINITION.startswith("asymmetry: ")
     record = json.loads((folder / "report.json").read_text(encoding="utf-8"))
     assert record["geometry"]["critical_angle_deg"] is None  # none was given: not 0.0

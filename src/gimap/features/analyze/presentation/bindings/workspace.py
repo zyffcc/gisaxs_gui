@@ -338,6 +338,7 @@ class WorkspaceMixin:
             self._check_beam_stop(None)
             self._check_edge_shadow(None)
             self._check_standard_frame(None)
+            self._show_automatic_choice(None)  # no frame: Automatic has picked nothing
             self.corrections_spread_label.hide()
             self.background_scale_label.hide()
             self.background_ratio_label.hide()
@@ -354,6 +355,7 @@ class WorkspaceMixin:
         self._show_data_info(analysis, self.file_list.count())
         self._check_standard_frame(analysis)  # a standard named in the file name against the geometry: first, so
         self._show_geometry_state(analysis)  # the step does not keep what the check found for the frame before
+        self._show_automatic_choice(analysis)
         self._offer_mask_beside(analysis)
         self._check_beam_stop(analysis)  # with no user mask, a dark area at the beam (stop_check.py)
         self._check_edge_shadow(analysis)  # in transmission, a dark region at the detector's edge (shadow_check.py)

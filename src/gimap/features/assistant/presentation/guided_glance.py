@@ -504,6 +504,13 @@ def powder_rows(report: dict) -> list[Row]:
     powder = report.get("powder") or {}
     calibrant = powder.get("calibrant") or {}
     off = calibrant.get("ok") is False  # a standard's rings off its lines: the geometry, not the spacing, is wrong
+    peaks = report.get("peaks") or []
+    flagged = [peak for peak in peaks if peak.get("flags") or peak.get("caveat")]
+    if (calibrant.get("ok") is True and flagged and rows and rows[0].name == tr("Peaks") and rows[0].mark == CHECK
+            and all(list(peak.get("flags") or ()) == ["poor_fit"] and not peak.get("caveat") for peak in flagged)):
+        # the strong rings of a standard on its lines: a shape misfit is expected there, not a point to check
+        rows[0] = Row(tr("Peaks"), trf(CALIBRANT_SHAPES, n=len(peaks), k=len(flagged)), PARTIAL,
+                      tr(CALIBRANT_SHAPES_TIP))
     if said := structure_said(powder, tr):  # a mesophase: its spacing from all orders, not a crystal phase to give
         rows = [row for row in rows if not (row.name == tr("Phases") and row.mark == NONE)]
         rows.insert(1, Row(tr("Ordered structure"), said, CHECK if off else OK, tr(STRUCTURE_WHY)))
@@ -529,6 +536,11 @@ CALIBRANT_TIP = ("A frame of a calibration standard checks the geometry in use: 
                  "standard's rings within about 0.1 % of its lines; a geometry from another set-up scales every q, and "
                  "every d with it.")
 """The row of a frame of a calibration standard whose rings were checked against its lines (``calibrant_check``)."""
+CALIBRANT_SHAPES = "{n} found · {k} with a shape misfit, usual on the strong rings of a calibrant"
+CALIBRANT_SHAPES_TIP = ("With many counts a slight asymmetry of a ring shows as a shape misfit (χ²_r above 10). The "
+                        "positions are approximate, their ± scaled by √χ²_r, and the Calibration standard row found "
+                        "them on the standard's lines; the peak table marks each one.")
+"""The Peaks row of a standard's frame whose rings lie on its lines and whose only flags are shape misfits."""
 
 
 SCALE_LARGER = ("None at its own cell; {phase} matches {n} peaks with every one of its d {change} % larger: check the "

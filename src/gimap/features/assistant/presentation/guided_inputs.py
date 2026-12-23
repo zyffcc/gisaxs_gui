@@ -9,6 +9,7 @@ from src.gimap.app.presentation.i18n import tr, trf
 from src.gimap.shared.geometry.header_check import (
     header_distance_disagreement, header_wavelength_disagreement, incidence_evidence,
 )
+from src.gimap.shared.geometry.calibration_origin import readable_source
 from src.gimap.shared.geometry.incidence_support import adopted_from_frame
 from src.gimap.shared.methods_text import standard_in_sentence
 
@@ -109,6 +110,22 @@ def calibration_hint(report):
     if ref.get("path") and ref.get("sha256"):
         return f'{ref["path"]}\nSHA-256 {ref["sha256"]}'
     return ""
+
+
+SOURCE_PREFIXES = {".poni loaded: ": ".poni loaded: {path}",
+                   ".poni beside the frame: ": ".poni beside the frame: {path}",
+                   ".poni opened with the frames: ": ".poni opened with the frames: {path}"}
+"""The stored prefixes of a profile's source the tables translate as templates with the path."""
+
+
+def shown_source(source) -> str:
+    """A profile's source for the tooltip in the language of the window: ``readable_source``'s lines, each
+    translated where the tables know it (a ``.poni`` prefix with its path; other parts as saved)."""
+    lines = []
+    for line in readable_source(source).splitlines():
+        prefix = next((start for start in SOURCE_PREFIXES if line.startswith(start)), None)
+        lines.append(trf(SOURCE_PREFIXES[prefix], path=line[len(prefix):]) if prefix else tr(line))
+    return "\n".join(lines)
 
 
 STORED_VALUES = "Saved profile · {name} · its stored values (no calibration file read)"
@@ -552,7 +569,7 @@ class GuidedInputsMixin:
         tip = calibration_hint(self.report or {}) if not self._other_frames() else ""
         if not selected and not tip:
             tip = calibration_hint(status)
-        self.input_summary.setToolTip(tip or str(path or name))
+        self.input_summary.setToolTip(tip or shown_source(path) or str(name))  # (no raw key or ISO time)
 
     def geometry_reviewed(self) -> None:
         """Analyze settled a geometry question (Keep Calibration): the bar says so at once."""

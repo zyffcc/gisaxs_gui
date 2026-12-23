@@ -154,7 +154,7 @@ def _geometry_lines(report: dict) -> list[str]:
             lines.append(f"  - estimate: {roll['method']}")
     if len(pixel) == 2 and pixel[0] and wavelength:
         size = format_number(pixel[0]) if pixel[0] == pixel[1] else f"{format_number(pixel[0])} × {format_number(pixel[1])}"
-        lines.append(f"- pixel size {size} µm, energy {format_number(HC_KEV_ANGSTROM / float(wavelength))} keV "
+        lines.append(f"- pixel size {size} µm, energy {HC_KEV_ANGSTROM / float(wavelength):.5g} keV "
                      "(from λ; the beam centre is the one q was computed with, after any refinement below)")
     flat = geometry.get("flat_detector")
     rotations = geometry.get("rotations_deg") or ()

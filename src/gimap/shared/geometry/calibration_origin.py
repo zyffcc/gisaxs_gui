@@ -16,6 +16,7 @@ entered or calibrated is ``chosen``; one the search found stays ``automatic_sear
 
 from __future__ import annotations
 
+import re
 from typing import Optional
 
 OPENED_WITH_FRAMES, CHOSEN, AUTOMATIC_SEARCH = "opened_with_frames", "chosen", "automatic_search"
@@ -84,6 +85,23 @@ def wavelength_source(source: Optional[str]) -> str:
     return {FIELD_TYPED: "typed", FIELD_HEADER: "header"}.get(origin, "")
 
 
+ISO_TIME = re.compile(r"(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})(?::\d{2}(?:\.\d+)?)?(?:\+00:00|Z)")
+CALIBRATION_KEY = re.compile(r"calibration [a-z0-9_]+")
+
+
+def readable_source(source: Optional[str]) -> str:
+    """A profile's source to show a person, one part per line: a GIMaP calibration's ``calibration <key>`` part left
+    out (the label names the standard in words) and a time in UTC written ``2026-12-23 02:14 UTC``. The stored source,
+    which records and exports keep, is unchanged."""
+    parts = []
+    for part in str(source or "").split(" · "):
+        part = part.strip()
+        if not part or CALIBRATION_KEY.fullmatch(part):
+            continue
+        parts.append(ISO_TIME.sub(lambda found: f"{found.group(1)} {found.group(2)} UTC", part))
+    return "\n".join(parts)
+
+
 __all__ = ["AUTOMATIC_SEARCH", "CHOSEN", "FIELD_HEADER", "FIELD_PLACEHOLDER", "FIELD_TYPED", "NAMED_MARK",
            "OPENED_SOURCE", "OPENED_WITH_FRAMES", "ORIGINS", "RUN_PREFIXES", "geometry_field_sources", "origin_of",
-           "wavelength_source"]
+           "readable_source", "wavelength_source"]

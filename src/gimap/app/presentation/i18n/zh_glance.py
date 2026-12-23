@@ -142,4 +142,8 @@ GLANCE_ZH = {
         "{standard}（文件名所指）：用这个几何时 {count} 个环偏离其标准线 {offset} %；结果步骤请你给出在这张图上做的标定",
     "A frame of a calibration standard checks the geometry in use: a geometry made on this image puts the standard's rings within about 0.1 % of its lines; a geometry from another set-up scales every q, and every d with it.":
         "标样的图可以核对当前使用的几何：在这张图上做的几何会让标样的环落在其标准线的约 0.1 % 以内；来自另一套装置的几何会按比例改变每个 q，每个 d 也随之改变。",
+    "{n} found · {k} with a shape misfit, usual on the strong rings of a calibrant":
+        "找到 {n} 个 · {k} 个峰形不符，这在标样的强环上很常见",
+    "With many counts a slight asymmetry of a ring shows as a shape misfit (χ²_r above 10). The positions are approximate, their ± scaled by √χ²_r, and the Calibration standard row found them on the standard's lines; the peak table marks each one.":
+        "计数很多时，环的轻微不对称就会显示为峰形不符（χ²_r 大于 10）。峰位是近似的，± 已按 √χ²_r 放大；“标定标样”一行已确认它们落在标样的谱线上；峰表逐个标出了它们。",
 }

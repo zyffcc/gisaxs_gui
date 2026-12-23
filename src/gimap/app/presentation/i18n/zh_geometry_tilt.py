@@ -34,5 +34,6 @@ ZH_GEOMETRY_TILT = {
     "With these angles q differs by up to {effect} % from an untilted detector at the same beam centre and distance, "
     "beyond the lowest matched ring of this image.":
         "在同一光束中心和距离下，这组倾角使 q 与不倾斜的探测器最多相差 {effect} %（这张图上最低匹配环以外）。",
-    "An angle smaller than twice its 1σ is consistent with zero.": "小于其 1σ 两倍的角度与零一致。",
+    "rot1 lies {rot1}σ from zero, rot2 {rot2}σ; an angle within 2σ of zero is consistent with no tilt.":
+        "rot1 离零 {rot1}σ，rot2 离零 {rot2}σ；离零在 2σ 以内的角度与不倾斜一致。",
 }

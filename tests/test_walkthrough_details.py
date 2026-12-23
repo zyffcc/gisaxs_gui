@@ -21,7 +21,7 @@ def test_the_geometry_summary_gives_the_pixel_size_and_the_energy() -> None:
     analysis = SimpleNamespace(shape=(981, 1043), detector_name="", geometry=square, resolution=resolution, kind="gisaxs",
                                incidence_measurement=None, sample_roll_measurement=None, flat_detector=None)
     text = geometry_summary(analysis)
-    assert "D = 1730.0 mm · pixel 172 µm · λ = 1.3400 Å (9.253 keV)" in text
+    assert "D = 1730.0 mm · pixel 172 µm · λ = 1.3400 Å (9.2526 keV)" in text
     from src.gimap.app.presentation.i18n import translate
 
     assert "D = 1730.0 mm · 像素 172 µm · λ" in geometry_summary(analysis, lambda english: translate(english, "zh") or english)

@@ -92,7 +92,7 @@ def geometry_summary(analysis, translate: Callable[[str], str] = str) -> str:
         origin = f"{origin} · {translate(ORIGIN_WORDS[picked])}"
     parts = [
         head, f"D = {geometry.distance_m * 1e3:.1f} mm", pixel_text(geometry, translate),
-        f"λ = {geometry.wavelength_angstrom:.4f} Å ({HC_KEV_ANGSTROM / geometry.wavelength_angstrom:.4g} keV)",
+        f"λ = {geometry.wavelength_angstrom:.4f} Å ({HC_KEV_ANGSTROM / geometry.wavelength_angstrom:.5g} keV)",
         f"αi = {incidence_angle_text(analysis)}°",
         f"ψ = {applied_angle(getattr(geometry, 'sample_roll_deg', 0.), getattr(analysis, 'sample_roll_measurement', None))}°",
         translate(TECHNIQUE_NAMES.get(analysis.kind, (analysis.kind or "").upper())), origin,
