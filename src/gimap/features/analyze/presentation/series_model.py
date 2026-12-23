@@ -25,8 +25,13 @@ PROFILE_VOLATILE = ("source", "updated_at")
 
 
 def settings_key(record: dict) -> dict:
-    """A settings record without what does not change a map (two maps built alike compare equal)."""
+    """A settings record without what does not change a map (two maps built alike compare equal): a measurement of
+    αi or ψ from the frame counts only by what it applies (the ψ applied is ``sample_roll_deg``)."""
     key = {name: value for name, value in dict(record or {}).items() if name not in VOLATILE}
+    key.pop("sample_roll_measurement", None)
+    applied = (key.pop("incidence_measurement", None) or {}).get("applied_deg")
+    if applied is not None:  # (none, or one not applied: the same map)
+        key["incidence_measurement"] = applied
     if isinstance(key.get("profile"), dict):
         key["profile"] = {name: value for name, value in key["profile"].items() if name not in PROFILE_VOLATILE}
     return key

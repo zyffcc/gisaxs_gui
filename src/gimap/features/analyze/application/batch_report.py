@@ -48,7 +48,8 @@ from .batch_fit import (
     model_fit_record,
 )
 from .batch_folder import RECORD_FORMAT
-from .batch_gisaxs_numbers import numbers_plot_text, numbers_record
+from .batch_gisaxs_numbers import numbers_plot_text, numbers_record, yoneda_lines
+from .export_record import provenance_lines
 from .geometry_checks import check_record, conflict_lines
 from .peak_window_texture import texture_change_line
 from .window_methods import batch_window_text
@@ -81,6 +82,33 @@ def _finite(value) -> Optional[float]:
     except (TypeError, ValueError):
         return None
     return number if math.isfinite(number) else None
+
+
+def side_inputs(first: Mapping[str, Any]) -> list[dict]:
+    """The input files of the first frame's record (``input_sha256``) besides its frames: the calibration, a mask, a
+    flat field."""
+    frames = {Path(str(first.get("source_file") or "")).name,
+              *(Path(str(item.get("file") or "")).name for item in first.get("summed_frames") or ()
+                if isinstance(item, Mapping))}
+    return [dict(item) for item in first.get("input_sha256") or () if item.get("file") not in frames]
+
+
+def table_provenance_lines(first: Optional[Mapping[str, Any]], record_name: str,
+                           frame_geometry: Sequence[tuple] = ()) -> list[str]:
+    """The lines a table of every frame carries about where it came from (without their ``#``), as a table of one
+    frame does (``provenance_lines``): the release and the batch's record, the files besides the frames (the
+    calibration, a mask, a flat field) with their SHA-256, the geometry and the mask and intensity corrections —
+    those of the first frame, and the quantities in which the frames differ."""
+    if not first:
+        return []
+    lines = provenance_lines({**first, "input_sha256": side_inputs(first)}, "Analyze batch", record_name, frame=False)
+    lines[0] = lines[0].replace("; settings and decisions in ", "; settings, geometry and each frame's decisions in ")
+    differ = differing_geometry_lines(frame_geometry, f'"frame_geometry" of {record_name}')
+    if differ:
+        lines = [line.replace("geometry: ", "geometry of the first frame: ", 1) if line.startswith("geometry: ")
+                 else line for line in lines]
+        lines += [line.rstrip(".") for line in differ]
+    return lines
 
 
 def differing_geometry_lines(frame_geometry: Sequence[tuple], where: str = "its record") -> list[str]:
@@ -131,6 +159,9 @@ class BatchRun:
     frame_geometry: list = field(default_factory=list)
     """``(frame, {quantity: value})`` of every frame done (``FRAME_GEOMETRY``): the README says where the frames
     differ from the first one, whose Methods paragraph it gives."""
+    incidence_measured: Optional[tuple[str, dict]] = None
+    """What the live map found of αi measured in each frame, where it differs from the angle entered: the ``#`` line
+    and the record (``IncidenceOffsets.line`` / ``record``; never applied)."""
     detector_clipping: list[dict] = field(default_factory=list)
     converted_frames: list[dict] = field(default_factory=list)
     frame_normalisations: list[dict] = field(default_factory=list)
@@ -340,6 +371,9 @@ def geometry_lines(run: BatchRun, per_frame: bool = True) -> list[str]:
     if not geometry.get("wavelength_angstrom") or not geometry.get("distance_m"):
         return []
     parts = [f"distance {1000 * float(geometry['distance_m']):.1f} mm", f"wavelength {float(geometry['wavelength_angstrom']):g} A"]
+    calibrations = [item["file"] for item in side_inputs(meta) if str(item.get("file", "")).lower().endswith(".poni")]
+    if calibrations:  # (its SHA-256: in the tables' # lines and the batch record)
+        parts.insert(0, "from " + ", ".join(calibrations))
     if resolution.get("incidence_preview"):
         parts.append("incidence angle NOT KNOWN: 0 deg used, a preview; qz and the Yoneda band are not to be used")
     elif meta.get("measurement") in ("gisaxs", "giwaxs") and geometry.get("incidence_deg") is not None:
@@ -359,7 +393,9 @@ def cut_lines(run: BatchRun, record_name: str) -> list[str]:
     and, where the frames were not all cut at the same place, between which rows or q — every frame's own cut
     is in the record."""
     lines = [f"Cuts: {export_text(run.series_cut_text)}."] if run.series_cut_text else []
-    rows = [cut["horizontal_rows"] for cut in run.cuts if cut.get("horizontal_rows") and not cut.get("horizontal_qz_edges_A_inv")]
+    rows = [(cut["horizontal_rows"][0], max(cut["horizontal_rows"][0], cut["horizontal_rows"][1] - 1))
+            for cut in run.cuts  # (both ends included, as the Cuts step names them; the record keeps [start, stop))
+            if cut.get("horizontal_rows") and not cut.get("horizontal_qz_edges_A_inv")]
     qz = [cut["horizontal_qz_edges_A_inv"] for cut in run.cuts if cut.get("horizontal_qz_edges_A_inv")]
     qy = [cut["vertical_qy_edges_A_inv"] for cut in run.cuts if cut.get("vertical_qy_edges_A_inv")]
     windows = [cut["chi_q_window"] for cut in run.cuts if cut.get("chi_q_window")]
@@ -509,6 +545,12 @@ def readme_text(choices: BatchChoices, *, batch: str, frame: str, frames: int, c
     lines += ["", f"Units: q in 1/A (Angstrom^-1), angles in degrees, {quantity}.", NAMES]
     if run is not None:
         lines += geometry_lines(run, choices.per_frame) + cut_lines(run, names["record"]) + sum_lines(run)
+        if choices.fit == FIT_NUMBERS and run.fit_table is not None:  # how the band moved along the frames
+            lines += yoneda_lines(run.fit_table)
+        if run.incidence_measured is not None:  # (the angle the numbers were converted with differs in some frames)
+            lines += ["", f"Incidence angle measured in each frame (specular spot, shadow edge): "
+                          f"{run.incidence_measured[0]}. The cuts and numbers use the angle entered; check the "
+                          "logbook for these frames."]
         methods = methods_text(run.first_metadata or {})
         where = "its _analysis.json" if choices.per_frame else f'"frame_geometry" of {names["record"]}'
         differ = differing_geometry_lines(run.frame_geometry, where)
@@ -579,6 +621,8 @@ def batch_record(run: BatchRun, files: Sequence[Path]) -> dict[str, Any]:
         record["frame_geometry"] = [{"frame": frame,
                                      **{FRAME_GEOMETRY[label][0]: value for label, value in values.items()}}
                                     for frame, values in run.frame_geometry]
+    if run.incidence_measured is not None:
+        record["incidence_measured_in_frames"] = run.incidence_measured[1]
     if run.converted_frames:
         record["converted_frames"] = run.converted_frames
     if run.suffixes:

@@ -299,7 +299,8 @@ def test_find_peaks_on_a_tall_halo_asks_for_the_halo_and_then_leaves_its_top_to_
 
 
 def test_a_peak_added_where_there_is_none_shows_where_it_ended_without_digits_it_does_not_have(page) -> None:
-    """Its area goes to 0 and the fit's covariance with it: no ± of 13 digits, no width of a peak that is not there."""
+    """Its area goes to 0 and the fit's covariance with it: no ± of 13 digits, no width of a peak that is not there;
+    its position is not determined, said first, with where the fit ended."""
     from src.gimap.features.analyze.domain.peak_window import NOT_SIGNIFICANT
 
     dialog = page.peak_window_dialog()
@@ -313,5 +314,9 @@ def test_a_peak_added_where_there_is_none_shows_where_it_ended_without_digits_it
             if NOT_SIGNIFICANT in dialog.peak_table.item(row, 7).toolTip() + dialog.peak_table.item(row, 7).text()]
     assert rows, [dialog.peak_table.item(row, 7).text() for row in range(dialog.peak_table.rowCount())]
     q, d, fwhm = (dialog.peak_table.item(rows[0], column).text() for column in (1, 2, 3))
-    assert fwhm == "—" and "(" not in q and "(" not in d
+    assert d == fwhm == "—"
+    for start in ("not determined (window edge ", "not determined (no significant peak; the fit ended at "):
+        q = q.removeprefix(start) if q.startswith(start) else q
+    assert q.endswith(")") and "(" not in q
+    q = q.removesuffix(")")
     assert len(q.replace("0.", "").replace(".", "").lstrip("0")) <= 4  # four significant digits

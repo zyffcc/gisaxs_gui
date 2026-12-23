@@ -295,6 +295,10 @@ class GisaxsToolsMixin:
             "q": spacing.q, "distance_nm": spacing.distance_nm, "snr": spacing.snr, "kind": spacing.kind,
             # (the standard error of a resolved maximum; None for a broad peak or a shoulder)
             "distance_err_nm": spacing.distance_err_nm if math.isfinite(spacing.distance_err_nm) else None,
+            # (a more significant maximum farther out: a form factor maximum or a second order; None without one)
+            "outer_maximum": None if spacing.outer is None else {
+                "q": spacing.outer[0], "distance_nm": 2.0 * math.pi / spacing.outer[0] / 10.0,
+                "significance": spacing.outer[1]},
         }
         self.results.gisaxs["spacing"] = record
         rise = None

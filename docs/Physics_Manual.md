@@ -3250,7 +3250,9 @@ peaks of the window. A_k is the integrated intensity of peak k. The halo is a un
 measured amorphous curve I_ref interpolated linearly onto the points and scaled by s, not shifted. The fit is weighted
 least squares with the curve's σ as in §7.4; the covariance is scaled by max(1, χ²ᵣ). A curve without σ is fitted
 unweighted, and the covariance is scaled by χ²ᵣ, which is then the residual variance; the notes on χ²ᵣ below are not
-given for it. Above χ²ᵣ = 10 the scaled errors still assume the model's shape, so the window is refitted with each
+given for it. Above χ²ᵣ = 10 the scaled errors still assume the model's shape, and on a cut along q_y a peak broader
+than 15 % of its q (a correlation peak, often as wide as its window) trades off against the straight background, so
+in both cases the window is refitted with each
 edge moved inward and outward by 10 % of its width (from the first fit; an inward window that would leave out a
 starting position is skipped), and each peak's note gives the largest |Δq| (and d·|Δq|/q) over the windows that keep
 the same peaks. The spread measures how much the window and the background under it move a peak, not the bias of
@@ -3286,9 +3288,16 @@ a twelfth of the window's points or three FWHM of the most prominent peak, which
 the window), so a peak in a narrow window is not followed by the envelope. The top of a tall halo, which an envelope
 narrower than the halo cuts off, stands above it as a maximum at least 0.125 Å⁻¹ wide (half the narrowest Gaussian
 halo): when the fit has a halo it gets no starting peak, nor do the maxima on its flanks; without one the dialog says
-that it is as broad as a halo. On a cut along q_y
+that it is as broad as a halo (not on a cut along q_y or in a q box, which have no halo). Without a halo and with
+nothing found, the highest point of the curve smoothed over two points gets the starting peak when it lies at least
+5σ above the straight line through the means of the window's three first and three last points, six points or more
+from either end, and the smoothed curve rises to it and falls after it by 5σ each (a falling curve that bends, as a
+Guinier roll-off does, lies above that line as well and has no peak): a peak broader than the envelope, which follows it (the correlation peak of particles on a cut along
+q_y often fills its window). Another frame, while the dialog is open or when it is opened again on another frame,
+keeps the window and finds the starting peaks again. On a cut along q_y
 the window opens at the first minimum of the smoothed curve beyond q_y = 0, past the specular reflection and the beam
-tail. A Gaussian halo is started at the window's
+tail, and a peak broader than 15 % of its q is said as the correlation peak of particles or domains, whose width is
+the spread of their distances, not a size (2π/FWHM: about the length over which their positions stay correlated). A Gaussian halo is started at the window's
 centre, quarter and three quarters, and the lowest χ² is kept. In a batch a frame can start from the last frame
 whose fit was clean: fitted, Xc determined, and no peak at a limit of its width or position or below 3 × its error.
 When the fit from that start is not clean, the frame is also fitted afresh and the clean fit, else the one of lower
@@ -3311,8 +3320,15 @@ Xc is *not determined*, and the reason given, when the halo's area correlates wi
 the peaks' or with one peak's by |ρ| > 0.95; when w_h ends within 0.5 % of its range of a limit; or when more than
 20 % of a Gaussian halo lies outside the window. Two neighbouring peaks are *not resolved* when their centres are
 closer than half their mean FWHM or their areas anti-correlate by ρ < −0.95: their sum holds, their single areas do
-not, and they get no size. A peak whose area is below 3 × its error is *not significant*; it, and a peak whose width
-ended at its limit, gets no size and no verdict of a broad halo, since the fit does not determine its width. A gap of
+not, and they get no size. A peak whose area is below 3 × its error is *not significant*: there is no peak, so its position, d and width
+are *not determined* (with where the fit ended), and its area and error stay. A peak whose width ended at its limit
+gets no size and no verdict of a broad halo either, since the fit does not determine its width; the width at its
+limit is shown as *not determined (limit …)*, without a ±. A peak whose centre ends within 0.5 % of the
+window's span of one of its ends lies at the window's edge: the tail of something outside the window, or a peak the
+window cuts. Its position, d, width and size are *not determined*, its area is not compared with the other peaks',
+and the dialog asks to move or widen the window. The tables and the record leave the values that are not determined
+empty and say where the fit stopped; such positions are not indexed and do not enter the ordered-structure check or
+the calibration line check. A gap of
 the curve (a step of more than 1.5 bins between the points left, from bins without pixels) within 1.5 FWHM of a
 peak's centre is noted: its width and area rest on fewer points. When every peak of the
 window is not significant, Xc is near 0 and is also given as an upper bound, Xc < max(0, Xc) + 1.96 σ(Xc) (95 %).
@@ -3632,11 +3648,18 @@ D* = 2π / q*                                                                   
 
 is reported as a **length scale of the cut** (in nm: 2π/q*/10): the decision *2π/q\* = … nm at the peak of the cut
 (|qy| = … Å⁻¹)*, with the reason *a length scale, not necessarily the particle spacing; check it with a model fit*.
-If there is none, or the most significant maximum of the cut itself is more significant than it and does not lie
-within its FWHM, that maximum is reported as a **broad peak** (`broad_maximum`): *… at a broad peak of the cut (…)*,
-with the same reason. (A weak maximum far out, such as a ripple of the form factor near the end of the cut, can be the
-only peak the search resolves while the correlation peak, with a module gap under it, cannot be fitted; the two
-significances, in standard errors, are compared.) The peak search looks at the cut minus a background, in
+If there is none, or the innermost maximum of the cut itself lies inside it and not within its FWHM, a resolved peak
+on that maximum (within its FWHM) is reported instead, with its q and ±, and without one that maximum is reported as
+a **broad peak** (`broad_maximum`): *… at a broad peak of the cut (…)*, with the same reason. (A weak
+maximum far out, such as a ripple of the form factor near the end of the cut, can be the only peak the search resolves
+while the correlation peak, with a module gap under it, cannot be fitted.) The innermost maximum is taken, not the most
+significant one: the interference maximum of particles that do not overlap (D ≥ 2R) lies below π/R, inside the first
+side maximum of their form factor (about 5.76/R for spheres), which can be the more significant of the two. A maximum
+of the cut beyond 1.15 q* that is more significant than every maximum at or inside q*, and than the reading itself
+(its SNR), is named beside the length: *a
+more significant maximum lies farther out, at |qy| = … Å⁻¹ (2π/q … nm): another length of the sample, a maximum of
+the form factor or a second order; a model fit tells which* (key `spacing.outer_maximum`). The peak search looks at
+the cut minus a background, in
 which a change of slope looks like a peak too, and a broad peak — the correlation peak of particles is wider than the
 0.15 q_0 "broad" limit of GIWAXS — is partly taken for background or missed; this rule asks the measured cut. A local
 maximum of the cut (found on the cut smoothed with a Gaussian of 2 bins) counts when the mean over ±h around it lies
@@ -6242,6 +6265,24 @@ only to a frame that is odd for its shape as well: a dimmer copy of the same cur
 attenuator rather than a lost beam. The reason gives ȳ_f / M (*0.4 % of the series' median
 intensity: probably no beam*). A map with a background taken off (M ≤ 0) is not tested.
 
+**Frames of another intensity.** A frame whose shape matches its neighbours but whose overall intensity does not is
+odd as well. With L_f the frame's mean log10 I over the compared bins (Analyze ▸ Series adds log10 of 1 / exposure
+time where the frames' exposures differ and the map is not divided by them):
+
+```text
+step  ⇔  |L_f − (L_{f−1} + L_{f+1})/2| > log10 1.5   and   |L_{f+1} − L_{f−1}| < ½ |L_f − (L_{f−1} + L_{f+1})/2|      (11.39b)
+```
+
+The frame departs by more than a factor 1.5 from the mean of the two frames beside it while those two agree within
+half that departure (a frame counted twice as long on a series that dims departs by a little less than 2). A sample that grows or a film that thins brightens or dims the series by small steps, and a lasting
+change (a new attenuator, a beam refill) moves every later frame with it; neither is caught. One frame at a fifth of
+the beam, behind an attenuator or with a shorter exposure is. The first and the last frame, frames beside an odd
+frame and frames already odd are not tested. The reason gives 10^(L_f − (L_{f−1} + L_{f+1})/2) (*20 % of the
+intensity of the frames beside it, with their shape*), the causes that fit a dimmer frame (a shorter exposure, an
+attenuator, a drop of the beam) or a brighter one (a longer exposure, an attenuator taken out, a stronger beam), and
+names the exposure time and the beam monitor to check.
+Compare tests each series the same way.
+
 Odd frames keep their row: they are assigned to the stage they lie in, but they are left out of the components, the cut, the stage means, the end states of Compare and (on request) the next Batch Export.
 
 Implementation: `src/gimap/shared/series_stages/comparable.py`
@@ -6611,8 +6652,15 @@ the same move: the film's critical angle changes (a film that forms on a substra
 band takes over from the substrate's), or αi changes (a stage that tilts as it heats, a sample that bends as it
 dries). In the second case the exit angles of those frames, computed with the nominal αi, are off by Δαi, and so is
 q_z corrected for refraction, which takes αi and αf apart; q_z of a pixel in vacuum, about k (αi + αf), changes only
-in second order. The specular spot tells the two causes apart, since it lies 2αi above the direct beam whatever the
-film: **Measure from frame** on one of those frames (User Manual 4.1).
+in second order. The band's brightest row moves without either as well: in the first term of the DWBA the band is
+the transmission function times the particles' form factor, which falls with q_z, and particles that grow make it fall
+faster and pull the brightest row below αc (spheres whose radius grows from 4.2 to 7 nm at 11 keV, αi = 0.4°,
+αc = 0.165°: from 0.165° to 0.118° at q_y = 0). The specular spot, or the shadow edge where a beam stop covers it,
+tells a change of αi from the other two, since they lie 2αi and αi above the direct beam whatever the film: **Measure
+from frame** (User Manual 4.1) on a first and a late frame; the same αi on both means the sample changed. An αi read
+from the band itself (by a material's critical angle) moves with the band and comes out low on a late frame of a
+growth; it cannot tell the causes apart. The notice says
+which way the band moved on the detector (down, towards the horizon, or up) and all three causes.
 
 **What is compared.** Each row of a GISAXS map keeps the row and exit angle of its frame's Yoneda band, found as in
 the automatic cut (section 8.1), and the edges of a horizontal cut held for every frame (section 11.1). With n ≥ 6
@@ -6653,7 +6701,20 @@ applied. A frame differs when
 Five errors, since three would be crossed by chance in a series of hundreds of frames; 0.03°, since a well-lit spot has
 an error of a few thousandths of a degree, less than a goniometer's jitter. When the median of three or more estimates
 itself differs from αi by more than max(5 median σ, 0.03°), the angle entered is off for the whole series and that is
-said once, with the median. The frames are named with what to do: leave them out of the map and analyse them on
+said once, with the median. A stage that slips and stays moves a run of frames together, by less than 0.03° perhaps,
+which no frame alone shows; a run of three or more consecutive frames (frame numbers at most two apart) that each lie
+more than 2.5σ from αi on the same side differs together when the weighted mean of the run, ᾱ ± σ̄, satisfies
+
+```text
+|ᾱ − αi| > max(5σ̄, 0.02°)   and   |ᾱ − median(α̂ of the other frames)| > max(5σ̄, 0.02°)
+```
+
+A goniometer's jitter moves one frame up and the next down and makes no run; a run of every frame is no run (the
+median above judges the whole series); frames that agree are named with the one
+value ᾱ ± σ̄. On invented series
+(σ = 0.006° a frame, 200 noise draws each), 4 frames of 12 that slipped by 0.0295° were named in 191 draws; 300 frames
+whose αi wandered slowly by ± 0.01° (a period of 100 frames) gave a run in 15 draws, and 500 frames without a change in
+none. The frames are named with what to do: leave them out of the map and analyse them on
 their own at their αi, or enter the median and build the map again. The exports record each frame's estimate and the
 frames named. Not measured: frames whose angle comes from their header or name, a frame whose αi was itself measured
 and applied, and GIWAXS frames under a correction that changes the pixels the measurement needs (Lorentz, mirror fill,

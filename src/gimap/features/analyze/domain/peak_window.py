@@ -75,7 +75,20 @@ NOT_CONVERGED = "the fit did not converge ({reason})"
 UNRESOLVED_NOTE = "unresolved from peak {others}: only their sum is determined"
 NOT_SIGNIFICANT = f"not significant (area < {SIGNIFICANCE:g} × its error)"
 AS_WIDE = "as wide as half the window"
-AT_EDGE = "at the edge of its range"
+AT_EDGE = "the centre stopped at an edge of the window: no peak there, or the window cuts it"
+POSITION_FIELDS = ("q", "q_err", "d", "d_err", "fwhm", "fwhm_err")
+WIDTH_FIELDS = ("fwhm", "fwhm_err")
+
+
+def not_determined(note: str) -> tuple[str, ...]:
+    """The values of a fitted peak its fit does not determine, by its ``note`` (parts joined by "; "): position, d and
+    width of a centre that stopped at an edge of the window (``AT_EDGE``) or of a peak that is not significant (no
+    peak there: ``NOT_SIGNIFICANT``), the width at its limit (``AS_WIDE``). The tables leave them empty and the
+    reflections and structures leave such a position out; the area and its error stay (a peak absent from a frame)."""
+    parts = str(note or "").split("; ")
+    if AT_EDGE in parts or NOT_SIGNIFICANT in parts:
+        return POSITION_FIELDS
+    return WIDTH_FIELDS if AS_WIDE in parts else ()
 AT_GAP = "a gap of the curve (bins without pixels) lies under the peak: its width and area rest on fewer points"
 GAP_REACH = 1.5
 """A gap of the curve within GAP_REACH × FWHM of a peak's centre lies under the peak (``AT_GAP``)."""
@@ -588,4 +601,6 @@ def fit_window(
     )
 
 
-__all__ = ["TEMPLATES", "HALOS", "HALO_GAUSSIAN", "HALO_NONE", "HALO_REFERENCE", "Halo", "WindowFit", "WindowPeak", "fit_window"]
+__all__ = ["POSITION_FIELDS", "WIDTH_FIELDS", "not_determined",
+           "TEMPLATES", "HALOS", "HALO_GAUSSIAN", "HALO_NONE", "HALO_REFERENCE", "Halo", "WindowFit", "WindowPeak",
+           "fit_window"]

@@ -110,6 +110,7 @@ class BatchExportDialog(FolderSettingsMixin, BatchFolderMixin, QDialog, BatchExp
         frames_text: str = "",
         sum_size: int = 1,
         notes: Sequence[str] = (),
+        facts: Sequence[str] = (),
         cut_text: Optional[Callable[[], str]] = None,
         pin_cuts: Optional[bool] = None,
         set_pin_cuts: Optional[Callable[[bool], None]] = None,
@@ -127,7 +128,8 @@ class BatchExportDialog(FolderSettingsMixin, BatchFolderMixin, QDialog, BatchExp
     ):
         """``frames``: what the batch has to do, one for each request (a sum of N frames is one);
         ``frames_text``: how to say them (default: “N frames from M files”); ``sum_size``: the N of a sum;
-        ``notes``: what must be known about the frames before they are exported. ``cut_text()``: where the
+        ``notes``: what must be known about the frames before they are exported (in the warning colour);
+        ``facts``: what is so of them and needs no look (where their geometry comes from). ``cut_text()``: where the
         automatic cut of every frame is taken; ``pin_cuts`` (``None``: no such choice) and ``set_pin_cuts``:
         one cut for every frame, and how to change that. ``cost(choices, frames)`` → bytes per frame, bytes in
         all, seconds. ``fit_keys``: the curve keys of ``fit_targets``. ``beside``: the folder next to the data;
@@ -236,7 +238,7 @@ class BatchExportDialog(FolderSettingsMixin, BatchFolderMixin, QDialog, BatchExp
         # the cut of every frame, the folder and the rest (``batch_summary.py``)
         self._setup_folder(destination=destination, subfolder=subfolder, beside=beside, carried=carried, cost=cost,
                            cut_text=cut_text, pin_cuts=pin_cuts, set_pin_cuts=set_pin_cuts, notes=notes, sum_size=sum_size,
-                           reading=reading)
+                           reading=reading, facts=facts)
         # Restoring formats can emit currentIndexChanged: the summary needs the complete folder state first.
         for combo in (self.text_format_combo, self.image_format_combo, self.frame_format_combo, self.image_scale_combo):
             combo.currentIndexChanged.connect(self._sync)

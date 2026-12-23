@@ -22,6 +22,9 @@ from .report_language import ENGLISH, heading
 
 FORM_FACTOR_LINE = ("The model fit describes this peak without interference between the particles: it is a maximum of "
                     "the particles' own form factor, not a spacing.")
+OUTER_LINE = ("A more significant maximum lies farther out, at |qy| = {q} Å⁻¹ (2π/q {d} nm): another length of the "
+              "sample, a maximum of the form factor or a second order; a model fit tells which.")
+"""Said after 2π/q* when the cut has a more significant maximum beyond the one it is read at (``Spacing.outer``)."""
 
 
 ASYMMETRY_DEFINITION = (
@@ -223,6 +226,9 @@ def gisaxs_sections(report: dict, language: str = ENGLISH) -> list[str]:
                      f"{LENGTH_SCALE}.")
         if spacing.get("reading") == "form factor":  # (gisaxs_procedure.FORM_FACTOR)
             lines.append(f"- {FORM_FACTOR_LINE}")
+        outer = spacing.get("outer_maximum")
+        if outer:
+            lines.append("- " + OUTER_LINE.format(q=f"{outer['q']:.4g}", d=f"{outer['distance_nm']:.3g}"))
     ordered = gisaxs.get("structure")
     if ordered:
         lines.append(f"- The maxima are {ordered['text']} ({IN_PLANE}).")

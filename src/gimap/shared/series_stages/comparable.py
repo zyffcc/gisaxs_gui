@@ -27,6 +27,7 @@
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, replace
 from typing import Optional, Sequence
 
@@ -65,6 +66,19 @@ DIM_STEP = 5.0
 """… and this many times darker (its median frame) than the frames on either side of it had no beam (a shutter
 closed, a beam partly or wholly lost): a sample that grows from nothing brightens by small steps and is not caught."""
 DIM_REASON = "{percent} % of the series' median intensity: probably no beam (shutter closed or beam lost)"
+STEP = math.log10(1.5)
+"""A frame whose overall intensity (mean log10 I) departs by more than this (a factor 1.5) from the mean of the frames
+on either side of it, while those two agree within half that departure, is odd for its intensity alone: growth
+brightens or dims a series by small steps, a beam drop, an attenuator or a shorter exposure in one frame."""
+STEP_REASON = ("{percent} % of the intensity of the frames beside it, with their shape: a shorter exposure, an "
+               "attenuator or a drop of the beam; check the frame's exposure time and the beam monitor")
+STEP_REASON_BRIGHTER = ("{percent} % of the intensity of the frames beside it, with their shape: a longer exposure, an "
+                        "attenuator taken out or a stronger beam; check the frame's exposure time and the beam monitor")
+
+
+def step_reason(step: float) -> str:
+    """The template of the reason of a frame odd for its intensity alone: dimmer or brighter than its neighbours."""
+    return STEP_REASON_BRIGHTER if step > 1.0 else STEP_REASON
 
 
 @dataclass(frozen=True)
@@ -93,11 +107,15 @@ class OddFrame:
     """The difference sits in a few bins: probably the detector, not the sample."""
     dim: Optional[float] = None
     """Its intensity as a share of the series' median, when it is odd for having nearly none (``dim_frames``)."""
+    step: Optional[float] = None
+    """Its intensity as a share of the frames beside it, when it is odd for its intensity alone (``step_frames``)."""
 
     @property
     def reason(self) -> str:
         if self.dim is not None:
             return DIM_REASON.format(percent=dim_percent(self.dim))
+        if self.step is not None:
+            return step_reason(self.step).format(percent=step_percent(self.step))
         if self.q is None:
             return "no finite positive intensity in the compared range"
         if self.narrow:
@@ -227,6 +245,13 @@ def dim_percent(share: float) -> str:
     return f"{100.0 * share:.2g}"
 
 
+def step_percent(share: float) -> str:
+    """``0.226`` → ``23``, ``3.0`` → ``300``: a frame's intensity as a share of its neighbours, in per cent (two
+    digits below 100, whole numbers above)."""
+    value = 100.0 * share
+    return f"{value:.2g}" if value < 100 else f"{value:.0f}"
+
+
 def dim_frames(image, scale=None, *, share: float = DIM_SHARE, step: float = DIM_STEP) -> tuple[OddFrame, ...]:
     """Frames with nearly no intensity: the mean of a row (``image``: rows × bins, NaN where none), times ``scale``
     of the row (1 / exposure when the rows' exposures differ and are not divided out; NaN: not known, the row not
@@ -276,6 +301,34 @@ def with_dim(odd, image, scale=None, *, shape_too: bool = False) -> tuple[OddFra
     attenuator, not a lost beam)."""
     found = {frame.row: frame for frame in odd}
     found.update((frame.row, frame) for frame in dim_frames(image, scale) if not shape_too or frame.row in found)
+    return tuple(found[row] for row in sorted(found))
+
+
+def step_frames(level, scale=None, *, step: float = STEP, skip=()) -> tuple[OddFrame, ...]:
+    """Frames odd for their overall intensity alone (``STEP``): ``level`` is every frame's mean log10 I over the
+    compared bins (``Comparable.level``), ``scale`` a factor per frame (1 / exposure; NaN: not known) the intensity
+    is compared with, ``skip`` rows already odd, which are neither tested nor used as a neighbour."""
+    level = np.asarray(level, dtype=float).copy()
+    if scale is not None:
+        with np.errstate(invalid="ignore", divide="ignore"):
+            factor = np.log10(np.asarray(scale, dtype=float))
+        level = level + np.where(np.isfinite(factor), factor, np.nan)
+    skipped = set(int(row) for row in skip)
+    found = []
+    for row in range(1, level.size - 1):
+        if {row - 1, row, row + 1} & skipped or not np.all(np.isfinite(level[row - 1:row + 2])):
+            continue
+        before, after = level[row - 1], level[row + 1]
+        departure = level[row] - 0.5 * (before + after)
+        if abs(departure) > step and abs(after - before) < 0.5 * abs(departure):
+            found.append(OddFrame(row, None, None, False, step=float(10.0 ** departure)))
+    return tuple(found)
+
+
+def with_steps(odd, level, scale=None) -> tuple[OddFrame, ...]:
+    """``odd`` and the frames odd for their intensity alone (``step_frames``), one per row, in row order."""
+    found = {frame.row: frame for frame in odd}
+    found.update((frame.row, frame) for frame in step_frames(level, scale, skip=found))
     return tuple(found[row] for row in sorted(found))
 
 

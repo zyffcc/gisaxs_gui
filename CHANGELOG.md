@@ -967,6 +967,33 @@ the end of this version before you update.
 
 ### Analyze
 
+- **Fit Peaks: a peak at the window's edge, or none.** A peak whose centre stops at an edge of the window has no
+  position, d, width or size (*not determined (window edge …)*), is not counted as the strongest peak, and the line
+  under the table asks to move or widen the window. A peak that is not significant has no position either (*not
+  determined (no significant peak; the fit ended at …)*). A width at its limit reads *not determined (limit …)*, without a ±. The saved
+  table, the Batch Export tables and the record leave these values empty and say where the fit stopped; such a peak
+  is not indexed and does not enter the peak positions or the calibration line check.
+- **2π/q\* reads the innermost broad maximum.** Of several broad maxima of the horizontal cut, the innermost gives
+  the in-plane length (the correlation peak of particles that do not overlap lies inside the first side maximum of
+  their form factor); a more significant maximum farther out is named after it with its own 2π/q, as another length
+  of the sample, a maximum of the form factor or a second order. Results, the automatic analysis's report and the
+  record (`outer_maximum`) say it (Physics and Methods 8.4).
+- **A horizontal cut away from the frame's Yoneda band is said beside the in-plane length.** When the cut was held
+  for every frame or set by hand and the frame's band lies outside it, Results says at which row and exit angle the
+  band lies and that 2π/q\* is read at another exit angle; the record has `outside_horizontal_cut`.
+- **Fit Peaks finds the starting peaks of each frame.** Another frame (while **Fit Peaks in a Window** is open, or
+  when it is opened again on another frame) keeps the window and the settings and finds its starting peaks again: a
+  peak that moved gets its starting peak where it now is, a frame without a peak in the window gets none. Without a halo, a broad maximum that fills the window (the
+  correlation peak of particles on a cut along qy) gets a starting peak when it stands 5σ above the line through the
+  window's ends. On a cut along qy a broad peak's note speaks of the spread of the particles' distances and of
+  2π/FWHM as the length over which their positions stay correlated, not of crystallites or amorphous order. Such a
+  broad peak also says how far its q moves with the window 10 % narrower or wider at each edge, at any χ²ᵣ.
+- **The Measure dialog says when a band-based αi comes out low.** The αi the Yoneda band gives for each material
+  comes with the note that particles pull the band's brightest row below the critical angle as they grow, so on a
+  late frame of a growth these values are low; the reflected beam and the shadow edge do not depend on the band.
+- **Measure from frame without a change leaves no Undo step.** A measurement that applies nothing (it agrees with the
+  αi kept, or a sample roll that is not significant) no longer adds *Undo: αi measurement* and no longer marks a
+  series map *Built with other settings*; a measured αi that is applied is still a step.
 - **Automatic names its pick.** With **Automatic (match detector)** selected, the Instrument profile list says
   what it picked for the frame shown: *Automatic: the .poni beside the frame*, or the matched profile.
 - **The geometry's tooltip above the image reads as text**: a saved calibration's source is shown one part per
@@ -2464,6 +2491,23 @@ the end of this version before you update.
 
 ### Analyze: series
 
+- **Frames that slipped together.** Three or more frames in a row whose αi, measured in each frame, lies on the same
+  side of the angle entered are named together when their mean differs, with that mean and its error (*Frames 9–12
+  give αi = 0.3795 ± 0.0031° together …*), also when each frame alone differs by less than 0.03°.
+  The README of a Batch Export with its live map names these frames too.
+- **A frame of another intensity is an odd frame.** A frame whose intensity departs from the mean of the frames
+  beside it by more than a factor of 1.5 while those two agree, with the same shape (a shorter or longer exposure, an
+  attenuator put in or taken out, a drop of the beam), is listed as an odd frame with its share of their intensity and
+  the causes that fit a dimmer or a brighter frame, and no longer starts a stage
+  (Physics and Methods 11.5, equation 11.39b). Compare uses the same test.
+- **The default trace window of a GISAXS horizontal cut stays on one side of qy = 0.** Peak spacing d and the early
+  peak window start where the side structure rises, past the specular rod and the beam tail, instead of spanning
+  both halves of the cut.
+- **The Yoneda band's move says which way and why.** The notice says whether the band moved down the detector
+  (towards the horizon) or up, and names three causes: a change of the film's critical angle, of the size of the
+  particles (their form factor pulls the band's brightest row below αc as they grow) or of αi. Measure from frame on
+  a first and a late frame tells a change of αi apart by the reflected beam or the shadow edge, not by the band
+  (Physics and Methods 11.17).
 - **A constant time step is named as such.** The Frame axis items it gives read *time (min) · Δt = 150 s*, apart
   from the frames' own **Time (s)**.
 - **αi measured in each frame of a series.** When αi was entered or comes from the profile, Build Map and the live map
@@ -2669,6 +2713,15 @@ the end of this version before you update.
 
 ### Batch Export and Send Series to Fitting
 
+- **Every table of all frames says where it came from.** The `<batch>_<curve>_frames` tables and the fit tables
+  carry the GIMaP version and the batch record's name, the calibration and other files besides the frames with their
+  SHA-256, the first frame's geometry, mask and intensity lines, and the quantities in which frames differ.
+- **README names the calibration file and the Yoneda band's move.** Its geometry line names the `.poni` the first
+  frame used; with **Numbers without a model** it says whether the Yoneda band moved along the frames by more than 3
+  times its error, from which exit angle to which.
+- **The geometry lines of the Batch dialog are grey when there is nothing to check.** *Geometry from … beside them*
+  and *as the frame on screen* are shown muted; a folder whose frames may find no geometry stays with the warnings.
+- **Long y labels of the trend figures wrap** onto two lines instead of being cut off at a short panel's ends.
 - **A trial window fit of a late frame follows the batch's peak.** **Try on This Frame** with **Peaks in a window**
   starts a frame that a batch of the same window fitted from the values the batch started it with, so it gives the
   batch's answer instead of locking onto another peak near the window's own values; for other frames it says that it

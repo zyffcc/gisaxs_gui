@@ -2,10 +2,12 @@
 
 Run Automatic Analysis and Analyze's numbers without a model read the cut the same way: the half (or the mean of both
 halves) a fit would take (``signed_cut``), the peak search of ``radial_peaks`` with a background window of 0.02 Å⁻¹,
-maxima at least ten bins from qy = 0. The strongest resolved side maximum (SNR ≥ 5) gives 2π/q*, unless the most
-significant maximum of the cut itself (``broad_maximum``) is more significant and elsewhere: the correlation peak of
-particles is broad, and the search, which looks at the cut minus a background, can take it for background or for a
-change of slope (or fail to fit it over a gap), and keep only a weak maximum far out; without either, the
+maxima at least ten bins from qy = 0. The strongest resolved side maximum (SNR ≥ 5) gives 2π/q*, unless the innermost
+maximum of the cut itself (``broad_maximum``) lies inside it: the correlation peak of particles is broad, and the
+search, which looks at the cut minus a background, can take it for background or for a change of slope (or fail to
+fit it over a gap), and keep only a weak maximum far out; the interference maximum of particles that do not overlap
+lies inside the first side maximum of their form factor, so the innermost maximum is the one 2π/q* is about, and a
+more significant one farther out is named beside it (``Spacing.outer``); without either, the
 strongest shoulder (SNR ≥ 5) where the log-log slope of the cut flattens between two steeper stretches
 (``slope_flattening``): a change of slope, a hint rather than a measurement. The search finds a "shoulder" on the
 bend of any central peak too (a third of its width out, wherever the cut starts); there the slope only steepens.
@@ -42,6 +44,8 @@ FLATTENING_Z = 5.0
 the steepest slope outside it …"""
 FLATTENING_MIN = 0.25
 """… and by at least this much: in strong counts a ripple of a few hundredths in the slope is no change of slope."""
+OUTER_RATIO = 1.15
+"""A maximum farther out than this × q* is another maximum of the cut, not the one 2π/q* is read at."""
 NOT_REFLECTIONS = frozenset({"spike", "broad", "fit_failed"})
 """Maxima that are no Bragg reflection of an ordered film: a spike, a halo (wider than ``BROAD_RELATIVE_WIDTH`` of its
 q: the correlation peak of particles, a form factor), a maximum whose fit failed."""
@@ -63,6 +67,10 @@ class Spacing:
     ``shoulder`` (a change of slope only: a hint, not a measurement)."""
     q_err: float = math.nan
     """The standard error of ``q`` from the fit of a resolved maximum (Å⁻¹); NaN for the other kinds."""
+    outer: Optional[tuple[float, float]] = None
+    """``(|qy| in Å⁻¹, significance)`` of the most significant maximum of the cut (``broad_maxima``) farther out than
+    ``OUTER_RATIO`` × ``q``, when it is more significant than every maximum at or inside ``q``: a maximum of the form
+    factor or a second order, which a model fit tells apart; ``None`` otherwise."""
 
     @property
     def distance_err_nm(self) -> float:
@@ -94,7 +102,14 @@ def _same_maximum(peak, q_found: float) -> bool:
 
 
 def broad_maximum(q, intensity, error, q_min: float) -> Optional[tuple[float, float]]:
-    """The most significant maximum of the measured cut beyond ``q_min``: (|qy| in Å⁻¹, its significance), or None.
+    """The innermost maximum of the measured cut beyond ``q_min`` (``broad_maxima``): (|qy| in Å⁻¹, its
+    significance), or None."""
+    found = broad_maxima(q, intensity, error, q_min)
+    return found[0] if found else None
+
+
+def broad_maxima(q, intensity, error, q_min: float) -> list[tuple[float, float]]:
+    """The maxima of the measured cut beyond ``q_min``: (|qy| in Å⁻¹, its significance) of each, inside out.
 
     The peak search finds peaks in the cut minus a background, where a change of slope looks like a peak too and a
     broad peak can be taken for background; this asks the cut itself. A local maximum of the cut (smoothed over two
@@ -112,12 +127,12 @@ def broad_maximum(q, intensity, error, q_min: float) -> Optional[tuple[float, fl
     intensity, error = np.asarray(intensity, dtype=float), np.asarray(error, dtype=float)
     keep = np.isfinite(q) & np.isfinite(intensity) & np.isfinite(error) & (error > 0)
     if keep.sum() < 2 * SPACING_MIN_POINTS:
-        return None
+        return []
     order = np.argsort(q[keep])
     q, intensity, error = q[keep][order], intensity[keep][order], error[keep][order]
     step = float(np.median(np.diff(q)))
     if not step > 0:
-        return None
+        return []
     smooth = gaussian_filter1d(intensity, 2.0)  # only to find the maxima: the test uses the cut and its errors
     first = int(np.searchsorted(q, q_min))
 
@@ -126,7 +141,7 @@ def broad_maximum(q, intensity, error, q_min: float) -> Optional[tuple[float, fl
         count = int(near.sum())
         return (float(intensity[near].mean()), float(np.sqrt(np.sum(error[near] ** 2)) / count)) if count else None
 
-    best = None
+    found = []
     for index in local_maxima(smooth)[0]:
         if index <= first or index >= len(q) - 1:
             continue
@@ -163,9 +178,8 @@ def broad_maximum(q, intensity, error, q_min: float) -> Optional[tuple[float, fl
                 position += float(np.clip(0.5 * (left - right) / curvature, -1.0, 1.0)) * 0.5 * sum(spacings)
         if position <= 0:
             continue
-        if best is None or min(drops) > best[1]:
-            best = (position, float(min(drops)))
-    return best
+        found.append((position, float(min(drops))))
+    return found
 
 
 def rise_to_end(q, intensity, error, q_min: float) -> Optional[tuple[float, float, float, float]]:
@@ -271,22 +285,35 @@ def slope_flattening(q, intensity, error, q_shoulder: float, q_min: float) -> Op
     return best
 
 
+def _outer(maxima, q: float, snr: float) -> Optional[tuple[float, float]]:
+    """``Spacing.outer`` of a 2π/q* read at ``q`` with significance ``snr`` among the cut's ``maxima``
+    (``broad_maxima``): more significant than it and than every maximum at or inside it."""
+    beyond = [item for item in maxima if item[0] > OUTER_RATIO * q]
+    inside = [item[1] for item in maxima if item[0] <= OUTER_RATIO * q]
+    top = max(beyond, key=lambda item: item[1]) if beyond else None
+    return top if top is not None and top[1] > max([snr, *inside]) else None
+
+
 def spacing_from_peaks(peaks, *, q_min: float, cut=None) -> Optional[Spacing]:
-    """The strongest resolved side maximum (SNR ≥ 5) away from qy = 0 as a length 2π/q*, unless the most significant
-    maximum of the cut itself is more significant and not on it; else that maximum; else the strongest shoulder where
-    the slope of the cut flattens (``cut``: its q, intensity and standard errors; without it no broad maximum is looked
-    for and shoulders are not checked). A broad maximum's ``snr`` is its significance (``broad_maximum``)."""
+    """The strongest resolved side maximum (SNR ≥ 5) away from qy = 0 as a length 2π/q*, unless the innermost maximum
+    of the cut itself lies inside it and not on it; else that maximum; else the strongest shoulder where the slope of
+    the cut flattens (``cut``: its q, intensity and standard errors; without it no broad maximum is looked for and
+    shoulders are not checked). A broad maximum's ``snr`` is its significance (``broad_maxima``); a more significant
+    maximum farther out is ``Spacing.outer``."""
     side = [peak for peak in peaks if abs(peak.q) >= q_min and "spike" not in peak.flags]
     resolved = [peak for peak in side if "broad" not in peak.flags and "fit_failed" not in peak.flags
                 and peak.snr >= SHOULDER_MIN_SNR]  # the search keeps maxima from 3 σ ("weak"): one in many is noise
-    found = None if cut is None else broad_maximum(*cut, q_min)
+    maxima = [] if cut is None else broad_maxima(*cut, q_min)
+    found = maxima[0] if maxima else None
     best = _strongest(resolved) if resolved else None
-    if best is not None and found is not None and found[1] > best.snr and not _same_maximum(best, found[0]):
-        best = None  # a weak maximum far out, while the cut's own maximum is the correlation peak
+    if best is not None and found is not None and found[0] < abs(float(best.q)) and not _same_maximum(best, found[0]):
+        inner = [peak for peak in resolved if _same_maximum(peak, found[0])]  # (resolved too: its q and ±)
+        best = _strongest(inner) if inner else None  # the cut's innermost maximum is the correlation peak
     if best is not None:
         kind = "maximum"
     elif found is not None:
-        return Spacing(found[0], 2.0 * math.pi / found[0] / 10.0, found[1], "broad_maximum")
+        return Spacing(found[0], 2.0 * math.pi / found[0] / 10.0, found[1], "broad_maximum",
+                       outer=_outer(maxima, found[0], found[1]))
     else:
         shoulders = [peak for peak in side if peak.snr >= SHOULDER_MIN_SNR]
         if cut is not None:
@@ -296,7 +323,8 @@ def spacing_from_peaks(peaks, *, q_min: float, cut=None) -> Optional[Spacing]:
         best, kind = _strongest(shoulders), "shoulder"
     q = abs(float(best.q))
     q_err = float(getattr(best, "q_err", math.nan)) if kind == "maximum" else math.nan
-    return Spacing(q, 2.0 * math.pi / q / 10.0, float(best.snr), kind, q_err if math.isfinite(q_err) else math.nan)
+    return Spacing(q, 2.0 * math.pi / q / 10.0, float(best.snr), kind, q_err if math.isfinite(q_err) else math.nan,
+                   outer=_outer(maxima, q, float(best.snr)) if kind == "maximum" else None)
 
 
 @dataclass(frozen=True)
@@ -336,5 +364,6 @@ def cut_spacing(q, intensity, sigma, pixels, side: Optional[str] = None, *, min_
 
 
 __all__ = ["CutSpacing", "FLATTENING_MIN", "FLATTENING_Z", "MAXIMUM_DEPTH", "MAXIMUM_Z", "NOT_REFLECTIONS",
-           "SHOULDER_MIN_SNR", "SLOPE_WINDOW", "SPACING_MIN_POINTS", "SPACING_WINDOW", "Spacing", "broad_maximum",
-           "cut_spacing", "ordered_structure", "rise_to_end", "slope_flattening", "spacing_from_peaks"]
+           "OUTER_RATIO", "SHOULDER_MIN_SNR", "SLOPE_WINDOW", "SPACING_MIN_POINTS", "SPACING_WINDOW", "Spacing",
+           "broad_maxima", "broad_maximum", "cut_spacing", "ordered_structure", "rise_to_end", "slope_flattening",
+           "spacing_from_peaks"]

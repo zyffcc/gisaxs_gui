@@ -33,6 +33,13 @@ entered (in a series of hundreds of frames three errors would be crossed by chan
 error of a few thousandths of a degree, less than the jitter of a goniometer)."""
 LEAST_FOR_MEDIAN = 3
 """Frames with an estimate needed for their median to speak for the series."""
+RUN_FRAMES, RUN_SIGMAS, RUN_LEAST_DEG, RUN_GAP = 3, 2.5, 0.02, 2
+"""A run of at least ``RUN_FRAMES`` consecutive frames (numbers at most ``RUN_GAP`` apart), each more than
+``RUN_SIGMAS`` of its error from the angle entered on the same side, differs together when its weighted mean lies
+farther than ``SIGMAS`` of the mean's error and ``RUN_LEAST_DEG`` from the angle entered and from the median of the
+other frames: a stage that slipped and stayed, which a goniometer's jitter (one frame up, the next down) or a slow
+wander of 0.01° does not make, and which each frame alone may not show. A run of every frame is no run: the series
+as a whole is judged by its median (``SERIES_OFF``)."""
 NOMINAL_SOURCES = ("entered", "profile")
 """αi measured only when it was entered or comes from the profile: an angle of each frame's header or name is that
 frame's own."""
@@ -46,6 +53,10 @@ FRAME_OFF = ("Frame {frames} gives αi = {estimate}° (from {feature}), not the 
 FRAMES_OFF = ("Frames {frames} give αi = {low}–{high}° (from {feature}), not the {nominal}° set in Geometry: if the "
               "logbook agrees, leave them out of the map (Remove frame; Choose Frames… for a file of several frames) "
               "and analyse them on their own at their αi")
+FRAMES_OFF_ONE = ("Frames {frames} give αi = {estimate}° together (from {feature}), not the {nominal}° set in "
+                  "Geometry: if the logbook agrees, leave them out of the map (Remove frame; Choose Frames… for a file "
+                  "of several frames) and analyse them on their own at that αi")
+"""``FRAMES_OFF`` for frames whose estimates agree (one value: their weighted mean and its error)."""
 
 
 def frame_estimate(analysis) -> Optional[tuple]:
@@ -121,6 +132,11 @@ class IncidenceOffsets:
             return FRAME_OFF, {"frames": numbers[0], "estimate": format_number(deg, error), "feature": feature,
                                "nominal": nominal}
         degs = [deg for _frame, deg, *_rest in self.frames]
+        if f"{min(degs):.2f}" == f"{max(degs):.2f}":  # (one angle: “0.38–0.38°” says nothing)
+            weights = 1.0 / np.maximum([error for _frame, _deg, error, _feature in self.frames], 1e-6) ** 2
+            mean, error = float(np.sum(weights * np.array(degs)) / np.sum(weights)), float(np.sum(weights) ** -0.5)
+            return FRAMES_OFF_ONE, {"frames": runs(numbers), "estimate": format_number(mean, error),
+                                    "feature": feature, "nominal": nominal}
         return FRAMES_OFF, {"frames": runs(numbers), "low": f"{min(degs):.2f}", "high": f"{max(degs):.2f}",
                             "feature": feature, "nominal": nominal}
 
@@ -163,8 +179,40 @@ def incidence_offsets(series) -> Optional[IncidenceOffsets]:
         least = max(SIGMAS * error, LEAST_DEG)
         if abs(deg - nominal) > least and (median is None or abs(deg - median) > least):
             differ.append((int(fact.number), deg, error, feature))
+    named = {frame for frame, *_rest in differ}
+    differ += [(int(fact.number), *estimate) for fact, estimate in _runs(found, nominal)
+               if int(fact.number) not in named]
+    differ.sort()
     return IncidenceOffsets(nominal, len(found), median, False, tuple(differ)) if differ else None
 
 
-__all__ = ["FRAMES_OFF", "FRAME_OFF", "IncidenceOffsets", "LEAST_DEG", "LEAST_FOR_MEDIAN", "SERIES_OFF", "SIGMAS",
-           "estimate_of", "frame_estimate", "incidence_offsets"]
+def _runs(found, nominal: float) -> list:
+    """The ``(fact, estimate)`` of the runs of frames that differ together (``RUN_FRAMES``)."""
+    ordered = sorted(found, key=lambda item: int(item[0].number))
+    runs_found, run, side = [], [], 0
+    for item in [*ordered, None]:
+        offset = 0.0 if item is None else item[1][0] - nominal
+        here = 0 if item is None or abs(offset) <= RUN_SIGMAS * item[1][1] else (1 if offset > 0 else -1)
+        if here and here == side and int(item[0].number) - int(run[-1][0].number) <= RUN_GAP:
+            run.append(item)
+            continue
+        if len(run) >= RUN_FRAMES:
+            runs_found.append(run)
+        run, side = ([item], here) if here else ([], 0)
+    kept = []
+    for run in runs_found:
+        degs = np.array([estimate[0] for _fact, estimate in run])
+        weights = 1.0 / np.maximum([estimate[1] for _fact, estimate in run], 1e-6) ** 2
+        mean, error = float(np.sum(weights * degs) / np.sum(weights)), float(np.sum(weights) ** -0.5)
+        numbers = {int(fact.number) for fact, _estimate in run}
+        others = [estimate[0] for fact, estimate in ordered if int(fact.number) not in numbers]
+        least = max(SIGMAS * error, RUN_LEAST_DEG)
+        if others and abs(mean - nominal) > least and abs(mean - float(np.median(others))) > least:
+            kept += run
+    return kept
+
+
+__all__ = ["FRAMES_OFF", "FRAMES_OFF_ONE", "FRAME_OFF", "IncidenceOffsets", "LEAST_DEG", "LEAST_FOR_MEDIAN",
+           "RUN_FRAMES", "RUN_GAP", "RUN_LEAST_DEG", "RUN_SIGMAS", "SERIES_OFF", "SIGMAS", "estimate_of",
+           "frame_estimate",
+           "incidence_offsets"]

@@ -969,8 +969,8 @@ beside them or the profile that matches them, and the banner says which profile 
 The step **Geometry** shows the geometry in use (`811.8 mm · λ 0.6888 Å · αi 0°`); a distance fitted by a
 GIMaP calibration carries its 1σ while the frame's geometry is still the calibrated one. Its field
 **Instrument profile** is set to **Automatic (match detector)**; for a frame it then names what it picked
-(*Automatic: the .poni beside the frame*, or *Automatic:* and the matched profile). Choose a profile there to use
-it instead.
+(*Automatic: the .poni beside the frame*, or *Automatic:* and the matched profile; a profile saved from a .poni in the
+frame's folder is named as that file). Choose a profile there to use it instead.
 
 **αi** in the command bar shows the angle used for the current frame. An incidence angle with a unit
 in a mini-CBF or NeXus sample header, or the `Sample Alpha Stage` of a 7.3.3 side file (section 5.1), comes before
@@ -1066,7 +1066,8 @@ at the frame's wavelength), **Enter angle** for a known
 αc, or **From film** for the film critical angle set for refraction. This choice does not change the
 refraction setting for q. Because the layer decides the angle, the review lists the αi the band gives for every
 substrate of the table (*The Yoneda band gives αi by the layer that makes it: Si …, Au …*); a film that covers the substrate
-makes its own band. A bright spot on the band's own row is not taken as the specular beam once an αc is chosen
+makes its own band. Particles on the surface pull the band's brightest row below the critical angle, more as they grow,
+so on a late frame of a growth these values come out low; the reflected beam and the shadow edge do not depend on the band. A bright spot on the band's own row is not taken as the specular beam once an αc is chosen
 (*A bright spot on the Yoneda band's row: not taken as the specular beam*); without one it is kept and marked, since
 it is the reflected beam only when αi equals the band's αc.
 
@@ -2416,7 +2417,7 @@ the file, αi and the columns and rows of the two cuts.
 | Row | What it is | When it is not determined |
 |---|---|---|
 | **Thickness or height d⊥** | From evenly spaced fringes along the vertical cut, as a film with correlated interfaces or a layer of objects of one height gives them. One value with the film's critical angle (**Mask & corrections ▸ Corrections ▸ Refraction in the film, αc**), with the αc it was read at and how much it falls for an αc 0.01° higher (the ± leaves out the error of αc); without it a range between αc = 0 and the exit angle of the Yoneda band (or the largest critical angle of common films at the wavelength), whose **Next:** line opens the αc setting | No fringes: the row reads *none*, a result (the cut shows no layer of one thickness), not a missing value; fewer than three, or unevenly spaced (objects of several heights: fit the vertical cut with **Analyze ▸ Send Both Cuts to Fitting**); too few points above twice the critical angle (move or widen the vertical cut) |
-| **In-plane length 2π/q*** | The strongest side maximum of the horizontal cut, read as Run Automatic Analysis reads it: a length scale, not necessarily the distance between particles. A resolved peak has the ± of its position; a broad peak (the correlation peak of particles usually is one) and a shoulder (the slope of the falling cut flattens, no peak) are marked ≈, without ±; an ordered film names its structure | No side maximum or change of slope away from qy = 0 (the bend of a central peak is none). **Next:** Send to Fitting fits particles and the distance between them. When the cut rises to the end of the measured range, a peak the detector cuts off: a bound, *2π/q\* is at most … nm* (scattering near the edge of the detector rises too: the image shows which). **Next:** a shorter sample–detector distance, or the frames in which the peak has moved inside |
+| **In-plane length 2π/q*** | The side maximum of the horizontal cut, read as Run Automatic Analysis reads it: a length scale, not necessarily the distance between particles. A resolved peak has the ± of its position; a broad peak (the correlation peak of particles usually is one) and a shoulder (the slope of the falling cut flattens, no peak) are marked ≈, without ±; an ordered film names its structure. Of several broad maxima the innermost gives the length (the correlation peak of particles lies inside the first maximum of their form factor); a more significant one farther out is named after it, with its own 2π/q. When the frame's Yoneda band lies outside the horizontal cut (a cut held for every frame, or set by hand), the length says so: it is read at another exit angle and can differ from the band's | No side maximum or change of slope away from qy = 0 (the bend of a central peak is none). **Next:** Send to Fitting fits particles and the distance between them. When the cut rises to the end of the measured range, a peak the detector cuts off: a bound, *2π/q\* is at most … nm* (scattering near the edge of the detector rises too: the image shows which). **Next:** a shorter sample–detector distance, or the frames in which the peak has moved inside |
 | **Yoneda band** | Its exit angle. With αi measured on the frame from the specular reflection or the sample horizon (**Geometry ▸ Measure from frame**), or set and agreeing with that measurement (the tooltip gives both), the critical angle αc (apparent) and the electron density of the layer that makes the band, with those of Si, SiO₂ and glass at the beam's energy beside it and which it matches within 2σ: below all three, a less dense layer on the substrate (or a polymer substrate such as Kapton) makes it, and the row gives the layer's δ for **Top layer ▸ Typed δ, β** in Fitting; between them, the substrate, unless 2σ exceeds 10 % of the density (then too uncertain to tell); above all three, a denser substrate, or check αi and the beam centre | No band between the horizon and αf = 1.5° (also when the brightest row lies at the end of that range or at the top of the frame: the intensity still rises there), or the brightest row at or below the horizon or above the critical angle of any material (0.44° per Å of wavelength; check the beam centre, whose y counts from the top edge of the image, and αi); no αi |
 
 **Plots** shows the vertical cut against αf with its maxima and minima, the fringes' k′z against their order with the
@@ -2466,7 +2467,13 @@ semicrystalline polymer, a perovskite or another film with a broad amorphous hum
    selected: the one added last), as does a right-click on its line. Find Peaks again (in another
    window, say) keeps the peaks you added; **Clear** removes them too. Closed and opened again, the dialog comes back
    with its curve, window and peaks. Another **Curve** keeps the window when at least half of it lies on that curve;
-   otherwise the window spans the whole new curve, its peaks are found again, and the dialog says so.
+   otherwise the window spans the whole new curve, its peaks are found again, and the dialog says so. Another frame
+   (while the dialog is open, or opened again on another frame) keeps the window and the settings, so that the frames
+   are fitted alike, and finds the starting peaks again on that frame: a peak that moved gets its starting peak where it now is, and a frame without
+   a peak in the window gets none. Without a halo, a maximum broader than the window's envelope — the correlation peak
+   of particles on a cut along qy often fills its window — gets a starting peak when nothing else is found, if it
+   stands 5σ above the straight line through the window's ends. On a cut along qy a broad peak's note speaks of the
+   spread of the particles' distances, not of crystallites.
 2. Choose the **Peak shape** (Pseudo-Voigt with one η for all peaks, Gaussian or Lorentzian) and the **Halo**:
    **None**; **Broad Gaussian**, no narrower than **At least** (0.25 Å⁻¹ by default) and 3 × the widest peak; or
    **Measured amorphous curve**, scaled but not shifted: **From a File…** (an I(q) table of the amorphous state) or
@@ -2502,8 +2509,9 @@ the line check, so make sure the sample sits where the standard did, or report i
 is above 10 the line under the plot says so: the points scatter about the fit far more than their σ (for a strong
 peak the σ of its counts are small), the ± are scaled by √χ²ᵣ, and each peak's note says how far q (and d) moves
 with the window 10 % narrower or wider at each edge (*q moves by up to 1.4e-05 Å⁻¹ (d by 0.0077 Å) …* on the first
-order of the public silver behenate frame); give the larger of that and the ±. Neither includes a bias from the
-peak's shape or the calibration. Below 0.2 it says the opposite: the
+order of the public silver behenate frame); give the larger of that and the ±. A broad peak of a cut along qy (wider
+than 15 % of its q, a correlation peak) gets the same note at any χ²ᵣ: its position depends on the window. Neither
+includes a bias from the peak's shape or the calibration. Below 0.2 it says the opposite: the
 points scatter much less than their σ (neighbouring bins share pixels, or a summed or smoothed curve has too large
 σ), and the ± are larger than the scatter alone would give. In GIWAXS the lit length of the sample
 broadens every peak too (a 10 mm footprint 300 mm from the detector broadens a peak about as much as 30 nm
@@ -2522,7 +2530,14 @@ critical angle of common films at the wavelength (0.5° at 1 Å), how far refrac
 lowest peak, and d too small: at αi = 0.15° and λ = 1 Å up to 4.1 % at q = 0.43 Å⁻¹ (the bound for αc up to 0.25°). The saved table, its record and
 Batch Export say the same. Two peaks closer than half their FWHM are
 *not resolved*: their sum holds, their single areas do not, and they get no size. A peak that is not significant, or
-whose width ended at its limit (half the window), gets no size either, since the fit does not determine its width. A
+whose width ended at its limit (half the window), gets no size either, since the fit does not determine its width
+(its FWHM reads *not determined (limit …)*). A peak that is not significant has no position either: q reads *not
+determined (no significant peak; the fit ended at …)*, d and FWHM —. A peak whose centre stopped at an edge of the
+window has no position:
+qy or q reads *not determined (window edge …)*, d, FWHM and size —, its area is not compared with the others, and the
+line under the table asks you to move or widen the window or remove that starting peak. For both, the saved table and the
+Batch Export tables leave these cells empty and say in the Note where the fit stopped; the peak is not indexed and
+does not enter the peak positions. A
 gap of the curve under a peak (bins without pixels, as between detector modules) is named in its Note: its width and
 area rest on fewer points. Three or more significant,
 resolved peaks at low q (below 0.3 Å⁻¹) are checked for an ordered structure as in the numbers without a model: the
@@ -3453,8 +3468,10 @@ horizontal cut, or the band of one frame lies far from it (*The Yoneda band lies
 rows 202–206 in 3 frames (6–8) …*): tick
 **Find the cut again in every frame** to follow the band, or keep the cut to compare one exit angle in every frame.
 It also tells, as information, when the band moved two detector rows and 0.01° or more from where it lay in the
-first frames, and at which frames most; **Measure from frame** (section 4.1) on one of them tells a tilt from a
-change of the film. A project opened again says the same, and the exports of the map record the move
+first frames, which way on the detector (down, towards the horizon, or up), and at which frames most. A change of the
+film's critical angle, particles that grow (their form factor pulls the band's brightest row below αc) and a tilt
+all move it; **Measure from frame** (section 4.1) on a first and a late frame tells a tilt from the other two by the
+reflected beam or the shadow edge (an αi read from the band moves with the band and comes out low late in a growth). A project opened again says the same, and the exports of the map record the move
 ([Physics and Methods, section 11.17](Physics_Manual.md#1117-a-yoneda-band-that-moves-during-the-run)).
 
 When αi was entered or comes from the instrument profile (not from each file's header or name), the map also measures
@@ -3463,7 +3480,9 @@ frame taken at another angle — an alignment frame left in the folder, a stage 
 line (*Frame 4 gives αi = 0.5004 ± 0.0065° (from the specular spot), not the 0.4° set in Geometry …*). If the logbook agrees,
 leave it out of the map (**Remove frame**, or **Choose Frames…** for a file of several frames) and analyse it on its
 own at that αi. When all frames give another angle, the line says their median once: enter it under Geometry and
-build the map again. Differences below 0.03° or within five of their errors are not said. A Batch Export with its live
+build the map again. Differences below 0.03° or within five of their errors are not said for a frame alone; three or
+more frames in a row that all lie on the same side of the angle entered are named together when their mean differs
+(*Frames 9–12 give αi = 0.3795 ± 0.0031° together …*): a stage that slipped and stayed. A Batch Export with its live
 map says the same at the end, and the exports of the map record each frame's estimate.
 In a map of the horizontal cut the status line also names the frames whose cut holds the specular reflection
 (*The specular reflection lies in the horizontal cut in 3 frames (12–14, αi 0.18–0.2°) …*): in an αi scan the
@@ -3692,7 +3711,8 @@ combined table name the affected frames.
 
 The dialog says where each folder of frames gets its geometry: *geometry from LaB6.poni beside them*, *profile
 “…”, as the frame on screen*, or *the profile picked or the one that fits their detector and size, read frame by
-frame; a frame without one gives no q curves*. For a single folder without a calibration choice the summary line names the geometry of the frame on screen. When
+frame; a frame without one gives no q curves*. The first two are in grey (nothing to check); the last, which may
+leave frames without q curves, stands with the other warnings. For a single folder without a calibration choice the summary line names the geometry of the frame on screen. When
 no frame has a geometry available, you can still select **Each frame: picture of the detector image**
 or convert detector frames. Turn off reference-peak corrections first. Curves, q maps and fitting need geometry.
 
@@ -3759,8 +3779,10 @@ frames, frames with the same points are put side by side. Frames whose points di
 (rounding, a few missing columns) are matched row by row. Frames on grids that really differ are interpolated
 onto the first frame's x, without crossing a gap or extrapolating. The table header says which. The
 folder always gets `README.txt` (what each file is, the curve names, the units, the geometry of the first frame
-with αi and where it came from, the cut, the sum, the frames that failed, and the Methods paragraph of the first
-frame, section 5.8) and `<name>_batch.json` (the choices, the frames, every failed frame with its reason,
+with its calibration file and αi and where it came from, the cut, the sum, the frames that failed, for **Numbers
+without a model** whether the Yoneda band moved along the frames by more than 3 times its error, with a live Series
+map the frames whose αi, measured in the frame, differs from the angle entered, and the Methods
+paragraph of the first frame, section 5.8) and `<name>_batch.json` (the choices, the frames, every failed frame with its reason,
 every file written, the cut of every frame, and the first frame's full settings). Where the frames differ in sample
 roll, αi, beam centre, distance or wavelength (a ψ that **Run Automatic Analysis** measured is used only on its
 frame), the README says so under the Methods paragraph, *Not the same in every frame: Sample roll: -0.417° in
@@ -5575,6 +5597,10 @@ series (islands, coalescence, film) are a different thing, described in chapter 
    takes the curves as they are, so divide curves of different exposures by their exposure first. Compare names this
    reason only for a frame whose shape differs as well: a dimmer copy of the same curve may be a shorter exposure or
    an attenuator.
+   A single frame with the shape of its neighbours but more than 1.5 times as dim or bright as both of them is odd too;
+   its reason gives its share of their intensity (*20 % of the intensity of the frames beside it, with their shape*)
+   and asks you to check that frame's exposure time and the beam monitor. A series that brightens or dims by small
+   steps, or changes once and stays so, has no such frame.
 2. Odd frames first: a frame that differs from both the 3 frames before and the 3 after it by far more than the
    change from frame to frame. The difference can span the whole curve, or only a few points (about 1 %) where the
    frame differs from both sides in the same direction, such as a few hot detector columns in one frame. A real
@@ -7187,7 +7213,7 @@ Open **Help ▸ Open User Data Folder** to find settings and saved runs (section
 | Analyze ▸ Series ▸ **Export ▸ Timeline as Table…** | `<series>_<curve>[_<halves>]_timeline.csv` | dialog in `gimap_analysis/` | `#` header lines and a `.json` (method, reference frame, jumps) |
 | Fitting ▸ In-situ series ▸ **Save ▸ Fits as NXcanSAS…** / **Results Database…** | `series_fits.h5` (points fitted and model of every fitted frame); `gimap_series.sqlite` (every frame's fit) | the folder of the curves; a database found there or up to two folders above | each entry holds the frame's record; the database the fit settings |
 | Analyze ▸ **Send to Fitting** | `<stem>_fit_input.dat` (q in Å⁻¹) and `<stem>_fit_input.json`. **Send Both Cuts to Fitting** also writes the vertical cut as `<stem>_fit_input_qz.dat` and `.json`. | The folder Export writes to (`gimap_analysis/` beside the data unless another was chosen), or the writable folder chosen for this session | JSON reduction record and `#` header lines (source, frame, sum, curve and observation) |
-| Analyze ▸ **Batch Export…** | Each curve has a `<batch>_<curve>_frames.csv` table (or `.txt`, `.dat`). Fitting adds `<batch>_peak_fits.csv`, `<batch>_gisaxs_numbers.csv`, `<batch>_model_fits.csv`, `<batch>_window_fits.csv` or `<batch>_orientation_fits.csv` and its trend plot of the same name (`.png`). Optional fitted curves go in `fits/<frame>_<peak, model, window or orientation>_fit.csv`. Other selected outputs use `curves/`, `nxcansas/`, `fit_input/`, `maps/`, `images/` and `frames/`. Frame names keep the zero-based index (`…_frame0003_sum3_…`). | Last batch folder, otherwise `gimap_analysis/` beside the data. The default subfolder uses the frames’ folder name, the filename for a single file, or `batch` for several folders. **Keep Both** creates a new subfolder. | `README.txt` and `<batch>_batch.json` list files written, each frame’s cut and reasons for failed frames. `README.txt` is written last: a folder that has it holds the whole batch. `curves/` also holds an `_analysis.json` per frame. |
+| Analyze ▸ **Batch Export…** | Each curve has a `<batch>_<curve>_frames.csv` table (or `.txt`, `.dat`). Its `#` lines, and those of the fit tables, name the GIMaP version, the `<batch>_batch.json` record, the calibration and other files besides the frames with their SHA-256, and the geometry (the first frame's, and where frames differ). Fitting adds `<batch>_peak_fits.csv`, `<batch>_gisaxs_numbers.csv`, `<batch>_model_fits.csv`, `<batch>_window_fits.csv` or `<batch>_orientation_fits.csv` and its trend plot of the same name (`.png`). Optional fitted curves go in `fits/<frame>_<peak, model, window or orientation>_fit.csv`. Other selected outputs use `curves/`, `nxcansas/`, `fit_input/`, `maps/`, `images/` and `frames/`. Frame names keep the zero-based index (`…_frame0003_sum3_…`). | Last batch folder, otherwise `gimap_analysis/` beside the data. The default subfolder uses the frames’ folder name, the filename for a single file, or `batch` for several folders. **Keep Both** creates a new subfolder. | `README.txt` and `<batch>_batch.json` list files written, each frame’s cut and reasons for failed frames. `README.txt` is written last: a folder that has it holds the whole batch. `curves/` also holds an `_analysis.json` per frame. |
 | Analyze ▸ **Send Series to Fitting…** | `fit_input/<frame>_fit_input.dat`, `README.txt`, `<batch>_batch.json` | a folder of its own, `<name>_fitting/`, next to any Batch Export of the same data | `README.txt`, batch JSON |
 | Analyze ▸ **Export New Frames While Watching** | for each new frame, the curve files of Export (`<stem>_<curve>.csv`, `<stem>_fit_input.dat`, `<stem>_analysis.json`) | `gimap_analysis/` beside each frame. If it is read-only, choose a writable folder once per session. Cancelling disables watched exports and the status line explains why. | `<stem>_analysis.json` and `#` header lines |
 | Analyze ▸ **Save Settings…**; Mask step ▸ **Save…**; Regions ▸ **Add ▸ Save Cuts…** | `analyze_settings.json`; `masks.json` or a mask image (section 5.2); `cuts.json` | dialog in `gimap_analysis/` | JSON recipes are self-describing. Mask images have a companion `<filename>.json`. |

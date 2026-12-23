@@ -24,7 +24,7 @@ from src.gimap.app.presentation.components.curve_plot_parts import CURVE_COLORS
 
 from ..application.peak_pixels import saturated_bins
 from ..domain import GIWAXS
-from ..domain.peak_window import NOT_SIGNIFICANT
+from ..domain.peak_window import AS_WIDE, AT_EDGE, NOT_SIGNIFICANT
 from ..application.peak_window_footprint import FOOTPRINT_RANGE, NO_INSTRUMENT
 from src.gimap.shared.mesophase_text import IN_PLANE, fill, structure_text
 from ..application.peak_window import (
@@ -114,6 +114,13 @@ NO_FOOTPRINT_IN_TRANSMISSION = "Not used in transmission: the beam crosses the s
 RANGE_SUFFIX = FOOTPRINT_RANGE.rsplit("}", 1)[1]  # " nm for the footprint ±10 %": shown beside L instead
 FITTED = "Fitted. Check the residual: a pattern in it means a peak is missing or the window is too wide."
 FAILED = "Not fitted: {reason}"
+FITTED_EDGE = ("Fitted, but peak {numbers} stopped at an edge of the window, so its position is not determined: "
+               "move or widen the window, or remove that starting peak.")
+FITTED_EDGES = ("Fitted, but peaks {numbers} stopped at an edge of the window, so their positions are not determined: "
+                "move or widen the window, or remove those starting peaks.")
+EDGE_POSITION = "not determined (window edge {value})"
+NO_PEAK_POSITION = "not determined (no significant peak; the fit ended at {value})"
+LIMIT_WIDTH = "not determined (limit {value})"
 FITTED_NOTE = "Fitted; {note}. Check the residual: a pattern in it means a peak is missing or the window is too wide."
 NEAR_SEED = ("A starting peak is already at {value} Å⁻¹, within one point of the curve: two peaks there cannot be told "
              "apart. Drag its line to move it.")
@@ -150,9 +157,19 @@ def open_peak_window(page) -> Optional["PeakWindowDialog"]:
 
 
 def _closed(page, dialog) -> None:
-    """The dialog closes: its setup comes back when it is opened again (``PeakWindowDialog.load``)."""
+    """The dialog closes: its setup comes back when it is opened again (``PeakWindowDialog.load``), with the frame
+    it was made on."""
     page._peak_window_dialog = None
     page._peak_window_last = dialog._setup_now()
+    page._peak_window_last_frame = _frame_of(page)
+
+
+def _frame_of(page) -> Optional[tuple]:
+    """The frame shown, as ``(file, frame)`` (``None``: none)."""
+    analysis = getattr(getattr(page.view_model, "state", None), "analysis", None)
+    if analysis is None:
+        return None
+    return str(getattr(analysis, "path", "")), getattr(analysis, "frame_index", None)
 
 
 def _rounded(value: float) -> str:
@@ -185,6 +202,8 @@ class PeakWindowDialog(ResolutionMixin, QDialog, PeakWindowView):
         self._page = page
         self._key = f"peak_window_{id(self)}"
         self._curves = []
+        self._frame: Optional[tuple] = None
+        """The frame of the curves loaded (``_frame_of``): a frame reduced again keeps its starting peaks."""
         self._seeds: list[float] = []
         self._added: list[float] = []
         """Starting peaks the person put (clicked, or a line dragged): Find Peaks keeps them."""
@@ -233,11 +252,19 @@ class PeakWindowDialog(ResolutionMixin, QDialog, PeakWindowView):
 
     # -- the curve, the window and the peaks -------------------------------------------------------------------
 
-    def load(self, curves) -> None:
+    def load(self, curves, frame: Optional[tuple] = None) -> None:
         """The curves of the frame shown; the last setup of this page (of the dialog closed last, else the one used in
-        Batch Export) comes back when its curve is there."""
-        previous = self._setup_now() if self._curves else (
-            getattr(self._page, "_peak_window_last", None) or self._page.view_model.peak_window_setup)
+        Batch Export) comes back when its curve is there. Another frame (while the dialog is open, or since it was
+        closed) keeps the window and the settings, so that the frames are fitted alike, and finds its starting peaks
+        again: a peak that moved is not where it was in the frame before, and one that is not there gets none. The
+        same frame reduced again (a mask, a correction) keeps the starting peaks as they are. ``frame``: the frame
+        of ``curves`` (``None``: the one shown)."""
+        frame = frame if frame is not None else _frame_of(self._page)
+        last = getattr(self._page, "_peak_window_last", None)
+        another_frame = (bool(self._curves) and frame != self._frame) or (  # (closed on one frame, opened on another)
+            not self._curves and last is not None and getattr(self._page, "_peak_window_last_frame", None) != frame)
+        self._frame = frame
+        previous = self._setup_now() if self._curves else (last or self._page.view_model.peak_window_setup)
         had_fit = self._result is not None
         self._curves = list(curves)
         with QSignalBlocker(self.curve_combo):
@@ -256,6 +283,8 @@ class PeakWindowDialog(ResolutionMixin, QDialog, PeakWindowView):
             self.find_peaks()
         if had_fit:
             self._clear_result(STALE)
+        if previous is not None and another_frame:
+            self.find_peaks()  # (its feedback, when it finds none, replaces STALE)
         self._apply_resolution()
         self._draw()
         self._zoom_to_window()
@@ -264,7 +293,7 @@ class PeakWindowDialog(ResolutionMixin, QDialog, PeakWindowView):
         """Another frame on screen: its curves, with the same setup (the fit shown was of the frame before)."""
         curves = window_curves(analysis)
         if curves:
-            self.load(curves)
+            self.load(curves, (str(getattr(analysis, "path", "")), getattr(analysis, "frame_index", None)))
 
     def _restore(self, setup: WindowSetup) -> None:
         for combo, value in ((self.shape_combo, setup.profile), (self.halo_combo, setup.halo)):
@@ -413,7 +442,7 @@ class PeakWindowDialog(ResolutionMixin, QDialog, PeakWindowView):
                 self._say(HALO_ONLY, values=", ".join(f"{value:.3g}" for value in search.broad))
             else:
                 self._say(NONE_FOUND)
-        elif search.broad and not halo:
+        elif search.broad and not halo and self.halo_combo.isEnabled():  # (no halo on a qy cut or in a q box)
             self._say(BROAD_FOUND, values=", ".join(f"{value:.3g}" for value in search.broad))
 
     def clear_peaks(self) -> None:
@@ -571,7 +600,10 @@ class PeakWindowDialog(ResolutionMixin, QDialog, PeakWindowView):
         self.methods_button.setEnabled(True)
         self.batch_button.setEnabled(True)
         self.ring_button.setEnabled(self._along_ring_possible())
-        if result.fit.message:  # (starting peaks fitted as one)
+        edge = [str(row.number) for row in result.rows if AT_EDGE in row.note.split("; ")]
+        if edge:
+            self._say(FITTED_EDGE if len(edge) == 1 else FITTED_EDGES, numbers=", ".join(edge))
+        elif result.fit.message:  # (starting peaks fitted as one)
             self._say(FITTED_NOTE, note=message_text(result.fit.message))
         else:
             self._say(FITTED)
@@ -615,8 +647,13 @@ class PeakWindowDialog(ResolutionMixin, QDialog, PeakWindowView):
             if assigned and assigned.get("not_indexed"):
                 hidden = tr(assigned["not_indexed"])
             note = "; ".join([*(message_text(part) for part in parts if part), *([hidden] if hidden else [])])
-            if NOT_SIGNIFICANT in row.note.split("; "):  # no peak there: where it ended, without a ± or a width
-                position = (format_number(row.q, digits=4), format_number(row.d, digits=4), "—")
+            if AT_EDGE in row.note.split("; "):  # stopped on the window's edge: no position, no ± (AGENTS.md)
+                position = (trf(EDGE_POSITION, value=format_number(row.q, digits=4)), "—", "—")
+            elif NOT_SIGNIFICANT in row.note.split("; "):  # no peak there: where the fit ended, no d, ± or width
+                position = (trf(NO_PEAK_POSITION, value=format_number(row.q, digits=4)), "—", "—")
+            elif AS_WIDE in row.note.split("; "):  # the width ended at its limit: not determined, no ±
+                position = (_with_error(row.q, row.q_err, compact=True), _with_error(row.d, row.d_err, compact=True),
+                            trf(LIMIT_WIDTH, value=format_number(row.fwhm, digits=3)))
             else:
                 position = (_with_error(row.q, row.q_err, compact=True), _with_error(row.d, row.d_err, compact=True),
                             _with_error(row.fwhm, row.fwhm_err, compact=True))

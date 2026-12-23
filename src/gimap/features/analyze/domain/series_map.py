@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import math
 import warnings
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from functools import cached_property
 from typing import Optional, Sequence
 
@@ -180,6 +180,9 @@ class SeriesMap:
         fades or moves there lies inside the window with background on both sides, enough for ``track_peak`` (a
         background line through two points at each edge); the flank of a stronger neighbour is no maximum, and without
         one nearby the window stays on the largest change."""
+        side = self.beyond_centre()
+        if side is not None:
+            return side.default_window(points)
         x = np.asarray(self.x, dtype=float)
         if x.size < 2:
             return float(x[0]) - 0.01, float(x[0]) + 0.01
@@ -199,6 +202,42 @@ class SeriesMap:
         low, high = max(0, index - half), min(x.size - 1, index + half)
         return float(x[low]), float(x[high])
 
+    def beyond_centre(self) -> Optional["SeriesMap"]:
+        """A signed cut (``has_both_signs``) as the x > 0 half from the first minimum beyond its central peak, where
+        a default window and the strongest peak are looked for: the specular reflection and the tail of the beam at
+        x = 0 are no peak a window or a d is about, and a window across x = 0 averages the two halves into a spacing
+        of nothing (as Fit Peaks opens a cut along qy). The minimum is that of the first or the last quarter of the
+        rows, whichever lies nearer x = 0 (a mean over all rows blurs a side peak that moves into the central
+        peak's flank); a quarter whose curve only falls (no side peak yet) gives none, and with none from either the
+        half starts at x > 0. ``None`` for any other map, or when fewer than seven points are left."""
+        from scipy.ndimage import gaussian_filter1d
+
+        x = np.asarray(self.x, dtype=float)
+        if not has_both_signs(x):
+            return None
+        positive = np.flatnonzero(np.isfinite(x) & (x > 0))
+        quarter = max(1, self.rows // 4)
+        starts = []
+        for rows in (self.image[:quarter], self.image[-quarter:]):
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore", RuntimeWarning)  # columns without data: NaN, left out
+                profile = np.nanmean(rows[:, positive].astype(float), axis=0)
+            known = np.flatnonzero(np.isfinite(profile))
+            if known.size < 7:
+                continue
+            filled = np.interp(np.arange(profile.size), known, profile[known])
+            smooth = gaussian_filter1d(filled, max(2.0, profile.size / 60.0))
+            rising = np.flatnonzero(np.diff(smooth) > 0)
+            if rising.size and rising[0] < positive.size - 7:  # (a quarter that only falls has no minimum to give)
+                starts.append(int(rising[0]))
+            else:
+                starts.append(None)
+        if not starts:
+            return None
+        found = [start for start in starts if start is not None]
+        columns = positive[min(found) if found else 0:]
+        return replace(self, x=x[columns], image=self.image[:, columns]) if columns.size >= 7 else None
+
     def first_peak_window(self, points: int = 11) -> tuple[float, float]:
         """``early_peak_window``, or ``default_window`` when there is none."""
         return self.early_peak_window(points) or self.default_window(points)
@@ -208,7 +247,11 @@ class SeriesMap:
         above a running median over four windows): the peak a position, d or Δd/d₀ trace is about — Δd/d₀ is taken
         against the first frame with a peak — where the window of the largest change may hold a peak that appears
         later. ``None`` when the first rows have no data, or when no row of the first quarter holds a peak in that
-        window (``peak_rows``: an amorphous film or noise first, the crystalline peak later)."""
+        window (``peak_rows``: an amorphous film or noise first, the crystalline peak later). A signed cut is looked
+        at beyond its central peak (``beyond_centre``)."""
+        side = self.beyond_centre()
+        if side is not None:
+            return side.early_peak_window(points)
         x = np.asarray(self.x, dtype=float)
         half = max(2, points // 2)
         if x.size < 2 * half + 1:
@@ -247,8 +290,11 @@ class SeriesMap:
         return max(window[0], float(np.nanmin(x))), min(window[1], float(np.nanmax(x)))
 
     def peak_path(self) -> Optional[PeakRidge]:
-        """The path through the frames of the strongest peak of the first quarter of the rows (``follow_peak``),
-        ``None`` without one."""
+        """The path through the frames of the strongest peak of the first quarter of the rows (``follow_peak``; a
+        signed cut beyond its central peak, ``beyond_centre``), ``None`` without one."""
+        side = self.beyond_centre()
+        if side is not None:
+            return side.peak_path()
         quarter = max(1, self.rows // 4)
         with warnings.catch_warnings():
             warnings.simplefilter("ignore", RuntimeWarning)  # columns without data: NaN, left out

@@ -22,6 +22,9 @@ FOLDER_SHOWN = "{n} frame(s) in {folder}: {source}, as the frame on screen."
 FOLDER_PROFILE = ("{n} frame(s) in {folder}: the profile picked or the one that fits their detector and size, read "
                   "frame by frame; a frame without one gives no q curves.")
 NO_GEOMETRY = "No geometry: q curves cannot be made. Load a .poni, enter the geometry or calibrate first."
+GEOMETRY_FACTS = (FOLDER_PONI, FOLDER_SHOWN)
+"""The lines that say where a folder's geometry comes from and need no look (the dialog shows them muted); the
+others say that a frame may find none."""
 
 
 def batch_geometry_lines(
@@ -51,7 +54,7 @@ def batch_geometry_lines(
     return lines, possible
 
 
-__all__ = ["FOLDER_PONI", "FOLDER_PROFILE", "FOLDER_SHOWN", "NO_GEOMETRY", "batch_geometry_lines"]
+__all__ = ["FOLDER_PONI", "FOLDER_PROFILE", "FOLDER_SHOWN", "GEOMETRY_FACTS", "NO_GEOMETRY", "batch_geometry_lines"]
 
 
 @dataclass(frozen=True)

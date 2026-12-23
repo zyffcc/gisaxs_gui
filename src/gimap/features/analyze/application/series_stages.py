@@ -101,7 +101,7 @@ def change_words(change, axis: str = "q") -> str:
 
 def odd_words(frame, axis: str = "q") -> str:
     """Why a frame is odd, on the map's own x (``OddFrame.reason`` says q)."""
-    if frame.q is None or getattr(frame, "dim", None) is not None:
+    if frame.q is None or getattr(frame, "dim", None) is not None or getattr(frame, "step", None) is not None:
         return frame.reason
     if frame.narrow:
         return f"differs only near {axis} {frame.q:.4g}: probably the detector, not the sample"
@@ -132,7 +132,8 @@ def stages_record(series: SeriesMap, stages: SeriesStages) -> dict:
         "changes": [change_words(change, axis) for change in stages.stage_changes()],
         "odd_frames": [{"frame": number(frame.row), "file": series.labels[frame.row], "why": odd_words(frame, axis),
                         "detector": frame.narrow,
-                        **({"share_of_median_intensity": round(frame.dim, 6)} if frame.dim is not None else {})}
+                        **({"share_of_median_intensity": round(frame.dim, 6)} if frame.dim is not None else {}),
+                        **({"share_of_neighbours_intensity": round(frame.step, 6)} if frame.step is not None else {})}
                        for frame in stages.odd],
         "components_explained": [round(float(value), 5) for value in stages.explained[: stages.scores.shape[1]]],
         "peak_drift": (lambda drift: None if drift is None else DRIFT_NOTE.format(**drift))(peak_drift(series, stages)),

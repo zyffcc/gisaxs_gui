@@ -17,13 +17,14 @@ from __future__ import annotations
 
 import json
 import math
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Optional
 
 import numpy as np
 
 from ....shared.cut_spacing import CutSpacing, cut_spacing
+from ....shared.geometry.incidence_support import adopted_from_frame
 from ....shared.material_optics import optical_constants
 from ....shared.mesophase_text import NEXT_STRUCTURE, structure_values
 from ....shared.numbers import format_number
@@ -68,10 +69,21 @@ IN_PLANE_TIP = ("2π/q* of the strongest side maximum of the horizontal cut, rea
                 "length scale, not necessarily the distance between particles. A form factor or the tail of the beam "
                 "makes maxima and shoulders too; a model fit gives the distance. The ± comes from the position of "
                 "the fitted peak.")
-BROAD_TIP = ("2π/q* of a broad maximum of the horizontal cut: the correlation peak of particles or domains, about "
-             "their mean distance, or a maximum of their form factor. The form factor and the background under a "
-             "broad peak move its maximum by more than its statistical error, so it has no ±; a model fit gives the "
-             "distance with its interval.")
+BROAD_TIP = ("2π/q* of the innermost broad maximum of the horizontal cut: the correlation peak of particles or "
+             "domains, about their mean distance (for particles that do not overlap it lies inside the first side "
+             "maximum of their form factor), or a maximum of their form factor. The form factor and the background "
+             "under a broad peak move its maximum by more than its statistical error, so it has no ±; a model fit "
+             "gives the distance with its interval.")
+OUTER_NOTE = ("a more significant maximum lies farther out, at |qy| = {q} Å⁻¹ (2π/q {d} nm): another length of the "
+              "sample, a maximum of the form factor or a second order; a model fit tells which")
+"""Said after a 2π/q* that the cut's innermost maximum gives, when one farther out is more significant
+(``Spacing.outer``)."""
+OFF_BAND_NOTE = ("this frame's Yoneda band lies at row {row} (αf {angle}°), outside the horizontal cut (rows "
+                 "{low}–{high}): 2π/q* is read at another exit angle and can differ from the band's; Auto Cuts (Cuts) "
+                 "puts the cut on the band")
+"""Said after the in-plane length when the cut was held or set elsewhere than the frame's band (``_off_band``)."""
+OFF_BAND_ROWS = 1.0
+"""The band lies outside the cut when its row is beyond an edge by more than this many rows and twice its error."""
 NO_SPACING = "none: no side maximum or change of slope of the horizontal cut away from qy = 0"
 RISE_VALUE = ("none inside the measured range: the horizontal cut is lowest at |qy| = {dip} Å⁻¹ and highest from "
               "{start} Å⁻¹ to its end at {end} Å⁻¹, so 2π/q* is at most {d} nm")
@@ -268,28 +280,43 @@ def _in_plane_row(found: Optional[CutSpacing]) -> Row:
         mark, step = (CHECK, NEXT_STRUCTURE) if found.structure.also else (OK, "")
         return Row("in_plane", IN_PLANE, mark, template, values, IN_PLANE_TIP, tip_values, step, notes=notes)
     values = {"d": _n(spacing.distance_nm), "q": f"{spacing.q:.4g}"}
+    outer = getattr(spacing, "outer", None)
+    notes = () if outer is None else ((OUTER_NOTE, {"q": f"{outer[0]:.4g}", "d": _n(2.0 * math.pi / outer[0] / 10.0)}),)
     if spacing.kind == "shoulder":
         return Row("in_plane", IN_PLANE, PARTIAL, SHOULDER_VALUE, values, IN_PLANE_TIP, tip_values, NEXT_SHOULDER)
     if spacing.kind == "broad_maximum":
-        return Row("in_plane", IN_PLANE, PARTIAL, BROAD_VALUE, values, BROAD_TIP, tip_values, NEXT_SHOULDER)
+        return Row("in_plane", IN_PLANE, PARTIAL, BROAD_VALUE, values, BROAD_TIP, tip_values, NEXT_SHOULDER,
+                   notes=notes)
     values["d"] = _n(spacing.distance_nm, spacing.distance_err_nm)
-    return Row("in_plane", IN_PLANE, OK, IN_PLANE_VALUE, values, IN_PLANE_TIP, tip_values)
+    return Row("in_plane", IN_PLANE, OK, IN_PLANE_VALUE, values, IN_PLANE_TIP, tip_values, notes=notes)
 
 
 def measured_incidence(analysis) -> Optional[dict]:
     """The measurement of αi on the frame when it holds without the critical angle (specular reflection, sample
-    horizon) and the reduction uses it: ``deg``, ``error_deg``, ``features``; else ``None``."""
+    horizon) and the reduction uses it: ``deg``, ``error_deg``, ``features``; else ``None``. A measurement that also
+    took the Yoneda band (a material chosen) gives its spot and horizon alone when the angle set was kept: the band
+    then still gives the critical angle; applied, its αi rests on an assumed critical angle and is ``None`` here."""
     record = getattr(analysis, "incidence_measurement", None) or {}
     used = tuple(record.get("used_estimators") or ())
-    if not used or "yoneda" in used or not set(used) <= set(INDEPENDENT):
+    if not used or not set(used) <= {*INDEPENDENT, "yoneda"}:
         return None
     if record.get("decision") not in ("measured", "disagreement", "agreement"):
         return None
     geometry = analysis.geometry
     measured, error = record.get("deg"), record.get("error_deg")
+    applied = record.get("applied_deg")
+    if "yoneda" in used:  # (the spot and the horizon alone, weighted by their errors)
+        parts = [record.get(name) or {} for name in used if name in INDEPENDENT]
+        pairs = [(part.get("deg"), part.get("error_deg")) for part in parts]
+        if applied is not None or not pairs or not all(
+                isinstance(deg, (int, float)) and isinstance(error, (int, float)) and math.isfinite(deg)
+                and math.isfinite(error) and error > 0 for deg, error in pairs):
+            return None
+        weights = [float(error) ** -2 for _deg, error in pairs]
+        measured = sum(weight * float(deg) for weight, (deg, _error) in zip(weights, pairs)) / sum(weights)
+        error, used = sum(weights) ** -0.5, tuple(name for name in used if name in INDEPENDENT)
     if measured is None or error is None:
         return None
-    applied = record.get("applied_deg")
     incidence = float(geometry.incidence_deg)
     if applied is not None and abs(float(applied) - incidence) > 1e-6:
         return None
@@ -381,8 +408,10 @@ def _yoneda(analysis, estimate) -> tuple[Row, dict]:
         used = tuple(((analysis.incidence_measurement or {}).get("used_estimators")) or ())
         value, values = (EXIT_VALUE, {"angle": _n(angle, pixel)}) if other is None else (
             EXIT_TWO, {"angle": _n(angle, pixel), "other": _n(float(other), pixel)})
-        return Row("yoneda", YONEDA, OK, value, values,
-                   EXIT_TIP_BAND if "yoneda" in used else EXIT_TIP, {"incidence": incidence}, NEXT_MEASURE), record
+        taken = analysis.incidence_measurement or {}
+        applied = taken.get("applied_deg") is not None or adopted_from_frame(taken)  # (Review αi ▸ Use frame αi)
+        return Row("yoneda", YONEDA, OK, value, values, EXIT_TIP_BAND if "yoneda" in used and applied else EXIT_TIP,
+                   {"incidence": incidence}, NEXT_BAND if analysis.incidence_measurement else NEXT_MEASURE), record
     error = math.hypot(pixel, measured["error_deg"])
     sine = math.sin(math.radians(angle))
     wavelength = float(geometry.wavelength_angstrom)
@@ -443,6 +472,21 @@ def _substrate_densities(wavelength_angstrom: float) -> dict:
     return found
 
 
+def _off_band(band, estimate, yoneda: dict) -> Optional[dict]:
+    """The values of ``OFF_BAND_NOTE`` when the frame's Yoneda band (``estimate``, found and below any critical angle
+    limit: ``yoneda``) lies outside the horizontal cut's rows ``band`` (its edges); ``None`` otherwise."""
+    if not band or estimate is None or not yoneda.get("found"):
+        return None
+    low, high = sorted(float(edge) for edge in band)
+    row = float(estimate.row)
+    margin = max(OFF_BAND_ROWS, 2.0 * float(estimate.error_rows or 0.0))
+    if low - margin <= row <= high + margin:
+        return None
+    first = int(math.ceil(low - 0.5))  # (the pixel rows whose centre lies in the cut, as the Cuts step names them)
+    return {"row": int(math.floor(row)), "angle": f"{float(estimate.alpha_f_deg):.3g}", "low": first,
+            "high": max(first, int(math.floor(high - 0.5)))}
+
+
 def gisaxs_model_free_report(analysis) -> Optional[GisaxsModelFreeReport]:
     """The numbers of the frame's GISAXS cuts without a model (GISAXS only; ``None`` otherwise)."""
     reduction = getattr(analysis, "reduction", None)
@@ -486,7 +530,13 @@ def gisaxs_model_free_report(analysis) -> Optional[GisaxsModelFreeReport]:
               "film_critical_angle_deg": critical or None,
               "incidence_measured_on_frame": measured_incidence(analysis) is not None,
               "incidence_source": incidence_source(analysis)}
-    rows = (_thickness_row(fringes, why, from_band), _in_plane_row(found), yoneda_row)
+    in_plane = _in_plane_row(found)
+    off = _off_band(bands.get("horizontal_band"), estimate, yoneda)
+    if off is not None:
+        yoneda = {**yoneda, "outside_horizontal_cut": True}
+        if in_plane.mark != NONE:  # (a length read off the band: said beside it)
+            in_plane = replace(in_plane, notes=((OFF_BAND_NOTE, off), *in_plane.notes))
+    rows = (_thickness_row(fringes, why, from_band), in_plane, yoneda_row)
     return GisaxsModelFreeReport(rows, source, fringes, found, yoneda, plot_vertical, plot_horizontal, inputs)
 
 

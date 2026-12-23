@@ -16,6 +16,7 @@ from typing import Any, Optional, Sequence
 import numpy as np
 
 from src.gimap.shared.crystallite_size import DEFAULT_SHAPE_FACTOR, Footprint
+from src.gimap.shared.radial_peaks import BROAD_RELATIVE_WIDTH
 from src.gimap.shared.material_optics import substrate_reflection
 from src.gimap.shared.refraction_notes import assumed_critical, near_sample_plane, refraction_matters, refraction_shift
 from src.gimap.shared.version import SOFTWARE
@@ -31,9 +32,11 @@ from ..domain.peak_window import (
     HALO_REFERENCE,
     NO_CRYSTALLINE_PEAK,
     NOT_SIGNIFICANT,
+    POSITION_FIELDS,
     UNRESOLVED_NOTE,
     WindowFit,
     fit_window,
+    not_determined,
 )
 from ..domain.peak_window_sectors import IN_PLANE as IN_PLANE_SECTOR, OUT_OF_PLANE, SectorTexture
 from .models import FrameAnalysis
@@ -379,6 +382,30 @@ def find_seeds(curve: WindowCurve, window: tuple[float, float], *, max_peaks: in
     return seed_search(curve, window, max_peaks=max_peaks, halo=halo).seeds
 
 
+BROAD_TOP_ENDS = 3
+"""Points averaged at each end of the window for the line ``_broad_top`` measures a maximum against."""
+
+
+def _broad_top(x: np.ndarray, y: np.ndarray, noise: float) -> Optional[float]:
+    """The highest point of the curve (smoothed over two points) above the straight line through the means of its
+    ``BROAD_TOP_ENDS`` first and last points, when it stands ``SEED_SIGNIFICANCE`` × ``noise`` above that line, away
+    from the ends, and is a maximum: the smoothed curve rises to it and falls after it by as much (a falling curve
+    that bends, as a Guinier roll-off does, lies above that line too and has no peak); ``None`` otherwise."""
+    from scipy.ndimage import gaussian_filter1d
+
+    if x.size < 4 * BROAD_TOP_ENDS or not x[-1] > x[0]:
+        return None
+    smooth = gaussian_filter1d(y, 2.0)
+    left, right = float(smooth[:BROAD_TOP_ENDS].mean()), float(smooth[-BROAD_TOP_ENDS:].mean())
+    above = smooth - (left + (right - left) * (x - x[0]) / (x[-1] - x[0]))
+    index = int(np.argmax(above))
+    inside = 2 * BROAD_TOP_ENDS <= index < x.size - 2 * BROAD_TOP_ENDS
+    if not inside or above[index] < SEED_SIGNIFICANCE * noise:
+        return None
+    rise, fall = smooth[index] - smooth[:index + 1].min(), smooth[index] - smooth[index:].min()
+    return float(x[index]) if min(rise, fall) >= SEED_SIGNIFICANCE * noise else None
+
+
 def seed_search(curve: WindowCurve, window: tuple[float, float], *, max_peaks: int = 8,
                 halo: bool = False) -> SeedSearch:
     """Starting peaks in ``window``: the local maxima of the curve above its lower envelope (a grey opening over a
@@ -387,7 +414,9 @@ def seed_search(curve: WindowCurve, window: tuple[float, float], *, max_peaks: i
     (``SEED_SEPARATION``), the ``max_peaks`` most prominent of them, by q. The envelope follows a broad halo, so
     peaks on it are found as well as peaks on a flat background; the top of a tall halo, which an envelope narrower
     than the halo cuts off, stands above it as a maximum ``BROAD_HUMP`` wide or more: with ``halo`` (the fit has
-    one) it gets no peak."""
+    one) it gets no peak. Without a halo, and nothing found, a maximum of the curve itself above the line through the
+    window's ends (``_broad_top``) is the starting peak: a peak wider than the envelope, which follows it (the
+    correlation peak of particles on an in-plane cut often fills the window it is fitted in)."""
     from scipy.ndimage import gaussian_filter1d, grey_opening
     from scipy.signal import find_peaks as local_maxima, peak_widths
 
@@ -406,7 +435,10 @@ def seed_search(curve: WindowCurve, window: tuple[float, float], *, max_peaks: i
         noise = float(1.4826 * np.median(np.abs(np.diff(net)))) / math.sqrt(2.0) or 1.0
     found, properties = local_maxima(net, prominence=SEED_SIGNIFICANCE * noise, height=SEED_SIGNIFICANCE * noise)
     if not found.size:
-        return SeedSearch()
+        top = None if halo else _broad_top(x, y, noise)
+        if top is None:
+            return SeedSearch()
+        return SeedSearch((top,), () if curve.lateral or curve.box is not None else (top,))
     prominence = properties["prominences"]
     widths = peak_widths(net, found, rel_height=0.5)[0]  # in points
     step = float(np.median(np.diff(x))) if x.size > 1 else 0.0
@@ -571,7 +603,8 @@ class WindowResult:
     @property
     def calibration_lines(self) -> list[tuple[str, dict]]:
         """(template, values) of what the calibration's line check means for these peaks (``calibration_lines``)."""
-        significant = [row.q for row in self.rows if NOT_SIGNIFICANT not in row.note.split("; ")]
+        significant = [row.q for row in self.rows
+                       if NOT_SIGNIFICANT not in row.note.split("; ") and "q" not in not_determined(row.note)]
         return calibration_lines(self.calibration, significant, self.full_ring)
 
     @property
@@ -627,7 +660,8 @@ class WindowResult:
         if not self.fit.ok or self.across_deg is not None:
             return Structure()
         unresolved = UNRESOLVED_NOTE.split("{")[0]
-        peaks = [peak for peak in self.fit.peaks if NOT_SIGNIFICANT not in peak.note and unresolved not in peak.note]
+        peaks = [peak for peak in self.fit.peaks if NOT_SIGNIFICANT not in peak.note and unresolved not in peak.note
+                 and "q" not in not_determined(peak.note)]  # (a centre at the window's edge has no position)
         errors = [peak.center_err for peak in peaks if math.isfinite(peak.center_err)]
         return structure([peak.center for peak in peaks], 2.0 * max(errors, default=0.0))
 
@@ -643,7 +677,7 @@ class WindowResult:
             "message": fit.message, "points": fit.points, "chi2_reduced": fit.chi2_red, "weighted": fit.weighted,
             "eta": fit.eta, "eta_err": fit.eta_err,
             "background_at_window_ends": list(fit.background), "background_err": list(fit.background_err),
-            "peaks": [vars(row) for row in self.rows],
+            "peaks": [dict(vars(row), not_determined=list(not_determined(row.note))) for row in self.rows],
             "areas": "integrated intensity of the unit-area shape; area_window: the part inside the window",
         }
         if self.cut:
@@ -728,7 +762,7 @@ def _slope_record(rows, curve: WindowCurve) -> dict:
 
 
 def _rows(fit: WindowFit, setup: WindowSetup, step: float, convolved: str = "",
-          variants: Optional[dict] = None, axis: str = "") -> tuple[PeakRow, ...]:
+          variants: Optional[dict] = None, axis: str = "", lateral: bool = False) -> tuple[PeakRow, ...]:
     """The peaks as the table gives them; along a q-box cut (``axis``) d is 2π/|x|, none within 3σ of 0."""
     rows = []
     for number, peak in enumerate(fit.peaks, start=1):
@@ -737,7 +771,7 @@ def _rows(fit: WindowFit, setup: WindowSetup, step: float, convolved: str = "",
                                      and centre <= SPACING_SIGMAS * peak.center_err)
         d = 2.0 * math.pi / centre if spaced else math.nan
         d_err = d * peak.center_err / centre if spaced else math.nan
-        size = peak_size(number - 1, fit, setup, step, convolved, variants or {})
+        size = peak_size(number - 1, fit, setup, step, convolved, variants or {}, lateral)
         rows.append(PeakRow(number, peak.center, peak.center_err, d, d_err, peak.fwhm, peak.fwhm_err, peak.area,
                             peak.area_err, peak.area_window, peak.height, size["size_nm"], size["size_err_nm"],
                             size["lower"], size["note"], peak.note, size["range_nm"], peak.broadening))
@@ -854,8 +888,10 @@ def fit_peaks_in_window(curve: WindowCurve, setup: WindowSetup, *, start: Option
             variants[factor] = fitted(fit.as_start(), footprint_kernel(curve, setup, factor)[0])
     step = float(np.median(np.diff(fit.x))) if fit.x.size > 1 else math.nan
     sizing = setup if across is None else replace(setup, instrument_fwhm=0.0, instrument_from=None)
-    rows = _rows(fit, sizing, step, convolved, variants, curve.axis) if fit.ok else ()
-    if rows and fit.weighted and fit.chi2_red > SCATTERED_CHI2:  # the scaled ± say little: how far q moves
+    rows = _rows(fit, sizing, step, convolved, variants, curve.axis, bool(curve.lateral)) if fit.ok else ()
+    broad = bool(curve.lateral) and any(row.q and row.fwhm and row.fwhm > BROAD_RELATIVE_WIDTH * abs(row.q)
+                                        for row in rows)  # (a correlation peak as wide as its window)
+    if rows and (fit.weighted and fit.chi2_red > SCATTERED_CHI2 or broad):  # the ± say little: how far q moves
         rows = _with_window_spread(rows, _window_spread(curve, setup, fit, lambda window: fitted(
             fit.as_start(), kernel_at, window)), curve.axis)
     if across is not None:  # the width of an arc across |q| is no size: L only in the note, for a spot
@@ -920,8 +956,10 @@ def saturated_pixels(result: Optional["WindowResult"]) -> int:
 
 def relative_areas(rows) -> list[Optional[float]]:
     """Each peak's area in % of the largest (the strongest peak: 100); ``None`` for an area that is not a positive
-    number, and for all when none is."""
-    areas = [row.area if row.area is not None and math.isfinite(row.area) and row.area > 0 else None for row in rows]
+    number or of a peak whose centre stopped at an edge of the window (the tail of something outside it, not a peak
+    to compare with), and for all when none is."""
+    areas = [row.area if row.area is not None and math.isfinite(row.area) and row.area > 0
+             and AT_EDGE not in row.note.split("; ") else None for row in rows]
     largest = max((area for area in areas if area is not None), default=None)
     return [None if area is None or largest is None else 100.0 * area / largest for area in areas]
 
@@ -932,11 +970,33 @@ def table_rows(result: WindowResult) -> list[list[Any]]:
     shares = relative_areas(result.rows)
     for row, share in zip(result.rows, shares):
         kind = "" if row.size_nm is None else ("lower bound" if row.size_lower_bound else "value")
-        rows.append([row.number, row.q, row.q_err, row.d, row.d_err, row.fwhm, row.fwhm_err, row.area, row.area_err,
+        q, q_err, d, d_err, fwhm, fwhm_err = undetermined_empty(row)
+        rows.append([row.number, q, q_err, d, d_err, fwhm, fwhm_err, row.area, row.area_err,
                      math.nan if share is None else share, row.area_window, row.height, row.size_nm if row.size_nm is not None else math.nan,
                      row.size_err_nm if row.size_err_nm is not None else math.nan, kind,
-                     "; ".join(part for part in (row.note, row.size_note if row.size_nm is None else "") if part)])
+                     "; ".join(part for part in (row.note, where_stopped(row), row.size_note if row.size_nm is None
+                                                 else "") if part)])
     return rows
+
+
+def undetermined_empty(row: PeakRow) -> tuple[float, ...]:
+    """q, q err, d, d err, FWHM and FWHM err of ``row``, NaN (no value) where its fit does not determine them
+    (``not_determined``: a centre at the window's edge, a width at its limit)."""
+    missing = not_determined(row.note)
+    return tuple(math.nan if name in missing or getattr(row, name) is None else float(getattr(row, name))
+                 for name in POSITION_FIELDS)
+
+
+def where_stopped(row: PeakRow) -> str:
+    """Where the fit stopped for a value it does not determine (the note beside an empty cell); "" otherwise."""
+    missing = not_determined(row.note)
+    if "q" in missing and row.q is not None and math.isfinite(row.q):
+        if AT_EDGE in row.note.split("; "):
+            return f"centre stopped at q = {row.q:.5g} 1/A"
+        return f"no significant peak: the fit ended at q = {row.q:.5g} 1/A"
+    if "fwhm" in missing and row.fwhm is not None and math.isfinite(row.fwhm):
+        return f"FWHM at its limit, {row.fwhm:.4g} 1/A"
+    return ""
 
 
 STATISTICAL = ("± are statistical only: the calibration moves q and d too, its distance and λ every peak alike, its "
@@ -1087,11 +1147,12 @@ def window_row(label: str, setup: WindowSetup, result: Optional[WindowResult], r
         peak = rows[number - 1] if number <= len(rows) else None
         values = (("q (1/A)", "q"), ("q err", "q_err"), ("d (A)", "d"), ("d err", "d_err"), ("FWHM (1/A)", "fwhm"),
                   ("FWHM err", "fwhm_err"), ("area", "area"), ("area err", "area_err"), ("L (nm)", "size_nm"))
+        missing = () if peak is None else not_determined(peak.note)
         for column, field_name in values:
-            value = None if peak is None else getattr(peak, field_name)
+            value = None if peak is None or field_name in missing else getattr(peak, field_name)
             row[f"peak {number} {column}"] = nan if value is None else float(value)
         if peak is not None and peak.note:
-            notes.append(f"peak {number}: {peak.note}")
+            notes.append(f"peak {number}: " + "; ".join(part for part in (peak.note, where_stopped(peak)) if part))
         said = "; ".join(part for part in (peak.size_note.split("; ") if peak is not None else ())
                          if part and not part.startswith(ACROSS_SIZE_START))  # (across |q|: said once, below)
         if peak is not None and setup.footprint.given and said:
@@ -1269,6 +1330,6 @@ __all__ = [
     "BROAD_HUMP", "SCATTERED", "SCATTERED_CHI2", "SeedSearch", "TIGHT", "TIGHT_CHI2", "chi2_note", "SEED_MIN_BINS",
     "SEED_SEPARATION", "seed_search",
     "STATISTICAL", "default_window", "find_seeds", "fit_peaks_in_window", "read_amorphous_curve", "table_comments",
-    "table_rows", "window_comments",
+    "table_rows", "undetermined_empty", "where_stopped", "window_comments",
     "window_curve_of", "window_curves", "window_fit_curve", "window_row", "window_sectors", "write_window_table",
 ]

@@ -25,7 +25,7 @@ from src.gimap.shared.hkl_labels import hkl_label
 from src.gimap.shared.radial_peaks import BROAD_RELATIVE_WIDTH
 
 from ..domain.crystal.assignment import assign
-from ..domain.peak_window import AS_WIDE, NOT_SIGNIFICANT
+from ..domain.peak_window import AS_WIDE, NOT_SIGNIFICANT, not_determined
 from .indexing import ASSIGNMENT_RULE, PhaseOverlay, candidates
 
 LABEL_GAP = 0.06
@@ -99,7 +99,8 @@ def assign_window(rows: Sequence[Any], overlays: Sequence[PhaseOverlay], *, late
     loose = {overlay.spec.name for overlay in shown if overlay.spec.positions_only}
     peaks: list[Optional[dict]] = []
     for row in rows:
-        if NOT_SIGNIFICANT in (row.note or "") or row.q is None or not math.isfinite(row.q):
+        if (NOT_SIGNIFICANT in (row.note or "") or "q" in not_determined(row.note) or row.q is None
+                or not math.isfinite(row.q)):  # (a centre at the window's edge has no position to index)
             peaks.append(None)
             continue
         error = row.q_err if row.q_err is not None and math.isfinite(row.q_err) else math.nan  # none: δ = FWHM/2

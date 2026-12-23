@@ -21,7 +21,7 @@ import numpy as np
 
 from src.gimap.shared.crystallite_size import Footprint, broadening_kernel, scherrer_size
 
-from ..domain.peak_window import AS_WIDE, AT_NARROWEST, NOT_SIGNIFICANT, WindowFit, WindowPeak
+from ..domain.peak_window import AS_WIDE, AT_EDGE, AT_NARROWEST, NOT_SIGNIFICANT, WindowFit, WindowPeak
 
 NO_INCIDENCE = "the frame has no incidence angle αi"
 NOT_GRAZING = "the frame is in transmission: the beam crosses the sample instead of lighting a length of it"
@@ -43,6 +43,7 @@ NO_INSTRUMENT = "a lower bound: the instrument's width is not given"
 FEW_POINTS = "a lower bound: the peak spans few points"
 NOT_SIGNIFICANT_SIZE = "no size: the peak is not significant, so its width is not determined"
 AS_WIDE_SIZE = "no size: the width ended at its limit (half the window), so it is not determined"
+AT_EDGE_SIZE = "no size: the centre stopped at an edge of the window"
 """A peak whose width the fit does not determine has no size, and no verdict of a halo either."""
 SENSITIVITY = 0.1
 """The footprint is also taken this much shorter and longer."""
@@ -148,25 +149,25 @@ def footprint_record(curve, setup, why: str) -> dict[str, Any]:
     return record
 
 
-def _size_nm(peak: Optional[WindowPeak], setup, convolved: str, step: float):
+def _size_nm(peak: Optional[WindowPeak], setup, convolved: str, step: float, lateral: bool = False):
     if peak is None or peak.unresolved_with or not math.isfinite(peak.fwhm):
         return None
     return scherrer_size(peak.center, peak.fwhm, peak.fwhm_err, shape_factor=setup.shape_factor,
-                         instrumental_fwhm=setup.instrument_fwhm, bin_width=step, convolved=convolved)
+                         instrumental_fwhm=setup.instrument_fwhm, bin_width=step, convolved=convolved, lateral=lateral)
 
 
 def peak_size(k: int, fit: WindowFit, setup, step: float, convolved: str,
-              variants: Mapping[float, WindowFit]) -> dict[str, Any]:
+              variants: Mapping[float, WindowFit], lateral: bool = False) -> dict[str, Any]:
     """Peak ``k``'s Scherrer size: ``size_nm``, ``size_err_nm``, ``lower`` (a lower bound), ``note`` and, with a
-    footprint, ``range_nm`` (the sizes for the footprint ±10 %)."""
+    footprint, ``range_nm`` (the sizes for the footprint ±10 %). ``lateral``: an in-plane GISAXS cut."""
     peak = fit.peaks[k]
     if peak.unresolved_with:
         return {"size_nm": None, "size_err_nm": None, "lower": False, "range_nm": None,
                 "note": "no size: the peak is not resolved from its neighbour"}
-    for flag, note in ((NOT_SIGNIFICANT, NOT_SIGNIFICANT_SIZE), (AS_WIDE, AS_WIDE_SIZE)):
+    for flag, note in ((NOT_SIGNIFICANT, NOT_SIGNIFICANT_SIZE), (AT_EDGE, AT_EDGE_SIZE), (AS_WIDE, AS_WIDE_SIZE)):
         if flag in peak.note:
             return {"size_nm": None, "size_err_nm": None, "lower": False, "range_nm": None, "note": note}
-    size = _size_nm(peak, setup, convolved, step)
+    size = _size_nm(peak, setup, convolved, step, lateral)
     if size.size is None:
         return {"size_nm": None, "size_err_nm": None, "lower": False, "range_nm": None, "note": size.reason}
     size_nm = size.size / 10.0

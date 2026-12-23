@@ -247,7 +247,10 @@ def test_more_files_shorten_the_bar_without_a_resize(tmp_path: Path) -> None:
         room = bar.contentsRect().width()
         assert bar.row_need() > room >= COMPACT_WIDTH - 2  # the full row no longer fits, above the fixed threshold
         assert bar.short is True and _cut(page) == []
-        assert page.batch_export_button.text() == "Batch…" and page.run_pipeline_button.text() == "Run Analysis"
+        # as few short texts as the room needs, the first ones in their order (how many depends on the font)
+        assert bar.shortened >= 1 and page.run_pipeline_button.text() == "Run Analysis"
+        assert [button.text() for button, _full, _brief in bar._texts] == [
+            brief if index < bar.shortened else full for index, (_button, full, brief) in enumerate(bar._texts)]
         if room >= bar.row_need(short=True):  # the short texts are enough: the stepper is still there
             assert bar.compact is False and not page.previous_file_button.isHidden()
         page.clear_files()  # … and without them the full row fits again

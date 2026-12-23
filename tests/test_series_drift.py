@@ -54,11 +54,17 @@ def test_a_band_that_moves_is_said_with_how_far() -> None:
     assert drift.held is None and drift.outside == () and not drift.misses
     assert drift.rows == pytest.approx(3.5) and drift.deg == pytest.approx(-0.035)
     assert drift.first == (1, 2, 3) and drift.most == (8, 9, 10)
-    assert drift.notice() == (CHANGED, {"rows": "3.5", "deg": "0.035", "frames": "8–10"})
-    assert drift.line() == "moved up to +3.5 detector rows (-0.035 deg in exit angle) at frames 8–10 from frames 1–3"
+    assert drift.notice() == (CHANGED["down"], {"rows": "3.5", "deg": "0.035", "frames": "8–10"})
+    assert drift.line() == ("moved down the detector by 3.5 detector rows (-0.035 deg in exit angle) at frames 8–10 "
+                            "from frames 1–3")
+    rising = yoneda_drift(_map([208.5, 208.5, 208.0, 207.5, 207.0, 206.5, 206.0, 205.5, 205.0, 204.5]))
+    assert rising.notice()[0] == CHANGED["up"] and rising.line().startswith("moved up the detector by 3.5 detector")
+    assert CHANGED["up"].startswith("The Yoneda band moved up the detector, away from the horizon, by as much as")
+    step = yoneda_drift(_map([204.5] * 8 + [201.5] * 4))  # one step after frame 8: named from the step on
+    assert step.rows == pytest.approx(-3.0) and step.most == (9, 10, 11)
     # A stage that tilted while hot and came back: the band moved, though the last frames are where the first were.
     back = yoneda_drift(_map([204.5] * 5 + [208.5] * 5 + [204.5] * 5))
-    assert back.rows == pytest.approx(4.0) and back.most == (5, 6, 7)  # (the first window whose median is there)
+    assert back.rows == pytest.approx(4.0) and back.most == (6, 7, 8)  # (the first window wholly there)
     # Three rows of a small-pixel detector far away are 0.005° of exit angle: jitter, not a move.
     assert yoneda_drift(_map([204.5] * 6 + [207.5] * 6, per_row=0.0017)) is None
     # A long run compares its first 15 frames, not a fifth of it.
@@ -93,7 +99,7 @@ def test_one_band_far_from_the_held_cut_is_named_also_in_a_short_series() -> Non
     # In a long series too, though one frame is no share of its rows and moves no median.
     long = yoneda_drift(_map([204.5] * 9 + [195.5] + [204.5] * 5, held=(202.0, 207.0)))
     assert long.outside == (10,) and not long.moved
-    assert long.line().startswith("moved up to +0.0 detector rows") and long.line().endswith("in frames 10")
+    assert long.line().startswith("stayed within 0.0 detector rows") and long.line().endswith("in frames 10")
     # Within 1.5 widths of the cut's centre a band is the row it was found in; two rows say nothing.
     assert yoneda_drift(_map([204.5, 205.5, 203.5, 211.5, 204.0], held=(202.0, 207.0))) is None
     assert yoneda_drift(_map([204.5, 195.5], held=(202.0, 207.0))) is None
@@ -120,7 +126,8 @@ def test_the_map_says_the_band_left_the_cut_and_the_exports_record_it(tmp_path: 
         assert ("The Yoneda band lies outside the horizontal cut held at rows 202–206 in 2 frames (5–6)"
                 in page.status_text()) and page.status_level() == "warning"
         header = series_header(page._series_map)
-        assert any(line.startswith("yoneda band: moved up to +") and "outside the held cut (rows 202-206) in frames 5–6"
+        assert any(line.startswith("yoneda band: moved down the detector by ")
+                   and "outside the held cut (rows 202-206) in frames 5–6"
                    in line for line in header)
         state = page.series_map_state()  # (a project opened again says it as Build Map did)
         assert any("lies outside the horizontal cut held at rows 202–206" in note
@@ -132,7 +139,8 @@ def test_the_map_says_the_band_left_the_cut_and_the_exports_record_it(tmp_path: 
         page.refresh_language()
         page.series_each_cut_check.setChecked(True)  # each frame cut at its own band: the move is still said
         _build(page, 6)
-        assert "The Yoneda band moved up to 4.0 detector rows" in page.status_text()
+        assert "The Yoneda band moved down the detector, towards the horizon, by as much as 4.0 detector rows" in (
+            page.status_text())
         assert "Measure from frame" in page.status_text() and page.status_level() == "info"  # (physics, maybe)
     finally:
         page.view_model.set_pin_series_cuts(True)
@@ -140,6 +148,6 @@ def test_the_map_says_the_band_left_the_cut_and_the_exports_record_it(tmp_path: 
 
 
 def test_the_drift_texts_have_their_chinese() -> None:
-    for text in (MISSES, MISSES_ONE, CHANGED):
+    for text in (MISSES, MISSES_ONE, *CHANGED.values()):
         assert ZH.get(text) and ZH[text] != text
     assert isinstance(yoneda_drift(_map([204.5] * 4 + [209.5] * 4)), YonedaDrift)

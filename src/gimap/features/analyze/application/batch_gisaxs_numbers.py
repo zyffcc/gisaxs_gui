@@ -61,8 +61,9 @@ METHOD_LINES = (
     "that of a substrate with a smaller ac than the film's, so set the film's ac); without ac the fringes are not "
     "evenly spaced in k'z, so the errors of the two ends are larger than the error of one value; fringes 0: no fringes, "
     "a result (no layer of one thickness), not a failure",
-    "2pi/q*: the strongest side maximum of the horizontal cut, a length scale, not necessarily the distance between "
-    "particles; an error only for a resolved maximum (a broad maximum or a shoulder: a model fit gives the distance)",
+    "2pi/q*: the side maximum of the horizontal cut (the strongest resolved peak, or the cut's innermost maximum when "
+    "that lies farther in), a length scale, not necessarily the distance between particles; an error only for a "
+    "resolved maximum (a broad maximum or a shoulder: a model fit gives the distance)",
     "Yoneda alpha_f: the exit angle of the brightest diffuse row between the horizon and 1.5 deg, at the critical "
     "angle of the film or the substrate; read as ac and the electron density only where alpha_i was measured on the "
     "frame from the specular reflection or the sample horizon",
@@ -260,6 +261,37 @@ def numbers_plot_text(labels: Sequence[str]) -> str:
     return text
 
 
+YONEDA_MOVED = ("Yoneda band: alpha_f {first} deg in frame {first_frame}, {last} deg in frame {last_frame} (from "
+                "{low} to {high} deg): it moved by more than 3 times its error. A change of the film's critical "
+                "angle, of the size of the particles (as they grow, their form factor pulls the band's brightest row "
+                "below the critical angle) or of alpha_i moves it (Physics and Methods 11.17); Measure from frame "
+                "(Geometry) on a first and a late frame tells the last apart by the reflected beam or the shadow "
+                "edge, not by the band.")
+YONEDA_STEADY = "Yoneda band: alpha_f {low} to {high} deg in the frames that have it, within 3 times its error."
+
+
+def yoneda_lines(table: FitTable) -> list[str]:
+    """The README's line on the Yoneda band along the frames: where it moved, by more than 3 times the median of its
+    errors between its lowest and highest exit angle (``YONEDA_MOVED``), or that it stayed (``YONEDA_STEADY``);
+    nothing with fewer than two frames that have it or without errors."""
+    found = []
+    for number, row in zip(table.frame_numbers(), table.rows):
+        value, error = row.get("Yoneda alpha_f (deg)"), row.get("Yoneda alpha_f err")
+        if isinstance(value, (int, float)) and math.isfinite(value):
+            found.append((int(number), float(value), float(error) if isinstance(error, (int, float)) else math.nan))
+    errors = [error for _number, _value, error in found if math.isfinite(error) and error > 0]
+    if len(found) < 2 or not errors:
+        return []
+    values = [value for _number, value, _error in found]
+    low, high = min(values), max(values)
+    words = {"low": f"{low:.3g}", "high": f"{high:.3g}"}
+    if high - low <= 3.0 * float(np.median(errors)):
+        return [YONEDA_STEADY.format(**words)]
+    (first_frame, first, _), (last_frame, last, _) = found[0], found[-1]
+    return [YONEDA_MOVED.format(first=f"{first:.3g}", first_frame=first_frame, last=f"{last:.3g}",
+                                last_frame=last_frame, **words)]
+
+
 def _listed(words: Sequence[str], last: str) -> str:
     return words[0] if len(words) == 1 else f"{', '.join(words[:-1])} {last} {words[-1]}"
 
@@ -320,4 +352,4 @@ def numbers_record(frames: Sequence[dict]) -> dict[str, Any]:
 
 __all__ = ["FOUND_KEYS", "METHOD_LINES", "MIN_SPAN", "NOT_GISAXS", "NUMBERS_TITLE", "NUMBER_KEYS", "found_numbers",
            "numbers_comments", "numbers_end_text_values", "numbers_panels", "numbers_plot_text", "numbers_preview", "numbers_record",
-           "numbers_row", "numbers_state", "row_lines"]
+           "numbers_row", "numbers_state", "row_lines", "yoneda_lines"]

@@ -1,6 +1,7 @@
 """Format the frame and its resolved geometry for the Analyze Geometry step."""
 
-from typing import Callable
+from pathlib import Path
+from typing import Callable, Optional
 
 from src.gimap.shared.detector_io.radiation import HC_KEV_ANGSTROM
 from src.gimap.shared.geometry.calibration_origin import (
@@ -71,6 +72,29 @@ def pixel_text(geometry, translate: Callable[[str], str] = str) -> str:
     return f"{translate('pixel')} {size}"
 
 
+BESIDE_PREFIX = ".poni beside the frame: "
+
+
+def beside_frame_name(resolution, frame_path=None) -> Optional[str]:
+    """The name of the ``.poni`` beside the frame the geometry comes from: read for this frame (``how`` file), or a
+    profile matched for it that was saved from a file in the folder of ``frame_path`` (the same geometry); ``None``:
+    another source, or a profile saved beside a frame of another folder."""
+    how, profile = getattr(resolution, "how", None), getattr(resolution, "profile", None)
+    if profile is None or how not in ("file", "matched"):
+        return None
+    source = str(getattr(profile, "source", "") or "")
+    if how == "file":
+        return str(profile.name)
+    if not source.startswith(BESIDE_PREFIX) or not frame_path:
+        return None
+    poni = Path(source.split(" · ")[0][len(BESIDE_PREFIX):].strip())
+    try:
+        here = poni.parent.resolve() == Path(frame_path).parent.resolve()
+    except OSError:
+        here = False
+    return (poni.name or None) if here else None
+
+
 def geometry_summary(analysis, translate: Callable[[str], str] = str) -> str:
     """The frame and its geometry in one line. ``translate`` turns each English template into the interface
     language before it is filled (the page passes ``tr``); names, numbers and units are kept. A frame whose
@@ -82,13 +106,15 @@ def geometry_summary(analysis, translate: Callable[[str], str] = str) -> str:
     if geometry is None:
         return translate("{frame} · no geometry").format(frame=head)
     profile = analysis.resolution.profile
+    beside = beside_frame_name(analysis.resolution, getattr(analysis, "path", None))  # (as the bar says it)
+    how = "file" if beside else analysis.resolution.how
     origin = {
         "matched": translate("profile “{name}” (matched)").format(name=profile.name) if profile else "",
         "chosen": translate("profile “{name}”").format(name=profile.name) if profile else "",
-        "file": translate("{name} beside the frame").format(name=profile.name) if profile else "",
-    }.get(analysis.resolution.how, "")
+        "file": translate("{name} beside the frame").format(name=beside) if profile else "",
+    }.get(how, "")
     picked = origin_of(analysis.resolution.how, getattr(profile, "source", None))
-    if origin and analysis.resolution.how != "file" and picked in ORIGIN_WORDS:
+    if origin and how != "file" and picked in ORIGIN_WORDS:
         origin = f"{origin} · {translate(ORIGIN_WORDS[picked])}"
     parts = [
         head, f"D = {geometry.distance_m * 1e3:.1f} mm", pixel_text(geometry, translate),

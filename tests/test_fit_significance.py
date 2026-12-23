@@ -114,5 +114,6 @@ def test_a_trial_note_of_two_parts_is_translated_part_by_part(monkeypatch) -> No
     from src.gimap.features.analyze.presentation.texts import note_text
 
     monkeypatch.setattr(translator(), "language", "zh")
-    text = note_text("not significant (area < 3 × its error); at the edge of its range")
-    assert text == "不显著（面积小于其误差的 3 倍）; 位于允许范围的边缘"
+    text = note_text("not significant (area < 3 × its error); the centre stopped at an edge of the window: no peak "
+                     "there, or the window cuts it")
+    assert text == "不显著（面积小于其误差的 3 倍）; 峰心停在窗口边缘：那里没有峰，或窗口截断了它"

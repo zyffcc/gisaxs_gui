@@ -95,7 +95,7 @@ class BatchFolderMixin:
     def _setup_folder(self, *, destination: Path, subfolder: bool, beside: Optional[Path], carried: bool,
                       cost: Optional[Cost], cut_text: Optional[Callable[[], str]], pin_cuts: Optional[bool],
                       set_pin_cuts: Optional[Callable[[bool], None]], notes: Sequence[str], sum_size: int,
-                      reading: bool = False) -> None:
+                      reading: bool = False, facts: Sequence[str] = ()) -> None:
         self._beside = Path(beside) if beside is not None else None
         self._carried = str(destination) if carried else ""
         self._cost, self._cut_text, self._set_pin_cuts = cost, cut_text, set_pin_cuts
@@ -107,6 +107,8 @@ class BatchFolderMixin:
         self._folder_name = folder_name(self._stem, for_fitting=getattr(self, "_for_fitting", False))
         self.notes_label.setText("\n".join(str(note) for note in notes if note))
         self.notes_label.setVisible(bool(self.notes_label.text()))
+        self.facts_label.setText("\n".join(str(fact) for fact in facts if fact))
+        self.facts_label.setVisible(bool(self.facts_label.text()))
         shown = cut_text is not None
         for widget in (self.cut_caption, self.cut_label):
             widget.setVisible(shown)

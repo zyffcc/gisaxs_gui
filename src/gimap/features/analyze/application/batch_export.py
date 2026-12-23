@@ -341,9 +341,10 @@ class CurveTables:
         return batch_table_columns([(x, y) for _, x, y in self._columns[key]])
 
     def write(self, writer: CurveWriter, destination: Path, stem: str, text_format: str = "csv",
-              notes: Sequence[str] = ()) -> list[Path]:
+              notes: Sequence[str] = (), provenance: Sequence[str] = ()) -> list[Path]:
         """One table per curve; ``notes``: further ``#`` lines of every table (frames that are missing, sums of
-        different sizes)."""
+        different sizes); ``provenance``: the lines after its title on where it came from (``batch_report.
+        table_provenance_lines``)."""
         written = []
         for key in self.keys:
             columns = self._columns[key]
@@ -353,7 +354,7 @@ class CurveTables:
                         "I (relative)": "relative intensity after reference-peak scaling"}.get(
                             y_label, "mean intensity per pixel")
             comments = [
-                f"{BATCH_TITLE} ({SOFTWARE}): {title}",
+                f"{BATCH_TITLE} ({SOFTWARE}): {title}", *provenance,
                 f"one column per frame ({len(columns)} frames, in list order); {quantity}; blank = no data",
                 grid, *notes,
             ]

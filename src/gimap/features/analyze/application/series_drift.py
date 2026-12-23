@@ -47,10 +47,27 @@ MISSES = ("The Yoneda band lies outside the horizontal cut held at rows {low}–
 MISSES_ONE = ("The Yoneda band lies outside the horizontal cut held at rows {low}–{high} in frame {frames}: tick "
               "“Find the cut again in every frame” to follow the band, or keep the cut to compare one exit angle in "
               "every frame")
-CHANGED = ("The Yoneda band moved up to {rows} detector rows ({deg}°) from where it lay in the first frames (most at "
-           "frames {frames}): the film's critical angle changed (growth, densification, the film's band taking over "
-           "from the substrate's), or αi did, which shifts the exit angles of those frames and qz corrected for "
-           "refraction by as much — Measure from frame (Geometry) on one of them tells which")
+CHANGED = {
+    "down": ("The Yoneda band moved down the detector, towards the horizon, by as much as {rows} detector rows "
+             "({deg}° of exit angle) from where it lay in the first frames (most at frames {frames}). Three things "
+             "move it: a change of the film's critical angle (growth, densification, the film's band taking over "
+             "from the substrate's); a change in the size of the particles, whose form factor then falls faster or "
+             "slower with qz and moves the band's brightest row below αc by more or less; or a change of αi, which "
+             "shifts the exit angles of those frames and qz corrected for refraction by as much. Measure from "
+             "frame (Geometry) on a first and a late frame tells the last apart by the reflected beam or the "
+             "shadow edge: the same αi on both means the sample changed (an αi from the Yoneda band moves with "
+             "the band and tells nothing here)."),
+    "up": ("The Yoneda band moved up the detector, away from the horizon, by as much as {rows} detector rows "
+           "({deg}° of exit angle) from where it lay in the first frames (most at frames {frames}). Three things "
+           "move it: a change of the film's critical angle (growth, densification, the film's band taking over "
+           "from the substrate's); a change in the size of the particles, whose form factor then falls faster or "
+           "slower with qz and moves the band's brightest row below αc by more or less; or a change of αi, which "
+           "shifts the exit angles of those frames and qz corrected for refraction by as much. Measure from "
+           "frame (Geometry) on a first and a late frame tells the last apart by the reflected beam or the "
+           "shadow edge: the same αi on both means the sample changed (an αi from the Yoneda band moves with "
+           "the band and tells nothing here)."),
+}
+"""Said when the band moved (``YonedaDrift.moved``), by its direction on the detector (+ rows: down)."""
 
 
 SPECULAR = ("The specular reflection lies in the horizontal cut in {n} frames ({frames}, αi {alpha}°): there the "
@@ -141,12 +158,17 @@ class YonedaDrift:
             if len(self.outside) == 1:
                 return MISSES_ONE, {"low": low, "high": high, "frames": self.outside[0]}
             return MISSES, {"low": low, "high": high, "n": len(self.outside), "frames": runs(self.outside)}
-        return CHANGED, {"rows": f"{abs(self.rows):.1f}", "deg": f"{abs(self.deg):.3f}", "frames": runs(self.most)}
+        return CHANGED["down" if self.rows > 0 else "up"], {
+            "rows": f"{abs(self.rows):.1f}", "deg": f"{abs(self.deg):.3f}", "frames": runs(self.most)}
 
     def line(self) -> str:
         """The ``#`` line of the exports (English)."""
-        parts = [f"moved up to {self.rows:+.1f} detector rows ({self.deg:+.3f} deg in exit angle) at frames "
-                 f"{runs(self.most)} from frames {runs(self.first)}"] if self.first else []
+        way = "down" if self.rows > 0 else "up"
+        moved = (f"moved {way} the detector by {abs(self.rows):.1f} detector rows ({self.deg:+.3f} deg in exit angle) "
+                 f"at frames {runs(self.most)} from frames {runs(self.first)}" if self.moved else
+                 f"stayed within {abs(self.rows):.1f} detector rows ({self.deg:+.3f} deg in exit angle) of frames "
+                 f"{runs(self.first)}")
+        parts = [moved] if self.first else []
         if self.misses:
             low, high = self.held_pixel_rows()
             parts.append(f"outside the held cut (rows {low}-{high}) in frames {runs(self.outside, 40)}")
@@ -184,7 +206,9 @@ def yoneda_drift(series) -> Optional[YonedaDrift]:
     windows = np.lib.stride_tricks.sliding_window_view(np.arange(len(found)), k)
     row_medians = np.median(rows[windows], axis=1)
     deg_medians = np.median(degs[windows], axis=1)
-    farthest = int(np.argmax(np.abs(row_medians - row_medians[0])))
+    distance = np.abs(row_medians - row_medians[0])  # (ties, as after a step: the window farthest in all its rows)
+    spread = np.abs(rows[windows] - row_medians[0]).min(axis=1)
+    farthest = int(np.lexsort((-np.arange(len(distance)), spread, distance))[-1])
     around = row_medians[np.clip(np.arange(len(found)) - k // 2, 0, len(row_medians) - 1)]
     jitter = 1.4826 * float(np.median(np.abs(np.diff(rows, 2)))) / math.sqrt(6.0)  # (a steady drift cancels)
     far = _far(found, held, jitter)

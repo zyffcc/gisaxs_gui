@@ -214,3 +214,36 @@ def test_the_texts_have_their_chinese() -> None:
     for text in (FRAME_OFF, FRAMES_OFF, SERIES_OFF, "the specular spot", "the shadow edge",
                  "the specular spot and the shadow edge"):
         assert ZH.get(text) and ZH[text] != text
+
+
+def test_frames_that_slipped_together_are_named_though_each_alone_is_within_its_bound() -> None:
+    from src.gimap.features.analyze.application.series_frame_incidence import FRAMES_OFF_ONE
+
+    slipped = [(0.3499, 0.0063, "specular")] * 8 + [(0.3795, 0.0062, "specular")] * 4  # 0.0295° < max(5σ, 0.03°)
+    offsets = incidence_offsets(_series(slipped, nominal=0.35))
+    template, values = offsets.notice()
+    assert template == FRAMES_OFF_ONE and [frame for frame, *_rest in offsets.frames] == [9, 10, 11, 12]
+    assert template.format(**values).startswith(
+        "Frames 9–12 give αi = 0.3795 ± 0.0031° together (from the specular spot), not the 0.35° set in Geometry")
+    # jitter, one frame up and the next down, and two frames alone make no run
+    jitter = [(0.35 + offset, 0.004, "specular") for offset in (0.01, -0.012, 0.011, -0.009, 0.012, -0.01)]
+    assert incidence_offsets(_series(jitter, nominal=0.35)) is None
+    assert incidence_offsets(_series([(0.35, 0.006, "specular")] * 6 + [(0.375, 0.006, "specular")] * 2,
+                                     nominal=0.35)) is None
+
+
+def test_a_whole_series_off_a_little_a_slow_wander_and_frames_far_apart_make_no_run() -> None:
+    from src.gimap.features.analyze.application.series_frame_incidence import _runs
+
+    # every frame 0.02° off (each 3.3σ): the median judges the series, below 0.03° nothing is said
+    assert incidence_offsets(_series([(0.37, 0.006, "specular")] * 10, nominal=0.35)) is None
+    # three frames 0.016° up (each 2.7σ) in a series wandering around 0.355°: the run's mean is below 0.02°
+    wander = [(0.355, 0.006, "specular")] * 6 + [(0.366, 0.006, "specular")] * 3 + [(0.355, 0.006, "specular")] * 6
+    assert incidence_offsets(_series(wander, nominal=0.35)) is None
+    # frames 10, 20 and 30 off with no estimate between them are not a run of consecutive frames
+    far = [(SimpleNamespace(number=number), (0.38 if number in (10, 20, 30) else 0.35, 0.006))
+           for number in (1, 2, 3, 10, 20, 30, 31, 32)]
+    assert _runs(far, 0.35) == []
+    near = [(SimpleNamespace(number=number), (0.38 if number in (10, 12, 13) else 0.35, 0.006))
+            for number in (1, 2, 3, 10, 12, 13, 20, 21)]
+    assert [fact.number for fact, _estimate in _runs(near, 0.35)] == [10, 12, 13]

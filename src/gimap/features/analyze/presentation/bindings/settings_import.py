@@ -147,7 +147,7 @@ class SettingsImportMixin:
             return None
         self.tasks.wait(120)  # the frame on screen with the new settings: its curves are the batch's
         self._app_process_events()
-        no_geometry = self._batch_geometry(self.view_model.state.files)[1]
+        no_geometry = self._batch_geometry(self.view_model.state.files)[2]
         return self.settings_summary(), self.batch_curve_options(), loaded[1], no_geometry
 
     def _app_process_events(self) -> None:

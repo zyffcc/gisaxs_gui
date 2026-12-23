@@ -27,6 +27,7 @@ MAX_PINS = 8
 PIN_MARKS = ("pins", "Pinned frames")
 PIN_FULL = "Up to {n} frames can be pinned: unpin one first."
 PIN_EVERY_TOO_MANY = "Pin Every Frame pins up to {n} frames; this map has {rows}."
+PIN_EVERY_LIMIT = "Pin Every Frame (up to {n} frames)"
 PINNED = "Frame {n} pinned: pick another frame (on the map, or its number after Map frame) to draw it beside."
 UNPINNED = "Frame {n} unpinned."
 _UNIT = re.compile(r"\(([^()]*)\)\s*$")
@@ -60,8 +61,9 @@ class SeriesPinsMixin:
     def _series_pin_menu(self) -> None:
         series = self._series_map
         self.series_pin_all_action.setEnabled(series is not None and 1 < series.rows <= MAX_PINS)
-        self.series_pin_all_action.setToolTip(
-            "" if series is None or series.rows <= MAX_PINS else trf(PIN_EVERY_TOO_MANY, n=MAX_PINS, rows=series.rows))
+        too_many = series is not None and series.rows > MAX_PINS
+        self.series_pin_all_action.setText(trf(PIN_EVERY_LIMIT, n=MAX_PINS) if too_many else tr("Pin Every Frame"))
+        self.series_pin_all_action.setToolTip(trf(PIN_EVERY_TOO_MANY, n=MAX_PINS, rows=series.rows) if too_many else "")
         self.series_unpin_action.setEnabled(bool(self._series_pins))
 
     def series_pinned_rows(self) -> list[int]:

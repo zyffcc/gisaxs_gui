@@ -182,11 +182,8 @@ MODEL_FREE_ZH = {
     "shoulders too; a model fit gives the distance. The ± comes from the position of the fitted peak.":
         "水平切线最强侧峰的 2π/q*，与自动分析的读法相同：这是一个长度尺度，不一定是颗粒间距。形状因子或光束拖尾"
         "也会产生极大和肩部；间距要由模型拟合给出。± 来自拟合峰的位置。",
-    "2π/q* of a broad maximum of the horizontal cut: the correlation peak of particles or domains, about their mean "
-    "distance, or a maximum of their form factor. The form factor and the background under a broad peak move its "
-    "maximum by more than its statistical error, so it has no ±; a model fit gives the distance with its interval.":
-        "水平切线上一个宽极大的 2π/q*：颗粒或畴的关联峰（约为它们的平均间距），或它们形状因子的极大。形状因子和"
-        "宽峰下方的背景使极大位置的移动超过其统计误差，所以不给 ±；间距及其区间要由模型拟合给出。",
+    "2π/q* of the innermost broad maximum of the horizontal cut: the correlation peak of particles or domains, about their mean distance (for particles that do not overlap it lies inside the first side maximum of their form factor), or a maximum of their form factor. The form factor and the background under a broad peak move its maximum by more than its statistical error, so it has no ±; a model fit gives the distance with its interval.":
+        "水平切线上最内侧的宽极大的 2π/q*：颗粒或畴的关联峰（约为它们的平均间距；颗粒互不重叠时，它位于形状因子第一个旁极大之内），或它们形状因子的极大。形状因子和宽峰下方的背景使极大位置的移动超过其统计误差，所以不给 ±；间距及其区间要由模型拟合给出。",
     "none: no side maximum or change of slope of the horizontal cut away from qy = 0":
         "无：水平切线在 qy = 0 以外既没有侧峰，也没有斜率变化",
     "αc = {critical}° (apparent), electron density {rho} e⁻/Å³: the brightest Yoneda band, of the film or the "
@@ -325,6 +322,10 @@ MODEL_FREE_ZH = {
         ("Yoneda 带位于出射角等于产生它的那一层的临界角处：αc = √(2δ)，ρe = π sin²αc / (r_e λ²)。吸收使极大略低于"
          " αc，角分辨率使它略高于 αc。αi = {incidence}° 为设定值；当前帧的镜面反射或样品地平线给出 {measured}°，"
          "与之一致。"),
+    "a more significant maximum lies farther out, at |qy| = {q} Å⁻¹ (2π/q {d} nm): another length of the sample, a maximum of the form factor or a second order; a model fit tells which":
+        "更外侧的 |qy| = {q} Å⁻¹ 处还有一个更显著的极大（2π/q 为 {d} nm）：是样品的另一个长度、形状因子的极大还是二级峰，由模型拟合判断",
+    "this frame's Yoneda band lies at row {row} (αf {angle}°), outside the horizontal cut (rows {low}–{high}): 2π/q* is read at another exit angle and can differ from the band's; Auto Cuts (Cuts) puts the cut on the band":
+        "这一帧的 Yoneda 带在第 {row} 行（αf {angle}°），不在水平切线（第 {low}–{high} 行）之内：2π/q* 是在另一个出射角读出的，可能与带上的不同；“自动切线”（切线步骤）会把切线放到带上",
 }
 
 __all__ = ["MODEL_FREE_ZH"]

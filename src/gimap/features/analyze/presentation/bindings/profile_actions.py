@@ -19,6 +19,7 @@ import math
 from ..geometry_dialog import (
     HC_KEV_ANGSTROM, SOURCE_PONI, SOURCE_PROFILE, GeometryDialog, geometry_defaults, profile_line,
 )
+from ..geometry_summary import beside_frame_name
 from ..preferences import AnalyzePreferences, load_preferences, save_preferences
 from ..views.analyze_page_view import AUTO_PROFILE_TEXT
 from .distance_review import DistanceReviewMixin
@@ -54,7 +55,8 @@ class ProfileActionsMixin(GeometryEditorMixin, GeometryFilesMixin, FitHandoverMi
         matched profile (``GeometryResolution.how``); else the mode alone."""
         resolution = getattr(analysis, "resolution", None)
         how = getattr(resolution, "how", None)
-        if how == "file":
+        if how == "file" or beside_frame_name(resolution, getattr(analysis, "path", None)):  # (also a profile saved
+            # from that file: the same geometry, said as the file)
             text = tr(AUTO_FILE)
         elif how == "matched" and getattr(resolution, "profile", None) is not None:
             text = trf(AUTO_MATCHED, name=resolution.profile.name)

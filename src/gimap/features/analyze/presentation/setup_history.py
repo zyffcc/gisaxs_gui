@@ -12,7 +12,7 @@ The instrument profiles themselves (a calibration saved, a profile edited) are n
 
 from __future__ import annotations
 
-from dataclasses import dataclass, fields
+from dataclasses import dataclass, field, fields
 from typing import Any, Optional
 
 MAX_STEPS = 100
@@ -31,8 +31,12 @@ class Setup:
     gisaxs: Any
     sum_count: int
     sample_roll_deg: Optional[float] = None
-    sample_roll_measurement: Optional[dict] = None
-    incidence_measurement: Optional[dict] = None
+    sample_roll_measurement: Optional[dict] = field(default=None, compare=False)
+    """What Measure from frame found (kept for Undo); a step only through ``sample_roll_deg``, the ψ it applied."""
+    incidence_measurement: Optional[dict] = field(default=None, compare=False)
+    """The same for αi; a step only through ``incidence_applied``: a measurement that applies nothing is none."""
+    incidence_applied: Optional[float] = None
+    """The αi a frame measurement applies (``applied_deg``; ``None``: none, the entered or nominal αi stays)."""
     incidence_locked: bool = False
     yoneda_critical_deg: Optional[float] = None
     yoneda_material: Optional[str] = None
@@ -47,6 +51,7 @@ def snapshot(view_model) -> Setup:
         sum_count=int(view_model.sum_count),
         sample_roll_deg=state.sample_roll_deg, sample_roll_measurement=state.sample_roll_measurement,
         incidence_measurement=state.incidence_measurement, incidence_locked=state.incidence_locked,
+        incidence_applied=(state.incidence_measurement or {}).get("applied_deg"),
         yoneda_critical_deg=state.yoneda_critical_deg,
         yoneda_material=state.yoneda_material, center_by_run=state.center_by_run,
     )
@@ -117,9 +122,9 @@ def describe(before: Setup, after: Setup) -> str:
         names.append("Yoneda critical angle")
     if (before.incidence_deg, before.incidence_locked) != (after.incidence_deg, after.incidence_locked):
         names.append("αi")
-    elif before.incidence_measurement != after.incidence_measurement:  # (the value kept: only what the frame gave)
+    elif before.incidence_applied != after.incidence_applied:  # (the value entered kept: the frame's applied)
         names.append("αi measurement")
-    if before.sample_roll_deg != after.sample_roll_deg or before.sample_roll_measurement != after.sample_roll_measurement:
+    if before.sample_roll_deg != after.sample_roll_deg:
         names.append("Sample roll ψ")
     if before.beam_center != after.beam_center:
         names.append("beam centre")
@@ -154,6 +159,7 @@ class SetupHistory:
             self._current = setup
             return False
         if setup == self._current:
+            self._current = setup  # (what a measurement that applied nothing found: kept, no step)
             return False
         what = describe(self._current, setup)
         continuing = (

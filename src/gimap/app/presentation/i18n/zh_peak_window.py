@@ -326,7 +326,8 @@ PEAK_WINDOW_ZH = {
     "unresolved from peak {others}: only their sum is determined": "与峰 {others} 未分开：只有它们的面积之和是确定的",
     "not significant (area < 3 × its error)": "不显著（面积小于其误差的 3 倍）",
     "as wide as half the window": "宽达窗口的一半",
-    "at the edge of its range": "位于允许范围的边缘",
+    "the centre stopped at an edge of the window: no peak there, or the window cuts it":
+        "峰心停在窗口边缘：那里没有峰，或窗口截断了它",
     "Frame on screen: {frame}": "屏幕上的帧：{frame}",
     "Started from the values the last batch fitted this frame from.":
         "从上一次批量导出拟合这一帧时所用的初值开始。",
@@ -425,4 +426,18 @@ PEAK_WINDOW_ZH = {
         "{peak} 首次显著（面积至少为其误差的 {times} 倍）是在 {frame}",
     "{peak} stands out in no frame (area below {times} × its error)":
         "{peak} 在任何一帧都不显著（面积低于其误差的 {times} 倍）",
+    "The peak is broad (FWHM {fwhm} Å⁻¹ = {share} of its q), as the correlation peak of particles or domains on a surface is: its width is the spread of their distances, not a size. 2π/FWHM ≈ {length} nm is about the length over which their positions stay correlated.":
+        "峰很宽（FWHM {fwhm} Å⁻¹，为其 q 的 {share}），表面上颗粒或畴的关联峰就是这样：它的宽度反映它们间距的分散，不是尺寸。2π/FWHM ≈ {length} nm 大致是它们的位置保持关联的长度。",
+    "no size: the centre stopped at an edge of the window":
+        "无尺寸：峰心停在窗口边缘",
+    "Fitted, but peak {numbers} stopped at an edge of the window, so its position is not determined: move or widen the window, or remove that starting peak.":
+        "已拟合，但第 {numbers} 个峰停在窗口边缘，位置未确定：请移动或加宽窗口，或移除这个起始峰。",
+    "not determined (window edge {value})":
+        "未确定（窗口边缘 {value}）",
+    "not determined (limit {value})":
+        "未确定（上限 {value}）",
+    "Fitted, but peaks {numbers} stopped at an edge of the window, so their positions are not determined: move or widen the window, or remove those starting peaks.":
+        "已拟合，但第 {numbers} 个峰停在窗口边缘，位置未确定：请移动或加宽窗口，或移除这些起始峰。",
+    "not determined (no significant peak; the fit ended at {value})":
+        "未确定（没有显著的峰；拟合停在 {value}）",
 }

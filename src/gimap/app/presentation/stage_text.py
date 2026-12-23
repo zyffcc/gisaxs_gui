@@ -7,7 +7,7 @@ from __future__ import annotations
 from typing import Callable
 
 from src.gimap.shared.series_stages import SHORTEST
-from src.gimap.shared.series_stages.comparable import DIM_REASON, dim_percent
+from src.gimap.shared.series_stages.comparable import DIM_REASON, dim_percent, step_percent, step_reason
 
 from .i18n import tr, trf
 
@@ -22,6 +22,8 @@ def odd_reason(frame, axis: str = "q") -> str:
     """Why a frame is odd; ``axis`` names the x of the series (“q”, “χ” …; ``frame.q`` is on it)."""
     if getattr(frame, "dim", None) is not None:
         return trf(DIM_REASON, percent=dim_percent(frame.dim))
+    if getattr(frame, "step", None) is not None:
+        return trf(step_reason(frame.step), percent=step_percent(frame.step))
     if frame.q is None:
         return tr("no finite positive intensity in the compared range")
     if frame.narrow:

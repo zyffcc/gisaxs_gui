@@ -346,6 +346,7 @@ SERIES_MAP_ZH = {
     # Frames pinned on the frame plot (bindings/series_pins.py)
     "Pin": "固定",
     "Pin Every Frame": "固定所有帧",
+    "Pin Every Frame (up to {n} frames)": "固定所有帧（最多 {n} 帧）",
     "Unpin All": "全部取消固定",
     "Offset Curves": "错开曲线",
     "Pinned frames": "固定的帧",
@@ -650,13 +651,10 @@ SERIES_MAP_ZH = {
      "frame"):
         ("在 {n} 帧（{frames}）中，Yoneda 带落在固定于第 {low}–{high} 行的水平切线之外：要跟随 Yoneda 带，请勾选"
          "“在每一帧里重新找切线”；要在每一帧比较同一个出射角，保持切线不变"),
-    ("The Yoneda band moved up to {rows} detector rows ({deg}°) from where it lay in the first frames (most at "
-     "frames {frames}): the film's critical angle changed (growth, densification, the film's band taking over "
-     "from the substrate's), or αi did, which shifts the exit angles of those frames and qz corrected for "
-     "refraction by as much — Measure from frame (Geometry) on one of them tells which"):
-        ("Yoneda 带离开它在最初几帧的位置，最多移动了 {rows} 个探测器行（{deg}°，在第 {frames} 帧）：薄膜的临界角变了（生长、"
-         "变致密、薄膜的带取代了基底的带），或者 αi 变了，那样这些帧的出射角和经折射校正的 qz 也偏了这么多——在其中一帧上用"
-         "“从当前帧测量”（几何）可以分辨是哪一种"),
+    "The Yoneda band moved down the detector, towards the horizon, by as much as {rows} detector rows ({deg}° of exit angle) from where it lay in the first frames (most at frames {frames}). Three things move it: a change of the film's critical angle (growth, densification, the film's band taking over from the substrate's); a change in the size of the particles, whose form factor then falls faster or slower with qz and moves the band's brightest row below αc by more or less; or a change of αi, which shifts the exit angles of those frames and qz corrected for refraction by as much. Measure from frame (Geometry) on a first and a late frame tells the last apart by the reflected beam or the shadow edge: the same αi on both means the sample changed (an αi from the Yoneda band moves with the band and tells nothing here).":
+        "Yoneda 带离开它在最初几帧的位置，沿探测器向下（朝样品地平线）移动了最多 {rows} 个探测器行（出射角 {deg}°，主要在第 {frames} 帧）。有三种原因会让它移动：薄膜的临界角变了（生长、变致密、薄膜的带取代了基底的带）；颗粒大小变了，形状因子随 qz 下降得更快或更慢，使带最亮的一行在 αc 以下移得更多或更少；或者 αi 变了，那样这些帧的出射角和经折射校正的 qz 也偏了这么多。在最初一帧和较晚一帧上分别用“从当前帧测量”（几何）测 αi，凭反射光束或阴影边缘可以分辨最后一种：两帧 αi 相同，说明是样品变了（由 Yoneda 带得到的 αi 随带一起移动，在这里不能说明什么）。",
+    "The Yoneda band moved up the detector, away from the horizon, by as much as {rows} detector rows ({deg}° of exit angle) from where it lay in the first frames (most at frames {frames}). Three things move it: a change of the film's critical angle (growth, densification, the film's band taking over from the substrate's); a change in the size of the particles, whose form factor then falls faster or slower with qz and moves the band's brightest row below αc by more or less; or a change of αi, which shifts the exit angles of those frames and qz corrected for refraction by as much. Measure from frame (Geometry) on a first and a late frame tells the last apart by the reflected beam or the shadow edge: the same αi on both means the sample changed (an αi from the Yoneda band moves with the band and tells nothing here).":
+        "Yoneda 带离开它在最初几帧的位置，沿探测器向上（远离样品地平线）移动了最多 {rows} 个探测器行（出射角 {deg}°，主要在第 {frames} 帧）。有三种原因会让它移动：薄膜的临界角变了（生长、变致密、薄膜的带取代了基底的带）；颗粒大小变了，形状因子随 qz 下降得更快或更慢，使带最亮的一行在 αc 以下移得更多或更少；或者 αi 变了，那样这些帧的出射角和经折射校正的 qz 也偏了这么多。在最初一帧和较晚一帧上分别用“从当前帧测量”（几何）测 αi，凭反射光束或阴影边缘可以分辨最后一种：两帧 αi 相同，说明是样品变了（由 Yoneda 带得到的 αi 随带一起移动，在这里不能说明什么）。",
     "At grazing incidence a change of the sample's height (a heating stage, for example) moves every peak too: here "
     "(αi = {angle}°, L = {distance} mm) 10 µm moves d by up to {percent} %. A peak that does not change (substrate, "
     "internal standard) removes this: In-situ corrections (reference peak) in Batch Export.":
@@ -697,6 +695,11 @@ SERIES_MAP_ZH = {
      "and analyse them on their own at their αi"):
         ("第 {frames} 帧测得 αi = {low}–{high}°（来自{feature}），不是“几何”中设的 {nominal}°：如果实验记录也是这样，"
          "请把它们从热图中去掉（“移除所选帧”；多帧文件用“选择帧…”），再用各自的 αi 单独分析"),
+    ("Frames {frames} give αi = {estimate}° together (from {feature}), not the {nominal}° set in "
+     "Geometry: if the logbook agrees, leave them out of the map (Remove frame; Choose Frames… for a file "
+     "of several frames) and analyse them on their own at that αi"):
+        ("第 {frames} 帧一致测得 αi = {estimate}°（来自{feature}），不是“几何”中设的 {nominal}°：如果实验记录也是这样，"
+         "请把它们从热图中去掉（“移除所选帧”；多帧文件用“选择帧…”），再用这个 αi 单独分析"),
     "the specular spot": "镜面反射斑",
     "the specular spot and the shadow edge": "镜面反射斑和阴影边缘",
     "Time (s) is not available: the frames of this map carry no time stamp. The axis shows frame numbers. Frames "

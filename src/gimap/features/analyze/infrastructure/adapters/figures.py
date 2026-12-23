@@ -46,6 +46,23 @@ def _whole_rows(bottom: float, top: float, rows: int) -> bool:
     return step >= 1.0 - 1e-9 and abs(step - round(step)) < 1e-6 and abs(first - round(first)) < 1e-6
 
 
+PANEL_LABEL = 18
+"""Characters of a panel's y label on one line: a longer one is wrapped (``panel_label``), so that it is not cut
+off at the top and bottom of a short panel."""
+
+
+def panel_label(label: str, limit: int = PANEL_LABEL) -> str:
+    """``label`` on two lines when longer than ``limit``: after the comma, else at the space, nearest its middle."""
+    if len(label) <= limit:
+        return label
+    for mark in (", ", " "):
+        places = [index for index in range(len(label)) if label.startswith(mark, index)]
+        if places:
+            index = min(places, key=lambda place: abs(place - len(label) / 2))
+            return label[:index + len(mark) - 1].rstrip() + "\n" + label[index + len(mark):]
+    return label
+
+
 class MatplotlibFigureWriter:
     def write_map_and_trace(self, image, path: Path, **parts) -> Path:
         """The Series map and the trace under it on the same x: the run (``series_figure.write_map_and_trace``)."""
@@ -121,7 +138,7 @@ class MatplotlibFigureWriter:
                                   lw=line, elinewidth=0.6, capsize=1.2, color=color, label=name)
                 else:
                     axes.plot(x, y, marker="o", markersize=2.5, lw=line, color=color, label=name if drawn_any else None)
-            axes.set_ylabel(y_label)
+            axes.set_ylabel(panel_label(y_label))
             style_publication_axes(axes)
             if option.get("min_span"):
                 values = np.concatenate([np.asarray(curve[2], dtype=float) for curve in curves])

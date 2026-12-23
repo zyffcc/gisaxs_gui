@@ -31,6 +31,7 @@ from ..application import (analysis_metadata, curve_in_q, export_stem, intensity
                            with_ordered_structure, write_model_free)
 from ..application.gisaxs_model_free import gisaxs_model_free_report, write_gisaxs_model_free
 from ..domain.film_fringes import exit_kz
+from .frames_model import band_rows
 
 MARKS = {"ok": ("✓", "success"), "check": ("!", "warning"), "none": ("—", "muted"), "partial": ("≈", "info")}
 TITLE = "Without a model: full-ring I(q)"
@@ -56,6 +57,12 @@ GISAXS_PLOTS = (("fringes", "Vertical cut and its fringes"),
                 ("orders", "Fringes: k′z against order"), ("horizontal", "Horizontal cut: I against |qy|"))
 GISAXS_PLOTS_TIP = "The vertical cut with its fringes, the straight line through them, the horizontal cut with q*"
 SAXS_PLOTS_TIP = "The curve as a Guinier plot, on log–log axes, as I·q² or as I·q⁴ (Porod)"
+
+
+def _pixels(band) -> str:
+    """The pixel rows or columns a band covers, both ends included (“806–810”), as the Cuts step names them."""
+    covered = band_rows(None, tuple(band)) if len(band) == 2 else None
+    return "—" if covered is None else f"{covered[0]}–{covered[1]}"
 
 
 def _same_geometry(measured, geometry) -> bool:
@@ -235,8 +242,7 @@ class ModelFreePanel(QFrame):
             self.source_label.setText(trf(
                 GISAXS_SOURCE, file=Path(source["file"]).name,
                 incidence="—" if report.inputs.get("incidence_missing") else f"{report.inputs['incidence_deg']:.4g}",
-                columns="–".join(f"{value:.0f}" for value in columns) or "—",
-                rows="–".join(f"{value:.0f}" for value in rows) or "—"))
+                columns=_pixels(columns), rows=_pixels(rows)))
         else:
             low, high = source["q_range_inv_A"]
             unit = intensity_unit(source.get("y_label"))

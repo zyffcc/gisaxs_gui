@@ -297,6 +297,10 @@ COMPARE_ZH = {
     "no finite positive intensity in the compared range": "比较范围内没有有限的正强度值",
     "{percent} % of the series' median intensity: probably no beam (shutter closed or beam lost)":
         "只有整个序列强度中位数的 {percent} %：很可能没有光束（快门关闭或束流中断）",
+    "{percent} % of the intensity of the frames beside it, with their shape: a shorter exposure, an attenuator or a drop of the beam; check the frame's exposure time and the beam monitor":
+        "强度只有两侧帧的 {percent} %，形状与它们相同：曝光更短、加了衰减片或光束下降；请核对这一帧的曝光时间和光束监测器",
+    "{percent} % of the intensity of the frames beside it, with their shape: a longer exposure, an attenuator taken out or a stronger beam; check the frame's exposure time and the beam monitor":
+        "强度是两侧帧的 {percent} %，形状与它们相同：曝光更长、取下了衰减片或光束更强；请核对这一帧的曝光时间和光束监测器",
     "{name} has no data with positive intensity in this range. Widen it or check the missing channels.":
         "{name} 在此范围内没有有效的正强度数据。请扩大范围或检查缺失通道。",
     "{n} points left out, where the series do not all have data ({where}): a peak there is not compared.":

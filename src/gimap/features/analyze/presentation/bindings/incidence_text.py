@@ -13,7 +13,9 @@ ON_BAND_USED = ("on the Yoneda band's row: it is the specular beam only if αi e
                 "crest")
 """The same with no αc given: the spot stays the estimate, and what else it can be is said beside it."""
 BY_MATERIAL = ("The Yoneda band gives αi by the layer that makes it: {values}. A film that covers the substrate makes "
-               "its own band: choose its material under Yoneda critical angle.")
+               "its own band: choose its material under Yoneda critical angle. Particles on the surface pull the "
+               "band's brightest row below the critical angle, more as they grow: on a late frame of a growth these "
+               "values come out low (the reflected beam and the shadow edge do not depend on the band).")
 """Every material's αi from the same band row: which layer makes the band is the person's choice, and it decides."""
 MATERIAL_NAMES = {"glass": "Plate glass"}
 FEATURE_WORDS = {"specular": "the specular-like spot", "horizon": "the shadow edge", "yoneda": "the Yoneda band"}

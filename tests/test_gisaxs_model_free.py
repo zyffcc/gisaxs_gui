@@ -227,6 +227,29 @@ def test_the_critical_angle_of_the_band_needs_an_incidence_measured_without_it()
     assert incidence_source(_frame(measurement=agrees)) == "set; the frame's measurement agrees"
 
 
+def test_a_measurement_that_also_took_the_band_but_was_not_applied_reads_the_band_by_its_spot_alone():
+    from src.gimap.features.analyze.application.gisaxs_model_free import (
+        CRITICAL_TIP_SET, EXIT_TIP, EXIT_TIP_BAND, NEXT_BAND, NEXT_MEASURE, measured_incidence)
+
+    spot = {"deg": INCIDENCE - 0.001, "error_deg": 0.006}
+    kept = {"used_estimators": ["specular", "yoneda"], "decision": "agreement", "deg": INCIDENCE - 0.001,
+            "error_deg": 0.005, "applied_deg": None, "specular": spot, "yoneda": {"deg": INCIDENCE, "error_deg": 0.015}}
+    measured = measured_incidence(_frame(measurement=kept))
+    assert measured["features"] == ["specular"] and measured["error_deg"] == pytest.approx(0.006)
+    yoneda = next(row for row in gisaxs_model_free_report(_frame(measurement=kept, band=0.18)).rows
+                  if row.key == "yoneda")
+    assert yoneda.value == CRITICAL_VALUE and yoneda.tip == CRITICAL_TIP_SET  # (the band is not circular here)
+    # applied, its αi rests on the band: no αc, said so; kept with the band alone: as set, not "measured from it";
+    # after a measurement the next step is no longer to measure
+    for record, tip in ((dict(kept, applied_deg=INCIDENCE), EXIT_TIP_BAND),
+                        (dict(kept, used_estimators=["yoneda"], specular=None), EXIT_TIP)):
+        yoneda = next(row for row in gisaxs_model_free_report(_frame(measurement=record, band=0.18)).rows
+                      if row.key == "yoneda")
+        assert yoneda.value == EXIT_VALUE and yoneda.tip == tip and yoneda.next == NEXT_BAND
+    yoneda = next(row for row in gisaxs_model_free_report(_frame(band=0.18)).rows if row.key == "yoneda")
+    assert yoneda.next == NEXT_MEASURE
+
+
 def test_a_brightest_row_at_the_end_of_the_range_searched_is_no_band_and_no_critical_angle():
     from_specular = {"used_estimators": ["specular"], "decision": "measured", "deg": INCIDENCE, "error_deg": 0.002,
                      "applied_deg": INCIDENCE}
@@ -654,3 +677,40 @@ def test_a_beam_centre_counted_from_the_bottom_gives_no_yoneda_band_above_any_cr
     assert status["yoneda_reflected_beam"] is True and status["yoneda_above_any"] is not None
     analysis.incidence_measurement["specular"].update(deg=0.6, error_deg=0.02)
     assert not reflected_beam_row(analysis, band)
+
+
+def test_a_horizontal_cut_away_from_the_frames_yoneda_band_says_so_beside_the_length():
+    from dataclasses import replace
+
+    from src.gimap.features.analyze.application.gisaxs_model_free import OFF_BAND_NOTE
+
+    analysis = _frame()  # the band at row 800, the cut over rows 797.5–802.5: on the band
+    report = gisaxs_model_free_report(analysis)
+    in_plane = next(row for row in report.rows if row.key == "in_plane")
+    assert not in_plane.notes and "outside_horizontal_cut" not in report.record()["yoneda"]
+    held = replace(analysis.reduction, markers={**analysis.reduction.markers, "horizontal_band": (847.5, 852.5)})
+    report = gisaxs_model_free_report(SimpleNamespace(**{**vars(analysis), "reduction": held}))
+    in_plane = next(row for row in report.rows if row.key == "in_plane")
+    assert in_plane.notes[0] == (OFF_BAND_NOTE, {"row": 800, "angle": f"{CRITICAL:.3g}", "low": 847, "high": 852})
+    assert "outside the horizontal cut (rows 847–852)" in row_text(in_plane)
+    assert report.record()["yoneda"]["outside_horizontal_cut"] is True
+
+
+def test_the_band_angle_taken_by_use_frame_alpha_i_is_said_and_a_broken_part_gives_no_measurement():
+    import math
+
+    from src.gimap.features.analyze.application.gisaxs_model_free import EXIT_TIP_BAND, measured_incidence
+
+    # Review αi ▸ Use frame αi: the band's estimate entered by request (applied_deg None, override from the frame)
+    taken = {"used_estimators": ["yoneda"], "decision": "user_override", "override_source": "frame estimate",
+             "deg": INCIDENCE, "error_deg": 0.015, "applied_deg": None,
+             "yoneda": {"deg": INCIDENCE, "error_deg": 0.015}}
+    yoneda = next(row for row in gisaxs_model_free_report(_frame(measurement=taken, band=0.18)).rows
+                  if row.key == "yoneda")
+    assert yoneda.value == EXIT_VALUE and yoneda.tip == EXIT_TIP_BAND
+    for broken in ({"deg": math.nan, "error_deg": 0.006}, {"deg": INCIDENCE, "error_deg": math.inf},
+                   {"deg": INCIDENCE, "error_deg": 0.0}, {"deg": None, "error_deg": 0.006}):
+        record = {"used_estimators": ["specular", "yoneda"], "decision": "agreement", "deg": INCIDENCE,
+                  "error_deg": 0.005, "applied_deg": None, "specular": broken,
+                  "yoneda": {"deg": INCIDENCE, "error_deg": 0.015}}
+        assert measured_incidence(_frame(measurement=record)) is None

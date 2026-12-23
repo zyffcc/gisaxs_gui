@@ -24,7 +24,7 @@ from typing import Optional, Sequence
 
 import numpy as np
 
-from .comparable import Comparable, OddFrame, comparable, odd_frames, principal, with_dim
+from .comparable import Comparable, OddFrame, comparable, odd_frames, principal, with_dim, with_steps
 
 MOST = 8
 """Most stages offered."""
@@ -402,7 +402,8 @@ def find_stages(q, image, *, q_range: Optional[Sequence[float]] = None, shape_on
         raise ValueError("At least three frames are needed to find stages.")
     data = data or comparable(q, image, q_range=q_range, shape_only=shape_only)
     image = np.asarray(image, dtype=float)
-    odd: tuple[OddFrame, ...] = with_dim(odd_frames(data), image[:, data.columns], scale)
+    odd: tuple[OddFrame, ...] = with_steps(with_dim(odd_frames(data), image[:, data.columns], scale), data.level,
+                                           scale)  # (a frame dimmer or brighter than both its neighbours alone)
     odd_rows = {frame.row for frame in odd}
     kept = np.array([row for row in range(image.shape[0]) if row not in odd_rows], dtype=int)
     if kept.size < 3:

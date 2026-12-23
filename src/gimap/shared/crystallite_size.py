@@ -28,9 +28,13 @@ DEFAULT_SHAPE_FACTOR = 0.9
 NO_WIDTH = "No peak width is available for this peak."
 BROAD_HALO = ("The peak is a broad halo (FWHM {fwhm} Å⁻¹ = {share} of its q): amorphous or liquid-like order, not "
               "crystallites. Its correlation length 2π/FWHM ≈ {length} nm is not a crystal size.")
+LATERAL_HALO = ("The peak is broad (FWHM {fwhm} Å⁻¹ = {share} of its q), as the correlation peak of particles or "
+                "domains on a surface is: its width is the spread of their distances, not a size. 2π/FWHM ≈ {length} "
+                "nm is about the length over which their positions stay correlated.")
+"""``BROAD_HALO`` on an in-plane cut of GISAXS (``lateral``): no crystallites there to speak of."""
 NOT_RESOLVED = ("The peak (FWHM {fwhm} Å⁻¹) is not broader than the instrumental width {width} Å⁻¹, so its size "
                 "cannot be resolved.")
-SIZE_TEMPLATES = (BROAD_HALO, NOT_RESOLVED)
+SIZE_TEMPLATES = (BROAD_HALO, LATERAL_HALO, NOT_RESOLVED)
 
 
 @dataclass(frozen=True)
@@ -65,17 +69,20 @@ def scherrer_size(
     instrumental_fwhm: float = 0.0,
     bin_width: Optional[float] = None,
     convolved: str = "",
+    lateral: bool = False,
 ) -> CrystalliteSize:
     """``convolved``: what the fit already convolved the peak with, so that ``fwhm`` is the intrinsic width —
     ``""`` (nothing: ``instrumental_fwhm`` is subtracted in quadrature), ``"footprint"`` or
-    ``"footprint and instrument"`` (nothing is subtracted; without the instrument the size stays a lower bound)."""
+    ``"footprint and instrument"`` (nothing is subtracted; without the instrument the size stays a lower bound).
+    ``lateral``: a peak of an in-plane GISAXS cut, whose broad peak is said as a correlation peak (``LATERAL_HALO``)."""
     notes = [f"Scherrer with K = {shape_factor:g}; strain and disorder also broaden peaks."]
     if fwhm is None or not math.isfinite(fwhm) or fwhm <= 0:
         return CrystalliteSize(q, fwhm, None, None, None, False, shape_factor, NO_WIDTH, tuple(notes))
-    if fwhm > BROAD_RELATIVE_WIDTH * q:
+    if fwhm > BROAD_RELATIVE_WIDTH * abs(q):  # (a peak on the −qy side of a cut has q < 0)
         return CrystalliteSize(
             q, fwhm, None, None, None, False, shape_factor,
-            BROAD_HALO.format(fwhm=f"{fwhm:.3g}", share=f"{fwhm / q:.0%}", length=f"{2.0 * math.pi / fwhm / 10.0:.2g}"),
+            (LATERAL_HALO if lateral else BROAD_HALO).format(
+                fwhm=f"{fwhm:.3g}", share=f"{fwhm / abs(q):.0%}", length=f"{2.0 * math.pi / fwhm / 10.0:.2g}"),
             tuple(notes),
         )
     instrumental = 0.0 if convolved else max(0.0, float(instrumental_fwhm or 0.0))
@@ -189,5 +196,6 @@ def kernel_fwhm(offsets: np.ndarray, weights: np.ndarray) -> float:
     return FWHM_PER_SIGMA * math.sqrt(max(float(np.sum(weights * (offsets - mean) ** 2)), 0.0))
 
 
-__all__ = ["BROAD_HALO", "NOT_RESOLVED", "NO_WIDTH", "SIZE_TEMPLATES", "CrystalliteSize", "DEFAULT_SHAPE_FACTOR",
-           "FWHM_PER_SIGMA", "Footprint", "broadening_kernel", "broadening_per_mm", "kernel_fwhm", "scherrer_size"]
+__all__ = ["BROAD_HALO", "LATERAL_HALO", "NOT_RESOLVED", "NO_WIDTH", "SIZE_TEMPLATES", "CrystalliteSize",
+           "DEFAULT_SHAPE_FACTOR", "FWHM_PER_SIGMA", "Footprint", "broadening_kernel", "broadening_per_mm",
+           "kernel_fwhm", "scherrer_size"]

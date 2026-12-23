@@ -46,6 +46,7 @@ from ..application import (
     FrameTools,
     MaskImage,
     batch_record,
+    table_provenance_lines,
     fit_curve_rows,
     fit_halves,
     fit_model,
@@ -683,11 +684,12 @@ class BatchModelMixin:
         the batch as it went (``application/batch_report.py``). Returns what was written here."""
         choices, destination, stem = run.choices, run.destination, run.stem
         writer = self._export.writer
-        written = (run.tables.write(writer, destination, stem, choices.text_format, self._table_notes(run))
-                   if run.tables.keys else [])
         fit_key = run.fit_keys[0] if run.fit_keys else None
         names = output_names(choices, batch=stem, frame=run.first_frame or "frame",
                              curve=next(iter(run.curve_titles), "region1"), fit_key=fit_key)
+        provenance = table_provenance_lines(run.first_metadata, names["record"], run.frame_geometry)
+        written = (run.tables.write(writer, destination, stem, choices.text_format, self._table_notes(run),
+                                    provenance) if run.tables.keys else [])
         # The halves a fit takes of the cut: of a batch of GISAXS frames only (an I(q) has none).
         halves = choices.fit_halves if is_gisaxs(run) else None
         if run.fit_table is not None and run.fit_table.rows:
@@ -714,7 +716,7 @@ class BatchModelMixin:
                     "points Predict parameters fitted (it leaves out those below the network's q window), with the "
                     "curve's sigma; the number Fitting shows for the same solution")
                 comments.extend(model_table_lines(run.fit_table.rows))
-            written.append(run.fit_table.write(writer, destination / names["fit"], comments))
+            written.append(run.fit_table.write(writer, destination / names["fit"], [*provenance, *comments]))
             panels = _trend_panels(run.fit_table, choices.fit, run.window_setup)
             if panels and self.figures is not None:
                 try:

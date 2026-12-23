@@ -89,4 +89,6 @@ PARTICLE_SHAPE_ZH = {
     "The shares are of the model's intensity over the fitted points; the rest is the background, the beam tail and the "
     "diffuse scattering of the fit.":
         "份额是模型在拟合点上的强度中各组颗粒所占的比例；其余来自拟合中的背景、束尾和漫散射。",
+    "A more significant maximum lies farther out, at |qy| = {q} Å⁻¹ (2π/q {d} nm): another length of the sample, a maximum of the form factor or a second order; a model fit tells which.":
+        "更外侧的 |qy| = {q} Å⁻¹ 处还有一个更显著的极大（2π/q 为 {d} nm）：是样品的另一个长度、形状因子的极大还是二级峰，由模型拟合判断。",
 }

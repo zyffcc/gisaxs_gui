@@ -157,7 +157,7 @@ from .batch_folder import (
     other_records,
     remove_export,
 )
-from .batch_report import BatchRun, batch_record, is_gisaxs, readme_text, written_kinds
+from .batch_report import BatchRun, batch_record, is_gisaxs, readme_text, table_provenance_lines, written_kinds
 from .batch_tables import common_x
 from .export_record import frame_cuts, frame_name, frame_name_of, frame_stem, source_files
 from .model_free import (ModelFreeReport, curve_in_q, intensity_unit, model_free_report, model_free_summary, row_text,
@@ -220,7 +220,7 @@ from .use_cases import (
 from .ring_frame import ring_frame
 from .technique import TECHNIQUE_NAMES
 from .readout import cake_point, detector_point, lab_two_theta_deg, map_point
-from .batch_geometry import NO_GEOMETRY, batch_geometry_lines
+from .batch_geometry import GEOMETRY_FACTS, NO_GEOMETRY, batch_geometry_lines
 from .geometry_files import SiblingPoni, poni_problem, poni_profile, read_poni_file, sibling_poni, write_poni_file
 
 
@@ -259,6 +259,7 @@ __all__ = [
     "batch_cost",
     "model_fit_seconds",
     "batch_record",
+    "table_provenance_lines",
     "cannot_write",
     "common_x",
     "earlier_export",
@@ -432,6 +433,7 @@ __all__ = [
     "cake_point",
     "NO_GEOMETRY",
     "batch_geometry_lines",
+    "GEOMETRY_FACTS",
     "SiblingPoni",
     "poni_problem",
     "poni_profile",

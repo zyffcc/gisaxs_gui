@@ -67,10 +67,19 @@ def test_a_step_says_what_changed() -> None:
     assert describe(BASE, replace(both, mode="gisaxs")) == "set-up"
     assert describe(BASE, replace(BASE, corrections=replace(BASE.corrections, mirror_fill=True))) == "mirror filling"
     assert describe(BASE, replace(BASE, beam_center=(1.0, 2.0))) == "beam centre"
-    # a measurement that agrees with the αi kept: the step is the measurement (its undo drops what it gave, not αi)
+    # a measurement that applies nothing (it agrees with the αi kept) is no step: nothing the reduction uses changed
     measured = replace(BASE, incidence_measurement={"decision": "agreement", "deg": 0.2})
-    assert describe(BASE, measured) == "αi measurement"
+    assert measured == BASE
+    history = SetupHistory()
+    history.observe(BASE, 0.0)
+    assert not history.observe(measured, 10.0) and history.current.incidence_measurement == {
+        "decision": "agreement", "deg": 0.2}  # (kept as the latest, without a step to undo)
+    applied = replace(measured, incidence_measurement={"decision": "measured", "deg": 0.2, "applied_deg": 0.2},
+                      incidence_applied=0.2)  # the frame's αi applied: a step
+    assert describe(BASE, applied) == "αi measurement"
     assert describe(BASE, replace(measured, incidence_deg=0.21)) == "αi"
+    roll = replace(BASE, sample_roll_measurement={"deg": 0.1, "significant": False})
+    assert roll == BASE and describe(BASE, replace(roll, sample_roll_deg=0.3)) == "Sample roll ψ"
 
 
 @pytest.fixture

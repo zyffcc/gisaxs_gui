@@ -34,7 +34,7 @@ from ..application import (
     rivals,
 )
 from ..application.report_numbers import gisaxs_chi2, spacing_number
-from ..application.gisaxs_report import FORM_FACTOR_LINE
+from ..application.gisaxs_report import FORM_FACTOR_LINE, OUTER_LINE
 from ..application.gisaxs_choice import (
     chance, component_estimate, component_number, model_probability, no_measurement, population_values,
     radius_error, undetermined_values,
@@ -362,6 +362,9 @@ class GisaxsResults(QWidget):
             layout.addWidget(badge(trf(
                 "2π/q* = {d} nm at a shoulder of the cut (|qy| = {q} Å⁻¹, no resolved peak): not necessarily the "
                 "particle spacing.", **values), NOTE, self))
+        outer = spacing.get("outer_maximum")
+        if outer:
+            layout.addWidget(badge(trf(OUTER_LINE, q=f"{outer['q']:.4g}", d=f"{outer['distance_nm']:.3g}"), NOTE, self))
 
     def _fit(self, layout: QVBoxLayout) -> None:
         solutions = self.fit.get("solutions") or []

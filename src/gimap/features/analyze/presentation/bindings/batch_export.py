@@ -36,6 +36,7 @@ from src.gimap.shared.refraction_notes import CRITICAL_DEFAULT
 from ...application import (
     AUTO,
     TECHNIQUE_NAMES,
+    GEOMETRY_FACTS,
     batch_geometry_lines,
     FIT_MODEL,
     FIT_NUMBERS,
@@ -189,7 +190,7 @@ class BatchExportMixin(SettingsImportMixin):
             last = int(frames[1]) or model.listed_frames()
             frames_text = (trf(BATCH_RANGE, first=int(frames[0]), last=last, what=frames_text) if frames_text
                            else trf(BATCH_RANGE_FRAMES, first=int(frames[0]), last=last, n=len(requests)))
-        geometry_notes, no_geometry = self._batch_geometry(files, for_fitting=for_fitting)
+        geometry_notes, geometry_facts, no_geometry = self._batch_geometry(files, for_fitting=for_fitting)
         analysis, first = model.state.analysis, requests[0]
         folders = folder_calibrations(files)
         if any(source.choices for source in folders.values()):
@@ -203,7 +204,7 @@ class BatchExportMixin(SettingsImportMixin):
             self.incidence_spin.selectAll()
             return
         if by_folder:
-            geometry_notes = []
+            geometry_notes, geometry_facts = [], []
             if choices.tables and not for_fitting:
                 choices = replace(choices, tables=False, per_frame=True)
         targets = peak_targets(analysis) if analysis is not None else []
@@ -228,6 +229,7 @@ class BatchExportMixin(SettingsImportMixin):
             fixed_pictures=() if resume or for_fitting else self._fixed_pictures(),
             halves=model.fit_side,  # the halves of the Cuts step (both halves on |qy|: those of the last batch)
             frames_text=frames_text, sum_size=sum_size, notes=[*notes, *source_notes, *geometry_notes],
+            facts=geometry_facts,
             no_geometry=no_geometry, folder_sources=by_folder,
             cut_text=self._batch_cut_text if said is not None and self._batch_cut_text() else None,
             pin_cuts=None if pinned is None else bool(pinned), set_pin_cuts=set_pin,
@@ -499,16 +501,19 @@ class BatchExportMixin(SettingsImportMixin):
             return []
         return [(curve.key, curve_title(curve.title)) for curve in analysis.reduction.curves if not curve.is_empty]
 
-    def _batch_geometry(self, files, *, for_fitting=False) -> tuple[list[str], bool]:
-        """What the dialog says about the geometry of each folder of frames, and whether none can have one."""
+    def _batch_geometry(self, files, *, for_fitting=False) -> tuple[list[str], list[str], bool]:
+        """What the dialog says about the geometry of each folder of frames — as notes to look at (frames that may
+        find none) and as facts (a .poni beside them, the geometry of the frame on screen) — and whether none can
+        have one."""
         analysis = self.view_model.state.analysis
         source = self._geometry_source_text(analysis) if analysis is not None and analysis.geometry is not None else None
         lines, possible = batch_geometry_lines(files, self.view_model.current_path, source,
                                                have_profiles=bool(self.view_model.profile_names(automatic_only=True)))
-        notes = [trf(template, **values) for template, values in lines]
+        notes = [trf(template, **values) for template, values in lines if template not in GEOMETRY_FACTS]
+        facts = [trf(template, **values) for template, values in lines if template in GEOMETRY_FACTS]
         if possible:
-            return notes, False
-        return BatchExportDialog.geometry_warning(for_fitting, self.view_model.series_options), True
+            return notes, facts, False
+        return BatchExportDialog.geometry_warning(for_fitting, self.view_model.series_options), facts, True
 
     def _geometry_source_text(self, analysis) -> str:
         resolution = analysis.resolution

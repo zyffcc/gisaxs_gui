@@ -356,6 +356,7 @@ class SeriesView(SeriesFitView):
         self.series_pin_button.setPopupMode(QToolButton.MenuButtonPopup)
         self.series_pin_button.setToolTip(PIN_TIP)
         pins = QMenu(self.series_pin_button)
+        pins.setToolTipsVisible(True)  # (why an entry is greyed out)
         self.series_pin_all_action = pins.addAction("Pin Every Frame")
         self.series_unpin_action = pins.addAction("Unpin All")
         pins.addSeparator()

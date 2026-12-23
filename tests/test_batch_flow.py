@@ -334,7 +334,8 @@ def test_the_record_and_the_readme_say_how_the_batch_went(tmp_path: Path) -> Non
     assert "An earlier export of the same data in this folder (2026-01-02 03:04) was replaced: 7 of its files were removed" in text
     assert "written by an earlier version of GIMaP" in text
     assert "Cuts: horizontal cut: found again in each frame." in text
-    assert 'Horizontal cut: detector rows 1169-1174 to 1170-1175, not the same in every frame (every frame\'s is under "cuts"' in text
+    assert ('Horizontal cut: detector rows 1169-1173 to 1170-1174, not the same in every frame (every frame\'s is '
+            'under "cuts"') in text
     assert "Sums: every frame here is the sum of 3 frames of the source" in text
     assert "Not of 3 frames: a frame 10 of 12 (+1 summed) (2)" in text
     # the fit plot and the fitted curves were chosen and no frame gave them: named as missing, not as files

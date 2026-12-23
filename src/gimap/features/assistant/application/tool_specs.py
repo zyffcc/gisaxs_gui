@@ -220,8 +220,9 @@ def tool_specs(*, allow_images: bool) -> tuple[ToolSpec, ...]:
         ToolSpec(
             "in_plane_spacing",
             "GISAXS: peaks of the curve for fitting (|qy|, the halves chosen or 'side') and the length scale "
-            "2π/q* of the strongest side maximum — or of a shoulder, marked as such — of the cut "
-            "(distance_nm: 2π/q* in nm). It is a length the curve shows, not necessarily the particle spacing: "
+            "2π/q* of the side maximum (the strongest resolved peak, or the cut's innermost maximum when that lies "
+            "farther in; outer_maximum: a more significant one beyond it) — or of a shoulder, marked as such — of the "
+            "cut (distance_nm: 2π/q* in nm). It is a length the curve shows, not necessarily the particle spacing: "
             "a form factor or the beam tail makes a shoulder too; check it with a model fit (fit_horizontal_cut). "
             "Side maxima closer to qy = 0 than min_points bins are ignored.",
             _object({
