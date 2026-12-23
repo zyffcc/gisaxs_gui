@@ -68,15 +68,16 @@ def stage_summary(stages: SeriesStages, series: Optional[SeriesMap] = None) -> s
 
 
 DRIFT_NOTE = ("The strongest peak moves steadily from about {start} to {end} {unit} ({widths} of its widths) without "
-              "changing course: stage boundaries in this map may mark where it passes a fixed {axis}, not a change "
-              "of course in the sample. Its position (Window… or Fit Peak…) shows whether it changes course.")
+              "changing course: stage boundaries in this map may come from that steady move (the intensity at a "
+              "fixed {axis} bends as the peak and the curve's shape move past it), not from a change of course in "
+              "the sample. Its position (Window… or Fit Peak…) shows whether it changes course.")
 """Said with stages of a map whose strongest peak drifts steadily (``PeakRidge.steady_move``)."""
 DRIFT_SHORT = "a peak drifts steadily through them"
 
 
 def peak_drift(series: SeriesMap, stages: SeriesStages) -> Optional[dict]:
     """The values of ``DRIFT_NOTE`` (``start``, ``end``, ``unit``, ``widths``, ``axis``) when the stages are two or
-    more and the strongest peak of the first frames moves steadily by a width or more; ``None`` otherwise."""
+    more and the strongest peak of the first frames drifts steadily (``PeakRidge.steady_move``); ``None`` otherwise."""
     if stages.count < 2:
         return None
     path = series.peak_path()
@@ -87,7 +88,7 @@ def peak_drift(series: SeriesMap, stages: SeriesStages) -> Optional[dict]:
     unit = label[label.rfind("(") + 1:label.rfind(")")] if label.endswith(")") and "(" in label else ""
     axis = label[:label.rfind("(")].strip() if "(" in label else (label or "x")
     return {"start": f"{float(kept[0]):.3g}", "end": f"{float(kept[-1]):.3g}", "unit": unit,
-            "widths": f"{path.span():.1f}", "axis": axis}
+            "widths": f"{path.span():.2g}", "axis": axis}
 
 
 def change_words(change, axis: str = "q") -> str:

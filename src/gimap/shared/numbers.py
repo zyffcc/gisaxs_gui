@@ -48,6 +48,17 @@ def _significant(number, digits):
         return f"{rounded.scaleb(-exponent):f}e{exponent:+03d}"
 
 
+def significant(value, digits: int = 3) -> str:
+    """``value`` to ``digits`` significant digits, keeping trailing zeros (13.0, not 13): a value without an error
+    still says how precisely it is read; "—" when not finite."""
+    number = _finite(value)
+    if number is None:
+        return "—"
+    text = f"{float(number):#.{digits}g}"
+    mantissa, sep, exponent = text.partition("e")
+    return mantissa.rstrip(".") + (sep + exponent if sep else "")
+
+
 def format_number(value, error=None, *, compact=False, value_only=False, digits=3) -> str:
     """Round a positive uncertainty to two significant digits, then the value to the same place.
 

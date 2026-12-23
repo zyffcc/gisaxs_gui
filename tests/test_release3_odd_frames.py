@@ -56,9 +56,10 @@ def test_a_glitch_near_the_end_is_odd_for_the_detector_makes_no_stage_and_stays_
                           SeriesData("clean", Q, _film(seed=2), tuple(f"g{i}" for i in range(40)))])
     result = comparison.results[0]
     assert [frame.row for frame in result.odd] == [33] and result.odd[0].narrow
-    kept = [row for row in range(29, 40) if row != 33]  # the last 10 frames that are not odd
+    kept = [row for row in range(32, 40) if row != 33]  # the last 7 frames that are not odd (a fifth of 39)
+    assert result.end_frame_numbers == tuple(row + 1 for row in kept)
     assert np.allclose(result.end_curve[HOT], image[kept][:, HOT].mean(axis=0))
-    with_glitch = image[30:40][:, HOT].mean(axis=0)  # what the end state was with the glitch in it: ~3.4×
+    with_glitch = image[33:40][:, HOT].mean(axis=0)  # what the end state would be with the glitch in it
     assert np.all(with_glitch > 3.0 * result.end_curve[HOT])
     assert np.all(np.abs(result.end_curve[HOT] / _film()[kept][:, HOT].mean(axis=0) - 1.0) < 0.1)
 

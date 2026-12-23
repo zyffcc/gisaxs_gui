@@ -27,7 +27,7 @@ from ....shared.cut_spacing import CutSpacing, cut_spacing, first_reflection, fi
 from ....shared.geometry.incidence_support import adopted_from_frame
 from ....shared.material_optics import optical_constants
 from ....shared.mesophase_text import NEXT_STRUCTURE, structure_values, unseen_text
-from ....shared.numbers import format_number
+from ....shared.numbers import format_number, significant
 from ....shared.refraction_notes import assumed_critical, highest_critical
 from ....shared.rod_ring_text import ROW_NAME as ORIENTATION_NAME
 from ....shared.rod_ring_text import ROW_TIP as ORIENTATION_TIP
@@ -359,7 +359,7 @@ def _in_plane_row(found: Optional[CutSpacing]) -> Row:
         template, values, notes = structure_values(found.structure)
         mark, step = (CHECK, NEXT_STRUCTURE) if found.structure.also else (OK, "")
         return Row("in_plane", IN_PLANE, mark, template, values, IN_PLANE_TIP, tip_values, step, notes=notes)
-    values = {"d": _n(spacing.distance_nm), "q": f"{spacing.q:.4g}"}
+    values = {"d": significant(spacing.distance_nm), "q": f"{spacing.q:.4g}"}  # (13.0 nm, as precisely as 13.2)
     outer = getattr(spacing, "outer", None)
     notes = () if outer is None else ((OUTER_NOTE, {"q": f"{outer[0]:.4g}", "d": _n(2.0 * math.pi / outer[0] / 10.0)}),)
     if spacing.kind == "shoulder":

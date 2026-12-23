@@ -29,7 +29,7 @@ from src.gimap.shared.rod_ring_text import ROW_NAME as ROD_RING_NAME
 from src.gimap.shared.rod_ring_text import ROW_TIP as ROD_RING_TIP
 from src.gimap.shared.rod_ring_text import rings_structure, rod_ring_row, rod_ring_text
 from src.gimap.shared.mesophase import PROMINENT_SHARE
-from src.gimap.shared.numbers import format_number
+from src.gimap.shared.numbers import format_number, significant
 from src.gimap.shared.orientation_notes import background_above, range_ends, two_shares, wide_range
 
 from ..application import chosen_solution, rivals
@@ -107,6 +107,8 @@ OVER_MODELS_TIP = ("R of the population that accounts for most of the curve, in 
                    "shape, give it (Particle shape in Results) and run again, or refine a model in Fitting.")
 OVER_MODELS_D_TIP = ("D of the population that accounts for most of the curve, in each of the {models} probable models "
                      "({percent} % of the weight): the distance depends on the model assumed.")
+MODEL_FAILED = {"poor": "does not describe the cut: none of its values is a measurement",
+                "unconverged": "the fit did not converge: none of its values is a measurement"}
 FIT_DOUBTS = {
     "poor": ("from a poor fit: not a measurement",
              "None of the compositions tried describes the cut (Fit quality χ²ᵣ below), so this value is not a "
@@ -152,7 +154,7 @@ UNCONVERGED = {"bic": "the sampling of the fit did not converge", "low_ess": "fe
 """A radius of a solution whose posterior sampling did not converge (``bic``) or drew few effective samples
 (``low_ess``): a point to check, not ✓, with the reason."""
 BEFORE = "the run before on this frame: {chi} ({inputs})"
-ON_SUBSTRATE, NO_SUBSTRATE, SHAPE_GIVEN = "on {substrate}", "no substrate", "{shape} given"
+ON_SUBSTRATE, NO_SUBSTRATE, SHAPE_GIVEN = "on {substrate}", "substrate not given", "{shape} given"
 NO_SHAPE = "shape not given"
 GIVEN_SHAPES = {"sphere": "spheres", "vertical_cylinder": "upright cylinders"}
 """The χ²ᵣ of the run before on the same frame (``guided_frames.remember_fit_before``), said after this one's: a run
@@ -334,8 +336,9 @@ def gisaxs_rows(report: dict) -> list[Row]:
         if ordered.get("rings"):  # (not a spacing: said after the lattice)
             template = RINGS_LENGTH_VALUE
         tip = RINGS_SPACING_TIP if ordered.get("rings") else ORDERED_SPACING_TIP if ordered else SPACING_TIP
-        rows = [Row(tr("Length scale 2π/q*"), trf(template, d=f"{spacing['distance_nm']:.3g}"),
-                    NONE if ordered.get("rings") else OK, trf(tip, q=f"{spacing['q']:.4g}"))]
+        broad = spacing.get("kind") != "maximum"  # (no ±: ≈, as Results says it)
+        rows = [Row(tr("Length scale 2π/q*"), trf(template, d=significant(spacing["distance_nm"])),
+                    NONE if ordered.get("rings") else PARTIAL if broad else OK, trf(tip, q=f"{spacing['q']:.4g}"))]
     elif rise := gisaxs.get("rise_to_end"):  # a side maximum the end of the detector cuts off: a bound
         rows = [Row(tr("Length scale 2π/q*"), trf("≤ {d} nm (peak beyond the end of the cut)",
                                                     d=f"{rise['bound_nm']:.3g}"), PARTIAL,
@@ -362,7 +365,10 @@ def gisaxs_rows(report: dict) -> list[Row]:
     named = model.replace("(S)", tr(SPACING_WORDS), 1)  # (the first: the words once, the letter after)
     others = rivals(solutions, best)
     facts = population_facts(best, undecided_values(solutions, best), radius_error(fit))
-    if others:
+    failed = "poor" if poor_fit(best) else "unconverged" if not best.get("converged", True) else ""
+    if failed:  # (no ✓ for a model none of whose values is a measurement: To check says what to try)
+        rows.append(Row(tr("Model"), f"{named} — {tr(MODEL_FAILED[failed])}", CHECK, tr(FIT_DOUBTS[failed][1])))
+    elif others:
         weights = ", ".join(f"{str(r['model']).replace('_', ' ')} ({weight_text(model_probability(r))})"
                             for r in [best, *others])
         rows.append(Row(tr("Model"), f"{named} — {tentative_text(fit, best)}", CHECK,

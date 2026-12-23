@@ -55,7 +55,7 @@ def test_stages_of_a_map_with_a_drifting_peak_say_so_and_others_do_not() -> None
     drift = peak_drift(series, stages)
     assert stages.count >= 2 and drift is not None
     text = DRIFT_NOTE.format(**drift)
-    assert "moves steadily from about 0.05" in text and "to 0.0206 Å⁻¹" in text and "fixed |qy|" in text
+    assert "moves steadily from about 0.05" in text and "to 0.0206 Å⁻¹" in text and "at a fixed |qy|" in text
     still = _map(steps=True, seed=3)
     assert peak_drift(still, stages_of(still)) is None  # (a step of the height: a stage of its own)
 
@@ -63,7 +63,7 @@ def test_stages_of_a_map_with_a_drifting_peak_say_so_and_others_do_not() -> None
 def test_the_path_passes_over_a_block_without_data_and_an_empty_map_has_none() -> None:
     from dataclasses import replace
 
-    from src.gimap.features.analyze.domain.peak_ridge import follow_peak, strongest_peak
+    from src.gimap.shared.series_stages.peak_ridge import follow_peak, strongest_peak
 
     series = _map(seed=4)
     image = np.array(series.image, dtype=float)
@@ -101,7 +101,7 @@ def test_a_strong_central_decay_is_no_peak_and_a_broad_peak_that_stays_does_not_
 def test_a_flat_stretch_beside_the_beam_stop_is_no_broad_peak_and_a_real_peak_beside_it_is_found() -> None:
     """The ends of a curve count at its lowest value (a peak cut by the detector edge is measured from its free
     side); a noise wiggle on a Guinier plateau at the low-q end must not take that prominence."""
-    from src.gimap.features.analyze.domain.peak_ridge import strongest_peak
+    from src.gimap.shared.series_stages.peak_ridge import strongest_peak
 
     for seed in range(20):
         rng = np.random.default_rng(seed)
@@ -116,7 +116,7 @@ def test_a_flat_stretch_beside_the_beam_stop_is_no_broad_peak_and_a_real_peak_be
 def test_a_peak_beyond_a_deep_trough_is_kept_though_the_tail_beside_the_beam_stop_is_nearly_as_high() -> None:
     """The ends count at the curve's lowest value; the check that a peak rises above the level at an end applies only
     when the data on that side never fall well below it (the peak needs the end): here a deep trough lies between."""
-    from src.gimap.features.analyze.domain.peak_ridge import strongest_peak
+    from src.gimap.shared.series_stages.peak_ridge import strongest_peak
 
     points = np.arange(400, dtype=float)
     tail = 96.0 * np.exp(-points / 12.0)

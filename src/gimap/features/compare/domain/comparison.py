@@ -34,10 +34,14 @@ from src.gimap.shared.series_stages import (
 )
 
 from src.gimap.shared.series_stages.comparable import BATCH_LOG_ROUNDOFF, SINGLE_LOG_ROUNDOFF
+from src.gimap.shared.series_stages.peak_ridge import peak_path
 
 END_FRAMES = 10
-"""Frames averaged for each state of a series, at most (at most half its kept frames, so that the two never share
-one)."""
+"""Frames averaged for each state of a series, at most (``STATE_SHARE``)."""
+STATE_SHARE = 5
+"""Each state of a series averages a fifth of its kept frames (at least one, at most the frames asked for): the start
+and the end of a short series, not its first and second half, so that series that start alike are alike at the start
+(a sample's one frame is its two states)."""
 SPLIT_RATIO = 2.0
 """Groups are split where a merge distance is at least this many times the one before …"""
 SPLIT_FLOOR = 2.0
@@ -140,6 +144,13 @@ class SeriesResult:
     """One-based positions within this series, before odd frames were excluded."""
     step: Optional[Step] = None
     """Its largest step between two kept frames, and whether it was sudden (``shared/series_stages/steps.py``)."""
+    drift: Optional[tuple] = None
+    """``(first, last, widths)``: the first and last centre of its strongest peak in the compared range, and the
+    widths between, when that peak drifts steadily (``PeakRidge.steady_move``): stages may then mark where the drift
+    passes a fixed q, not a change of course."""
+    peak_moving: bool = False
+    """Its strongest peak drifts and still moves by the last frames (``PeakRidge.drifts``, not ``levelled``, or
+    ``steady_move``): no 90 % frame (the shape along the main change can level off while the peak still moves)."""
 
     @property
     def overlap_frame_numbers(self) -> tuple[int, ...]:
@@ -168,6 +179,7 @@ class Comparison:
     groups: tuple
     """1-based group of every series."""
     end_frames: int
+    """The most frames per state that were asked for."""
     shape_only: bool
     excluded_x: tuple = ()
     requested_range: Optional[tuple] = None
@@ -274,6 +286,8 @@ def compare(series: Sequence[SeriesData], *, q_range: Optional[Sequence[float]] 
             raise ValueError(NO_DATA.format(name=series[index].name))
         kept += [int(cuts[index]) + row for row in range(series[index].rows) if row not in bad]
     parts = principal(data.x, kept)
+    if int(end_frames) < 1:
+        raise ValueError("Choose at least one frame per state.")
     results, ends, starts = [], [], []
     for index, item in enumerate(series):
         rows = slice(int(cuts[index]), int(cuts[index + 1]))
@@ -281,10 +295,9 @@ def compare(series: Sequence[SeriesData], *, q_range: Optional[Sequence[float]] 
         own = np.array([row for row in range(item.rows) if row not in bad], dtype=int)
         scores = parts.scores[rows]
         half, ninety = progress(scores[own, 0], own)
-        if int(end_frames) < 1:
-            raise ValueError("Choose at least one frame per state.")
-        # At most half the kept frames each, so that the two states never share a frame (one frame: a sample).
-        count = min(int(end_frames), own.size // 2 if own.size >= 2 else own.size)
+        drift, moving = _peak_course(data.q, np.asarray(images[index], dtype=float)[own][:, data.columns])
+        ninety = None if moving else ninety
+        count = state_count(own.size, int(end_frames))
         first, last = own[:count], own[-count:]
         step = largest_step(scores[own], own, start=scores[first].mean(axis=0), end=scores[last].mean(axis=0))
         block = _block(data, rows, item)
@@ -302,7 +315,8 @@ def compare(series: Sequence[SeriesData], *, q_range: Optional[Sequence[float]] 
         results.append(SeriesResult(name=item.name, rows=item.rows, odd=odd_by_series[index], scores=scores, stages=stages,
                                     half_row=half, ninety_row=ninety, end=end, start=start, end_curve=end_curve,
                                     start_frame_numbers=tuple(int(i) + 1 for i in first),
-                                    end_frame_numbers=tuple(int(i) + 1 for i in last), step=step))
+                                    end_frame_numbers=tuple(int(i) + 1 for i in last), step=step, drift=drift,
+                                    peak_moving=moving))
     results = _oriented(results)
     ends, starts = np.array(ends), np.array(starts)
     distance, start_distance = _apart(ends), _apart(starts)
@@ -310,6 +324,29 @@ def compare(series: Sequence[SeriesData], *, q_range: Optional[Sequence[float]] 
                       x_label=series[0].x_label, explained=parts.explained,
                       results=tuple(results), distance=distance, start_distance=start_distance,
                       groups=_groups(ends, distance), end_frames=int(end_frames), shape_only=shape_only)
+
+
+def _peak_course(x: np.ndarray, image: np.ndarray) -> tuple[Optional[tuple], bool]:
+    """``(drift, moving)`` of a series' strongest peak in the compared range (its kept frames, ``image``): ``drift``
+    as ``SeriesResult.drift``, ``moving`` as ``SeriesResult.peak_moving`` (only for a peak still followed in the last
+    frames: one that faded says nothing about them). ``(None, False)`` without a peak or with fewer than 6 kept
+    frames."""
+    if image.shape[0] < 6:
+        return None, False
+    path = peak_path(x, image)
+    if path is None:
+        return None, False
+    steady = path.steady_move()
+    kept = path.position[path.followed()]
+    drift = (float(kept[0]), float(kept[-1]), float(path.span())) if steady else None
+    moving = path.followed_to_the_end() and (steady or (path.drifts() and not path.levelled()))
+    return drift, moving
+
+
+def state_count(kept: int, most: int = END_FRAMES) -> int:
+    """The frames each state of a series of ``kept`` frames averages: a fifth of them (``STATE_SHARE``), at least
+    one and at most ``most``; a sample's one frame is its two states."""
+    return min(int(most), max(1, int(kept) // STATE_SHARE))
 
 
 def _apart(states: np.ndarray) -> np.ndarray:
@@ -335,9 +372,10 @@ def _oriented(results: list) -> list:
     for result in results:
         rows = [row for row in range(result.rows) if row not in {frame.row for frame in result.odd}]
         half, ninety = progress(result.scores[rows, 0] * sign[0], np.asarray(rows))
+        ninety = None if result.peak_moving else ninety
         turned.append(replace(result, scores=result.scores * sign, half_row=half, ninety_row=ninety))
     return turned
 
 
-__all__ = ["COMPARE_ERRORS", "DIFFERENT_AXES", "END_FRAMES", "NO_COMMON_RANGE", "NO_DATA", "NO_SERIES", "Comparison",
-           "SeriesData", "SeriesResult", "common_grid", "compare", "on_grid"]
+__all__ = ["COMPARE_ERRORS", "DIFFERENT_AXES", "END_FRAMES", "NO_COMMON_RANGE", "NO_DATA", "NO_SERIES", "STATE_SHARE",
+           "Comparison", "SeriesData", "SeriesResult", "common_grid", "compare", "on_grid", "state_count"]

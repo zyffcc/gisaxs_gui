@@ -4,8 +4,8 @@ With the AI panel docked, or on a small screen, the bar can be ~800 px wide. Bel
 ``COMPACT_WIDTH``, or as soon as the full row does not fit (several files listed add the
 stepping arrows, “3 / 40” and Batch Export…), it hides the file stepping arrows and the file
 details and shortens the long button texts; the full texts stay in the tooltips. A bar too
-narrow even for that puts the actions on a second row. The file name is elided in the middle
-rather than cut.
+narrow even for that puts the actions on a second row, and the stepping arrows and “3 / 40” at its start when
+they fit there. The file name is elided in the middle rather than cut.
 """
 
 from __future__ import annotations
@@ -100,12 +100,16 @@ class CommandBar(QFrame):
       after the other in their order, as few as make the row fit (``shortened`` of them);
     * ``compact`` — below ``COMPACT_WIDTH``, or when that does not fit either: the parts named in
       ``set_compact_parts(hidden=...)`` are left out too;
-    * ``wrapped`` — when the compact row does not fit: the actions (``set_rows``) go to a second row.
+    * ``wrapped`` — when the compact row does not fit: the actions (``set_rows``) go to a second row, and the
+      ``steps`` of ``set_compact_parts`` (the stepping arrows and the position) at its start when they fit there.
     """
 
     def __init__(self, parent: Optional[QWidget] = None):
         super().__init__(parent)
         self._hidden: tuple = ()
+        self._steps: tuple = ()
+        self._step_slots: list = []
+        """``(index, widget)`` of the steps in the first row while they are on the second."""
         self._texts: tuple = ()
         self._row = self._second = self._separator = self._filler = None
         self._actions: tuple = ()
@@ -133,11 +137,26 @@ class CommandBar(QFrame):
         self._actions, self._separator, self._filler = tuple(actions), separator, filler
         self._filler_least = least_width(filler) if filler is not None else 0
 
-    def set_compact_parts(self, *, hidden=(), texts=()) -> None:
-        """``texts``: ``(button, full, short)``; buttons keep at least their text width."""
+    def set_compact_parts(self, *, hidden=(), texts=(), steps=()) -> None:
+        """``texts``: ``(button, full, short)``; buttons keep at least their text width. ``steps``: parts of
+        ``hidden`` shown at the start of the second row while the bar is wrapped, when they fit there."""
+        self._restore_steps()  # (steps of an earlier call back in the first row first)
         self._hidden = tuple(hidden)
+        self._steps = tuple(widget for widget in steps if widget in self._hidden)
         self._texts = tuple(texts)
         self._fit()
+
+    def refresh(self) -> None:
+        """Choose the state again after a part became wanted or not (``gimapWanted``) without a resize."""
+        self._fit()
+
+    def steps_below(self) -> bool:
+        """Whether the steps are at the start of the second row (``set_compact_parts``)."""
+        return bool(self._step_slots)
+
+    def shown(self, widget: QWidget, wanted: bool) -> bool:
+        """Whether a part of ``hidden`` that is ``wanted`` shows in the bar's state now."""
+        return bool(wanted) and (not self.compact or (widget in self._steps and self.steps_below()))
 
     def resizeEvent(self, event) -> None:  # noqa: N802 - Qt API
         super().resizeEvent(event)
@@ -216,6 +235,46 @@ class CommandBar(QFrame):
         self._apply(compact)
         self._shorten(count)
         self._wrap(compact and lacks(self.row_need(compact=True), self.wrapped))
+        self._place_steps(room)
+
+    def _second_need(self) -> int:
+        """The least width (px) of the second row with the actions shown and the wanted steps."""
+        widgets = [widget for widget in self._actions if not widget.isHidden()]
+        widgets += [widget for widget in self._steps if widget.property("gimapWanted") is not False]
+        layout = self.layout()
+        margins = layout.contentsMargins() if layout is not None else self.contentsMargins()
+        spacing = max(0, self._second.spacing()) if self._second is not None else 0
+        return (sum(least_width(widget) for widget in widgets) + margins.left() + margins.right()
+                + spacing * max(0, len(widgets) - 1))
+
+    def _restore_steps(self) -> None:
+        """The steps back at their places in the first row (nothing when they are there)."""
+        if not self._step_slots or self._row is None or self._second is None:
+            self._step_slots = []
+            return
+        for index, widget in sorted(self._step_slots, key=lambda slot: slot[0]):
+            self._second.removeWidget(widget)
+            self._row.insertWidget(index, widget)
+        self._step_slots = []
+
+    def _place_steps(self, room: int) -> None:
+        """The steps at the start of the second row while wrapped and they fit there, else back in the first row;
+        shown where they are (``shown``)."""
+        if not self._steps or self._row is None or self._second is None:
+            return
+        wanted = any(widget.property("gimapWanted") is not False for widget in self._steps)
+        below = self.wrapped and wanted and self._second_need() <= room - (0 if self.steps_below() else FULL_AGAIN)
+        if below and not self._step_slots:
+            self._step_slots = [(self._row.indexOf(widget), widget) for widget in self._steps]
+            for position, widget in enumerate(self._steps):
+                self._row.removeWidget(widget)
+                self._second.insertWidget(position, widget)
+        elif not below:
+            self._restore_steps()
+        for widget in self._steps:
+            show = self.shown(widget, widget.property("gimapWanted") is not False)
+            if widget.isHidden() == show:
+                widget.setVisible(show)
 
     def _apply(self, compact: bool) -> None:
         """The compact row or not: its parts left out, and its texts (short with it, full without)."""

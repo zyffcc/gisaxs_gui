@@ -1,14 +1,8 @@
 """Chinese for stages, odd frames and Compare (Analyze ▸ Series, Fitting ▸ In-situ series, the Compare page)."""
 
 COMPARE_ZH = {
-    "“x % apart”: the two curves differ by about x % in intensity, on average over q (10 % apart: about 10 %). The "
-    "end state is the mean of the last {frames} frames, the start state of the first ones, odd frames left out. The "
-    "curves are compared as log₁₀ I on the q range every series covers (in shape: each frame's mean level removed); "
-    "x = 100 × (10^RMS − 1), with RMS the root mean square of the difference of two states. “From start to end "
-    "state”: the same x between a series' own start and end states.":
-        "“相差 x %”：两条曲线的强度在 q 上平均相差约 x %（相差 10 % 即约 10 %）。终态是最后 {frames} 帧的平均，开始状态是最前面几帧的平均，"
-        "都不含异常帧。比较的是所有序列共同覆盖的 q 范围内的 log₁₀ I（按形状比较时去掉每帧的平均水平）；x = 100 × (10^RMS − 1)，"
-        "RMS 是两个状态之差的均方根。“从开始到终态”：同一个 x，比较的是一个序列自己的开始状态和终态。",
+    "“x % apart”: the two curves differ by about x % in intensity, on average over q (10 % apart: about 10 %). The end state is the mean of the last fifth of a series' frames (at most {frames}), the start state of the first fifth, odd frames left out. The curves are compared as log₁₀ I on the q range every series covers (in shape: each frame's mean level removed); x = 100 × (10^RMS − 1), with RMS the root mean square of the difference of two states. “From start to end state”: the same x between a series' own start and end states.":
+        "“相差 x %”：两条曲线的强度在 q 上平均相差约 x %（相差 10 % 即约 10 %）。终态是一个序列最后五分之一帧的平均（最多 {frames} 帧），开始状态是最前五分之一帧的平均，都不含异常帧。比较的是所有序列共同覆盖的 q 范围内的 log₁₀ I（按形状比较时去掉每帧的平均水平）；x = 100 × (10^RMS − 1)，RMS 是两个状态之差的均方根。“从开始到终态”：同一个 x，比较的是一个序列自己的开始状态和终态。",
     "How much each series changed from its start to its end state (curves about x % apart): {changes}.":
         "每个序列从开始到终态变化了多少（曲线相差约 x %）：{changes}。",
     "{name} changed suddenly between frames {before} and {after}: {share} % of its overall change.":
@@ -154,7 +148,12 @@ COMPARE_ZH = {
     "Compare every q the series share": "比较所有序列共有的全部 q",
     "q range": "q 范围",
     "Start and end": "初态和终态",
-    "Average up to this many frames at each end, excluding odd frames.": "排除异常帧后，开头和结尾各取最多这么多帧求平均。",
+    "Average up to this many frames at each end, excluding odd frames: at most a fifth of the kept frames of the series with the fewest, the same for every series.":
+        "排除异常帧后，开头和结尾各取最多这么多帧求平均：最多取保留帧最少的那个序列的五分之一，每个序列取的帧数相同。",
+    "Still changing at the last frame: its strongest peak still moves.":
+        "到最后一帧仍在变化：它最强的峰还在移动。",
+    "strongest peak: moves steadily from about {start} to {end} {unit} ({widths} of its widths) without changing course; the stage boundaries may come from that move, not from a change of course in the sample.":
+        "最强的峰：从约 {start} 稳定地移到 {end} {unit}（{widths} 个峰宽），途中没有改变走向；阶段边界可能来自这种移动，而不是样品的变化改变了走向。",
     "Frames used · Start → End": "实际使用的帧号 · 初态 → 终态",
     "End states · Last usable frame": "终态 · 最后一个可用帧",
     "Start and end use the same frames for {names}.": "{names} 的初态和终态使用了完全相同的帧。",

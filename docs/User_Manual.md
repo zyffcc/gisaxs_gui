@@ -623,8 +623,8 @@ tooltips. Rest the pointer on the control or on the section title (the pointer s
 where a title has a tooltip).
 
 When Analyze's command bar is narrow, the long button texts are shortened (*Run Analysis*, *AI…*, *Export*,
-*Batch…*, *To Fitting*). When you narrow the window further, the actions move to a second row.
-Hover over a button for details.
+*Batch…*, *To Fitting*). When you narrow the window further, the actions move to a second row, with ‹ › and the
+frame position at its start. Hover over a button for details.
 
 **Entering numbers.** Clicking a number field selects the whole value, so typing replaces it; click
 again to place the cursor, or double-click to select the whole value again. A decimal point and a decimal
@@ -1666,7 +1666,7 @@ The page has five parts (the picture in section 3.1 shows them with a GIWAXS fra
 | Status line | What is happening, a progress bar and **Cancel**. A note at the bottom right says when a file was written, with **Open Folder**. |
 
 On a narrow window the command bar shortens its long buttons (section 3.3) and, if needed, moves the
-actions to a second row.
+actions to a second row, with ‹ › and the frame position at its start.
 
 The mode: **Auto** reduces a frame as GIWAXS when the detector reaches beyond a scattering angle
 2θ = 20° or beyond q = 1.5 Å⁻¹ (spacings below 4.2 Å), otherwise as GISAXS. Auto decides again for every frame. Choose **GISAXS** or **GIWAXS**
@@ -2985,7 +2985,7 @@ reason under *Decisions*:
 **Substrate.** When the fit ran at the third level (both angles known, no substrate), the Results step offers the
 optional field **Substrate (GISAXS)** (*Si*, *SiO₂*, *Glass (plate)*, *Au*, *Kapton (polyimide)*): choose the substrate and press **Run
 Again with These Answers** to fit at the fourth level; the row **Fit quality χ²ᵣ** then gives the χ²ᵣ of the run
-before on this frame beside the new one (*the run before on this frame: 1.195 (no substrate, shape not given)*), to compare the two
+before on this frame beside the new one (*the run before on this frame: 1.195 (substrate not given, shape not given)*), to compare the two
 fits. The field keeps your answer for the next runs of the session;
 **Not known (no substrate in the model)** fits without a substrate again. After any GISAXS fit that was not given a shape, the optional field
 **Particle shape (GISAXS)** is offered as well, so that a substrate and a shape you know can be given together. You can also enter `substrate = Si` on a separate line in the session
@@ -5730,11 +5730,15 @@ series (islands, coalescence, film) are a different thing, described in chapter 
    to the frames' overall level its intensity bends, in absolute intensity it does not. A jump, a delayed start, a change of pace by 1.5 times or more and a second process
    that starts while the first runs on keep their boundary. Peaks that drift steadily by up to half their width stay
    one stage; a drift by about one width or more may be cut into stages, because the intensity at a fixed q bends as
-   a peak passes: follow its position with a trace (**Window…**). When the strongest peak drifts steadily by a width
-   or more, the stages say *a peak drifts steadily through them*, and the text below gives its path.
+   a peak passes: follow its position with a trace (**Window…**). A broad correlation peak can be cut into stages
+   while it moves by less than its width, when the whole curve changes shape with it (growing islands: their
+   distance and size grow together). When the strongest peak drifts steadily, by a width or more or one way through
+   the frames by a sixth of its q or more, the stages say *a peak drifts steadily through them*, and the text below
+   gives its path.
 5. Progress: the frame by which half and 90 % of the change along the main component had happened. The 90 % frame
    is given only once the change has levelled off; before, the text says the change still goes on at the last
-   frame (*not yet* in Compare's *90 % done*).
+   frame (*not yet* in Compare's *90 % done*). Compare also gives no 90 % frame while a series' strongest peak still
+   moves, because the shape along the main component can level off before the peak stops.
 
 The criteria and the stopping rule are in [Physics and Methods, chapter 11](Physics_Manual.md#11-series).
 
@@ -5835,10 +5839,11 @@ every sample. Two or more series are compared with each other; one alone is desc
   stops the comparison.
 - **Compare the shape only** (on by default): each frame's mean level is removed, so a brighter beam, a thicker
   film or a longer exposure does not count as a new structure. Off: the overall intensity counts too.
-- **Start and end** sets the most frames to average at each end (default 10; odd frames are left out first). A
-  series with fewer usable frames than twice this number uses half of them for each state (with eight usable
-  frames, 4 and 4), so that the two states never share a frame. **Frames used · Start → End** lists the frames of
-  each series, numbered from 1. At least two usable frames per series are needed to separate the two states.
+- **Start and end** sets the most frames to average at each end (default 10; odd frames are left out first). Each
+  state averages a fifth of a series' usable frames, at least one and at most this number (with 12 usable frames,
+  2 and 2), so a short series is compared at its start and its end, not by its two halves. **Frames used · Start →
+  End** lists the frames of each series, numbered from 1. At least two usable frames per series are needed to
+  separate the two states.
 - Every change starts a new comparison in the background after a moment. When a comparison fails (for example no
   common points in the range), Results says why and what to change.
 - Changing the series, q range, shape-only choice or end-frame count hides the old results at once and disables
@@ -5864,9 +5869,11 @@ every sample. Two or more series are compared with each other; one alone is desc
   alone makes, at least four times the series' usual step and at least 30 % of its overall change
   ([Physics and Methods, section 11.8](Physics_Manual.md#118-how-fast-the-half-and-90--frames)); a steady drift, fast or
   slow, has no sudden step.
-- Per series: frames, odd frames, stages, the frame by which half and 90 % of its change had happened. Stages are
-  straight pieces of the change, not necessarily separate phases: a steady drift can be cut into several, so more
-  stages do not mean more change.
+- Per series: frames, odd frames, stages, the frame by which half and 90 % of its change had happened (*not yet*
+  while the change, or its strongest peak, still goes on at the last frame; the cell's tooltip says which). Stages
+  are straight pieces of the change, not necessarily separate phases: a steady drift can be cut into several, so
+  more stages do not mean more change. The group column and the CSV's `group` are filled only for three or more
+  series.
 - A table of how different the series are, **At the end** or **At the start**, in percent of intensity. The
   difference is unsigned, weighs every compared position equally, does not use σ and is not a significance test.
   *x % apart* is 100 × (10^RMS − 1), RMS being the root mean square of the difference of two states in log₁₀ I: 10 %
@@ -5875,7 +5882,9 @@ every sample. Two or more series are compared with each other; one alone is desc
   three decimals.
 - **Odd frames and stages of every series** (folded): each series' stages and its odd frames with their reasons;
   where each stage changed most from the one before (the q that grew and fell most, in %) is its tooltip and is in
-  the JSON record.
+  the JSON record. Under the stages of a series whose strongest peak drifts steadily, a line gives the peak's path
+  (*strongest peak: moves steadily from about … to …*): its stage boundaries may come from that move rather than a
+  change of course (JSON `strongest_peak_drift`).
 
 **Samples (one curve each)**
 

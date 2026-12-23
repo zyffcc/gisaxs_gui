@@ -2,7 +2,7 @@
 
 from math import isfinite
 
-from src.gimap.shared.numbers import format_number
+from src.gimap.shared.numbers import format_number, significant
 
 
 def gisaxs_chi2(value):
@@ -14,8 +14,9 @@ def spacing_number(spacing) -> str:
     """2π/q* of a GISAXS spacing record in nm: with its standard error from the fit of a resolved maximum
     (``distance_err_nm``), three significant digits for a broad peak or a shoulder, whose position the form factor and
     the background move by more than a statistical error (they are said as such beside it)."""
-    error = spacing.get("distance_err_nm") if spacing.get("kind") == "maximum" else None
-    return format_number(spacing["distance_nm"], error)
+    if spacing.get("kind") != "maximum":  # (13.0 nm, as precisely as 13.2)
+        return significant(spacing["distance_nm"])
+    return format_number(spacing["distance_nm"], spacing.get("distance_err_nm"))
 
 
 def peak_value(peak, key, *, compact=False, value_only=False):

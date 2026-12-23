@@ -136,13 +136,39 @@ def test_the_bar_computes_what_each_state_needs_from_its_widgets(tmp_path: Path)
         assert abs(_middle(page.mode_combo) - _middle(page.open_files_button)) <= 3  # the mode stays with the file
         assert bar.layout().minimumSize().width() < least - 200  # two rows need far less
         assert page.fit_button.geometry().right() > bar.width() - 20  # the actions stay at the right edge
+        # the stepper at the start of the second row, where there is room
+        assert bar.steps_below() and not page.previous_file_button.isHidden()
+        assert page.file_position_label.text() == "1 / 3" and not page.file_position_label.isHidden()
+        assert abs(_middle(page.previous_file_button) - _middle(page.fit_button)) <= 3
+        assert page.previous_file_button.geometry().left() < page.run_pipeline_button.geometry().left()
+
+        _size(host, page, least + MARGINS + 40)  # one compact row again: the stepper goes
+        assert (bar.short, bar.compact, bar.wrapped) == (True, True, False)
+        assert not bar.steps_below() and page.previous_file_button.isHidden()
 
         _size(host, page, 2200)
         assert (bar.short, bar.compact, bar.wrapped) == (False, False, False)
         assert abs(_middle(page.fit_button) - _middle(page.mode_combo)) <= 3  # one row again
+        assert not page.previous_file_button.isHidden()  # back beside the file name
+        assert bar._row.indexOf(page.previous_file_button) + 1 == bar._row.indexOf(page.file_chip)
         assert page.run_pipeline_button.text() == "Run Automatic Analysis"
         order = [widget for widget in bar._parts() if not widget.isHidden()]
         assert order[-1] is page.fit_button and order.index(page.mode_combo) < order.index(page.run_pipeline_button)
+    finally:
+        _close(host, page)
+
+
+def test_frames_added_to_a_wrapped_bar_show_the_stepper_without_a_resize(tmp_path: Path) -> None:
+    host, page = _hosted(_context(_profiles()), 1000)
+    try:
+        bar = page.command_bar
+        page.set_automatic_analysis(run=lambda: None, find_geometry=lambda: None)
+        _size(host, page, 1000)
+        assert bar.wrapped and page.previous_file_button.isHidden()  # (no file: nothing to step through)
+        page.add_paths([str(path) for path in _frames(tmp_path, 3)])
+        _done(page)
+        assert bar.wrapped and bar.steps_below()
+        assert not page.previous_file_button.isHidden() and page.file_position_label.text() == "1 / 3"
     finally:
         _close(host, page)
 

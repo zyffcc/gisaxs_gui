@@ -403,7 +403,8 @@ class ComparePageView:
         self.end_spin.setValue(10)
         self.end_spin.setSuffix(" frames")
         self.end_spin.setMaximumWidth(160)
-        self.end_spin.setToolTip("Average up to this many frames at each end, excluding odd frames.")
+        self.end_spin.setToolTip("Average up to this many frames at each end, excluding odd frames: at most a fifth of "
+                                 "the kept frames of the series with the fewest, the same for every series.")
         form.addRow("Start and end", self.end_spin)
         self.end_label = form.labelForField(self.end_spin)  # hidden with the spin when every row is a sample
         layout.addLayout(form)

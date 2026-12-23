@@ -18,7 +18,7 @@ from typing import Optional
 
 import numpy as np
 
-from src.gimap.shared.series_stages.stages import TRACE_GAP, changes_course
+from .stages import TRACE_GAP, changes_course, levelled
 
 RIDGE_BLOCKS = 24
 """The frames are followed in this many blocks of consecutive frames (fewer when the map has fewer rows)."""
@@ -26,8 +26,18 @@ RIDGE_REACH = 1.5
 """In the next block the peak is the most prominent one within this many widths of where it was."""
 RIDGE_STANDS = 5.0
 """A peak of a block's mean curve stands out when its prominence is at least this many times the curve's noise."""
+RIDGE_SAME_WIDTH = 3.0
+"""A peak of the next block is the same peak only when its width lies within a third and three times the last one:
+where a peak fades, the strongest wiggle near it is a point or two wide (a broad peak's width changes far less from
+one block to the next)."""
 RIDGE_MOVES = 1.0
 """A peak moves (``PeakRidge.moves``) when its path spans at least this many of its widths."""
+RIDGE_DRIFTS, RIDGE_SCALES, RIDGE_ORDER, RIDGE_ORDER_BLOCKS = 0.1, 0.15, 0.9, 6
+"""A peak drifts (``PeakRidge.drifts``) when it moves, or when its centre goes one way through the blocks (rank
+correlation with the block at least ``RIDGE_ORDER`` in magnitude, over at least ``RIDGE_ORDER_BLOCKS`` blocks) by at
+least ``RIDGE_SCALES`` of its position and ``RIDGE_DRIFTS`` of its width: a broad correlation peak, as wide as its q,
+moves by a sixth of its q in a fraction of its width while the shape of the whole curve scales with it. (A sharp peak
+that moves by a sixth of its q moves by many widths.)"""
 PAD_RISE_NOISE, PAD_RISE_SHARE, PAD_END_POINTS = 3.0, 0.05, 5
 """The ends of a curve are padded with its lowest value, so that a peak cut by the edge of the detector is measured
 from its free side; a peak whose base lies at such an end must still rise above the level at that end (the mean of
@@ -78,13 +88,116 @@ class PeakRidge:
     def moves(self) -> bool:
         return self.span() >= RIDGE_MOVES
 
-    def steady_move(self, share: float = 0.8) -> bool:
-        """The peak was followed through at least ``share`` of the blocks, moves by a width or more, and its centre
-        keeps one course (``changes_course`` with the gap of a single trace)."""
+    def drifts(self) -> bool:
+        """It moves (``moves``), or moves one way by ``RIDGE_SCALES`` of its position (``RIDGE_ORDER``)."""
+        if self.moves():
+            return True
         kept = self.followed()
-        if kept.sum() < max(6, math.ceil(share * kept.size)) or not self.moves():
+        if kept.sum() < RIDGE_ORDER_BLOCKS or self.span() < RIDGE_DRIFTS:
             return False
-        return not changes_course(self.rows[kept], self.position[kept], TRACE_GAP)
+        position = self.position[kept]
+        middle = float(np.median(np.abs(position)))
+        if middle <= 0 or float(np.ptp(position)) < RIDGE_SCALES * middle:
+            return False
+        return abs(_rank_correlation(self.rows[kept], position)) >= RIDGE_ORDER
+
+    def _courses(self) -> list:
+        """The centres, and for a peak on the positive side also 1/centre (a length 2π/q: growth steady in d bows
+        in q)."""
+        kept = self.followed()
+        position = self.position[kept]
+        return [position, 1.0 / position] if position.size and float(np.min(position)) > 0 else [position]
+
+    def levelled(self) -> bool:
+        """Its centre has stopped moving by the last blocks (``stages.levelled`` of the centres' five-block running
+        median from six blocks on, as the progress of a change is smoothed), in q and, for a peak on the positive
+        side, in 1/q: a length that grows at one rate slows down in q."""
+        kept = self.followed()
+        if kept.sum() < 3:
+            return False
+        courses = self._courses()
+        if kept.sum() >= 6:  # (as the progress of a change: shorter paths are taken as they are)
+            courses = [np.array([np.median(course[max(0, i - 2):i + 3]) for i in range(course.size)])
+                       for course in courses]
+        return all(levelled(course, self.rows[kept]) for course in courses)
+
+    def followed_to_the_end(self) -> bool:
+        """It is still followed in the last fifth of the blocks (at least the last two): a path that ends earlier
+        lost its peak (it faded or left the range), and says nothing about the last frames."""
+        followed = self.followed()
+        return bool(followed[-max(2, followed.size // 5):].any())
+
+    def steady_move(self, share: float = 0.8) -> bool:
+        """The peak was followed through at least ``share`` of the blocks, drifts (``drifts``: by a width or more, or
+        one way by a sixth of its position), and its centre keeps one course in q or in 1/q (``changes_course`` with
+        the gap of a single trace)."""
+        kept = self.followed()
+        if kept.sum() < max(6, math.ceil(share * kept.size)) or not self.drifts():
+            return False  # (steady in q or in 1/q: a length that grows at one rate bows in q)
+        return any(not changes_course(self.rows[kept], course, TRACE_GAP) for course in self._courses())
+
+
+def _rank_correlation(a, b) -> float:
+    """Spearman's rank correlation of two sequences, tied values given their mean rank (0 when either is constant):
+    a centre that stays put and steps once at the end is no ordered drift."""
+    from scipy.stats import rankdata
+
+    ranks_a, ranks_b = rankdata(np.asarray(a, dtype=float)), rankdata(np.asarray(b, dtype=float))
+    if np.ptp(ranks_a) == 0 or np.ptp(ranks_b) == 0:
+        return 0.0
+    return float(np.corrcoef(ranks_a, ranks_b)[0, 1])
+
+
+def side_columns(x, image) -> Optional[np.ndarray]:
+    """For a signed cut (points on both sides of x = 0): the columns of the x > 0 half from the first minimum beyond
+    its central peak, where a default window and the strongest peak are looked for. The specular reflection and the
+    tail of the beam at x = 0 are no peak a window or a d is about. The minimum is that of the first or the last
+    quarter of the rows, whichever lies nearer x = 0: a mean over all rows blurs a side peak that moves into the
+    central peak's flank. A quarter whose curve only falls gives none, and with none from either the half starts at
+    x > 0. ``None`` for any other cut, or when fewer than seven points are left."""
+    from scipy.ndimage import gaussian_filter1d
+
+    x, image = np.asarray(x, dtype=float), np.asarray(image)
+    finite = x[np.isfinite(x)]
+    if not (finite.size > 1 and float(finite.min()) < 0.0 < float(finite.max())):
+        return None
+    positive = np.flatnonzero(np.isfinite(x) & (x > 0))
+    quarter = max(1, image.shape[0] // 4)
+    starts = []
+    for rows in (image[:quarter], image[-quarter:]):
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", RuntimeWarning)  # columns without data: NaN, left out
+            profile = np.nanmean(rows[:, positive].astype(float), axis=0)
+        known = np.flatnonzero(np.isfinite(profile))
+        if known.size < 7:
+            continue
+        filled = np.interp(np.arange(profile.size), known, profile[known])
+        smooth = gaussian_filter1d(filled, max(2.0, profile.size / 60.0))
+        rising = np.flatnonzero(np.diff(smooth) > 0)
+        if rising.size and rising[0] < positive.size - 7:  # (a quarter that only falls has no minimum to give)
+            starts.append(int(rising[0]))
+        else:
+            starts.append(None)
+    if not starts:
+        return None
+    found = [start for start in starts if start is not None]
+    columns = positive[min(found) if found else 0:]
+    return columns if columns.size >= 7 else None
+
+
+def peak_path(x, image) -> Optional[PeakRidge]:
+    """The path through the rows of the strongest peak of the first quarter of the rows (on the side beyond the
+    central peak of a signed cut, ``side_columns``); ``None`` without one."""
+    x, image = np.asarray(x, dtype=float), np.asarray(image)
+    columns = side_columns(x, image)
+    if columns is not None:
+        x, image = x[columns], image[:, columns]
+    quarter = max(1, image.shape[0] // 4)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", RuntimeWarning)  # columns without data: NaN, left out
+        early = np.nanmean(image[:quarter].astype(float), axis=0)
+    found = strongest_peak(early, keep_from_ends=2)
+    return None if found is None else follow_peak(image, x, found)
 
 
 def strongest_peak(profile, *, keep_from_ends: int = 0, near: Optional[tuple[float, float]] = None
@@ -142,9 +255,10 @@ def strongest_peak(profile, *, keep_from_ends: int = 0, near: Optional[tuple[flo
 def follow_peak(image, x, start: FoundPeak, blocks: int = RIDGE_BLOCKS) -> Optional[PeakRidge]:
     """The path of ``start`` (a peak of the first frames' mean curve) through ``blocks`` blocks of the rows of
     ``image``: from the first block in which it is found near ``start``, the most prominent peak within
-    ``RIDGE_REACH`` widths of where it was (its width kept within half and twice the last one); the path ends at the
-    first block with data but without one (a block without data, a beam loss, is passed over). ``None`` when no
-    block has it."""
+    ``RIDGE_REACH`` widths of where it was, its width within ``1 / RIDGE_SAME_WIDTH`` and ``RIDGE_SAME_WIDTH`` times
+    the last one (a narrower or wider one is another peak, or noise where the peak faded; the width carried on is
+    kept within half and twice the last); the path ends at the first block with data but without one (a block
+    without data, a beam loss, is passed over). ``None`` when no block has it."""
     image = np.asarray(image, dtype=float)
     x = np.asarray(x, dtype=float)
     if image.ndim != 2 or not image.shape[0] or image.shape[1] != x.size or x.size < 7:
@@ -162,6 +276,8 @@ def follow_peak(image, x, start: FoundPeak, blocks: int = RIDGE_BLOCKS) -> Optio
             continue  # (no data in this block: the path goes on in the next)
         reach = RIDGE_REACH * width
         found = strongest_peak(profile, near=(centre - reach, centre + reach))
+        if found is not None and not width / RIDGE_SAME_WIDTH <= found.width <= RIDGE_SAME_WIDTH * width:
+            found = None  # (a peak a third as wide or three times wider is another: noise where it faded)
         if found is None:
             if started:
                 break
@@ -175,4 +291,5 @@ def follow_peak(image, x, start: FoundPeak, blocks: int = RIDGE_BLOCKS) -> Optio
 
 
 __all__ = ["FoundPeak", "PAD_END_POINTS", "PAD_RISE_NOISE", "PAD_RISE_SHARE", "PeakRidge", "RIDGE_BLOCKS",
-           "RIDGE_MOVES", "RIDGE_REACH", "RIDGE_STANDS", "follow_peak", "strongest_peak"]
+           "RIDGE_DRIFTS", "RIDGE_MOVES", "RIDGE_ORDER", "RIDGE_ORDER_BLOCKS", "RIDGE_REACH", "RIDGE_SAME_WIDTH",
+           "RIDGE_SCALES", "RIDGE_STANDS", "follow_peak", "peak_path", "side_columns", "strongest_peak"]

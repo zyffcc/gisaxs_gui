@@ -282,6 +282,7 @@ class AnalyzePageView(AnalyzeStepsView, OptionsPanelView, RegionsView, SeriesVie
         bar.set_rows(row, second, actions=actions, separator=actions_separator, filler=self.file_chip)
         bar.set_compact_parts(
             hidden=(self.previous_file_button, self.next_file_button, self.file_position_label, self.file_meta),
+            steps=(self.previous_file_button, self.next_file_button, self.file_position_label),
             # (shortened in this order, as few as the room needs: the clearest short texts first)
             texts=((self.run_pipeline_button, "Run Automatic Analysis", "Run Analysis"),
                    (self.fit_button, "Send to Fitting", "To Fitting"),

@@ -118,21 +118,23 @@ def test_first_and_last_use_actual_frame_numbers_after_exclusions(tmp_path):
         with path.open(encoding="utf-8") as stream:
             rows = list(csv.DictReader(line for line in stream if not line.startswith("#")))
         first = json.loads(path.with_suffix(".json").read_text(encoding="utf-8"))["series"][0]
-        assert first["start_frame_numbers"] == [2, 3]  # (3 asked: at most half of the 4 usable frames each)
-        assert first["end_frame_numbers"] == [5, 6]
+        assert first["start_frame_numbers"] == [2]  # (3 asked: a fifth of the 4 usable frames, at least one)
+        assert first["end_frame_numbers"] == [6]
         assert first["overlap_frame_numbers"] == []
         if export == service.export_frames_table:
-            assert [int(r["frame"]) for r in rows if r["series"] == "A" and r["in_start"] == "True"] == [2, 3]
-            assert [int(r["frame"]) for r in rows if r["series"] == "A" and r["in_end"] == "True"] == [5, 6]
+            assert [int(r["frame"]) for r in rows if r["series"] == "A" and r["in_start"] == "True"] == [2]
+            assert [int(r["frame"]) for r in rows if r["series"] == "A" and r["in_end"] == "True"] == [6]
         else:
-            assert rows[0]["start_frame_numbers"] == "2 3" and rows[0]["end_frame_numbers"] == "5 6"
+            assert rows[0]["start_frame_numbers"] == "2" and rows[0]["end_frame_numbers"] == "6"
+            assert rows[0]["group"] == ""  # (groups only for three or more series)
             assert rows[0]["overlap_frame_numbers"] == ""
-    np.testing.assert_allclose(result.results[0].end_curve, image[[4, 5]].mean(axis=0))
+    np.testing.assert_allclose(result.results[0].end_curve, image[5])
+    assert result.results[1].start_frame_numbers == (1, 2, 3) and result.results[1].end_frame_numbers == (58, 59, 60)
 
 
-def test_short_series_use_half_their_usable_frames_for_each_state(tmp_path):
-    """A series shorter than twice Start and end takes half its usable frames for each state, so that the two never
-    share a frame and the change is never that of the same frames (no result to doubt by default)."""
+def test_short_series_use_a_fifth_of_their_usable_frames_for_each_state(tmp_path):
+    """Each state of a series averages a fifth of its usable frames (at least one, at most Start and end): the start
+    and the end of a short series, not its two halves, and never a frame of both states."""
     from tests.test_compare import _close, _idle, _map, _shown_page, _wait
     from src.gimap.app.presentation.i18n import DEFAULT_LANGUAGE, apply_language
 
@@ -144,14 +146,15 @@ def test_short_series_use_half_their_usable_frames_for_each_state(tmp_path):
         page.add_map(_map(1, rows=60), "B")
         _wait(page, lambda: _idle(page))
         assert page.end_spin.value() == 10 and "same frames" not in page.summary_label.text()
-        assert "A · 2–3 → 5–6" in page.window_frames.text() and "B · 1–10 → 51–60" in page.window_frames.text()
+        assert "A · 2 → 6" in page.window_frames.text() and "B · 1–10 → 51–60" in page.window_frames.text()
         assert "same frames" not in page.window_warning.text() and "overlap" not in page.window_warning.text()
         page.end_spin.setValue(3)
         _wait(page, lambda: _idle(page))
-        assert "A · 2–3 → 5–6" in page.window_frames.text() and "B · 1–3 → 58–60" in page.window_frames.text()
+        assert "A · 2 → 6" in page.window_frames.text() and "B · 1–3 → 58–60" in page.window_frames.text()
+        assert page.results_table.item(0, 1).text() == "—"  # (groups only for three or more series)
         apply_language("zh", [page])
         page.refresh_language()
-        assert "2–3 → 5–6" in page.window_frames.text() and "重叠" not in page.summary_label.text()
+        assert "2 → 6" in page.window_frames.text() and "重叠" not in page.summary_label.text()
         page.shape_check.setChecked(False)
         _wait(page, lambda: _idle(page))
         project = tmp_path / "sample.gimap"
@@ -162,7 +165,7 @@ def test_short_series_use_half_their_usable_frames_for_each_state(tmp_path):
         page.apply_project_state(state, project)
         _wait(page, lambda: _idle(page) and page.comparison is not None)
         assert page.comparison.end_frames == 3 and not page.comparison.shape_only
-        assert "2–3 → 5–6" in page.window_frames.text()
+        assert "B · 1–3 → 58–60" in page.window_frames.text()
     finally:
         apply_language(DEFAULT_LANGUAGE)
         _close(page)

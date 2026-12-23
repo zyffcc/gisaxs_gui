@@ -25,7 +25,14 @@ import numpy as np
 
 from src.gimap.shared.signed_cut import HOLE_STEPS, local_steps, mean_of_halves
 
-from .peak_ridge import FoundPeak, PeakRidge, follow_peak, strongest_peak
+from src.gimap.shared.series_stages.peak_ridge import (
+    FoundPeak,
+    PeakRidge,
+    follow_peak,
+    peak_path,
+    side_columns,
+    strongest_peak,
+)
 
 VIEW_BOTH, VIEW_POSITIVE, VIEW_NEGATIVE, VIEW_FOLDED, VIEW_MEAN = "both", "positive", "negative", "folded", "mean"
 VIEWS = (VIEW_BOTH, VIEW_POSITIVE, VIEW_NEGATIVE, VIEW_FOLDED, VIEW_MEAN)
@@ -210,33 +217,9 @@ class SeriesMap:
         rows, whichever lies nearer x = 0 (a mean over all rows blurs a side peak that moves into the central
         peak's flank); a quarter whose curve only falls (no side peak yet) gives none, and with none from either the
         half starts at x > 0. ``None`` for any other map, or when fewer than seven points are left."""
-        from scipy.ndimage import gaussian_filter1d
-
         x = np.asarray(self.x, dtype=float)
-        if not has_both_signs(x):
-            return None
-        positive = np.flatnonzero(np.isfinite(x) & (x > 0))
-        quarter = max(1, self.rows // 4)
-        starts = []
-        for rows in (self.image[:quarter], self.image[-quarter:]):
-            with warnings.catch_warnings():
-                warnings.simplefilter("ignore", RuntimeWarning)  # columns without data: NaN, left out
-                profile = np.nanmean(rows[:, positive].astype(float), axis=0)
-            known = np.flatnonzero(np.isfinite(profile))
-            if known.size < 7:
-                continue
-            filled = np.interp(np.arange(profile.size), known, profile[known])
-            smooth = gaussian_filter1d(filled, max(2.0, profile.size / 60.0))
-            rising = np.flatnonzero(np.diff(smooth) > 0)
-            if rising.size and rising[0] < positive.size - 7:  # (a quarter that only falls has no minimum to give)
-                starts.append(int(rising[0]))
-            else:
-                starts.append(None)
-        if not starts:
-            return None
-        found = [start for start in starts if start is not None]
-        columns = positive[min(found) if found else 0:]
-        return replace(self, x=x[columns], image=self.image[:, columns]) if columns.size >= 7 else None
+        columns = side_columns(x, self.image)
+        return None if columns is None else replace(self, x=x[columns], image=self.image[:, columns])
 
     def first_peak_window(self, points: int = 11) -> tuple[float, float]:
         """``early_peak_window``, or ``default_window`` when there is none."""
@@ -291,16 +274,9 @@ class SeriesMap:
 
     def peak_path(self) -> Optional[PeakRidge]:
         """The path through the frames of the strongest peak of the first quarter of the rows (``follow_peak``; a
-        signed cut beyond its central peak, ``beyond_centre``), ``None`` without one."""
-        side = self.beyond_centre()
-        if side is not None:
-            return side.peak_path()
-        quarter = max(1, self.rows // 4)
-        with warnings.catch_warnings():
-            warnings.simplefilter("ignore", RuntimeWarning)  # columns without data: NaN, left out
-            early = np.nanmean(self.image[:quarter].astype(float), axis=0)
-        found = strongest_peak(early, keep_from_ends=2)
-        return None if found is None else follow_peak(self.image, self.x, found)
+        signed cut beyond its central peak, ``beyond_centre``), ``None`` without one (``shared`` ``peak_path``, as
+        Compare follows it)."""
+        return peak_path(self.x, self.image)
 
     def trace_columns(self, x_value: float, half_width: Optional[float] = None) -> tuple[np.ndarray, str]:
         """``(columns, how)``: the columns a trace over ``x_value ± half_width`` (default: one grid step) averages.

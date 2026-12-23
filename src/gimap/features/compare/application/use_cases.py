@@ -319,7 +319,7 @@ class CompareService:
                          label(result.half_row), label(result.ninety_row),
                          *(("", "", "", "") if step is None else (label(step.before), label(step.after),
                                                                   round(step.percent, 1), "yes" if step.sudden else "no")),
-                         comparison.groups[index],
+                         comparison.groups[index] if len(comparison.results) >= 3 else "",
                          round(result.change_percent, 3)]
                         + [round(float(value), 3) for value in comparison.distance[index]]
                         + [round(float(value), 3) for value in comparison.start_distance[index]]
@@ -340,8 +340,10 @@ class CompareService:
     def _state_notes(comparison, *, samples: bool = False):
         mode = "shape only" if comparison.shape_only else "shape and overall intensity"
         frames = ([f"Mode: {mode}."] if samples else
-                  [f"Start and end: up to {comparison.end_frames} non-odd frames each, numbered from 1. Mode: {mode}.",
-                   "Shared frames contribute to both states."])
+                  [f"Start and end: the first and last fifth of the non-odd frames of each series (at least 1, at "
+                   f"most {comparison.end_frames}; start_frame_numbers, end_frame_numbers), numbered from 1. "
+                   f"Mode: {mode}.",
+                   "Groups: only for three or more series."])
         return [*frames, compared_range_text(comparison), DIFFERENCE_NOTE,
                 f"Comparison: {len(comparison.compared)} points used, {len(comparison.excluded_x)} excluded for "
                 "insufficient shared data. See excluded_x in the JSON record."]
@@ -384,7 +386,8 @@ class CompareService:
             "components_explained": [round(float(value), 5) for value in comparison.explained[:5]],
             "groups": comparison.group_text(), "q_unit_notes": CompareService._unit_notes(series),
             "series": [
-                {"name": result.name, "source": item.source, "frames": result.rows, "group": comparison.groups[index],
+                {"name": result.name, "source": item.source, "frames": result.rows,
+                 "group": comparison.groups[index] if len(comparison.results) >= 3 else None,
                  "start_frame_numbers": list(result.start_frame_numbers),
                  "end_frame_numbers": list(result.end_frame_numbers),
                  "overlap_frame_numbers": list(result.overlap_frame_numbers),
@@ -412,6 +415,9 @@ class CompareService:
                  "stage_details": None if result.stages is None else stage_details(result.stages, comparison.x_label),
                  "half_of_change": None if result.half_row is None else item.labels[result.half_row],
                  "ninety_percent": None if result.ninety_row is None else item.labels[result.ninety_row],
+                 "strongest_peak_still_moves": bool(getattr(result, "peak_moving", False)),
+                 "strongest_peak_drift": None if getattr(result, "drift", None) is None else dict(
+                     zip(("first_centre", "last_centre", "widths"), (round(float(v), 6) for v in result.drift))),
                  "largest_step": step_record(getattr(result, "step", None), item.labels, result),
                  "change_start_to_end_percent": round(result.change_percent, 3),
                  "differs_at_the_end_percent": {other: round(float(value), 3) for other, value in

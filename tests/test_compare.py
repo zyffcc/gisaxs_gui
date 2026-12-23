@@ -178,7 +178,7 @@ def test_the_page_compares_on_every_change_and_reopens_from_a_project(tmp_path: 
         assert "Group 1: run, run (2)" in page.summary_label.text() and page.step_rail.detail("results") == "2 groups"
         # the summary's tooltip says what “x % apart” means, plain words first
         assert page.summary_label.toolTip().startswith("“x % apart”: the two curves differ by about x % in intensity")
-        assert f"the last {page.comparison.end_frames} frames" in page.summary_label.toolTip()
+        assert f"last fifth of a series' frames (at most {page.comparison.end_frames})" in page.summary_label.toolTip()
         assert "start to its end state (curves about x % apart): run " in page.summary_label.text()  # each itself
         assert not page.save_button.isHidden() and page.step_rail.current() == "results"
         assert page.change_plot.curve_count() == 3 and page.end_plot.curve_count() == 3

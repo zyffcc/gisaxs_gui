@@ -1204,8 +1204,11 @@ the end of this version before you update.
 - **Series: broad and moving peaks.** A position, d or Δd/d₀ trace of a peak wider than the 11-point window (a
   small-angle correlation peak) starts with a window of the peak's own width over its whole path through the frames,
   so the trace follows the peak; an 11-point window on its flank showed a flat position.
-- **Series stages and a drifting peak.** When the strongest peak drifts steadily by a width or more, the stages say
-  *a peak drifts steadily through them* and name its path: their boundaries may mark where the peak passes a fixed q.
+- **Series stages and a drifting peak.** When the strongest peak drifts steadily, the stages say *a peak drifts
+  steadily through them* and name its path: their boundaries may come from that move rather than a change of course.
+  A peak drifts when it moves by a width or more, or one way through the frames by a sixth of its q or more: a broad
+  correlation peak of growing islands moves by less than its width while the whole curve changes with it. A peak's
+  path ends where the peak fades, instead of following noise there (*Physics and Methods* 11.2).
 - **Peaks in a window: peaks that do not stand out.** In the figure of a batch fit and in the Parameter trend, the
   frames in which a peak's area is below 3 times its error are drawn hollow, without their bar, so that one collapsed
   fit no longer sets the axis; Δd/d₀ is taken from the first frame in which the peak stands out, and **Fit trend**
@@ -3308,8 +3311,15 @@ the end of this version before you update.
 - **Reopening a project** loads every series. When a curve file changed after the project was saved, Compare says once
   which one; a missing or unreadable file keeps its frame number and is left out, and the other frames and series load
   as before.
-- Compare shows which frames make up the start and the end, flags overlap and offers a count without overlap; both
-  tables record the frames used, and the series CSV also gives the pairwise differences at the start. Differences
+- Compare shows which frames make up the start and the end; both tables record the frames used, and the series CSV
+  also gives the pairwise differences at the start. Each state averages a fifth of a series' usable frames (at least
+  one, at most **Start and end**), so a short series is compared at its start and its end, not by its two halves;
+  start and end differences of short series can differ from those of earlier versions (*Physics and Methods* 11.10).
+- **Compare's 90 % frame waits for a moving peak.** While a series' strongest peak still moves, *90 % done* reads
+  *not yet* (its tooltip says why), and under the stages of a series whose peak drifts steadily a line gives the
+  peak's path, as the Series tab does. The group column and the CSV's `group` are filled only for three or more
+  series.
+- **Analyze's command bar on a narrow window** keeps ‹ › and the frame position, at the start of the second row. Differences
   below 1 % show three decimals, and values below 0.001 % are labelled as such.
 - The results and exports state that the percentage differences weight every point equally. When clustering finds no
   clear groups, Compare says so. **Export Results** saves tables and plots, **File ▸ Save Project As…** a project

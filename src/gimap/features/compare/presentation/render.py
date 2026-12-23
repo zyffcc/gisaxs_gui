@@ -40,6 +40,12 @@ WAITING_TEXT = "The comparison appears here when it is ready."
 LONE_TITLE = "One curve"
 NOT_LEVELLED_CELL = "not yet"
 NOT_LEVELLED_TIP = "Still changing at the last frame: the change has not levelled off."
+PEAK_MOVING_TIP = "Still changing at the last frame: its strongest peak still moves."
+"""The “not yet” tip of a series whose strongest peak still moves (``SeriesResult.peak_moving``)."""
+DRIFT_LINE = ("strongest peak: moves steadily from about {start} to {end} {unit} ({widths} of its widths) without "
+              "changing course; the stage boundaries may come from that move, not from a change of course in the "
+              "sample.")
+"""Under the stages of a series whose strongest peak drifts steadily (``SeriesResult.drift``)."""
 LONE_TEXT = "Add another sample or a series to compare this curve with."
 METHOD_LINE = "Method: log I on the shared q range, odd frames left out"
 """The Compare step's one line on the method; the whole of it (``METHOD``, also in every record) is its tooltip."""
@@ -66,10 +72,11 @@ SUDDEN = "{name} changed suddenly between frames {before} and {after}: {share} %
 GRADUAL = "{name}: no sudden step."
 SKIPPED = "{text} (Odd frames between them are left out.)"
 APART_TIP = ("“x % apart”: the two curves differ by about x % in intensity, on average over q (10 % apart: about "
-             "10 %). The end state is the mean of the last {frames} frames, the start state of the first ones, odd "
-             "frames left out. The curves are compared as log₁₀ I on the q range every series covers (in shape: each "
-             "frame's mean level removed); x = 100 × (10^RMS − 1), with RMS the root mean square of the difference of "
-             "two states. “From start to end state”: the same x between a series' own start and end states.")
+             "10 %). The end state is the mean of the last fifth of a series' frames (at most {frames}), the start "
+             "state of the first fifth, odd frames left out. The curves are compared as log₁₀ I on the q range every "
+             "series covers (in shape: each frame's mean level removed); x = 100 × (10^RMS − 1), with RMS the root "
+             "mean square of the difference of two states. “From start to end state”: the same x between a series' "
+             "own start and end states.")
 MAIN_CHANGE = "Main change {n} ({share} % of the variation)"
 """A principal component of the frames of every series (PCA), with its share of their variation."""
 PLOT_TITLES = {"change": "Save Change Plot", "paths": "Save Paths Plot", "end_states": "Save End States Plot",
@@ -79,6 +86,12 @@ PLOT_TITLES = {"change": "Save Change Plot", "paths": "Save Paths Plot", "end_st
 EXCLUDED_POINTS = "{n} points left out, where the series do not all have data ({where}): a peak there is not compared."
 SHOWN_POSITIONS = 4
 """Runs of positions named in that warning, at most (the record lists all of them: ``excluded_x``)."""
+
+
+def axis_unit(label) -> str:
+    """The unit in brackets at the end of an axis label (“q (Å⁻¹)” → “Å⁻¹”); empty without one."""
+    label = str(label or "")
+    return label[label.rfind("(") + 1:label.rfind(")")] if label.endswith(")") and "(" in label else ""
 
 
 def _positions(label: str, values) -> str:
@@ -335,7 +348,8 @@ class CompareRenderMixin:
         table = self.results_table
         table.setRowCount(len(comparison.results))
         for row, result in enumerate(comparison.results):
-            cells = self._sample_cells(row, [self._shown(row), str(comparison.groups[row]), str(result.rows),
+            group = str(comparison.groups[row]) if len(comparison.results) >= 3 else "—"  # (groups of 3 or more)
+            cells = self._sample_cells(row, [self._shown(row), group, str(result.rows),
                                              str(len(result.odd)), str(result.stages.count) if result.stages else "—",
                                              self._label(row, result.half_row), self._label(row, result.ninety_row)])
             going_on = result.half_row is not None and result.ninety_row is None and cells[-1] == "—"
@@ -346,7 +360,7 @@ class CompareRenderMixin:
                 if column == 0:
                     item.setToolTip(result.name)
                 elif going_on and column == len(cells) - 1:
-                    item.setToolTip(tr(NOT_LEVELLED_TIP))
+                    item.setToolTip(tr(PEAK_MOVING_TIP if getattr(result, "peak_moving", False) else NOT_LEVELLED_TIP))
                 table.setItem(row, column, item)
         table.setColumnHidden(GROUP_COLUMN, len(comparison.results) < 3)
         self._color_names(table)
@@ -404,6 +418,10 @@ class CompareRenderMixin:
                 ranges = ", ".join(f"{self._label(index, first)}–{self._label(index, last)}" for first, last in stages.ranges())
                 lines.append(tr("{name}: {count} stages ({ranges})").format(name=result.name, count=stages.count, ranges=ranges)
                              if stages.count > 1 else tr("{name}: one stage").format(name=result.name))
+                drift = getattr(result, "drift", None)
+                if drift is not None and stages.count > 1:
+                    lines.append("   " + trf(DRIFT_LINE, start=f"{drift[0]:.3g}", end=f"{drift[1]:.3g}",
+                                             unit=axis_unit(comparison.x_label), widths=f"{drift[2]:.2g}"))
             for frame in result.odd:
                 lines.append("   " + tr("odd: {label} — {why}").format(label=self._label(index, frame.row),
                                                                        why=odd_reason(frame, axis)))

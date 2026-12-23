@@ -45,6 +45,15 @@ VIEW_WORDS = {
     VIEW_MEAN: "mean of both halves on |{axis}| (a point of one half alone where the other has none)",
 }
 """What the rows of a map of a signed cut hold, for its exports (``{axis}``: qy)."""
+STEPPED_TIME = "the time comes from the constant time step given; the frames carry no clock"
+
+
+def _stepped(series) -> bool:
+    """The time axis is a constant step the person gave (Time Step…), and the frames have no clock of their own."""
+    log = (series.built_with or {}).get("log") or {}
+    return log.get("clock") == "frame" and str(log.get("column", "")).startswith("time") and series.times is None
+
+
 def clock_note(series):
     """What can safely be claimed about a row interval, for the axis and its exports."""
     if series.rows < 2:
@@ -459,9 +468,8 @@ def series_header(series: SeriesMap) -> list[str]:
     lines.append("frame: the number of the frame in the listed series, counted from 1 (for one file: the frame in the file)")
     if series.times is not None:
         lines.append(f"time: {TIME_WORDS.get(series.time_from, series.time_from)}")
-    stepped = log.get("clock") == "frame" and str(log.get("column", "")).startswith("time")
-    if stepped and series.times is None:  # (Time Step…: the time is the person's interval, not a missing clock)
-        lines.append("time check: the time comes from the constant time step given; the frames carry no clock")
+    if _stepped(series):  # (Time Step…: the time is the person's interval, not a missing clock)
+        lines.append(f"time check: {STEPPED_TIME}")
     elif note := clock_note(series):  # (of the frames' own clock: a logged quantity on the axis has its own line)
         whose = " of the frames' own clock" if log or named or depth else ""
         lines.append(f"time check{whose}: {note}")
@@ -478,7 +486,7 @@ def series_record(series: SeriesMap) -> dict[str, Any]:
         "x_label": series.x_label, "halves": series.view, "halves_in_words": view_words(series),
         "series": built.get("name"), "listed_frames": built.get("listed"), "every": built.get("every"),
         "cut_of_the_series": built.get("cut"), "cut_in_words": built.get("cut_text"),
-        "time_check": clock_note(series) or None,
+        "time_check": (STEPPED_TIME if _stepped(series) else clock_note(series)) or None,  # (as the CSV says it)
         "time_from": series.time_from or None, "incidence": built.get("incidence") or None,
         "events": built.get("events") or None,
         "logged_quantity": built.get("log") or None,

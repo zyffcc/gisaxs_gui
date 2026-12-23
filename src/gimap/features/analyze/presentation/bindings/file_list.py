@@ -126,16 +126,16 @@ class FileListMixin:
 
     def _show_file_position(self) -> None:
         """The previous / next buttons and the position beside them (“3 / 40” in a list of files; “frame 5 / 12”
-        for one file of several frames): shown with more than one file or one file of several frames (not on a
-        narrow bar), enabled where there is a frame to go to (none while the automatic analysis keeps its
-        frame)."""
+        for one file of several frames): shown with more than one file or one file of several frames (on a bar
+        too narrow for one row at the start of its second row, when they fit there: ``CommandBar.shown``), enabled
+        where there is a frame to go to (none while the automatic analysis keeps its frame)."""
         count, row = self.file_list.count(), self.file_list.currentRow()
         frames, frame = self._frames_shown(), self.view_model.state.frame_index
         wanted = count > 1 or (count == 1 and frames > 1)
-        compact = bool(getattr(self.command_bar, "compact", False))
-        for widget in (self.previous_file_button, self.next_file_button, self.file_position_label):
+        bar = self.command_bar
+        steps = (self.previous_file_button, self.next_file_button, self.file_position_label)
+        for widget in steps:
             widget.setProperty("gimapWanted", wanted)
-            widget.setVisible(wanted and not compact)
         free = not getattr(self, "_automatic_busy", False)
         self.previous_file_button.setEnabled(free and (row > 0 or (row == 0 and frames > 1 and frame > 0)))
         self.next_file_button.setEnabled(free and (0 <= row < count - 1 or (row >= 0 and frame < frames - 1)))
@@ -151,6 +151,10 @@ class FileListMixin:
         else:
             self.file_position_label.setToolTip(trf(POSITION_TIP, n=row + 1, total=count) if position else "")
         self.file_position_label.setText(position)
+        if hasattr(bar, "refresh"):  # (with the position's text: whether the steps fit on a wrapped bar's second row)
+            bar.refresh()
+        for widget in steps:
+            widget.setVisible(bar.shown(widget, wanted) if hasattr(bar, "shown") else wanted)
         if hasattr(self, "frame_listing_model"):
             self._imported_frame_position()
 
