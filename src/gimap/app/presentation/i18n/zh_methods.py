@@ -194,6 +194,8 @@ METHODS_ZH = {
         "薄膜厚度 d 由垂直切线（α_f = {low}–{high}°）上 {count} 个条纹极大和极小得到：它们的位置 k′_z = (2π/λ)(sin²α_f − sin²α_c)^½ 对级次作线性拟合，周期 Δk′_z = 2π/d；由于薄膜的临界角未知，α_c 取 0 至 {critical}°。",
     "The maxima of the horizontal cut at {ratios} × q₁ were indexed as {structure}, with q₁ fitted to all of them.":
         "水平切线上位于 {ratios} × q₁ 的极大被指标化为{structure}，q₁ 由它们全部拟合得到。",
+    "The maximum of the horizontal cut at q_y = {q} Å⁻¹ continues as a rod from q_z = {low} to {high} Å⁻¹, above the top of every ring through it (including the branch scattered from the wave reflected at the substrate), fitted row by row and on both sides with a Gaussian above a quadratic background: the structure is arranged in the plane of the film, and lengths were taken from q_y.":
+        "水平切线上 q_y = {q} Å⁻¹ 处的极大作为棒从 q_z = {low} 延续到 {high} Å⁻¹，高于经过它的每一个环的顶端（包括由衬底反射波散射出的分支），在两侧逐行以二次背景上的高斯拟合：结构排列在薄膜平面内，长度由 q_y 得到。",
     "A horizontal cut I(q_y) was taken through the Yoneda band at α_f = {alpha_low}–{alpha_high}° (vacuum q_z = {low}–{high} Å⁻¹), below the film's critical angle of {critical}° assumed for refraction":
         "水平切线 I(q_y) 穿过 Yoneda 带，取在 α_f = {alpha_low}–{alpha_high}°（真空 q_z = {low}–{high} Å⁻¹），低于为折射设定的薄膜临界角 {critical}°",
     "a vertical cut I(q_z) at q_y = {low}–{high} Å⁻¹": "垂直切线 I(q_z) 取在 q_y = {low}–{high} Å⁻¹",

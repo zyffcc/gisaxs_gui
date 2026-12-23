@@ -104,6 +104,36 @@ MESOPHASE_ZH = {
     "refraction.": "αc = 0（真空）：要计入折射，请在这里给出薄膜的 αc，或勾选掩膜与校正 ▸ 薄膜内的折射。",
     "αi ≤ αc of the film: the incident wave does not enter the film (evanescent), and T and R coincide.":
         "αi ≤ 薄膜的 αc：入射波不进入薄膜（倏逝波），T 和 R 重合。",
+    "rod or ring not determined: the rod above q_z = {qz} Å⁻¹ is weak ({z} standard errors above the background)":
+        "棒还是环未确定：q_z = {qz} Å⁻¹ 以上的棒很弱（高出背景 {z} 个标准误差）",
+    "rod or ring not determined: the maximum lies within {limit} widths of q_y = 0, too close to the specular rod":
+        "棒还是环未确定：极大离 q_y = 0 不到 {limit} 个宽度，离镜面棒太近",
+    "rod or ring not determined: the frame does not reach q_z = {qz} Å⁻¹, above the top of every ring through the maximum":
+        "棒还是环未确定：帧没有达到 q_z = {qz} Å⁻¹，即经过该极大的每一个环的顶端以上",
+    "rod or ring not determined: too few rows above q_z = {qz} Å⁻¹ cover the maximum and both its sides (gaps or mask)":
+        "棒还是环未确定：q_z = {qz} Å⁻¹ 以上同时覆盖该极大及其两侧的行太少（缝隙或掩膜）",
+    "rod or ring not determined: above q_z = {qz} Å⁻¹ the frame is too faint to rule out a rod (one with a quarter of the contrast of the maximum on the cut would be lost in the noise)":
+        "棒还是环未确定：q_z = {qz} Å⁻¹ 以上帧太暗，不能排除有棒（对比度为切线上极大四分之一的棒会淹没在噪声里）",
+    "rod or ring not determined: the maximum could not be measured in the rows of the horizontal cut, against which a missing rod above q_z = {qz} Å⁻¹ is judged":
+        "棒还是环未确定：在水平切线的各行中测不出该极大，而判断 q_z = {qz} Å⁻¹ 以上是否没有棒要以它为准",
+    "no rod above q_z = {low} Å⁻¹, where every ring through the maximum has ended. The structure may take every orientation, a ring or arcs in the image (then its length scale is 2π/|q| = {d} nm, from the vacuum q_z of the cut; set the film's critical angle for its own), or the rod may fade there in the form factor of the film or the particles: compare with the image":
+        "q_z = {low} Å⁻¹ 以上没有棒，经过该极大的每一个环在那里都已结束。结构可能取各种取向，图中为环或弧（那时其长度尺度为 2π/|q| = {d} nm，用的是切线的真空 q_z；设置薄膜的临界角可得其自身的值），也可能棒在那里随薄膜或颗粒的形状因子变弱：请与图像对照",
+    "rod or ring not determined: above q_z = {qz} Å⁻¹ the intensity at the maximum's q_y lies in part of the range or on one side of the specular rod only: a spot or a streak, not a rod. Compare with the image":
+        "棒还是环未确定：在 q_z = {qz} Å⁻¹ 以上，该极大 q_y 处的强度只出现在范围的一部分或镜面棒的一侧：是一个斑点或一条条纹，不是棒。请与图像对照",
+    "a rod: the maximum at |q_y| = {q} Å⁻¹ continues from q_z = {low} to {high} Å⁻¹, above the top of every ring through it (|q| = {radius} Å⁻¹): the structure is arranged in the plane of the film (domains standing on the substrate, a layer of particles), and its length scale is 2π/q_y":
+        "棒：|q_y| = {q} Å⁻¹ 处的极大从 q_z = {low} 延续到 {high} Å⁻¹，高于经过它的每一个环的顶端（|q| = {radius} Å⁻¹）：结构排列在薄膜平面内（立于衬底的畴、一层颗粒），其长度尺度为 2π/q_y",
+    "no rod above q_z = {low} Å⁻¹, where every ring through the maximum has ended. The structure may take every orientation, a ring or arcs in the image (then its length scale is 2π/|q| = {d} nm), or the rod may fade there in the form factor of the film or the particles: compare with the image":
+        "q_z = {low} Å⁻¹ 以上没有棒，经过该极大的每一个环在那里都已结束。结构可能取各种取向，图中为环或弧（那时其长度尺度为 2π/|q| = {d} nm），也可能棒在那里随薄膜或颗粒的形状因子变弱：请与图像对照",
+    "no rod above q_z = {low} Å⁻¹, where every ring through the maximum has ended. The structure may take every orientation, a ring or arcs in the image (then its length scale 2π/|q| is {low_d}–{high_d} nm for a film αc from 0 to {critical}°, the cut's exit angle; set the film's critical angle for one value), or the rod may fade there in the form factor of the film or the particles: compare with the image":
+        "q_z = {low} Å⁻¹ 以上没有棒，经过该极大的每一个环在那里都已结束。结构可能取各种取向，图中为环或弧（那时其长度尺度 2π/|q| 在薄膜 αc 从 0 到切线出射角 {critical}° 时为 {low_d}–{high_d} nm；设置薄膜的临界角可得一个值），也可能棒在那里随薄膜或颗粒的形状因子变弱：请与图像对照",
+    "Rod or ring":
+        "棒还是环",
+    "a rod at q_z = {low}–{high} Å⁻¹: arranged in the plane, length from q_y":
+        "在 q_z = {low}–{high} Å⁻¹ 见到棒：排列在平面内，长度由 q_y 得到",
+    "no rod above q_z = {qz} Å⁻¹: compare with the image":
+        "q_z = {qz} Å⁻¹ 以上没有棒：请与图像对照",
+    "A rod keeps its q_y up the frame: the structure is arranged in the plane of the film (domains standing on the substrate with every rotation about its normal, or a layer of particles), and its length scale is 2π/q_y. A ring keeps |q|: the structure takes every orientation, and its length scale is 2π/|q|. The rod is looked for above every ring through the maximum, row by row against a smooth background (Physics and Methods 8.4).":
+        "棒沿帧向上保持 q_y：结构排列在薄膜平面内（立于衬底、绕法线取所有转角的畴，或一层颗粒），其长度尺度为 2π/q_y。环保持 |q|：结构取各种取向，其长度尺度为 2π/|q|。在经过该极大的每一个环以上逐行对照平滑背景寻找棒（《物理与方法》8.4 节）。",
     "Set from the horizontal cut of this frame, taking the standing orientation (compare the rods with the image): "
     "{structure}, d₁ = 2π/q₁ = {d} nm.":
         "由本帧的水平切线设定，取垂直立着的取向（请把棒与图像对照）：{structure}，d₁ = 2π/q₁ = {d} nm。",

@@ -23,17 +23,21 @@ from typing import Optional
 
 import numpy as np
 
-from ....shared.cut_spacing import CutSpacing, cut_spacing
+from ....shared.cut_spacing import CutSpacing, cut_spacing, first_reflection
 from ....shared.geometry.incidence_support import adopted_from_frame
 from ....shared.material_optics import optical_constants
 from ....shared.mesophase_text import NEXT_STRUCTURE, structure_values, unseen_text
 from ....shared.numbers import format_number
 from ....shared.refraction_notes import assumed_critical, highest_critical
+from ....shared.rod_ring_text import ROW_NAME as ORIENTATION_NAME
+from ....shared.rod_ring_text import ROW_TIP as ORIENTATION_TIP
+from ....shared.rod_ring_text import rod_ring_row, rod_ring_text
 from ..domain import GISAXS
 from ..domain.film_fringes import FEW_FRINGES, IRREGULAR, NO_FRINGES, TOO_FEW_POINTS, Fringes, film_fringes
 from ..domain.gisaxs import exit_angle_deg_at_row
 from .incidence_record import nominal_incidence
 from .model_free import CHECK, NONE, OK, PARTIAL, Row, row_text
+from .rod_ring_check import rod_ring_of
 
 ELECTRON_RADIUS_A = 2.8179403262e-5
 """Classical electron radius r_e in Å."""
@@ -209,6 +213,8 @@ class GisaxsModelFreeReport:
     horizontal: tuple = ()
     """``(|qy| in Å⁻¹, I)`` of the curve the length was read from."""
     inputs: dict = field(default_factory=dict)
+    rod_ring: dict = field(default_factory=dict)
+    """Whether the first reflection continues as a Bragg rod (``rod_ring_of``); ``{}`` without a structure."""
 
     def record(self) -> dict:
         spacing = self.spacing.spacing if self.spacing is not None else None
@@ -226,6 +232,7 @@ class GisaxsModelFreeReport:
                if (rise := getattr(self.spacing, "rise", None)) is not None and spacing is None else {}),
             "in_plane_structure": None if structure is None else {**structure.record(),
                                                                   "not_seen_text": unseen_text(structure)},
+            "rod_or_ring": dict(self.rod_ring) or None,
             "yoneda": dict(self.yoneda),
         }
 
@@ -310,6 +317,20 @@ def _in_plane_row(found: Optional[CutSpacing]) -> Row:
                    notes=notes)
     values["d"] = _n(spacing.distance_nm, spacing.distance_err_nm)
     return Row("in_plane", IN_PLANE, OK, IN_PLANE_VALUE, values, IN_PLANE_TIP, tip_values, notes=notes)
+
+
+def _orientation_row(record: dict) -> Optional[Row]:
+    """Whether the first reflection continues as a Bragg rod above the top of a ring through it."""
+    shown = rod_ring_row(record)
+    if shown is None:
+        return None
+    template, values, mark = shown
+    said = rod_ring_text(record)
+    tip, tip_values = said if said is not None and record.get("verdict") != "undetermined" else (ORIENTATION_TIP, {})
+    if record.get("verdict") == "undetermined" and said is not None:
+        template, values = said
+    return Row("orientation", ORIENTATION_NAME, {"ok": OK, "check": CHECK}.get(mark, NONE), template, values, tip,
+               tip_values)
 
 
 def measured_incidence(analysis) -> Optional[dict]:
@@ -508,6 +529,58 @@ def _off_band(band, estimate, yoneda: dict) -> Optional[dict]:
             "high": max(first, int(math.floor(high - 0.5)))}
 
 
+def _vertical_fringes(analysis) -> tuple[Optional[Fringes], str, tuple, bool]:
+    """The fringes of the frame's vertical cut, why there are none, the cut for the plots (αf, I, σ) and whether the
+    Yoneda band bounds the critical angle."""
+    reduction, geometry = analysis.reduction, analysis.geometry
+    vertical = reduction.curve("vertical")
+    estimate = (reduction.markers or {}).get("yoneda")
+    if analysis.incidence_preview:
+        return None, NEEDS_INCIDENCE, (), False
+    if vertical is None or vertical.is_empty:
+        return None, NO_VERTICAL, (), False
+    wavelength = float(geometry.wavelength_angstrom)
+    critical = float(geometry.critical_angle_deg or 0.0)
+    angles = exit_angles(vertical.x, wavelength, geometry.incidence_deg, critical)
+    band = (float(estimate.alpha_f_deg) if estimate is not None and not getattr(estimate, "too_high", False)
+            else None)  # (a row above any critical angle is no band: the window starts at the usual angle)
+    common = assumed_critical(wavelength)
+    high = band if band is not None and 0.0 < band < common else common
+    fringes = film_fringes(angles, vertical.intensity, vertical.sigma, wavelength,
+                           critical_deg=critical or None, critical_high_deg=high, yoneda_deg=band)
+    plot = (angles, np.asarray(vertical.intensity, dtype=float), np.asarray(vertical.sigma, dtype=float))
+    return fringes, "", plot, band is not None and high == band
+
+
+def _thickness_nm(fringes: Optional[Fringes]) -> Optional[float]:
+    """The film's thickness in nm from its fringes (the upper end of a range); None without one."""
+    if fringes is None or not fringes.ok:
+        return None
+    value = float(fringes.thickness[0])
+    return value if math.isfinite(value) and value > 0 else None
+
+
+def rod_ring_on_frame(analysis, q1: float, width: float) -> dict:
+    """``rod_ring_of`` for the GISAXS frame shown, with the film's thickness from the fringes of its vertical cut when
+    they give one (the rows then span a period of them); ``{}`` without a GISAXS frame."""
+    reduction = getattr(analysis, "reduction", None)
+    if reduction is None or reduction.kind != GISAXS or getattr(analysis, "geometry", None) is None:
+        return {}
+    if _geometry_in_doubt(analysis, _yoneda(analysis, (reduction.markers or {}).get("yoneda"))[0]):
+        return {}
+    try:
+        fringes = _vertical_fringes(analysis)[0]
+    except ValueError:  # (a cut too short to read)
+        fringes = None
+    return rod_ring_of(analysis, q1, width, _thickness_nm(fringes))
+
+
+def _geometry_in_doubt(analysis, yoneda_row) -> bool:
+    """No αi, or a brightest diffuse row below the horizon or above any critical angle: the q_z of the rows, and so
+    the rings' tops, are not to be trusted, and the Yoneda row already asks for the geometry to be checked."""
+    return bool(getattr(analysis, "incidence_preview", False)) or yoneda_row.value in (BELOW_VALUE, ABOVE_VALUE)
+
+
 def gisaxs_model_free_report(analysis) -> Optional[GisaxsModelFreeReport]:
     """The numbers of the frame's GISAXS cuts without a model (GISAXS only; ``None`` otherwise)."""
     reduction = getattr(analysis, "reduction", None)
@@ -519,21 +592,7 @@ def gisaxs_model_free_report(analysis) -> Optional[GisaxsModelFreeReport]:
     wavelength = float(geometry.wavelength_angstrom)
     critical = float(geometry.critical_angle_deg or 0.0)
     yoneda_row, yoneda = _yoneda(analysis, estimate)
-    fringes, why, plot_vertical, from_band = None, "", (), False
-    if analysis.incidence_preview:
-        why = NEEDS_INCIDENCE
-    elif vertical is None or vertical.is_empty:
-        why = NO_VERTICAL
-    else:
-        angles = exit_angles(vertical.x, wavelength, geometry.incidence_deg, critical)
-        band = (float(estimate.alpha_f_deg) if estimate is not None and not getattr(estimate, "too_high", False)
-                else None)  # (a row above any critical angle is no band: the window starts at the usual angle)
-        common = assumed_critical(wavelength)
-        high = band if band is not None and 0.0 < band < common else common
-        from_band = band is not None and high == band
-        fringes = film_fringes(angles, vertical.intensity, vertical.sigma, wavelength,
-                               critical_deg=critical or None, critical_high_deg=high, yoneda_deg=band)
-        plot_vertical = (angles, np.asarray(vertical.intensity, dtype=float), np.asarray(vertical.sigma, dtype=float))
+    fringes, why, plot_vertical, from_band = _vertical_fringes(analysis)
     found, plot_horizontal = None, ()
     if horizontal is not None and not horizontal.is_empty:
         try:
@@ -557,8 +616,12 @@ def gisaxs_model_free_report(analysis) -> Optional[GisaxsModelFreeReport]:
         yoneda = {**yoneda, "outside_horizontal_cut": True}
         if in_plane.mark != NONE:  # (a length read off the band: said beside it)
             in_plane = replace(in_plane, notes=((OFF_BAND_NOTE, off), *in_plane.notes))
-    rows = (_thickness_row(fringes, why, from_band), in_plane, yoneda_row)
-    return GisaxsModelFreeReport(rows, source, fringes, found, yoneda, plot_vertical, plot_horizontal, inputs)
+    first = first_reflection(found) if found is not None and not _geometry_in_doubt(analysis, yoneda_row) else None
+    rod_ring = rod_ring_of(analysis, *first, _thickness_nm(fringes)) if first is not None else {}
+    orientation = _orientation_row(rod_ring)
+    rows = (_thickness_row(fringes, why, from_band), in_plane, *([orientation] if orientation else []), yoneda_row)
+    return GisaxsModelFreeReport(rows, source, fringes, found, yoneda, plot_vertical, plot_horizontal, inputs,
+                                 rod_ring)
 
 
 def numbers_without_model(analysis) -> dict:

@@ -25,6 +25,9 @@ from src.gimap.app.presentation.i18n import current_language, tr, trf
 from src.gimap.shared import fit_names
 from src.gimap.shared.mesophase import LATTICES
 from src.gimap.shared.mesophase_text import ALSO, IN_PLANE, NEXT_STRUCTURE, NOT_JUDGED, NOT_SEEN, SUBSCRIPTS, fill
+from src.gimap.shared.rod_ring_text import ROW_NAME as ROD_RING_NAME
+from src.gimap.shared.rod_ring_text import ROW_TIP as ROD_RING_TIP
+from src.gimap.shared.rod_ring_text import rod_ring_row, rod_ring_text
 from src.gimap.shared.mesophase import PROMINENT_SHARE
 from src.gimap.shared.numbers import format_number
 from src.gimap.shared.orientation_notes import background_above, range_ends, two_shares, wide_range
@@ -326,6 +329,9 @@ def gisaxs_rows(report: dict) -> list[Row]:
     ordered = gisaxs.get("structure")
     if ordered:
         rows.append(_ordered_row(ordered))
+    oriented = _rod_ring_row(gisaxs.get("rod_ring"))
+    if oriented is not None:
+        rows.append(oriented)
     fit = gisaxs.get("fit") or {}
     _index, best = chosen_solution(fit)
     if best is None and ordered:
@@ -382,6 +388,17 @@ def _inputs_of(before: dict) -> str:
     else:  # (both inputs said: the run before may differ in either)
         parts.append(tr(NO_SHAPE))
     return ("，" if current_language() == "zh" else ", ").join(parts)
+
+
+def _rod_ring_row(record) -> "Row | None":
+    """Whether the first reflection is a Bragg rod or a ring up the frame (``shared/rod_ring_text``)."""
+    shown = rod_ring_row(record)
+    if shown is None:
+        return None
+    template, values, mark = shown
+    said = rod_ring_text(record)
+    tip = "\n".join(([trf(said[0], **said[1])] if said is not None else []) + [tr(ROD_RING_TIP)])
+    return Row(tr(ROD_RING_NAME), trf(template, **values), {"ok": OK, "check": CHECK}.get(mark, NONE), tip)
 
 
 def _ordered_row(ordered: dict) -> Row:

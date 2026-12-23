@@ -169,6 +169,9 @@ class GuiWorkbench:
     def edge_shadow(self) -> dict:
         return self._call(self._automation.edge_shadow)
 
+    def rod_or_ring(self, q1: float, width: float) -> dict:
+        return self._call(self._automation.rod_or_ring, float(q1), float(width))
+
     def mask_beam_stop(self) -> dict:
         status = self._apply(lambda done: self._automation.mask_beam_stop(done))
         return {**self._call(lambda: dict(self._automation.beam_stop_found)), "status": status}

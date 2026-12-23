@@ -2304,6 +2304,13 @@ the end of this version before you update.
   gives the spacing of the first reflection with the lattice length (*d₁₀ = … nm, centre-to-centre distance … nm*),
   the values to quote; the length scale 2π/q\* of the strongest maximum says so. Reflections not seen are named by
   index, *20 (2 q₁₀) not seen*.
+- **Rods or rings.** When the horizontal cut of a GISAXS frame names an ordered structure or has a narrow side
+  maximum, Results and Run Automatic Analysis say whether it continues up the frame as a rod, above the top of every
+  ring through it. The row **Rod or
+  ring** reads *a rod … arranged in the plane, length from qy* (domains standing on the substrate, a layer of
+  particles) or *no rod above qz = …: compare with the image*, with the length scale 2π/|q| for the case of a ring (a
+  range until the film's critical angle is set). A frame too faint to show the rod leaves it not determined. The export
+  records it, and the Methods paragraph says that the rod was followed.
 - **Thickness fringes across detector modules.** The fringes of the vertical cut are read in the stretch between
   module gaps that shows the most of them, not in the longest one, where far out they have often faded: a cut that
   gave *fewer than three fringes* now gives d⊥. When the film's αc makes no difference within the error, the

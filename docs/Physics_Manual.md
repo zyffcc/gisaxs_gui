@@ -3861,8 +3861,53 @@ the 1, √3 and √7 reflections, with 30.003 ± 0.067 nm. On one of radius 0.25
 lobe at 4.7 q₁₀, the second judgement names it with d₁₀ = 25.035 ± 0.052 nm. On the public GALAXI frame of Ag
 particles no structure is named.
 
+**Rods or rings.** A cut along q_y gives the q_y of a maximum only. A structure arranged in the plane of the film —
+domains standing on the substrate with every rotation about its normal (standing cylinders or lamellae), or a layer
+of particles — scatters into rods, lines of constant q_y, and its spacing is 2π/q_y; a structure that takes every
+orientation scatters into rings of constant |q|, and its spacing is 2π/|q|. The check runs for the first reflection
+of an ordered structure (above) and otherwise for the side maximum of the cut when a resolved peak on it is no wider
+than 0.25 q₁ (a broad hump of particles is left out: a background fitted under it takes the hump itself). It does not
+run without α_i, or when the Yoneda row finds the brightest diffuse row below the horizon or above any critical angle:
+the rows' q_z are then in doubt. The maximum, at q₁ on a cut at q_z,cut, lies on both the rod q_y = q₁ and the ring |q| = Q =
+(q₁² + q_z,cut²)^½. In a film the ring appears more than once (the distorted-wave Born approximation): at
+q_z = K_f + K_i and, from the wave reflected at the substrate, at q_z = K_f − K_i, with K_i and K_f the normal
+wave-vector components of the incident and exit beams in the film. With the substrate reflecting strongly — α_i
+between the critical angles of film and substrate — that second branch is about as bright, crosses q_y = q₁ again at
+K_f + K_i = 3 K_i and ends at Q + 2 K_i. The rod is looked for above all of them: from Q + 2 K_i + 2w over the
+largest of 0.03 Å⁻¹, 10 w and one period 2π/d of the film's fringes (at most 0.06 Å⁻¹) when Results reads the
+thickness d, with w the FWHM of the resolved peak on the maximum (0.15 q₁ for a structure's reflection without
+one). With
+the film's critical angle set, Q, K_i and the rows' q_z are the film's, K_i = k(sin²α_i − sin²α_c)^½ and
+q_z,cut = K_i + K_f at the band's middle exit angle (K_f = 0 below α_c, where the exit wave runs along the surface);
+without it they are the vacuum ones, K_i = k sin α_i, which lie higher on the detector than the film's. Each row there
+and each side of the specular rod is fitted against |q_y| (within ± 2.5 w of q₁) by weighted least squares with a
+quadratic background, which takes up the slope and curvature of the smooth scattering under the rod (the particles'
+form factor), and a Gaussian of FWHM w at q₁; the error of its amplitude is scaled by the fit's reduced χ² when that
+exceeds 1. A row holds a single q_z, so the film's fringes and the transmission function along q_z do not enter. The
+amplitudes are averaged with their weights. A rod (spacing from q_y): four standard errors or more above zero, and two
+or more in at least two of three equal parts of the q_z range and on each side that has five rows; a peak in part of
+the range or on one side only is a spot or a streak and leaves it not determined. No rod, to be checked against the
+image — a ring or arcs (then the spacing is 2π/Q), or a rod that fades in the form factor of the film or the
+particles: below two standard errors, with the rod's contrast (amplitude over the background under it, plus two
+standard errors) below a quarter of the maximum's contrast in the cut's own rows; a frame too faint for that, or a
+maximum that cannot be measured in the cut's rows, is not determined. In between, with fewer than five detector rows,
+or on a frame that does not reach that high: not determined.
+Without the film's critical angle, 2π/Q is given as a range: from the vacuum q_z of the cut (α_c = 0) to α_c equal
+to the cut's exit angle (at the Yoneda band, α_c itself), where K_f = 0 and q_z,cut = k(sin²α_i − sin²α_f)^½; for
+a cut at or above α_i, the vacuum value alone. On the
+synthetic frame of standing cylinders above (vacuum q_z), the run finds the rod from q_z = 0.0832 to 0.113 Å⁻¹, with an
+assumed width of 0.0015 to 0.0025 Å⁻¹ alike. On a synthetic frame of a film whose hexagonal cylinders (d₁₀ 22.0 nm,
+film α_c 0.10°) take every orientation, the cut shows a broad peak at q_y = 0.02156 Å⁻¹ (2π/q_y = 29.1 nm) and no
+rod is found above q_z = 0.0922 Å⁻¹; the spacing 2π/Q is given as 16.4–22.1 nm for α_c from 0 to 0.0973°, and with
+α_c = 0.10° set as 22.2 nm. On invented frames, a rod a quarter as high as the background under it gives 10–14
+standard errors; a strong ring with its reflected branch, or the smooth form factor of discs alone, give none
+(|z| < 2 in each of eight noise draws); a spot about three rows high and a streak on one side are not determined.
+Results (section 8.8) show the verdict as the row Rod or ring, the export records it as `rod_or_ring`, and the
+Methods paragraph says that the rod was followed when it was found.
+
 Implementation: `src/gimap/shared/cut_spacing.py` (also for the Results tab, section 8.8),
-`src/gimap/features/assistant/domain/gisaxs_cut.py`, `src/gimap/features/assistant/application/gisaxs_tools.py`
+`src/gimap/features/assistant/domain/gisaxs_cut.py`, `src/gimap/features/assistant/application/gisaxs_tools.py`,
+`src/gimap/features/analyze/domain/rod_ring.py`, `src/gimap/features/analyze/application/rod_ring_check.py`
 
 ### 8.5 The model fit and how the solution is chosen
 
@@ -8519,8 +8564,8 @@ a mirror fill, the intensity corrections
 (5.1–5.4), refraction (2.6), the reduction (bins and q range of I(q), and how many bins hold measured pixels when some do not; the χ of the sectors and the χ and q range of each region,
 named by these ranges and not by their names; the q box; for GISAXS the q range of each cut), for GISAXS how the
 thickness and the in-plane structure of Results were read when they were (the fringe extrema, their α_f window and the
-α_c or α_c range, 8.8; the ratios indexed and the structure, 8.4; `numbers_without_model` of the record, not their
-values), the normalisation and its unit (4.12), the error model (14.2) and the release that wrote the record.
+α_c or α_c range, 8.8; the ratios indexed and the structure, 8.4; the rod above every ring when one was found,
+8.4; `numbers_without_model` of the record, not their values), the normalisation and its unit (4.12), the error model (14.2) and the release that wrote the record.
 
 - An item the record does not hold gives no sentence; nothing is estimated or assumed in its place. A record with an
   incidence preview says that α_i was not known and q_z is not to be used.

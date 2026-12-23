@@ -39,6 +39,8 @@ from ..application.powder_procedure import (INDEXED_LINE, OUTSIDE, PEAKS_LINE, P
                                             POWDER_WHY, WIDTHS_DECISION, WIDTHS_DECISION_ONE, WIDTHS_LINE,
                                             WIDTHS_LINE_ONE)
 from src.gimap.shared.mesophase_text import ALSO, NOT_JUDGED, NOT_SEEN, ORDERS_VALUE, STRUCTURE_VALUE
+from src.gimap.shared.rod_ring_text import (NO_REFERENCE, NOT_REACHED, NOT_ROD_RANGE, NOT_ROD_TEXT, NOT_ROD_VACUUM,
+                                             ONE_PLACE, RODS_TEXT, TOO_CLOSE, TOO_FAINT, TOO_FEW_ROWS, WEAK)
 from ..application.transmission_procedure import (BEAM_STOP_FAILED, BEAM_STOP_LARGE, BEAM_STOP_MASKED,
                                                    BEAM_STOP_MASKED_HOLDER, BEAM_STOP_MASKED_HOLDER_ONE,
                                                   INCIDENCE_NOT_USED, INCIDENCE_NOT_USED_WHY, SHADOW_FOUND,
@@ -258,6 +260,8 @@ SENTENCES = (
     POWDER_DECISION, POWDER_WHY, WIDTHS_DECISION, PEAKS_LINE, WIDTHS_LINE, INDEXED_LINE, RINGS_KEPT,  # powder rings
     WIDTHS_DECISION_ONE, PEAKS_LINE_ONE, WIDTHS_LINE_ONE, RINGS_KEPT_ONE,
     ORDERS_VALUE, STRUCTURE_VALUE, NOT_SEEN, NOT_JUDGED, ALSO, OUTSIDE, SECOND,  # a powder run's ordered structure
+    RODS_TEXT, NOT_ROD_TEXT, NOT_ROD_RANGE, TOO_CLOSE, NOT_REACHED, TOO_FEW_ROWS, WEAK,  # rods or rings
+    TOO_FAINT, NO_REFERENCE, NOT_ROD_VACUUM, ONE_PLACE,
     BEAM_STOP_LARGE, BEAM_STOP_FAILED, BEAM_STOP_MASKED,  # transmission_procedure: the beam stop of a SAXS frame
     BEAM_STOP_MASKED_HOLDER, BEAM_STOP_MASKED_HOLDER_ONE,
     SHADOW_FOUND, SHADOW_FOUND_PX,  # transmission_procedure: a shadow at the detector's edge

@@ -236,6 +236,10 @@ FRINGES_RANGE = ("The film thickness d was obtained from {count} fringe maxima a
                  "critical angle was not known.")
 STRUCTURE_INDEXED = ("The maxima of the horizontal cut at {ratios} × q₁ were indexed as {structure}, with q₁ fitted "
                      "to all of them.")
+ROD_CONTINUES = ("The maximum of the horizontal cut at q_y = {q} Å⁻¹ continues as a rod from q_z = {low} to "
+                 "{high} Å⁻¹, above the top of every ring through it (including the branch scattered from the wave "
+                 "reflected at the substrate), fitted row by row and on both sides with a Gaussian above a quadratic "
+                 "background: the structure is arranged in the plane of the film, and lengths were taken from q_y.")
 NORMALISED = "The intensities were divided by {items}."
 NORM_EXPOSURE = "the exposure time"
 NORM_MONITOR = "the incident-flux monitor ({key})"
@@ -817,6 +821,11 @@ def _numbers(record: Mapping[str, Any]) -> list:
     if structure.get("structure") and structure.get("name") and structure.get("ratios"):
         sentences.append(Phrase(STRUCTURE_INDEXED, {"ratios": str(structure["ratios"]),
                                                     "structure": Phrase(str(structure["name"]))}))
+    rod = numbers.get("rod_or_ring") or {}
+    span = [_number(value) for value in rod.get("qz_range_inv_A") or ()]
+    if rod.get("verdict") == "rods" and len(span) == 2 and None not in span and _number(rod.get("q1_inv_A")):
+        sentences.append(Phrase(ROD_CONTINUES, {"q": _g(float(rod["q1_inv_A"]), 4), "low": _g(span[0], 3),
+                                                "high": _g(span[1], 3)}))
     return sentences
 
 

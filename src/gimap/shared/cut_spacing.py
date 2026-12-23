@@ -92,6 +92,36 @@ def ordered_structure(peaks, *, q_min: float, step: float) -> Optional[Structure
     return found if found.ok else None
 
 
+def first_reflection(found) -> Optional[tuple[float, float]]:
+    """``(|q_y|, FWHM)`` in Å⁻¹ of the maximum whose rod a frame is searched for: the first reflection of the ordered
+    structure a ``CutSpacing`` names (its first maximum matched), else its side maximum, resolved or broad (not a
+    shoulder or a bound), when a resolved peak on it is no wider than ``NARROW`` of its q: a broad hump of particles
+    is left out, since a background fitted under it takes the hump itself. The FWHM is that of the resolved peak on
+    the maximum (``BROAD_WIDTH`` of q for a structure's reflection without one); None otherwise."""
+    structure = getattr(found, "structure", None)
+    spacing = getattr(found, "spacing", None)
+    if structure is not None:
+        first = float(structure.positions[0]) if structure.positions else float(structure.q1)
+    elif spacing is not None and spacing.kind in ("maximum", "broad_maximum"):
+        first = float(spacing.q)
+    else:
+        return None
+    if not (math.isfinite(first) and first > 0):
+        return None
+    if found.peaks:
+        peak = min(found.peaks, key=lambda item: abs(abs(float(item.q)) - first))
+        width = float(peak.fwhm)
+        if _same_maximum(peak, first) and math.isfinite(width) and 0 < width <= NARROW * first:
+            return first, width
+    return (first, BROAD_WIDTH * first) if structure is not None else None
+
+
+BROAD_WIDTH = 0.15
+"""The FWHM assumed, as a share of q, for a structure's reflection without a resolved peak on it."""
+NARROW = 0.25
+"""A side maximum is looked for up the frame when its resolved peak is no wider than this share of its q."""
+
+
 def _strongest(peaks):
     """The highest SNR, among the peaks not cut off by the end of the searched range when there are any: the tail of
     the central peak where the search starts is strong in counts but has no position of its own (``at_edge``)."""

@@ -11,10 +11,11 @@ import math
 from typing import Optional
 
 from src.gimap.shared import fit_names
-from src.gimap.shared.cut_spacing import NOT_REFLECTIONS, SPACING_MIN_POINTS, cut_spacing
+from src.gimap.shared.cut_spacing import NOT_REFLECTIONS, SPACING_MIN_POINTS, cut_spacing, first_reflection
 from src.gimap.shared.signed_cut import prepare_cut
 
 from src.gimap.shared.mesophase_text import SEPARATOR, fill, left_out, left_out_note, structure_text, unseen_text
+from src.gimap.shared.rod_ring_text import rod_ring_text
 
 from ..domain import choose_halves
 from ..domain.substrate_optics import substrate_record
@@ -309,6 +310,8 @@ class GisaxsToolsMixin:
             rise = {"lowest_q": lowest, "from_q": start, "end_q": end, "significance": significance,
                     "bound_nm": 2.0 * math.pi / start / 10.0}
         self.results.gisaxs["rise_to_end"] = rise
+        rods = self._rod_or_ring(found)
+        self.results.gisaxs["rod_ring"] = rods
         ordered = found.structure
         if ordered is not None:  # the other structures with the reflections they would add; the maxima left out
             judged = [abs(float(peak.q)) for peak in found.peaks
@@ -319,7 +322,7 @@ class GisaxsToolsMixin:
                        "text": structure_text(ordered) + ("" if weak is None else SEPARATOR + fill(*weak))}
         self.results.gisaxs["structure"] = ordered
         data = {
-            "side": side, "curve": note, "spacing": record, "rise_to_end": rise, "structure": ordered,
+            "side": side, "curve": note, "spacing": record, "rise_to_end": rise, "structure": ordered, "rod_ring": rods,
             "peaks": [{"q": peak.q, "d_nm": peak.d / 10.0, "fwhm": peak.fwhm, "snr": peak.snr, "flags": peak.flags}
                       for peak in found.peaks],
         }
@@ -329,11 +332,19 @@ class GisaxsToolsMixin:
         if spacing is None:
             return self._ok(data, "no side maximum or change of slope away from qy = 0")
         kind = spacing.kind.replace("_", " ")  # maximum, broad maximum, shoulder
+        said = rod_ring_text(rods)
+        rod = "" if said is None else f"; {fill(*said)}"
         if ordered is not None:
             return self._ok(data, f"{kind} of the cut at |qy| = {spacing.q:.4g} Å⁻¹ → 2π/q* = "
-                                  f"{spacing.distance_nm:.3g} nm; the maxima are {ordered['text']}")
-        return self._ok(data, f"{kind} of the cut at |qy| = {spacing.q:.4g} Å⁻¹ → 2π/q* = "
-                              f"{spacing.distance_nm:.3g} nm (a length scale, not necessarily the particle spacing)")
+                                  f"{spacing.distance_nm:.3g} nm; the maxima are {ordered['text']}{rod}")
+        return self._ok(data, f"{kind} of the cut at |qy| = {spacing.q:.4g} Å⁻¹ → 2π/q* = {spacing.distance_nm:.3g} "
+                              f"nm (a length scale, not necessarily the particle spacing){rod}")
+
+    def _rod_or_ring(self, found):
+        """Whether the first reflection of the structure ``found`` names continues as a Bragg rod up the frame
+        (``workbench.rod_or_ring``); None without a structure or that look."""
+        look, first = getattr(self.workbench, "rod_or_ring", None), first_reflection(found)
+        return None if look is None or first is None else (look(*first) or None)
 
     def _tool_fit_horizontal_cut(self, side: Optional[str] = None, components=None, substrate=None,
                                  shape: Optional[str] = None) -> ToolOutcome:

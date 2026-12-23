@@ -21,7 +21,8 @@ import math
 from typing import Optional
 
 from src.gimap.shared import fit_names
-from src.gimap.shared.mesophase_text import IN_PLANE
+from src.gimap.shared.mesophase_text import IN_PLANE, fill
+from src.gimap.shared.rod_ring_text import rod_ring_text
 from src.gimap.shared.numbers import format_number
 
 from ..domain.notes import substrate_from_notes
@@ -225,6 +226,10 @@ ORDERED = "ordered structure"
 """The decision about the structure the maxima of the cut are consistent with (the report's key)."""
 ORDERED_WHY = f"the side maxima of I(qy) stand at the ratios of one lattice's reflections; {IN_PLANE}"
 SPACING = "length scale"
+ROD_RING = "rod or ring"
+ROD_RING_WHY = ("a rod keeps its q_y up the frame (an arrangement in the plane of the film: length 2π/q_y); a ring "
+                "keeps |q| (every orientation: length 2π/|q|); the rod is looked for above every ring through the "
+                "maximum (Physics and Methods 8.4)")
 """The decision about 2π/q* (the report's key)."""
 UNCORRELATED_D_NM = 250.0
 """D beyond this: no correlation peak in a GISAXS q range (a structure factor that is flat there)."""
@@ -409,6 +414,9 @@ class GisaxsProcedureMixin:
             )
         if ordered:
             self._decide(ORDERED, ordered["text"], ORDERED_WHY)
+        said = rod_ring_text(found.get("rod_ring"))
+        if said is not None:
+            self._decide(ROD_RING, fill(*said), ROD_RING_WHY)
         return bool(ordered)
 
     def _fit(self) -> None:
@@ -626,6 +634,7 @@ class GisaxsProcedureMixin:
             "spacing": results.gisaxs.get("spacing"),
             "rise_to_end": results.gisaxs.get("rise_to_end"),
             "structure": results.gisaxs.get("structure"),
+            "rod_ring": results.gisaxs.get("rod_ring"),
             "fit": results.gisaxs.get("fit"),
             "curves": [item for item in status.get("curves") or () if item.get("key") in ("horizontal", "vertical")],
         }

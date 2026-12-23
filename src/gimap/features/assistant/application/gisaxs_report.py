@@ -6,7 +6,8 @@ import math
 from pathlib import Path
 
 from src.gimap.shared import fit_names
-from src.gimap.shared.mesophase_text import IN_PLANE
+from src.gimap.shared.mesophase_text import IN_PLANE, fill
+from src.gimap.shared.rod_ring_text import rod_ring_text
 from src.gimap.shared.numbers import format_number
 
 from .report_numbers import gisaxs_chi2, spacing_number
@@ -232,6 +233,10 @@ def gisaxs_sections(report: dict, language: str = ENGLISH) -> list[str]:
             lines.append("- " + OUTER_LINE.format(q=f"{outer['q']:.4g}", d=f"{outer['distance_nm']:.3g}"))
     if ordered:
         lines.append(f"- The maxima are {ordered['text']} ({IN_PLANE}).")
+    said = rod_ring_text(gisaxs.get("rod_ring"))
+    if said is not None:
+        sentence = fill(*said)
+        lines.append(f"- {sentence[0].upper()}{sentence[1:]}.")
     fit = gisaxs.get("fit")
     lines += ["", heading("Fit of I(qy)", language), ""]
     if not fit and ordered:

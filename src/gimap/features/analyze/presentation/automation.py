@@ -24,7 +24,7 @@ from src.gimap.shared.geometry.incidence_support import FRAME_SOURCE
 
 from ..application import model_free_summary, q_from_two_theta, refine_center_by_symmetry, regions_from_dicts, ring_frame
 from ..application.export_record import analysis_metadata, binning, error_model
-from ..application.gisaxs_model_free import reflected_beam_row
+from ..application.gisaxs_model_free import reflected_beam_row, rod_ring_on_frame
 from ..application.known_peak import known_peak_summary, reference_q, with_record
 from ..application.peak_pixels import peak_pixel_checks
 from ..domain.corrections import CRITICAL_RUN
@@ -509,6 +509,11 @@ class AnalyzeAutomation(IndexingAutomationMixin, SampleRollAutomationMixin, Geom
         shadow = self._page.view_model.find_edge_shadow(state.analysis, state.corrections)
         return {"found": bool(shadow.polygons), "share": shadow.share, "pixels": shadow.pixels,
                 "inner_q": shadow.inner_q, "inner_px": shadow.inner_px}
+
+    def rod_or_ring(self, q1: float, width: float) -> dict:
+        """Whether the reflection at |q_y| = ``q1`` of the GISAXS frame's horizontal cut continues as a Bragg rod
+        (``rod_ring_on_frame``); nothing changes."""
+        return rod_ring_on_frame(self._page.view_model.state.analysis, float(q1), float(width))
 
     def model_free(self) -> dict:
         """The model-free numbers of a frame reduced in transmission (``model_free_summary``), as Results shows them;
