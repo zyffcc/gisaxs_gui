@@ -86,4 +86,26 @@ PREDICT_SUBSTRATE_ZH = {
     "Polystyrene (PS)": "聚苯乙烯（PS）",
     "Cellulose": "纤维素",
     "Polystyrene": "聚苯乙烯",
+    "spheres without S(q)":
+        "不带 S(q) 的球",
+    "spheres with S(q)":
+        "带 S(q) 的球",
+    "upright cylinders without S(q)":
+        "不带 S(q) 的竖直圆柱",
+    "upright cylinders with S(q)":
+        "带 S(q) 的竖直圆柱",
+    "Model: one population of {shape}, as Analyze's automatic analysis of this frame fitted the particle shape it"
+    " was given; Predict parameters fits the particles in Model.":
+        "模型：一群{shape}，与分析页对此帧的自动分析按给定的颗粒形状拟合的相同；预测参数拟合模型中的粒子。",
+    "Model holds one population of {shape}, as Analyze's automatic analysis of this frame fitted the particle "
+    "shape it was given; Predict parameters fits the particles in Model.":
+        "模型中已是一群{shape}，与分析页对此帧的自动分析按给定的颗粒形状拟合的相同；预测参数拟合模型中的粒子。",
+    "Analyze's automatic analysis of this frame was given a particle shape and fitted {shape}; Model keeps its "
+    "particles, as you set them.":
+        "分析页对此帧的自动分析给定了颗粒形状，拟合的是{shape}；模型保留你设定的粒子。",
+    "The particles taken from Analyze with the curve before are removed: this curve brings no particle shape, so "
+    "Model and Predict's particle choice are back to what they were.":
+        "随上一条曲线从分析页接过的粒子已移除：这条曲线没有带来颗粒形状，模型和预测参数的粒子选择回到原来的设置。",
+    "This curve brings no particle shape from Analyze: Predict's particle choice is back to what it was before the curve before.":
+        "这条曲线没有从分析页带来颗粒形状：Predict 的颗粒选择恢复为上一条曲线之前的设置。",
 }

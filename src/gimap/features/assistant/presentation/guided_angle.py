@@ -14,7 +14,8 @@ from PyQt5.QtWidgets import QHBoxLayout, QPushButton, QVBoxLayout, QWidget
 
 from src.gimap.app.presentation import theme
 from src.gimap.app.presentation.i18n import tr, trf
-from src.gimap.shared.geometry.incidence_support import FEATURES, leading_feature, supporting_features
+from src.gimap.shared.geometry.incidence_support import (FEATURES, FRAME_SOURCE, adopted_from_frame, leading_feature,
+                                                         supporting_features)
 from src.gimap.shared.numbers import format_number
 
 from .guided_text import label
@@ -23,7 +24,7 @@ FEATURE_LABELS = {"specular": "specular-like spot", "horizon": "shadow edge", "y
 SPOT_ON_BAND = "(on the Yoneda band's row: the band's crest unless αi equals its αc)"
 """A specular-like spot kept at the band's row for want of an αc (``frame_incidence._on_band``)."""
 SOURCE_LABELS = {"entered": "Entered", "Analyze command bar": "Entered", "given": "Your answer", "the notes": "Notes",
-                 "profile": "Instrument profile"}
+                 "profile": "Instrument profile", FRAME_SOURCE: "Frame estimate, entered"}
 """Where a nominal αi came from (Analyze's ``nominal_incidence``, the run's sources); any other source is the image
 header or its side file."""
 IN_USE = {
@@ -35,6 +36,9 @@ IN_USE = {
     "unresolved": "nominal αi: no frame estimate",
 }
 """Why the angle in use is the one it is, by the record's decision."""
+ADOPTED_IN_USE = "frame estimate, entered by request"
+ADOPTED_LINE = "Entered αi {value}° · from the frame estimate (Use frame αi)"
+REPLACED_LINE = "It replaces αi {value}° ({source})"
 
 
 def nominal(record: dict) -> tuple[Optional[float], str]:
@@ -103,8 +107,14 @@ def comparison_lines(record: Optional[dict], used: Optional[float], given=(None,
             value = None
         if value is not None and not (math.isfinite(value) and value > 0):
             value = None
-    lines = [trf("Nominal αi {value}° · {source}", value=f"{value:g}", source=source) if value is not None
+    adopted = adopted_from_frame(record) and value is not None
+    lines = [trf(ADOPTED_LINE, value=f"{value:g}") if adopted else
+             trf("Nominal αi {value}° · {source}", value=f"{value:g}", source=source) if value is not None
              else tr("No αi given")]
+    if adopted and record.get("replaced_deg") is not None:
+        replaced = record.get("replaced_source") or ""
+        lines.append(trf(REPLACED_LINE, value=f"{float(record['replaced_deg']):g}",
+                         source=tr(SOURCE_LABELS.get(replaced, "Image header") if replaced else "nominal")))
     if not record:
         lines.append(tr("No frame estimate yet · Run Automatic Analysis, or Measure from frame in the Geometry step"))
     elif record.get("deg") is not None:
@@ -116,7 +126,8 @@ def comparison_lines(record: Optional[dict], used: Optional[float], given=(None,
     if detail:
         lines.append(detail)
     if used is not None:
-        why = IN_USE.get(record.get("decision"), "")
+        why = ADOPTED_IN_USE if adopted and record.get("decision") == "user_override" else \
+            IN_USE.get(record.get("decision"), "")
         if record.get("decision") == "unresolved" and value is None:
             why = "no αi given and no frame estimate"
         lines.append(trf("In use: αi {value}° · {why}", value=f"{used:.5g}", why=tr(why)) if why

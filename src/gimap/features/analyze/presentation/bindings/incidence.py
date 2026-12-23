@@ -29,6 +29,7 @@ from PyQt5.QtWidgets import QAction, QMenu
 from src.gimap.app.presentation.components import show_toast
 from src.gimap.app.presentation.i18n import tr, trf
 from src.gimap.app.presentation.theme import set_state
+from src.gimap.shared.geometry.incidence_support import FRAME_SOURCE
 from src.gimap.shared.geometry.instrument_profile import folder_key
 from src.gimap.shared.numbers import format_number
 
@@ -74,9 +75,9 @@ class IncidenceMixin:
     _incidence_suggestion: Optional[float] = None
     """The last session's αi that was not used for this session's frames (another profile's)."""
     _frame_entered: Optional[tuple] = None
-    """(αi, file, frame index): the αi Use frame αi entered (the frame estimate to 3 decimals) and the frame it was
-    measured on; the run names that source while the field holds it on that frame. Any other change of the field
-    forgets it."""
+    """(αi, file, frame index, replaced): the αi Use frame αi entered (the frame estimate to 3 decimals), the frame it
+    was measured on and the nominal angle it replaced (``(degrees, source)``, ``(None, None)`` without one); the run
+    names that source while the field holds it on that frame. Any other change of the field forgets it."""
 
     _editing_incidence = ""
     _incidence_folder: Optional[Path] = None
@@ -284,15 +285,20 @@ class IncidenceMixin:
         if not record or record.get("deg") is None:
             return
         value = round(float(record["deg"]), 3)
-        self._use_incidence(value)
-        self._frame_entered = (value, analysis.path, analysis.frame_index)
+        replaced = (record.get("override_deg", record.get("reference_deg")),
+                    record.get("override_source", record.get("reference_source")))
+        if replaced[1] == FRAME_SOURCE:  # (entered from the frame before: the angle that one replaced)
+            replaced = (record.get("replaced_deg"), record.get("replaced_source"))
+        replaced = replaced if replaced[0] is not None and replaced[0] > 0 else (None, None)
+        self._use_incidence(value, FRAME_SOURCE, replaced)
+        self._frame_entered = (value, analysis.path, analysis.frame_index, replaced)
         self._status(trf(FRAME_ENTERED, value=f"{value:g}", estimate=format_number(record["deg"], record["error_deg"])),
                      "ok")
 
-    def _use_incidence(self, value: float) -> None:
+    def _use_incidence(self, value: float, source: str = "entered", replaced=(None, None)) -> None:
         with QSignalBlocker(self.incidence_spin):
             self.incidence_spin.setValue(value)
-        self._incidence_changed(value)
+        self._incidence_changed(value, source, replaced)
 
     def repeat_analysis(self) -> None:
         """F5 and the menu can leave focus in an uncommitted command-bar field."""
@@ -312,7 +318,9 @@ class IncidenceMixin:
             self._set_incidence_pending(False)
         return True
 
-    def _incidence_changed(self, value: float) -> None:
+    def _incidence_changed(self, value: float, source: str = "entered", replaced=(None, None)) -> None:
+        """``source``: ``"entered"`` (typed) or ``FRAME_SOURCE`` with the nominal angle it ``replaced``
+        (``(degrees, source)``, Use frame αi)."""
         self._frame_entered = None  # (typed or set otherwise: not the frame's estimate; Use frame αi sets it after)
         self._set_incidence_pending(False)
         if value <= 1e-9 and self.view_model.state.analysis is not None:
@@ -325,8 +333,13 @@ class IncidenceMixin:
         self._adopt_incidence(degrees)
         if record and degrees is not None:
             self.view_model.state.incidence_locked = True
-            self.view_model.set_incidence_measurement(dict(
-                record, applied_deg=None, decision="user_override", override_deg=degrees, override_source="entered"))
+            updated = dict(record, applied_deg=None, decision="user_override", override_deg=degrees,
+                           override_source=source)
+            for key in ("replaced_deg", "replaced_source"):
+                updated.pop(key, None)
+            if source == FRAME_SOURCE and replaced[0] is not None:
+                updated.update(replaced_deg=float(replaced[0]), replaced_source=replaced[1] or "")
+            self.view_model.set_incidence_measurement(updated)
         self._show_incidence_state()
         self._remember()
         self.run_analysis()

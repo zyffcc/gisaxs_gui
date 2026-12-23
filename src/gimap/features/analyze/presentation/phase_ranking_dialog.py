@@ -29,7 +29,10 @@ RANKED = ("{n} phases ranked against {k} peaks of I(q), {low}–{high} Å⁻¹: 
           "maxima, more than the peak table of Results fits by default.")
 RANKED_REST = ("{n} phases ranked against the {k} of {found} peaks of I(q) ({low}–{high} Å⁻¹) that {phases} leave "
                "unexplained.")
-EXPLAINS = "{n} of {total} ({share} of the area)"
+EXPLAINS = "{n} of {total} peaks ({share} of their area)"
+EXPLAINS_TIP = ("{text}: the share of the summed area of the peaks of I(q) that this phase's rings explain. It ranks "
+                "the phases; it is not an amount of the phase (structure factors, multiplicities and texture differ "
+                "between phases).")
 SEEN = "{share} seen"
 SEEN_RINGS = "{share} of its rings seen (no intensities)"
 NOT_SEEN = "; not seen: {rings}"
@@ -277,6 +280,7 @@ class PhaseRankingDialog(QDialog, PhaseRankingView):
             if score is not None:
                 cells[1] = trf(EXPLAINS, n=len(score.explained), total=peaks,
                                share=f"{100.0 * score.explained_share:.0f} %")
+                tips[1] = trf(EXPLAINS_TIP, text=cells[1])
                 if score.seen_share is None:
                     cells[2] = tr(NO_RING)
                 else:

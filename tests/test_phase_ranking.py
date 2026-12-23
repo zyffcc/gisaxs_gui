@@ -169,7 +169,8 @@ def test_rank_phases_in_the_phases_window_adds_the_best_phase_then_ranks_what_it
         page.tasks.wait(60)
         table = dialog.ranking_table
         assert table.rowCount() == 2 and table.item(0, 0).text() == "MAPbI3 (tetragonal)"
-        assert table.item(0, 1).text().startswith("4 of 6 (") and table.item(0, 6).text() == "MAPbI3.cif"
+        assert table.item(0, 1).text().startswith("4 of 6 peaks (") and table.item(0, 6).text() == "MAPbI3.cif"
+        assert "not an amount of the phase" in table.item(0, 1).toolTip()
         assert "6 peaks of I(q)" in dialog.ranking_status.text()
         assert table.item(0, 3).text().startswith("≈ ") and "(p" in table.item(0, 3).text()
         assert "p = <" not in table.item(0, 3).text()
@@ -199,7 +200,7 @@ def test_rank_phases_in_the_phases_window_adds_the_best_phase_then_ranks_what_it
         page.tasks.wait(60)
         assert table.item(0, 0).text() == "PbI2" and "that MAPbI3 (tetragonal) leave" in dialog.ranking_status.text()
         apply_language("zh")
-        assert "比对排序" in dialog.ranking_status.text() and table.item(0, 1).text().startswith("2 个中的")
+        assert "比对排序" in dialog.ranking_status.text() and table.item(0, 1).text().startswith("2 个峰中的")
         apply_language("en")
         assert "phases ranked against" in dialog.ranking_status.text()
         dialog.close()

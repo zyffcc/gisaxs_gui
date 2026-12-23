@@ -9,6 +9,7 @@ from src.gimap.app.presentation.i18n import tr, trf
 from src.gimap.shared.geometry.header_check import (
     header_distance_disagreement, header_wavelength_disagreement, incidence_evidence,
 )
+from src.gimap.shared.geometry.incidence_support import adopted_from_frame
 from src.gimap.shared.methods_text import standard_in_sentence
 
 from ..application import conflicting_energies, energy_from_notes, incidence_from_notes
@@ -190,7 +191,8 @@ def _applied_angle(report, geometry):
     elif not angle:
         used += tr(" · No verified incidence angle")
     elif decision == "user_override":
-        used += tr(" · Kept by request")
+        used += tr(" · Frame estimate, entered by request") if adopted_from_frame(measurement) else \
+            tr(" · Kept by request")
     elif decision == "agreement":
         used += tr(" · Reference agrees with frame")
     return used

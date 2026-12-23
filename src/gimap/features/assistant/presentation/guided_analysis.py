@@ -43,6 +43,7 @@ from ..application import (
 )
 from src.gimap.app.presentation.i18n import tr, trf
 
+from ..application.gisaxs_choice import chosen
 from ..application.peak_status import comparison_problem
 from ..application.peak_export import peak_table_csv
 from ..application.powder_procedure import powder_resolution
@@ -79,6 +80,7 @@ from .guided_text import (
 
 KEPT_STOPPED = "Given before the run was stopped: running again uses it."
 """The particle shape or substrate answered before a stop that came before the fit: its field stays to change it."""
+RESTORED = "The stopped run was discarded: the results from before it are shown again."
 KEPT_REPORTS = 24
 """Reports kept per file for this session (a file shown again gets its results back)."""
 _TOOL_NAME = re.compile(r"[a-z][a-z0-9_]*")
@@ -146,6 +148,9 @@ class GuidedAnalysis(GuidedInputsMixin, GuidedFoldersMixin, GuidedFramesMixin, Q
         self.start_report: Optional[dict] = None
         self._replaced: Optional[dict] = None
         """The results a new run expired as it began: its χ²ᵣ is said beside the next one's on the same frame."""
+        self._before_run: Optional[tuple] = None
+        """(report, start report, inputs) of the complete, current results a run replaced: Discard after Stop shows
+        them again while Analyze's inputs are still theirs."""
         self.results_record: Optional[RunResults] = None
         self._saying: Callable[[], str] = lambda: tr(IDLE_TEXT) if IDLE_TEXT else ""
         """What the line under Run says, composed again after a switch of the interface language (``_say``)."""
@@ -371,6 +376,11 @@ class GuidedAnalysis(GuidedInputsMixin, GuidedFoldersMixin, GuidedFramesMixin, Q
                 catalog.execute(ToolCall("restore", "set_frame", restore))
             return report
 
+        key = frame_key(self.report.get("frame")) if self.report is not None else None
+        kept = self._snapshots.get(key) if key is not None else None
+        self._before_run = (self.report, self.start_report, kept) if (
+            restore is None and kept is not None and self.report.get("ok") and not self.report.get("stopped")
+            and not self._expired) else None
         if restore is None and self.report is not None:
             self._expire()
             self._refresh_inputs()
@@ -400,7 +410,11 @@ class GuidedAnalysis(GuidedInputsMixin, GuidedFoldersMixin, GuidedFramesMixin, Q
         self.stopping.emit()
 
     def discard(self) -> None:
-        """Forget the results of a stopped run (the Results tab is empty again)."""
+        """Forget the results of a stopped run: the results it replaced come back while Analyze's inputs are still
+        theirs, else the Results tab is empty again."""
+        before, self._before_run = self._before_run, None
+        if before is not None and self.report is not None and self._bring_back(before):
+            return
         if self.report is not None:
             self._reports.pop(frame_key(self.report.get("frame")), None)
         self.report = self._replaced = None
@@ -409,6 +423,22 @@ class GuidedAnalysis(GuidedInputsMixin, GuidedFoldersMixin, GuidedFramesMixin, Q
         self.progress_panel.dismiss()
         self._say(lambda: tr("The results of the stopped run were discarded."))
         self._sync_actions()
+
+    def _bring_back(self, before: tuple) -> bool:
+        """Show ``before`` (``_before_run``) again, as a file analysed before comes back (``_restore``), when it is of
+        the stopped run's frame and the inputs are still its own (the stopped run may have changed them); ``False``
+        otherwise."""
+        report, start, inputs = before
+        key = frame_key(report.get("frame"))
+        if key is None or key != frame_key(self.report.get("frame")) or inputs != self._snapshot():
+            return False
+        self._replaced, self._expired = None, False
+        self._reports[key] = (report, start)
+        self._snapshots[key] = inputs
+        self._restore(report, start)
+        self._say(lambda: tr(RESTORED))
+        self._sync_actions()
+        return True
 
     def _stepped(self, event: dict) -> None:
         tool = str(event.get("tool") or "")
@@ -481,6 +511,20 @@ class GuidedAnalysis(GuidedInputsMixin, GuidedFoldersMixin, GuidedFramesMixin, Q
         substrate = fit.get("substrate")
         return dict(substrate) if isinstance(substrate, dict) and substrate.get("material") else None
 
+    def fit_shape(self) -> Optional[dict]:
+        """The particle shape the GISAXS fit of the run on the frame shown was given (Particle shape (GISAXS):
+        ``sphere`` or ``vertical_cylinder``) and whether the solution it reports has S(q) (its population has a D):
+        ``{"family": …, "structure": …}``; ``None`` without a shape, or while other frames are shown."""
+        if self.report is None or self._other_frames() is not None:
+            return None
+        fit = (self.report.get("gisaxs") or {}).get("fit") or {}
+        shape = fit.get("shape")
+        if not shape:
+            return None
+        _, best = chosen(fit)
+        population = next((c for c in (best or {}).get("components") or () if c.get("type") == shape), {})
+        return {"family": str(shape), "structure": population.get("D") is not None}
+
     def _keep(self, report: dict, start_report: Optional[dict]) -> None:
         key = frame_key(report.get("frame"))
         if key is None:
@@ -497,6 +541,8 @@ class GuidedAnalysis(GuidedInputsMixin, GuidedFoldersMixin, GuidedFramesMixin, Q
         self._done()
         try:
             self._expired = False
+            if not report.get("stopped"):
+                self._before_run = None  # (only Discard after Stop brings it back)
             remember_fit_before(report, self.report or self._replaced)  # (expired as the run began)
             self._replaced = None
             self.report = report

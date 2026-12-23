@@ -5,6 +5,8 @@ from __future__ import annotations
 from dataclasses import replace
 from functools import partial
 
+from src.gimap.shared.geometry.incidence_support import FRAME_SOURCE
+
 from ..application.incidence_record import frame_incidence_record, incidence_choice, nominal_incidence
 from ..application.sample_roll import measure_frame_angles, measure_frame_roll
 
@@ -65,6 +67,9 @@ class SampleRollAutomationMixin:
         if estimates.get("critical_angle_deg") or estimates.get("yoneda_material"):
             estimates["critical_angle_source"] = critical_source
         applied, decision = incidence_choice(reference, estimates, locked=locked)
+        entered = getattr(page, "_frame_entered", None) or ()
+        if source == FRAME_SOURCE and len(entered) > 3 and entered[3][0] is not None:
+            estimates.update(replaced_deg=float(entered[3][0]), replaced_source=entered[3][1] or "")
         record = frame_incidence_record(frame, estimates, origin="automatic", reference_deg=reference,
                                         reference_source=source, applied_deg=applied, decision=decision)
         if roll_policy == "measure":

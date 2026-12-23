@@ -99,6 +99,17 @@ def test_replace_can_reset_sample_without_discarding_phase_definitions(tmp_path)
         page.close()
 
 
+def test_the_summary_names_a_peak_on_two_reflections_of_its_phase_as_the_table_does():
+    """002/110 in the summary as in the table, not the nearest reflection alone (it changes with the noise in q)."""
+    from src.gimap.features.assistant.application.giwaxs_summary import result_lines
+
+    peak = {"phase": "Invented", "hkl": "110", "q": 0.9972, "q_hkl": 0.9975, "ambiguous": True,
+            "alternatives": [{"phase": "Invented", "hkl": "002", "q_hkl": 0.9961}]}
+    lines = result_lines({"peaks": [peak], "peak_search": {"status": "ok"},
+                          "rings": [{"q": 0.9972, "herman": 0.2, "texture": "tilted"}]})
+    assert any(line.startswith("Invented — 002/110 · 0.997 Å⁻¹") for line in lines)
+
+
 def test_summary_precedes_checks_and_preserves_uncertain_assignments():
     report = dict(ok=True, procedure="giwaxs", peaks=[
         {"phase": "Alpha", "hkl": "(100)", "q": 1.25},

@@ -1,6 +1,7 @@
 """Choose the sample frame before reducing cuts or fitting crystal orientations."""
 
-from src.gimap.shared.geometry.incidence_support import corroborated, leading_feature, supporting_features
+from src.gimap.shared.geometry.incidence_support import (FRAME_SOURCE, adopted_from_frame, corroborated,
+                                                         leading_feature, supporting_features)
 from src.gimap.shared.geometry.sample_roll import FIBRE_TILT
 from src.gimap.shared.numbers import applied_angle, format_number
 
@@ -26,7 +27,8 @@ COMBINED_ONLY_WHY = (
 )
 UNCORROBORATED_HINT = (
     "If the logbook gives {rounded}°, use it: Review αi ▸ Use frame αi, or --incidence-deg {option}. If "
-    "{reference}° holds, select Keep entered αi or pass --keep-incidence."
+    "{reference}° holds, select Keep entered αi or pass --keep-incidence. If the logbook is not certain, look for the "
+    "angle in the instrument's own log: one feature does not settle αi, and q_z depends on it."
 )
 COARSE_WHY = ("The frame estimate from {feature}, αi = {value}°, lies within three of its errors of 0°: too coarse "
               "to supply αi.")
@@ -40,6 +42,29 @@ SINGLE_FEATURE_HINT = (
     "Check it against the logbook. If the logbook gives another angle, enter it (--incidence-deg) and select Keep "
     "entered αi (--keep-incidence)."
 )
+
+
+FROM_FRAME_ENTERED = "from the frame estimate entered in Analyze (Review αi ▸ Use frame αi)"
+REPLACED_NOMINAL = "; it replaces the {source} {value}°"
+SOURCE_WORDS = {"entered": "entered", "Analyze command bar": "entered", "given": "given", "the notes": "noted",
+                "profile": "instrument profile's"}
+"""A nominal angle's source before the angle (“the entered 0.075°”); any other source is the image header's."""
+ADOPTED = "Frame αi = {measured}° ({method}), entered in Analyze by request (Review αi ▸ Use frame αi)"
+ADOPTED_REPLACED = ADOPTED + " in place of the {source} αi = {nominal}°"
+
+
+def source_words(source) -> str:
+    """``SOURCE_WORDS`` of ``source`` (“image header's” for a header or a side file)."""
+    return SOURCE_WORDS.get(source or "", "image header's")
+
+
+def frame_entered_why(replaced) -> str:
+    """The Decisions reason of an αi the person entered from the frame estimate, with the nominal angle it replaced
+    (``{"deg", "source"}`` or ``None``)."""
+    if not replaced or replaced.get("deg") is None:
+        return FROM_FRAME_ENTERED
+    return FROM_FRAME_ENTERED + REPLACED_NOMINAL.format(source=source_words(replaced.get("source")),
+                                                        value=f"{float(replaced['deg']):g}")
 
 
 def choose_frame_angles(pipeline):
@@ -132,6 +157,14 @@ def incidence_reason(record):
     reference = record.get("override_deg", record["reference_deg"])
     source = record.get("override_source", record["reference_source"])
     value, error = record.get("deg"), record.get("error_deg")
+    if adopted_from_frame(record) and value is not None and record["decision"] == "user_override":
+        # (comparing the frame estimate with itself says nothing: what it replaced does)
+        values = dict(measured=format_number(value, error), method=record["method"])
+        replaced = record.get("replaced_deg")
+        if replaced is None:
+            return ADOPTED.format(**values) + "."
+        return ADOPTED_REPLACED.format(**values, source=source_words(record.get("replaced_source")),
+                                       nominal=f"{float(replaced):g}") + "."
     nominal = (f"{source} αi = {reference:g}°" if reference is not None
                else "no nominal αi")
     if value is None:

@@ -820,4 +820,20 @@ METHODS_ZH = {
     ("The sample–detector distance and the beam centre were entered by hand, not refined on a "
      "calibration standard in GIMaP."):
         "样品到探测器的距离和光束中心为手动输入，未在 GIMaP 中用标样精修。",
+    "the specular reflection":
+        "镜面反射",
+    "the sample horizon":
+        "样品的水平线（阴影边缘）",
+    "The incidence angle was measured on the frame from {features} ({value}°).":
+        "入射角由帧中的{features}测得（{value}°）。",
+    "The incidence angle was measured on the frame from {features} ({value}°) and used in place of the nominal {nominal}°.":
+        "入射角由帧中的{features}测得（{value}°），并取代了参考值 {nominal}°。",
+    "The frame's own estimate from {features}, {value}°, agrees with it.":
+        "帧本身由{features}给出的估计值 {value}° 与之相符。",
+    "The frame's own estimate from {features}, {value}°, differs from it by more than three standard errors; q_z depends on which angle is right.":
+        "帧本身由{features}给出的估计值 {value}° 与之相差超过三个标准误差；q_z 取决于哪个角度正确。",
+    "For {phases} no candidate met these criteria, so its orientation is reported as not determined.":
+        "{phases} 没有任何候选模型满足这些判据，因此其取向报告为未确定。",
+    "For {phases} no candidate met these criteria, so their orientations are reported as not determined.":
+        "{phases} 没有任何候选模型满足这些判据，因此它们的取向报告为未确定。",
 }

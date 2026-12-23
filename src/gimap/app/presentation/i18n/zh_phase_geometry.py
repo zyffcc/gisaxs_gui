@@ -46,4 +46,6 @@ PHASE_GEOMETRY_ZH = {
     "{feature} supplies {weight}% of the incidence weight.": "入射角估计中，{feature}占权重的 {weight}%。",
     "unspecified": "未给出",
     "unavailable": "不可用",
+    "Its atom sites do not add up to the CIF's formula × Z: peak positions stand, its computed intensities may be off (Symmetry column).":
+        "其原子位置与 CIF 总化学式乘以 Z 不符：峰位不受影响，计算的强度可能不准（见“对称性”列）。",
 }

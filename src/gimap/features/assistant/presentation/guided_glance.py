@@ -29,7 +29,7 @@ from src.gimap.shared.numbers import format_number
 from src.gimap.shared.orientation_notes import background_above, range_ends, wide_range
 
 from ..application import chosen_solution, rivals
-from ..application.giwaxs_summary import review_count
+from ..application.giwaxs_summary import one_peak_phases, review_count
 from ..application.powder_procedure import STRUCTURE_WHY, structure_said, width_range
 from ..application.gisaxs_choice import (GIVEN_SHAPE_RADIUS_ERROR, NEGLIGIBLE_SHARE, component_estimate, interval,
                                          main_population, misfit,
@@ -482,7 +482,7 @@ def _ring_row(ring: dict) -> Row:
         if pole.get("fwhm_deg") is not None:
             parts.append(f"FWHM {format_number(pole['fwhm_deg'], pole.get('fwhm_deg_err'))}°")
         if pole.get("oriented_fraction") is not None:
-            parts.append(trf("{percent} % oriented", percent=format_number(
+            parts.append(trf("{percent} % of the ring oriented", percent=format_number(
                 100 * pole["oriented_fraction"], 100 * (pole.get("oriented_fraction_err") or 0.0) or None)))
     elif pole:
         why = _joined(words(str(reason)) for reason in pole.get("quality_reasons") or ())
@@ -548,7 +548,11 @@ def giwaxs_rows(report: dict) -> list[Row]:
         value = trf("{m} of {n} peaks indexed ({phases})", m=len(matched), n=len(peaks), phases=names)
         if ambiguous:
             value += " — " + trf("{k} ambiguous", k=ambiguous)
-        rows.append(Row(tr("Phases"), value, CHECK if ambiguous else OK))
+        single = one_peak_phases(matched)
+        if single:
+            value += " · " + trf(ONE_PEAK, phases=", ".join(single))
+        rows.append(Row(tr("Phases"), value, CHECK if ambiguous else PARTIAL if single else OK,
+                        tr(ONE_PEAK_TIP) if single else ""))
     elif peaks:
         if report.get("phase_scale"):
             rows.append(Row(tr("Phases"), scale_text(report["phase_scale"][0]), CHECK, tr(SCALE_WHY)))
@@ -560,6 +564,12 @@ def giwaxs_rows(report: dict) -> list[Row]:
     rows += [_ring_row(ring) for ring in report.get("rings") or () if ring.get("q") is not None]
     rows += [_phase_row(fit) for fit in report.get("crystal_orientation") or ()]
     return rows + _incidence(report)
+
+
+ONE_PEAK = "{phases} on one peak only"
+ONE_PEAK_TIP = ("A phase indexed by a single peak is not confirmed by a second reflection: any phase with a reflection "
+                "at that q fits as well. Phases ▸ Rank Phases says how likely a chance match is; a frame reaching "
+                "further in q, or the phase's other strong reflections, would decide it.")
 
 
 LAYER_VALUE = "{period} nm · orders {orders}{where}"

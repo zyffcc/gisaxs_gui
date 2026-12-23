@@ -967,6 +967,14 @@ the end of this version before you update.
 
 ### Analyze
 
+- **Save Image and Plots as One Figure: the I(q) panel keeps its height** with many phases and curves: the reflection
+  strip sits under the curve and the legend under the strip, minor tick labels are 7 pt, and the q-map legend takes one
+  row.
+- **Rank Phases**: *Explains* reads *n of N peaks (… of their area)*, and its tooltip says the share ranks the phases
+  and is not an amount of the phase. A CIF whose atom sites do not add up to its sum formula × Z is said on the line
+  under the Phases buttons as it is read. The crystal-orientation CSV carries the release, the inputs, the geometry,
+  the mask and **Fit up to χ** in its `#` lines.
+
 - **A GISAXS fit with χ²ᵣ above 10, or one that did not converge, gives no number to quote anywhere.** The Results
   step carries **!** and reads *poor fit with … : its values are not measurements*; the report's posterior table and
   *fit intervals* say the same, and **Save Fit Table…** has the columns `fit_quality` and `not_determined`. Before,
@@ -984,6 +992,10 @@ the end of this version before you update.
   *taken from the file header*).
 - **Send to Fitting carries the substrate** that the automatic analysis fitted the frame on into Model, with the
   cut's angles; a substrate already in Model stays.
+- **Send to Fitting carries the particle shape** the automatic analysis was given: a Model you have not edited
+  becomes the population the run reported (with S(q) when its solution had it) and Predict parameters fits the
+  particles in Model; the next curve replaces it, or one without a shape gives back what Model held. A Model you
+  edited keeps its particles, and the Run Log names what the run fitted.
 - **The particle shape is offered after every GISAXS fit**, beside the substrate, so that both can be given together.
 - **Running again on the same frame gives the χ²ᵣ of the run before** beside the new one (with a substrate or a shape
   given, for instance), as the fit's notes ask; it had been lost when the new run cleared the earlier results.
@@ -2122,6 +2134,22 @@ the end of this version before you update.
   `.poni`.
 
 ### Automatic analysis and AI
+
+- **An αi taken from the frame says so everywhere.** After **Review αi ▸ Use frame αi**, *Review αi* reads *Entered
+  αi … · from the frame estimate* and names the angle it replaced; the report's *Decisions*, the Results summary and
+  the Methods paragraph give the frame estimate with its ± and the features it rests on, and the nominal angle it
+  replaced. Before, the record said the user had kept the nominal angle. When one feature alone suggests another αi,
+  the point to check also says what to do when the logbook is not certain either.
+- **The Methods paragraph says where αi came from**: measured on the frame (with the specular reflection, the sample
+  horizon or the Yoneda band, and its ±), or the nominal angle with the frame's estimate agreeing or differing. The
+  crystal-orientation paragraph names the phases for which no candidate met the criteria (orientation not
+  determined), and the gap-guard sentence says it covers detector gaps, bad pixels and the mask.
+- **A phase on one peak is named.** The **Phases** row of Results reads *… on one peak only* (≈) and the report says
+  no second reflection confirms it; the tooltip names Rank Phases and what would decide it.
+- **Ring rows.** A ring whose measured χ leaves f open reads *Ring q ≈ …: f between … and … — only … of the χ range
+  Hermans f weighs is measured*, and the oriented share of a ring reads *… % of the ring oriented*. The summary labels a
+  peak on two reflections of one phase as the peak table does (*002/110*).
+- **Discard after Stop brings back the results from before the run** while Analyze's inputs are still theirs.
 
 - **Keep entered αi settles the point at once.** After a run, ticking **Keep entered αi** takes the frame's αi off
   **To check** and off the Results step without running again; **Keep nominal αi** under *Review αi* does the same.

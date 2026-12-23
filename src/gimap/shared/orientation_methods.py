@@ -5,7 +5,8 @@ Built like the frame's paragraph (``methods_text``): English templates (``Phrase
 order with fixed digits, said only from what the fit records hold (one per phase, as
 ``frame_crystal_orientation`` returns them). It follows the frame's paragraph, which says how the frame was reduced
 and names the software. It describes the method, not the results: those stay in the tables and records, each with
-its status.
+its status; only a phase whose orientation met none of the criteria is named (not determined), so that a number
+quoted from its table is not read as an orientation.
 """
 
 from __future__ import annotations
@@ -69,6 +70,9 @@ HERMANS = ("The Hermans factor of the crystals, f = Σₐ pₐ (3⟨cos²γ⟩�
            "population's plane normal with the surface normal by its share pₐ (0: random, 1: perfect fibre "
            "alignment; the isotropic part contributes 0). The Hermans factor of each ring, f = (3⟨cos²χ⟩ − 1)/2 "
            "(−0.5 in the plane, 0 random, 1 along the surface normal), is evaluated over its measured χ bins.")
+UNDETERMINED = "For {phases} no candidate met these criteria, so its orientation is reported as not determined."
+UNDETERMINED_MANY = ("For {phases} no candidate met these criteria, so their orientations are reported as not "
+                     "determined.")
 ERRORS = ("The uncertainties are statistical (1σ), from the covariance of the joint fit scaled by max(1, χ²ᵣ); the "
           "background under each ring and the q windows are taken as exact, and the oriented share depends on them.")
 
@@ -179,6 +183,10 @@ def orientation_methods_sentences(phases: Iterable[Mapping[str, Any]]) -> list[P
     floor = 100 * float(search.get("relative_systematic_floor", 0.02))
     sentences.append(Phrase(SELECTION, {"delta": _number(first.get("min_delta_bic", 6.0)), "floor": _number(floor),
                                         "chi2": _number(first.get("max_reduced_chi2", 5.0))}))
+    open_ = [str(phase.get("phase")) for phase in usable if not phase.get("determined") and phase.get("phase")]
+    if open_:
+        sentences.append(Phrase(UNDETERMINED if len(open_) == 1 else UNDETERMINED_MANY,
+                                {"phases": Listing(tuple(open_))}))
     sentences.append(Phrase(HERMANS))
     sentences.append(Phrase(ERRORS))
     return sentences

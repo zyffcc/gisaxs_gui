@@ -378,10 +378,18 @@ def draw_curves(axes, curves, *, log_y: bool = True, log_x: bool = False, sides=
         handles = handles + [Line2D([], [], color=color, lw=0.8, linestyle="--", label=name)
                              for name, color in mark_names]
     if handles:  # (on a light ground: over dense reflection lines a frameless legend cannot be read)
+        if marks:  # under the panel, below its x label: the reflections' labels stand along the top
+            below = sticks if sticks is not None else axes
+            below.legend(handles=handles, fontsize=legend_pt, frameon=False, loc="upper center",
+                         bbox_to_anchor=(0.5, 0.0), bbox_transform=below.transAxes,
+                         borderaxespad=LEGEND_BELOW, ncols=min(len(handles), 3), columnspacing=1.0,
+                         handlelength=1.6)
+            return
         legend = axes.legend(handles=handles, fontsize=legend_pt, frameon=True, framealpha=0.85, fancybox=False,
-                             borderpad=0.3, handlelength=1.6)
+                             borderpad=0.3, handlelength=1.6, ncols=2 if len(handles) > 3 else 1, columnspacing=1.0)
         legend.get_frame().set_linewidth(0.0)
         legend.set_zorder(5)
+        legend.set_in_layout(False)  # (a legend taller than a short panel would make the layout shrink the panel)
 
 
 def draw_error_bars(axes, bars, *, log_y: bool = False) -> None:
@@ -460,19 +468,21 @@ def _free_place(rows, at: float, width: float):
 
 STICK_ROW = 0.1
 """Height of a phase's row of sticks under a curve plot, as a share of the plot's height."""
+STICKS_MOST = 0.3
+"""The most the rows of sticks take together (more than three phases share it), as a share of the plot's height."""
+LEGEND_BELOW = 3.8
+"""How far under its axes a legend below a panel starts, in font sizes: below the tick labels and the x label."""
 
 
 def curve_axes(figure, cell, marks):
     """The axes of a curve plot in ``cell`` (a grid cell; ``None``: the whole figure) and, when ``marks`` holds
     reflections, a strip under it sharing x for their sticks, one row per phase (``None`` without)."""
     rows = len({mark[0] for mark in marks}) if marks else 0
+    axes = figure.add_subplot(cell) if cell is not None else figure.add_subplot()
     if not rows:
-        return (figure.add_subplot(cell) if cell is not None else figure.add_subplot()), None
-    ratios = (1.0, STICK_ROW * rows + 0.03)
-    grid = cell.subgridspec(2, 1, height_ratios=ratios, hspace=0.0) if cell is not None else figure.add_gridspec(
-        2, 1, height_ratios=ratios, hspace=0.0)
-    axes = figure.add_subplot(grid[0])
-    return axes, figure.add_subplot(grid[1], sharex=axes)
+        return axes, None
+    height = min(STICK_ROW * rows, STICKS_MOST) + 0.03  # (of the curves' height) an inset right under the axes
+    return axes, axes.inset_axes((0.0, -height, 1.0, height), sharex=axes)
 
 
 def _draw_sticks(sticks, marks, order) -> None:

@@ -49,6 +49,7 @@ def test_phase_model_shows_joint_fit_and_reflection_curves(tmp_path, monkeypatch
                 "components": [{"hkl": "110", "weight": .4, "values": [1., 2., 3., 4.]},
                                {"hkl": "002", "weight": .6, "values": [3., 3., 3., 3.]}]}
         phase = {"phase": "Test crystal", "axes": [[1, 1, 0], [1, 1, 0]], "determined": True,
+                 "fitted_up_to_chi_deg": 80.,
                  "populations": [
                      {"axis": [1, 1, 0], "fwhm_deg": 25., "fwhm_err_deg": .4, "fraction": .56, "fraction_err": .03},
                      {"axis": [1, 1, 0], "fwhm_deg": 6., "fwhm_err_deg": .2, "fraction": .14, "fraction_err": .02}],
@@ -108,6 +109,10 @@ def test_phase_model_shows_joint_fit_and_reflection_curves(tmp_path, monkeypatch
         monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *args: (str(target), ""))
         panel.export_button.click()
         lines = target.read_text(encoding="utf-8").splitlines()
+        header = [line for line in lines if line.startswith("#")]  # (release, geometry and JSON record named there)
+        assert header[1].startswith("# GIMaP ") and "result_crystal_orientation.json" in header[1]
+        assert any(line.startswith("# geometry: distance") for line in header)
+        assert "# fitted up to chi: 80 deg" in header
         rows = list(csv.reader(line for line in lines if not line.startswith("#")))
         assert rows[0][-2:] == ["110", "002"] and rows[3][1:3] == ["", ""]
         assert rows[0][3:5] == ["measured", "fit_mask"] and rows[4][3:5] == ["True", "False"]

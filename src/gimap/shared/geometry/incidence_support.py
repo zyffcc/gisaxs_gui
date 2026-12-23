@@ -13,6 +13,16 @@ from __future__ import annotations
 from typing import Optional
 
 FEATURES = ("horizon", "specular", "yoneda")
+FRAME_SOURCE = "frame estimate"
+"""The source of an αi entered from the frame's own estimate (Review αi ▸ Use frame αi): kept like a typed angle, but
+measured, so a record names it and the nominal angle it replaced (``replaced_deg``, ``replaced_source``)."""
+
+
+def adopted_from_frame(record: Optional[dict]) -> bool:
+    """The αi the record compares with is the frame's estimate, entered by request. An ``override_source`` of
+    ``None`` is a nominal angle removed since the measurement (not the reference's: no fall-back to it)."""
+    record = record or {}
+    return record.get("override_source", record.get("reference_source")) == FRAME_SOURCE
 
 
 def supporting_features(record: dict, reference_deg: Optional[float] = None) -> tuple[str, ...]:
@@ -43,4 +53,5 @@ def leading_feature(record: dict) -> Optional[str]:
     return max(weights, key=weights.get)
 
 
-__all__ = ["FEATURES", "corroborated", "leading_feature", "supporting_features"]
+__all__ = ["FEATURES", "FRAME_SOURCE", "adopted_from_frame", "corroborated", "leading_feature",
+           "supporting_features"]

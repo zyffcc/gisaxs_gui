@@ -235,7 +235,8 @@ def _corrections(record: dict) -> str:
     if flat:
         parts.append(f"divided by the flat field `{flat.get('file')}` ({flat.get('masked_pixels')} pixels left out)")
     if corrections.get("gap_guard_px"):
-        parts.append(f"{corrections['gap_guard_px']} px next to detector gaps left out")
+        parts.append(f"pixels within {corrections['gap_guard_px']} px of detector gaps, bad pixels and the mask left "
+                     "out")  # (as the Methods text: the guard is around every pixel left out, ``guard_invalid``)
     if corrections.get("mirror_fill"):
         parts.append("gaps filled from the mirror image")
     parts.append("bad pixels searched and left out" if corrections.get("bad_pixels", True) else "bad pixels not searched")

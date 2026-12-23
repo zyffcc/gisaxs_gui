@@ -119,6 +119,10 @@ intensity at |χ| ≈ 84–86°, where the
 sample horizon lies for αi ≈ 0.50° (for 0.075° it would lie near 89°), and the orientation fit of the rings
 is closer to the data at 0.501° than at 0.075°. If the experiment log gives 0.5°, choose **Review αi ▸ Use frame αi**:
 it enters 0.501° in the αi field, and the αi line above **Run** then gives its source as *Frame estimate, entered*.
+**Review αi** reads *Entered αi 0.501° · from the frame estimate (Use frame αi)* and *It replaces αi 0.075°
+(Entered)*; the report's
+*Decisions*, the Results summary and the Methods text name the frame estimate, its ± and the 0.075° it replaced. If
+the log is not certain either, look for the angle in the instrument's own log: one feature does not settle αi.
 With **Keep entered αi** selected, the run uses 0.075° without asking, and the bar above the image says
 that the entered αi was kept and what the frame suggests. Ticked after the run (or with **Review αi ▸ Keep nominal αi**), the
 point on the frame's αi leaves **To check**, the **Results** step no longer asks to review αi, and the line under
@@ -128,8 +132,10 @@ stays in the set-up for the next frames.
 **4. Read the results.** The Results tab begins with a line such as
 *GIWAXS — 12 peaks (6 with a warning) · 3 rings analysed*. Each peak with a warning counts once; the **To check**
 list below it counts points to look at, not peaks.
-Below it, one row per answer: **Peaks**, **Phases**, each analysed ring (its f and its pole fit) and the
-incidence angle. A ✓ marks a determined value, a ≈ a range or an answer with a part missing, a ! a value to check,
+Below it, one row per answer: **Peaks**, **Phases**, each analysed ring (its f and its pole fit: the width and the
+share of the ring's poles in the oriented part, *% of the ring oriented*) and the incidence angle. A phase that
+indexes a single peak is named in the **Phases** row (*PbI2 on one peak only*, ≈): no second reflection confirms it,
+and **Phases ▸ Rank Phases** says how likely a chance match is. A ✓ marks a determined value, a ≈ a range or an answer with a part missing, a ! a value to check,
 a — a value not available; hover over a row for the details. **To check (n)** lists each point to look at, with what to do next under it (*Next: …*).
 In the peak table, hover over a d value for its 2θ with Cu Kα (λ = 1.5406 Å), to compare with a laboratory
 diffractogram. The **trust** column follows FWHM. A ✓ means there are no peak warnings. Hover over ⚠ for the reasons, or select the peak and
@@ -3087,8 +3093,9 @@ solutions — with the composition or solution under way, and the leading model 
 its next step. The geometry fit and the model fit of a GISAXS cut end at their next round, within
 seconds; other steps are short and finish first. The panel says which, and afterwards whether the run stopped
 before a step or during one (*during: Fitting the geometry to the rings of the standard*). What was found is kept:
-**Save Report…** or **Discard**. A particle shape or substrate you gave keeps its field after a stop before the fit,
-and running again uses it.
+**Save Report…** or **Discard**. **Discard** removes the stopped run's results; the results from before it come back
+while Analyze's inputs are still theirs. A particle shape or substrate you gave keeps its field after a stop before
+the fit, and running again uses it.
 
 **The Results tab, from the top:** the outcome line and **Save Report…**; one row per answer, with its mark —
 ✓ determined, ! to check, — not available — and its value (GISAXS: the length scale 2π/q\*, the model, R and D of
@@ -3951,7 +3958,9 @@ left out (for the user mask, each q annulus with its limits, each threshold with
 drawn, with the share of the detector it covered); the intensity corrections applied and, for GIWAXS, those left off with how much they would change the
 relative intensities (a factor from a change of 100 % on); whether q_z is the one inside the film (with αc and where it
 came from) or the one in vacuum at an αi near the film's critical angle; the bins and q range of I(q) (and how many bins hold measured pixels, when some do not), the sectors, or the GISAXS cuts; the normalisation and the unit; what
-the uncertainties are; and the release of GIMaP with its address. An unknown incidence angle is said as such. Only
+the uncertainties are; and the release of GIMaP with its address. An unknown incidence angle is said as such; an αi
+measured on the frame is said with the features it rests on and its ±, beside the nominal value when that was used, or
+as the frame estimate that replaced the nominal value after **Review αi ▸ Use frame αi**. Only
 what the record holds is written: no file names, folders or instrument-profile names. A geometry calibrated in GIMaP
 is said with its standard, its 1σ, how far the standard's lines lie from their q, the fitted tilt with its 1σ and
 where the energy came from (the energy is not fitted), unless its beam centre or tilt was changed
@@ -4058,7 +4067,7 @@ like a CIF; the tooltip in the menu and **Selected Phase** give the publication 
 files (its subfolders are read too); with **Include the common phases** the twelve phases above are ranked with them
 against the peaks of the frame's I(q): those fitted among its 20 most prominent maxima, more than the peak table of
 Results fits by default (12), so the two counts can differ. **Rank** fills a table, best first: **Explains** (how many peaks lie at a ring
-of the phase, and their share of the peak area), **Its strong rings** (the share of the phase's powder intensity that
+of the phase, and their share of the peak area: it ranks the phases and is not an amount of the phase), **Its strong rings** (the share of the phase's powder intensity that
 lies at a measured peak, then strong rings with no peak), **By chance** (how many peaks rings as dense as the
 phase's explain at random, the probability *p* of explaining as many, and the probability that one of all the
 phases ranked does; when that is above 0.05 a note says the match could be chance), **Δd/d** (the median spacing difference: strain or a distance error) and **Note** (a file not read, a cell
@@ -4089,7 +4098,7 @@ reflections as sticks in a strip under the curve, one row per phase, each as hig
 phase's strongest (all of one height for a phase without atom sites, which has no intensities); over the curve only
 the reflections a peak of I(q) lies at (within max(3σ(q₀), FWHM/2)) keep a dashed line and, with **hkl labels**,
 their label; reflections of one phase at the same peak share one line and one label (*002, 110*). A label with no
-room beside its line goes in a row below.
+room beside its line goes in a row below. The legend of a plot with reflections stands under it, clear of the labels.
 
 **Selected Phase** and the assignment report list the occupied atoms per unit cell after symmetry expansion, the CIF sum formula and Z. A difference is flagged, also when the diffraction model lists only part of the bulk composition; hydrogen missing from the sites, as in most X-ray structures, is noted instead. The optical calculation uses the complete sum formula and Z when both are usable.
 
@@ -4228,7 +4237,8 @@ to χ** changes it. While the orientation is not determined the crystal f reads
 and the phase results, settings and sources to `<frame>_crystal_orientation.json`. **Copy Methods Text** copies two
 paragraphs for a paper's Methods in the program's language: how the frame was reduced (as Analyze's **Copy Methods
 Text**, section 5.8) and how the crystal orientations were fitted (rings and windows, background, film optics, model,
-selection rule, uncertainties); the results stay in the panel and the export. Automatic analysis with phases also
+selection rule, uncertainties), naming the phases for which no candidate met the rule; the results stay in the panel
+and the export. Automatic analysis with phases also
 includes a **Crystal orientation** section and a `crystal_orientation` record in the report JSON, and the same
 paragraph under **Methods** in report.md.
 
@@ -4987,7 +4997,12 @@ simulated cuts ([README](../tools/benchmarks/README.md)).
    on a substrate (Si given as an answer, in the notes or the file's header), Model takes that substrate too and the
    line reads *four-term DWBA on Si* (with its top layer, if the run had one). A substrate taken this way goes with
    the curve: the next curve sent replaces it with its own or removes it. A substrate you set in Model stays, and the
-   Run Log names both. A curve opened afterwards without such a record
+   Run Log names both. When that run was given **Particle shape (GISAXS)**, a Model you have not edited (no edit, fit,
+   loaded model or project) becomes the population the run reported, that shape with or without S(q) as its solution
+   had it, and **Particles** is set to **The particles in Model**, so that Predict parameters fits the shape you gave.
+   These particles go with the curve, as the substrate does: the next curve sent replaces them, and a curve without a
+   given shape gives back the Model and the **Particles** choice held before. A Model you edited keeps its particles,
+   and the Run Log names what the run fitted. A curve opened afterwards without such a record
    returns these values to what Model held before, unless you entered them yourself. When Model's angles or
    wavelength differ from those recorded with the open curve (an edit, a model loaded afterwards), the line says so
    in colour and gives the recorded values. To enter or change the

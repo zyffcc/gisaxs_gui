@@ -194,7 +194,7 @@ def test_a_ring_says_in_one_line_why_its_orientation_is_not_determined() -> None
         "q": 1.40, "herman": None, "weighted_coverage": 0.65, "reason": reason,
         "missing": [[0.0, 8.0], [40.0, 43.0], [72.0, 90.0]], "shadowed": [[72.0, 90.0]], "notes": ["|χ| 72–90° is shadowed"],
     })
-    assert text == ("Ring q ≈ 1.4 Å⁻¹: orientation not determined — only 65% of the range Hermans f needs is measured "
+    assert text == ("Ring q ≈ 1.4 Å⁻¹: f not determined — only 65% of the χ range Hermans f weighs is measured "
                     "(in a shadow at |χ| 72–90°; missing wedge below 8°). Hover for details.")
     assert detail.startswith(reason) and "shadowed" in detail
     text, detail = ring_summary({"q": 0.36, "herman": 0.52, "herman_isotropic": -0.03,

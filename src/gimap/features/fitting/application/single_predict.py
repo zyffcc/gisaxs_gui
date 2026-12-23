@@ -3,7 +3,7 @@ geometry) and what comes back (solutions as models, with their probability and p
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Optional
 
 from src.gimap.app.jobs import JobRequest
@@ -141,5 +141,29 @@ def predicted(value: dict) -> list[Predicted]:
     return out
 
 
-__all__ = ["HANDLER", "MAX_PARTICLES", "PARTICLES", "Predicted", "compositions", "cut_geometry", "cut_qz_minus",
-           "network_available", "network_file", "predict_request", "predicted"]
+GIVEN_SHAPES = ("sphere", "vertical_cylinder")
+"""The particle shapes Analyze's automatic analysis can be given (Particle shape (GISAXS)), as Model's families."""
+
+
+def model_signature(model: fm.FitModel) -> tuple:
+    """The populations of Model as ``(family, with S(q))``, values aside."""
+    return tuple((component.family, bool(component.structure)) for component in model.components)
+
+
+def given_shape_model(model: fm.FitModel, family: str, structure: bool, free: bool) -> tuple[fm.FitModel, str]:
+    """Model for a curve whose automatic analysis was given the particle shape ``family`` and reported one population
+    of it, with S(q) or not (``structure``; Send to Fitting): ``"kept"`` when Model is that population already;
+    ``"taken"``, one population of it, when Model is ``free`` (nobody edited it: no fit, edit, loaded model or
+    project); ``"other"``, Model as it is, otherwise; ``""`` for no shape."""
+    if family not in GIVEN_SHAPES:
+        return model, ""
+    if model_signature(model) == ((family, bool(structure)),):
+        return model, "kept"
+    if not free:
+        return model, "other"
+    return replace(model, components=(fm.new_component(family, structure=bool(structure)),)), "taken"
+
+
+__all__ = ["GIVEN_SHAPES", "HANDLER", "MAX_PARTICLES", "PARTICLES", "Predicted", "compositions", "cut_geometry",
+           "cut_qz_minus", "given_shape_model", "model_signature", "network_available", "network_file",
+           "predict_request", "predicted"]

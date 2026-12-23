@@ -132,7 +132,8 @@ def checked_incidence_record(record):
             or "reference_deg" not in record):
         raise ValueError(message)
     try:
-        for key in ("roll_deg", "reference_deg", "nominal_at_measurement_deg", "override_deg", "critical_angle_deg"):
+        for key in ("roll_deg", "reference_deg", "nominal_at_measurement_deg", "override_deg", "critical_angle_deg",
+                    "replaced_deg"):
             if record.get(key) is not None and not math.isfinite(record[key]):
                 raise ValueError(message)
         for key in (None, "specular", "horizon", "yoneda"):

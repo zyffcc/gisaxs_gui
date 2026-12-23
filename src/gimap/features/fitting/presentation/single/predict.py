@@ -11,6 +11,7 @@ words: ``predict_texts``, the names and sentences of ``shared/fit_names``).
 from __future__ import annotations
 
 import logging
+from dataclasses import replace
 from typing import Mapping, Optional
 
 from PyQt5.QtCore import QSignalBlocker
@@ -18,7 +19,8 @@ from PyQt5.QtCore import QSignalBlocker
 from src.gimap.app.presentation.i18n import tr, trf
 from src.gimap.app.presentation.theme import set_role
 
-from ...application.single_predict import PARTICLES, network_available, predict_request, predicted
+from ...application.single_predict import (PARTICLES, given_shape_model, model_signature, network_available,
+                                            predict_request, predicted)
 from ...application.substrate_level import (Substrate, cut_geometry_of, prediction_model, recorded_cut_geometry,
                                              same_geometry, with_cut_geometry)
 from ..predict_substrate import ON_SUBSTRATE, PredictSubstrateDialog
@@ -33,6 +35,21 @@ CUT_IN_MODEL = "Cut: αi {alpha_i}°, αf {alpha_f}°, λ {wavelength} nm"
 TWO_PATHS = "two paths, reflection fitted"
 TOOK_GEOMETRY = "Cut geometry from {name}, as Analyze recorded it: αi {alpha_i}°, αf {alpha_f}°, λ {wavelength} nm."
 KEPT_SUBSTRATE = "Substrate {substrate} kept from Model: Predict uses the four-term DWBA."
+SHAPE_WORDS = {("sphere", False): "spheres without S(q)", ("sphere", True): "spheres with S(q)",
+               ("vertical_cylinder", False): "upright cylinders without S(q)",
+               ("vertical_cylinder", True): "upright cylinders with S(q)"}
+TOOK_SHAPE = ("Model: one population of {shape}, as Analyze's automatic analysis of this frame fitted the particle "
+              "shape it was given; Predict parameters fits the particles in Model.")
+KEPT_SHAPE = ("Model holds one population of {shape}, as Analyze's automatic analysis of this frame fitted the "
+              "particle shape it was given; Predict parameters fits the particles in Model.")
+OTHER_SHAPE = ("Analyze's automatic analysis of this frame was given a particle shape and fitted {shape}; Model keeps "
+               "its particles, as you set them.")
+SHAPE_REMOVED = ("The particles taken from Analyze with the curve before are removed: this curve brings no particle "
+                 "shape, so Model and Predict's particle choice are back to what they were.")
+PARTICLES_BACK = ("This curve brings no particle shape from Analyze: Predict's particle choice is back to what it was "
+                  "before the curve before.")
+"""What Model does with the particle shape the automatic analysis of the frame sent was given
+(``single_predict.given_shape_model``)."""
 TOOK_SUBSTRATE = ("Substrate {substrate} from Analyze's automatic analysis of this frame, which fitted the cut on it: "
                   "Predict uses the four-term DWBA. Change it in Model ▸ Cut geometry and substrate….")
 OTHER_SUBSTRATE = ("Analyze's automatic analysis fitted this frame on {analyzed}; Model keeps {substrate}, as you set "
@@ -59,6 +76,7 @@ class PredictPageMixin(PredictProgressMixin):
         self.setup_predict_progress()  # the stages, the time, and what Stop keeps (predict_progress.py)
         taken = self._remembered("cut_geometry")
         self._geometry_taken = taken if isinstance(taken, dict) and {"taken", "before"} <= set(taken) else None
+        self._shape_taken = None  # (follow_given_shape)
         self.predict_substrate_button.clicked.connect(self.edit_predict_cut)
         for text, value in PARTICLES:
             self.predict_particles.addItem(tr(text), value)
@@ -146,6 +164,36 @@ class PredictPageMixin(PredictProgressMixin):
                     "grazing": cut_geometry_of(self.session.model), "substrate": None})
                 self._log(trf(SUBSTRATE_REMOVED, substrate=tr(model.substrate.label)))
             self._keep_geometry(None)
+
+    def follow_given_shape(self, shape: Optional[Mapping]) -> None:
+        """Model takes the population Analyze's automatic analysis of this frame fitted with the particle shape it was
+        given (``shape``: ``{"family", "structure"}``, Send to Fitting), and Predict parameters fits the particles in
+        Model; a Model someone edited keeps its particles. Particles taken so are the curve's: the next curve replaces
+        them with its own, or one that brings none gives back the Model and the particle choice held before."""
+        held, edited = self._shape_taken, self.session.edited  # (a fit, an edit or a loaded model or project edits it)
+        still = bool(held) and not edited and model_signature(self.session.model) == held["taken"]
+        family, structure = (shape or {}).get("family") or "", bool((shape or {}).get("structure"))
+        model, outcome = given_shape_model(self.session.model, family, structure, not edited)
+        if not outcome:
+            if still:  # (only the populations: the angles, λ and substrate are this curve's, follow_cut_geometry)
+                self.session.model = replace(self.session.model, components=held["before"])
+                self.apply_predict_settings({"particles": held["particles"]})
+                self._log(tr(PARTICLES_BACK if held.get("kept") else SHAPE_REMOVED))
+            self._shape_taken = None
+            return
+        words = tr(SHAPE_WORDS[(family, structure)])
+        if outcome == "other":
+            self._shape_taken = None
+            self._log(trf(OTHER_SHAPE, shape=words))
+            return
+        particles = self.predict_settings()["particles"]
+        if outcome == "taken" or (not edited and not still and particles != "model"):  # (“kept”: the choice changes)
+            before = held if still else {"before": self.session.model.components, "particles": particles,
+                                         "kept": outcome == "kept"}
+            self._shape_taken = {**before, "taken": model_signature(model)}
+            self.session.model = model
+        self.apply_predict_settings({"particles": "model"})
+        self._log(trf(TOOK_SHAPE if outcome == "taken" else KEPT_SHAPE, shape=words))
 
     def _keep_geometry(self, held) -> None:
         self._geometry_taken = held

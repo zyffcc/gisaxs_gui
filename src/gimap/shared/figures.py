@@ -42,8 +42,10 @@ def publication_figure(width_cm: float = COLUMN_WIDTH_CM, height_cm: float = COL
 
 
 def style_publication_axes(axes) -> None:
-    """Inward ticks on all sides, thin spines and 7–8 pt text."""
+    """Inward ticks on all sides, thin spines and 7–8 pt text (the labels of minor ticks too: a log axis spanning less
+    than a decade labels them, at the default size otherwise)."""
     axes.tick_params(direction="in", top=True, right=True, labelsize=7, length=3, width=0.6)
+    axes.tick_params(which="minor", direction="in", top=True, right=True, labelsize=7, length=1.8, width=0.5)
     for spine in axes.spines.values():
         spine.set_linewidth(0.6)
     axes.xaxis.label.set_size(8)

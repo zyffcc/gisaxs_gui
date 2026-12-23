@@ -7,7 +7,7 @@ from pathlib import Path
 
 import numpy as np
 
-from ..application.export_record import analysis_metadata
+from ..application.export_record import analysis_metadata, provenance_lines
 from ..application.pole_figure import pole_figure_csv
 
 
@@ -39,7 +39,13 @@ def _finite(value):
     return value
 
 
+WRITTEN_BY = "Analyze, Phases, Pole Figure"
+
+
 def write_crystal_export(path, analysis, indexing, records, phase, ring):
+    """The selected ring's profile, joint fit and component curves as CSV at ``path`` — the release, inputs,
+    geometry, mask, phase, q window and Fit up to χ in its ``#`` lines — and the phase results, settings and
+    sources as JSON beside it."""
     record = analysis_metadata(analysis)
     path.parent.mkdir(parents=True, exist_ok=True)
     json_path = path.with_suffix(".json")
@@ -48,9 +54,11 @@ def write_crystal_export(path, analysis, indexing, records, phase, ring):
     payload = {"kind": "GIMaP crystal orientation", "analysis": record, "indexing": indexing,
                "crystal_orientation": records}
     with path.open("w", encoding="utf-8", newline="") as out:
-        out.write(f"# source: {analysis.path}\n# frame: {record.get('frame')}\n")
+        out.write(f"# source: {analysis.path}\n")
+        out.writelines(f"# {line}\n" for line in provenance_lines(record, WRITTEN_BY, json_path.name))
         out.write(f"# phase: {phase['phase']}\n# q_window_A^-1: {ring['q_window']}\n")
-        out.write(f"# settings and joint fit: {json_path.name}\n")
+        if phase.get("fitted_up_to_chi_deg") is not None:
+            out.write(f"# fitted up to chi: {float(phase['fitted_up_to_chi_deg']):g} deg\n")
         writer = csv.writer(out)
         components = ring["components"]
         writer.writerow(["chi_deg", "observed_N", "sigma", "measured", "fit_mask", "fitted_N",

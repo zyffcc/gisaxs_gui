@@ -2671,7 +2671,7 @@ absolute difference is at most the larger of 10⁻⁹° and 10⁻⁹ times the l
 it is `conflict`. Missing or invalid input yields `unverified`. The tolerance covers numeric rounding only;
 the comparison with the frame measurement below is separate.
 
-*Incidence angle* records the nominal value from the run options, notes, Analyze command bar, a unit-labelled sample incidence in the selected frame header (or the `Sample Alpha Stage` of its side file, section 4.1), or instrument profile, in that order. A frame sum uses a header value only when its members agree. The frame measurement in §2.3 supplies a missing nominal angle (listed under *Needs attention* as *frame estimate of αi* when fewer than two features corroborate it) and replaces a nominal angle that differs by more than three measured standard errors when at least two features corroborate it. With fewer, the nominal angle is kept, and *Needs attention* names the feature, its value and how to adopt it (exit code 2). **Keep entered αi** or `--keep-incidence` retains the nominal angle and still reports the comparison. When both sources are missing, the run uses 0° and asks for αi. The JSON record keeps geometry and peak-fit values to 15 significant digits. The tool-response snapshots use the precision specified in section 14.10.
+*Incidence angle* records the nominal value from the run options, notes, Analyze command bar, a unit-labelled sample incidence in the selected frame header (or the `Sample Alpha Stage` of its side file, section 4.1), or instrument profile, in that order. A frame sum uses a header value only when its members agree. The frame measurement in §2.3 supplies a missing nominal angle (listed under *Needs attention* as *frame estimate of αi* when fewer than two features corroborate it) and replaces a nominal angle that differs by more than three measured standard errors when at least two features corroborate it. With fewer, the nominal angle is kept, and *Needs attention* names the feature, its value and how to adopt it (exit code 2). **Keep entered αi** or `--keep-incidence` retains the nominal angle and still reports the comparison. An angle entered with Review αi ▸ Use frame αi comes before the notes, is kept as a choice of the user and is recorded as the frame estimate, with the nominal angle and the source it replaced; *Decisions*, the summary and the Methods paragraph (14.12) say so. When both sources are missing, the run uses 0° and asks for αi. The JSON record keeps geometry and peak-fit values to 15 significant digits. The tool-response snapshots use the precision specified in section 14.10.
 
 **Points to check of a GIWAXS run.** Defaults that can make a number wrong without a sign in it become points to
 check (exit code 2). They qualify results the run computed, so the run is *completed with checks*:
@@ -8280,6 +8280,13 @@ named by these ranges and not by their names; the q box; for GISAXS the q range 
 
 - An item the record does not hold gives no sentence; nothing is estimated or assumed in its place. A record with an
   incidence preview says that α_i was not known and q_z is not to be used.
+- After α_i comes where it came from, when the record holds the frame's own estimate (`incidence_measurement`, 2.3)
+  with a standard error and the features it rests on (the specular reflection, the sample horizon, the Yoneda band):
+  an angle taken from the frame — by the automatic analysis, or entered with Review αi ▸ Use frame αi — is said as
+  measured on the frame from those features, with its ±, and, when it replaced a nominal angle, with that angle;
+  a nominal angle kept is followed by the frame's estimate, said to agree with it when the two lie within three
+  standard errors and otherwise to differ, q_z depending on which angle is right. Without a frame estimate nothing
+  is said.
 - For GIWAXS the solid-angle and polarisation corrections left off are said, with their spread over the curves'
   q range when the record has it (5.1a): as a percentage below 100 %, from 100 % on as a factor 1 + s, as on the
   screen. Without α_c and with 0 < α_i < 2 α_c,max (2.6) the paragraph says that q_z is the one in vacuum. With α_c it
@@ -8410,7 +8417,8 @@ selection (χ² from the statistical errors) and the criteria for *determined* (
 share of each axis above 3σ, the split of two widths about one axis only when each share is); the Hermans factor of
 the crystals (0 random, 1 perfect) and of each ring over its measured bins (−0.5 to 1); and the
 uncertainties (the covariance scaled by max(1, χ²ᵣ), the background and windows taken as exact). Phases whose fit
-did not run are not named. The paragraph gives the method, not the results.
+did not run are not named; the phases for which no candidate met the criteria are named, with the remark that their
+orientation is reported as not determined. The paragraph gives the method, not the results.
 
 Implementation: `src/gimap/shared/orientation_methods.py`.
 

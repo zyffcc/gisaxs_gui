@@ -230,7 +230,8 @@ ANALYZE_ZH = {
     'Stopping…': '正在停止…',
     'Discard': '丢弃',
     'End the run before its next step; what was found so far is kept': '在下一步开始前结束运行；已得到的结果会保留',
-    'Remove the results of the stopped run from the Results tab': '从结果标签页中移除这次已停止运行的结果',
+    ("Remove the results of the stopped run from the Results tab; the results from before it come back if "
+     "Analyze's inputs are still theirs"): "从结果标签页中移除这次已停止运行的结果；若分析页的输入未变，会重新显示此前的结果",
     'Now: {step} … {time}': '正在：{step} … {time}',
     'Stopping: the run ends before its next step …': '正在停止：运行将在下一步开始前结束 …',
     'Stopping: waiting for “{step}” to finish ({time} so far': '正在停止：等待“{step}”完成（已用 {time}',

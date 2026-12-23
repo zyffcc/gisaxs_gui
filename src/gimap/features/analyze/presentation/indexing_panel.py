@@ -70,6 +70,12 @@ STRUCTURE_FROM = "Structure: {reference}"
 
 POLE_STALE = "The frame was analysed again: press Fit Pole Figure for its pole figure."
 
+COMPOSITION_OFF = ("Its atom sites do not add up to the CIF's formula × Z: peak positions stand, its computed "
+                   "intensities may be off (Symmetry column).")
+"""What the line under the buttons says after reading a CIF whose sites and formula disagree (in place of
+“See the Symmetry column.”)."""
+
+
 class IndexingPanel(QDialog, IndexingView, CrystalOrientationMixin, CellRefinementMixin):
     def __init__(self, page: QWidget):
         super().__init__(page)
@@ -147,7 +153,8 @@ class IndexingPanel(QDialog, IndexingView, CrystalOrientationMixin, CellRefineme
                 messages.append((Path(path).name, None, str(error), False))
                 continue
             spec = self.model.phases[selected]
-            messages.append((Path(path).name, spec.name, None, bool(spec.warnings)))
+            mismatch = bool(spec.composition.get("composition_warning"))
+            messages.append((Path(path).name, spec.name, None, COMPOSITION_OFF if mismatch else bool(spec.warnings)))
         if selected is not None:
             self._changed(select=selected)
         if messages:
@@ -184,7 +191,8 @@ class IndexingPanel(QDialog, IndexingView, CrystalOrientationMixin, CellRefineme
                 lines.append(f"{file} — " + trf("Could not read the CIF: {error}", error=tr(error)))
             else:
                 read = trf("Read {name} from {file}.", name=name, file=file)
-                lines.append(read + (" ⚠ " + tr("See the Symmetry column.") if warning else ""))
+                said = tr(warning) if isinstance(warning, str) else tr("See the Symmetry column.")
+                lines.append(read + (" ⚠ " + said if warning else ""))
         self._last_read_text = "\n".join(lines)
         self.status_label.setText(self._last_read_text)
 

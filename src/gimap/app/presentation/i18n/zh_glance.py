@@ -72,7 +72,7 @@ GLANCE_ZH = {
     "Background beside the ring above it": "环旁的背景高于环",
     "background beside the ring above it": "环旁的背景高于环",
     "f not determined": "f 未确定",
-    "{percent} % oriented": "取向部分 {percent} %",
+    "{percent} % of the ring oriented": "此环取向部分 {percent} %",
     "pole fit not determined": "极图拟合未确定",
     "Orientation of {phase}": "{phase} 的取向",
     "the fit misses most at |χ| = {chi}°, near the horizon: set Fit up to χ to about {limit}° in Pole Figure with "
@@ -126,4 +126,10 @@ GLANCE_ZH = {
     "{shape} given": "给定{shape}",
     "spheres": "球",
     "upright cylinders": "竖直圆柱",
+    "{phases} on one peak only":
+        "{phases} 仅靠一个峰",
+    "A phase indexed by a single peak is not confirmed by a second reflection: any phase with a reflection at that q fits as well. Phases ▸ Rank Phases says how likely a chance match is; a frame reaching further in q, or the phase's other strong reflections, would decide it.":
+        "只由一个峰指标化的物相没有第二个反射来确认：任何在该 q 处有反射的物相都同样吻合。“物相 ▸ 相排序”给出偶然吻合的可能性；q 范围更大的帧，或该物相其他强反射，才能确定。",
+    "On one peak only: {phases}; no second reflection confirms the phase.":
+        "仅靠一个峰：{phases}；没有第二个反射来确认该物相。",
 }

@@ -22,8 +22,8 @@ from src.gimap.app.presentation.theme import theme_manager
 from src.gimap.shared.hkl_labels import hkl_label
 from src.gimap.shared.numbers import size_text as bound_size
 from src.gimap.shared.orientation_notes import (POLE_DIAGNOSTIC, POLE_RESULT, coverage_warning, crystallinity_text,
-                                                one_direction_text, orientation_notes, two_directions_found,
-                                                two_fit_line)
+                                                one_direction_text, orientation_notes, range_ends,
+                                                two_directions_found, two_fit_line, wide_range)
 
 from ..application import herman_texts
 from ..application.pipeline_phases import POLE_NEXT, pole_estimate
@@ -310,6 +310,13 @@ def ring_summary(ring: dict) -> tuple[str, str]:
     return headline, "\n".join(details)
 
 
+RING_PART = "Ring q ≈ {q} Å⁻¹: {f} — only {covered} of the χ range Hermans f weighs is measured. Hover for details."
+RING_PART_GAPS = ("Ring q ≈ {q} Å⁻¹: {f} — only {covered} of the χ range Hermans f weighs is measured ({gaps}). Hover "
+                  "for details.")
+"""A ring whose f needs more of the χ range than was measured: the range of f when the scan gives one (Results' f
+between …), else that f is not determined; an oriented share fitted to the ring may stand beside it."""
+
+
 def _measured_summary(ring: dict, reasons: str) -> str:
     q = f"{ring.get('q'):.4g}"
     texture = words(ring.get("texture"))
@@ -328,11 +335,15 @@ def _measured_summary(ring: dict, reasons: str) -> str:
         if missing and missing[0][0] == 0.0:
             gaps.append(trf("missing wedge below {angle}°", angle=f"{missing[0][1]:.0f}"))
         values = {"q": q, "covered": f"{covered:.0%}"}
+        limits = wide_range((ring.get("pole_figure") or {}).get("systematics") or {})
+        if limits:  # (the range is the answer, as Results gives it: not “not determined”)
+            low, high = range_ends(limits)
+            values["f"] = trf("f between {low} and {high}", low=low, high=high)
+        else:
+            values["f"] = tr("f not determined")
         if gaps:
-            return trf("Ring q ≈ {q} Å⁻¹: orientation not determined — only {covered} of the range Hermans f needs "
-                       "is measured ({gaps}). Hover for details.", gaps=listed(gaps, "; "), **values)
-        return trf("Ring q ≈ {q} Å⁻¹: orientation not determined — only {covered} of the range Hermans f needs "
-                   "is measured. Hover for details.", **values)
+            return trf(RING_PART_GAPS, gaps=listed(gaps, "; "), **values)
+        return trf(RING_PART, **values)
     return trf("Ring q ≈ {q} Å⁻¹: {reason}", q=q, reason=words(ring.get("reason")) or texture)
 
 

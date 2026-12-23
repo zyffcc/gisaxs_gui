@@ -2,6 +2,8 @@
 
 from math import isclose
 
+from src.gimap.shared.geometry.incidence_support import adopted_from_frame
+from src.gimap.shared.hkl_labels import hkl_label
 from src.gimap.shared.numbers import applied_angle, format_number
 from src.gimap.shared.orientation_notes import background_above, range_ends, wide_range
 
@@ -25,6 +27,7 @@ WHY_ANGLE = {
 }
 """Why the αi used is the one it is, after the sentence that the nominal and measured values differ
 (``incidence_record`` decisions)."""
+ADOPTED_LINE = "αi {measurement}° is the frame estimate, entered by request in place of the nominal {nominal}°."
 
 
 SECTORS = {"mainly out-of-plane": "out", "out-of-plane only": "out", "mainly in-plane": "in", "in-plane only": "in",
@@ -122,6 +125,18 @@ def _pole_figures_measured(report) -> bool:
             or any(ring.get("herman") is not None for ring in report.get("rings") or ()))
 
 
+ONE_PEAK_LINE = "On one peak only: {phases}; no second reflection confirms the phase."
+
+
+def one_peak_phases(matched) -> list[str]:
+    """The phases that index exactly one of the peaks (in the order they first appear)."""
+    counts: dict[str, int] = {}
+    for peak in matched:
+        if peak.get("phase"):
+            counts[str(peak["phase"])] = counts.get(str(peak["phase"]), 0) + 1
+    return [name for name, count in counts.items() if count == 1]
+
+
 def review_count(peaks):
     """Count each peak once, even when several checks apply to it."""
     return sum(bool(p.get("flags") or p.get("caveat")) for p in peaks)
@@ -158,6 +173,8 @@ def result_lines(report, word=str):
     else:
         lines = [word("{matched} of {total} peaks indexed to candidate phases ({ambiguous} ambiguous).").format(
             matched=len(matched), total=len(peaks), ambiguous=ambiguous)]
+        if single := one_peak_phases(matched):
+            lines[0] += " " + word(ONE_PEAK_LINE).format(phases=", ".join(single))
         if orientation := orientation_line(peaks, word, _pole_figures_measured(report)):
             lines.append(orientation)
         if beyond := out_of_reach_line(peaks, word):
@@ -171,6 +188,9 @@ def result_lines(report, word=str):
             used=applied_angle(report["geometry"]["incidence_deg"], incidence))
         reason = WHY_ANGLE.get(incidence.get("decision"))
         lines.append(line + (" " + word(reason) if reason else ""))
+    elif adopted_from_frame(incidence) and measured is not None and incidence.get("replaced_deg") is not None:
+        lines.append(word(ADOPTED_LINE).format(measurement=format_number(measured, error),
+                                               nominal=format_number(incidence["replaced_deg"])))
     if not matched and not (problem or no_detection(report)):
         lines.append(word("No phase matched the measured peaks.") if report.get("phase_assignment") else
                      word("No phase assignments recorded."))
@@ -195,7 +215,8 @@ def result_lines(report, word=str):
                 orientation = orientation_text(ring, word)
                 if peak.get("ambiguous"):
                     orientation += " · " + word("several reflections of this phase at this q")
-            results.append(f"{peak.get('hkl') or ''} · {peak_value(peak, 'q', value_only=True)} Å⁻¹ · {orientation}")
+            # (the label of the table: 002/110 where two reflections of the phase share the window)
+            results.append(f"{hkl_label(peak)} · {peak_value(peak, 'q', value_only=True)} Å⁻¹ · {orientation}")
         if len(results) == bool(crystal):
             results.append(word("no ring orientation measured"))
             for peak in phase_peaks:

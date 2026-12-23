@@ -35,7 +35,8 @@ def test_a_wide_systematic_range_is_the_answer_given_to_two_decimals() -> None:
 
 def test_each_ring_row_is_marked_by_how_much_of_its_answer_is_given() -> None:
     row = _row(_ring())
-    assert row.mark == OK and row.value == "f = 0.1400 ± 0.0030 · FWHM 12.00 ± 0.50° · 30.0 ± 2.0 % oriented"
+    assert row.mark == OK
+    assert row.value == "f = 0.1400 ± 0.0030 · FWHM 12.00 ± 0.50° · 30.0 ± 2.0 % of the ring oriented"
     row = _row(_ring(limits=(0.0711, 0.157)))
     assert row.mark == PARTIAL and row.value.startswith("f between 0.07 and 0.16 · FWHM 12.00")
     row = _row(_ring(reasons=["reduced χ² exceeds 5"]))
@@ -92,3 +93,32 @@ def test_an_undetermined_crystal_orientation_qualifies_a_completed_run() -> None
     refraction = {"item": "refraction", "why": "…", "option": "critical_angle_deg", "hint": "…"}
     assert orientation_checks_only({"ok": True, "needs_attention": [point, refraction]})
     assert not orientation_checks_only({"ok": True, "needs_attention": [point, {**refraction, "item": "X-ray energy"}]})
+
+
+def test_a_partly_measured_ring_heads_with_its_range_of_f_not_an_undetermined_orientation() -> None:
+    """Results give f between … for it; the line above its details says the same, and that the width and oriented
+    share beside it are this ring's (they are not contradicted by “orientation not determined”)."""
+    from src.gimap.features.assistant.presentation.guided_text import ring_summary
+
+    reason = "Only 77% of the orientation range Hermans f weighs (sin χ) is measured at this q (|χ| 4–75°)."
+    ring = dict(_ring(herman=None, limits=(0.05, 0.33), coverage=0.77), reason=reason, missing=[[0.0, 4.0]])
+    text, _detail = ring_summary(ring)
+    assert text.startswith("Ring q ≈ 1 Å⁻¹: f between 0.05 and 0.33 — only 77% of the χ range Hermans f weighs is "
+                           "measured (missing wedge below 4°).")
+    assert "orientation not determined" not in text
+
+
+
+def test_the_partly_measured_ring_texts_have_their_chinese():
+    from src.gimap.app.presentation.i18n import translate
+    from src.gimap.features.assistant.presentation import guided_tables
+
+    for text in (guided_tables.RING_PART, guided_tables.RING_PART_GAPS):
+        zh = translate(text, "zh")
+        assert zh not in ("", text) and set(_fields(zh)) == set(_fields(text))
+
+
+def _fields(template):
+    import string
+
+    return [name for _, name, _, _ in string.Formatter().parse(template) if name]

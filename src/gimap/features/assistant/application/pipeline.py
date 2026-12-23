@@ -54,7 +54,7 @@ from .pipeline_layers import LayerStepsMixin
 from .pipeline_phases import PhaseStepsMixin
 from .pipeline_progress import FrameChanged, PipelineStopped, frame_changed, same_file
 from .pipeline_report import calibration_quality, compact_report
-from .pipeline_roll import choose_frame_angles
+from .pipeline_roll import FRAME_SOURCE, choose_frame_angles, frame_entered_why
 from .powder_procedure import PowderProcedureMixin
 from .pipeline_rows import peak_rows as _peak_rows
 from .pipeline_rows import header_values, peak_search as _peak_search
@@ -486,13 +486,18 @@ class StandardPipeline(GeometryStepsMixin, GisaxsProcedureMixin, LayerStepsMixin
         # profile's: the run takes it when neither the options nor the notes give one, and never asks for αi then.
         override = status.get("incidence_override")
         self._incidence_suggestion = status.get("incidence_suggestion")
-        for value, source in (
-            (options.incidence_deg, "given"), (incidence_from_notes(options.notes), "the notes"), (override, None),
-        ):
+        noted = incidence_from_notes(options.notes)
+        # The frame estimate entered in Analyze (Use frame αi) answers the run's own question on αi: it beats the
+        # notes, whose angle it was entered against, but not an angle given for this run.
+        from_frame = override is not None and status.get("incidence_override_source") == FRAME_SOURCE
+        order = ((options.incidence_deg, "given"), (override, None), (noted, "the notes")) if from_frame else (
+            (options.incidence_deg, "given"), (noted, "the notes"), (override, None))
+        for value, source in order:
             if value is not None:
                 self._incidence, self._incidence_kept = float(value), source is None
-                self._incidence_source = source or "Analyze command bar"
-                why = FROM_COMMAND_BAR if source is None else f"from {source}"
+                self._incidence_source = source or (FRAME_SOURCE if from_frame else "Analyze command bar")
+                why = (frame_entered_why(status.get("incidence_replaced")) if from_frame else FROM_COMMAND_BAR) \
+                    if source is None else f"from {source}"
                 if source is not None and override is not None and abs(float(override) - self._incidence) > 1e-9:
                     why = REPLACES_COMMAND_BAR[source].format(value=f"{float(override):g}")
                 self._decide("incidence angle", f"αi = {self._incidence:g}°", why)

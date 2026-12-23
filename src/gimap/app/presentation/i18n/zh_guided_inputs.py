@@ -137,4 +137,14 @@ GUIDED_INPUTS_ZH = {
         "可选：没有这些结果也成立。给出你知道的，再运行一次，比较两次的 χ²ᵣ：",
     "Not known (the network chooses)": "不知道（由网络选择）",
     "Not known (no substrate in the model)": "不知道（模型中不用基底）",
+    " · Frame estimate, entered by request":
+        " · 按要求填入的帧估计值",
+    "frame estimate, entered by request":
+        "帧估计值，按要求填入",
+    "Entered αi {value}° · from the frame estimate (Use frame αi)":
+        "填入的 αi {value}° · 取自帧估计（采用帧估计 αi）",
+    "It replaces αi {value}° ({source})":
+        "它取代了 αi {value}°（{source}）",
+    "The stopped run was discarded: the results from before it are shown again.":
+        "已丢弃停止的运行：重新显示此前的结果。",
 }

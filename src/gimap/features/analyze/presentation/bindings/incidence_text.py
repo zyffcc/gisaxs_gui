@@ -1,7 +1,8 @@
 """Display frame-derived incidence and its comparison with the angle entered in Analyze."""
 
 from src.gimap.app.presentation.i18n import tr, trf
-from src.gimap.shared.geometry.incidence_support import corroborated, leading_feature, supporting_features
+from src.gimap.shared.geometry.incidence_support import (adopted_from_frame, corroborated, leading_feature,
+                                                         supporting_features)
 from src.gimap.shared.material_optics import MATERIALS
 from src.gimap.shared.numbers import format_number
 
@@ -16,6 +17,9 @@ BY_MATERIAL = ("The Yoneda band gives αi by the layer that makes it: {values}. 
 """Every material's αi from the same band row: which layer makes the band is the person's choice, and it decides."""
 MATERIAL_NAMES = {"glass": "Plate glass"}
 FEATURE_WORDS = {"specular": "the specular-like spot", "horizon": "the shadow edge", "yoneda": "the Yoneda band"}
+ADOPTED = "Using the frame estimate, entered by request (Review αi ▸ Use frame αi)."
+ADOPTED_REPLACED = ("Using the frame estimate, entered by request (Review αi ▸ Use frame αi). It replaces the nominal "
+                    "{value}°.")
 
 
 def measured_incidence(record):
@@ -72,6 +76,9 @@ def incidence_text(record, kind):
         if reference is not None and record.get("deg") is not None and abs(reference - record["deg"]) > 3 * record["error_deg"]:
             observed.append(trf("Keeping αi at {value}° by request. It differs from the measurement by more than 3σ.",
                                 value=f"{reference:g}"))
+        elif adopted_from_frame(record):
+            replaced = record.get("replaced_deg")
+            observed.append(tr(ADOPTED) if replaced is None else trf(ADOPTED_REPLACED, value=f"{float(replaced):g}"))
         else:
             observed.append(tr("Using the entered αi."))
     return "\n".join(observed)

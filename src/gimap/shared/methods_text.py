@@ -295,7 +295,10 @@ def _recorded(record: Mapping[str, Any]) -> list:
     preview = (record.get("geometry_resolution") or {}).get("incidence_preview")
     incidence = _number(geometry.get("incidence_deg"))
     if kind in ("giwaxs", "gisaxs") and not preview and incidence is not None and incidence > 0:  # 0°: not known
-        sentences = [Phrase(RECORDED_GRAZING, {**values, "incidence": _g(incidence)})]
+        from src.gimap.shared.methods_incidence import incidence_sentences
+
+        sentences = [Phrase(RECORDED_GRAZING, {**values, "incidence": _g(incidence)}),
+                     *incidence_sentences(record.get("incidence_measurement") or {}, incidence)]
     else:
         sentences = [Phrase(RECORDED, values)]
         if kind in ("giwaxs", "gisaxs"):
@@ -832,11 +835,14 @@ def methods_text(record: Mapping[str, Any], translate: Callable[[str], str] = st
     return text
 
 
+from src.gimap.shared.methods_incidence import TEMPLATES as _INCIDENCE  # noqa: E402 - (it reads Phrase lazily)
+
 TEMPLATES = tuple(dict.fromkeys(
     [value for name, value in globals().items() if name.isupper() and isinstance(value, str)
      and name not in ("REPOSITORY_URL", "SOFTWARE", "CRITICAL_DEFAULT")] + list(ERRORS.values())
     + list(CALIBRATION_METHODS.values()) + list(ENERGY_SOURCES.values()) + list(HEADER_GEOMETRY.values())
-    + list(PLACEHOLDER_GEOMETRY.values()) + list(TYPED_GEOMETRY.values()) + list(WAVELENGTH_SOURCES.values())))
+    + list(PLACEHOLDER_GEOMETRY.values()) + list(TYPED_GEOMETRY.values()) + list(WAVELENGTH_SOURCES.values())
+    + list(_INCIDENCE)))
 """Every template a paragraph can use (each needs its translation)."""
 
 __all__ = ["Listing", "Phrase", "TEMPLATES", "calibration_in_use", "mask_edits_in_effect", "methods_sentences",

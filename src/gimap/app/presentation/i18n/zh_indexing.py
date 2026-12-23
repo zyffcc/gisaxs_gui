@@ -179,7 +179,10 @@ INDEXING_ZH = {
         "比“结果”的峰位表默认拟合的多。",
     "{n} phases ranked against the {k} of {found} peaks of I(q) ({low}–{high} Å⁻¹) that {phases} leave unexplained.":
         "已将 {n} 个物相与 I(q)（{low}–{high} Å⁻¹）的 {found} 个峰中 {phases} 解释不了的 {k} 个峰比对排序。",
-    "{n} of {total} ({share} of the area)": "{total} 个中的 {n} 个（占面积的 {share}）",
+    "{n} of {total} peaks ({share} of their area)": "{total} 个峰中的 {n} 个（占这些峰面积的 {share}）",
+    ("{text}: the share of the summed area of the peaks of I(q) that this phase's rings explain. It ranks the phases; "
+     "it is not an amount of the phase (structure factors, multiplicities and texture differ between phases)."):
+        "{text}：该物相的环所解释的 I(q) 峰的面积之和所占的比例。它用于给物相排序，不是该物相的含量（各物相的结构因子、多重度和织构不同）。",
     "{share} seen": "看到 {share}",
     "; not seen: {rings}": "；未看到：{rings}",
     "no ring in the q range": "q 范围内没有环",

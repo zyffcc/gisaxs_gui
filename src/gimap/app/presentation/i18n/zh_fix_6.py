@@ -54,10 +54,6 @@ FIX_6_ZH = {
     "The frame estimate αi = {value}° excludes the nominal {reference}° only in combination: no feature of the frame "
     "excludes it on its own, so the nominal angle was kept.":
         "帧估计值 αi = {value}° 只有在合并后才排除参考值 {reference}°：没有任何单个特征能单独排除它，因此保留了参考角度。",
-    "If the logbook gives {rounded}°, use it: Review αi ▸ Use frame αi, or --incidence-deg {option}. If "
-    "{reference}° holds, select Keep entered αi or pass --keep-incidence.":
-        "若实验记录给出 {rounded}°，请采用它：点“核对 αi ▸ 采用帧估计 αi”，或使用 --incidence-deg {option}。"
-        "若 {reference}° 正确，请勾选“保留输入的 αi”或使用 --keep-incidence。",
     "The frame estimate αi = {value}° that supplies the missing angle rests on {feature} alone: no second feature of "
     "the frame confirms it.":
         "补全缺失入射角的帧估计值 αi = {value}° 只依据{feature}：帧中没有第二个特征印证它。",

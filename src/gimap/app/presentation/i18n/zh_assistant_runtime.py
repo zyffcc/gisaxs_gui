@@ -102,10 +102,6 @@ ASSISTANT_RUNTIME_ZH = {
     "Ring q ≈ {q} Å⁻¹: f = {f} (a random ring would give {random} here) — {texture}":
         "环 q ≈ {q} Å⁻¹：f = {f}（随机取向的环在这里会给出 {random}）—— {texture}",
     "Ring q ≈ {q} Å⁻¹: f = {f} — {texture}": "环 q ≈ {q} Å⁻¹：f = {f} —— {texture}",
-    "Ring q ≈ {q} Å⁻¹: orientation not determined — only {covered} of the range Hermans f needs is measured ({gaps}). Hover for details.":
-        "环 q ≈ {q} Å⁻¹：取向无法确定 —— Hermans 取向因子 f 所需的范围只测到了 {covered}（{gaps}）。鼠标悬停可看详情。",
-    "Ring q ≈ {q} Å⁻¹: orientation not determined — only {covered} of the range Hermans f needs is measured. Hover for details.":
-        "环 q ≈ {q} Å⁻¹：取向无法确定 —— Hermans 取向因子 f 所需的范围只测到了 {covered}。鼠标悬停可看详情。",
     "Ring q ≈ {q} Å⁻¹: {reason}": "环 q ≈ {q} Å⁻¹：{reason}",
     "in a shadow at |χ| {ranges}": "|χ| {ranges} 在阴影中",
     "missing wedge below {angle}°": "{angle}° 以下为缺失楔形区",
@@ -488,6 +484,8 @@ ASSISTANT_RUNTIME_ZH = {
     "the horizontal cut must be symmetric about qy = 0; the direct beam itself is hidden by the beam stop":
         "水平切线应当关于 qy = 0 对称；直射束本身被束流挡块遮住",
     "already on the symmetry axis": "已在对称轴上",
+    "Ring q ≈ {q} Å⁻¹: {f} — only {covered} of the χ range Hermans f weighs is measured. Hover for details.":
+        "环 q ≈ {q} Å⁻¹：{f} —— Hermans 取向因子 f 所加权的 χ 范围只测到了 {covered}。鼠标悬停可看详情。",
+    "Ring q ≈ {q} Å⁻¹: {f} — only {covered} of the χ range Hermans f weighs is measured ({gaps}). Hover for details.":
+        "环 q ≈ {q} Å⁻¹：{f} —— Hermans 取向因子 f 所加权的 χ 范围只测到了 {covered}（{gaps}）。鼠标悬停可看详情。",
 }
-
-__all__ = ["ASSISTANT_RUNTIME_ZH"]

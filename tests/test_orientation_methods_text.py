@@ -76,6 +76,18 @@ def test_a_fit_up_to_a_chi_below_90_degrees_is_said() -> None:
     assert "拟合和每个环的 Hermans 因子只用了 |χ| ≤ 75° 的格点。" in zh
 
 
+def test_a_phase_whose_orientation_met_no_criterion_is_named_as_not_determined() -> None:
+    """A number quoted from its table (an oriented share, a ring's f) is then not read as an orientation."""
+    assert "not determined" not in orientation_methods_text([_phase()])
+    one = orientation_methods_text([_phase(determined=False), _phase(phase="Invented iodide")])
+    assert ("For Invented perovskite no candidate met these criteria, so its orientation is reported as not "
+            "determined.") in one and "Invented iodide no candidate" not in one
+    two = orientation_methods_text([_phase(determined=False), _phase(phase="Invented iodide", determined=False)])
+    assert "For Invented perovskite and Invented iodide no candidate met these criteria, so their orientations" in two
+    zh = orientation_methods_text([_phase(determined=False)], lambda text: translate(text, "zh") or text)
+    assert "Invented perovskite 没有任何候选模型满足这些判据，因此其取向报告为未确定。" in zh
+
+
 def test_every_sentence_has_its_chinese() -> None:
     assert [template for template in TEMPLATES if not translate(template, "zh")] == []
     zh = orientation_methods_text([_phase()], lambda text: translate(text, "zh") or text)

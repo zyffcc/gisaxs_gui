@@ -64,7 +64,8 @@ def test_a_saved_plot_draws_every_reflection_as_a_stick_under_the_curve_and_labe
                             marks=marks, mark_names=[("A", "#1f77b4"), ("B", "#ff7f0e")])
     finally:
         figures.save_figure = saved
-    curves, strip = captured["figure"].axes
+    (curves,) = captured["figure"].axes
+    (strip,) = curves.child_axes  # (an inset right under the curves: the layout puts no gap between them)
     assert strip.get_xlabel() == "q (Å⁻¹)" and curves.get_xlabel() == ""
     sticks = [item for item in strip.collections if isinstance(item, LineCollection)]
     assert sum(len(item.get_segments()) for item in sticks) == 3  # 4.0 lies beyond the curve: left out
@@ -99,9 +100,10 @@ def test_a_phase_without_atom_sites_draws_sticks_of_one_height() -> None:
     assert {line[3] for line in _lines(with_atoms=False)} == {0.5}
 
 
-def test_labels_hanging_below_a_short_panel_do_not_squeeze_it_and_the_legend_has_a_ground() -> None:
+def test_labels_hanging_below_a_short_panel_do_not_squeeze_it_and_the_legend_stands_under_it() -> None:
     """Many labelled reflections over a short panel (the I(q) of Save Image and Plots): labels that reach below
-    the frame are cut there; the layout keeps the panel's height (it once shrank it to a strip)."""
+    the frame are cut there; the layout keeps the panel's height (it once shrank it to a strip); the legend stands
+    under the panel, clear of the labels along its top."""
     import numpy as np
 
     from src.gimap.features.analyze.infrastructure.adapters.figures import curve_axes, draw_curves
@@ -117,4 +119,8 @@ def test_labels_hanging_below_a_short_panel_do_not_squeeze_it_and_the_legend_has
     figure.canvas.draw()
     assert axes.get_position().height > 0.5  # (0.39 when the labels were in the layout)
     assert all(not text.get_in_layout() for text in axes.texts)
-    assert axes.get_legend().get_frame().get_alpha() == 0.85
+    assert axes.get_legend() is None
+    legend = sticks.get_legend()
+    renderer = figure.canvas.get_renderer()
+    assert legend.get_window_extent(renderer).y1 < sticks.get_window_extent(renderer).y0  # under the strip
+    assert {text.get_text() for text in legend.get_texts()} == {"full ring", "in plane", "Invented phase"}

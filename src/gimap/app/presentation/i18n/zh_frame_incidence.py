@@ -92,4 +92,12 @@ FRAME_INCIDENCE_ZH = {
         "αi {value}° 是为 {folder} 里的帧输入的。点“保留”（或在 αi 框里按回车）把它保留给这个文件夹，或输入这个文件夹的 αi。",
     "Not used in transmission: there is no incidence angle and no film surface. A grazing-incidence frame: choose GISAXS "
     "or GIWAXS in the command bar.": "透射测量不用：没有入射角，也没有薄膜表面。掠入射的帧请在命令栏中选 GISAXS 或 GIWAXS。",
+    "Using the frame estimate, entered by request (Review αi ▸ Use frame αi).":
+        "使用按要求填入的帧估计值（核对 αi ▸ 采用帧估计 αi）。",
+    "Using the frame estimate, entered by request (Review αi ▸ Use frame αi). It replaces the nominal {value}°.":
+        "使用按要求填入的帧估计值（核对 αi ▸ 采用帧估计 αi），它取代了参考值 {value}°。",
+    "αi {measurement}° is the frame estimate, entered by request in place of the nominal {nominal}°.":
+        "αi {measurement}° 是按要求填入的帧估计值，取代了参考值 {nominal}°。",
+    "If the logbook gives {rounded}°, use it: Review αi ▸ Use frame αi, or --incidence-deg {option}. If {reference}° holds, select Keep entered αi or pass --keep-incidence. If the logbook is not certain, look for the angle in the instrument's own log: one feature does not settle αi, and q_z depends on it.":
+        "若实验记录给出 {rounded}°，请采用它：点“核对 αi ▸ 采用帧估计 αi”，或使用 --incidence-deg {option}。若 {reference}° 正确，请勾选“保留输入的 αi”或使用 --keep-incidence。若实验记录也不确定，请查仪器自己的日志：只靠一个特征不能确定 αi，而 q_z 取决于它。",
 }

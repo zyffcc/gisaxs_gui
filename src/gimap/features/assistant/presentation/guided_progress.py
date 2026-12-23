@@ -47,6 +47,9 @@ PASSED_OVER = {FRAMES: "one frame, the one shown", GEOMETRY: "already set (the g
 """Why a step was passed over, where not because it was not needed."""
 
 
+DISCARD_TIP = ("Remove the results of the stopped run from the Results tab; the results from before it come back if "
+               "Analyze's inputs are still theirs")
+
 class GuidedProgressPanel(QFrame):
     stopRequested = pyqtSignal()
     saveRequested = pyqtSignal()
@@ -98,7 +101,7 @@ class GuidedProgressPanel(QFrame):
         self.save_button.setObjectName("guidedProgressSave")
         self.discard_button = QPushButton(tr("Discard"), self)
         self.discard_button.setObjectName("guidedProgressDiscard")
-        self.discard_button.setToolTip(tr("Remove the results of the stopped run from the Results tab"))
+        self.discard_button.setToolTip(tr(DISCARD_TIP))
         after.addWidget(self.save_button)
         after.addWidget(self.discard_button)
         after.addStretch(1)

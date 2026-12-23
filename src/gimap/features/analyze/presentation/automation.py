@@ -20,6 +20,7 @@ from PyQt5.QtCore import QSignalBlocker
 
 from src.gimap.shared.geometry import DetectorGeometry
 from src.gimap.shared.geometry.detector_tilt import DetectorTilt
+from src.gimap.shared.geometry.incidence_support import FRAME_SOURCE
 
 from ..application import model_free_summary, q_from_two_theta, refine_center_by_symmetry, regions_from_dicts, ring_frame
 from ..application.export_record import analysis_metadata, binning, error_model
@@ -94,9 +95,18 @@ def _override_source(entered, frame_entered, analysis) -> str:
     ``"entered"`` (another frame open, or the field changed since)."""
     if entered is None or not frame_entered or analysis is None:
         return "entered"
-    value, path, index = frame_entered
+    value, path, index = frame_entered[:3]
     same_frame = (getattr(analysis, "path", None), getattr(analysis, "frame_index", None)) == (path, index)
-    return "frame estimate" if same_frame and abs(float(entered) - float(value)) < 5e-4 else "entered"
+    return FRAME_SOURCE if same_frame and abs(float(entered) - float(value)) < 5e-4 else "entered"
+
+
+def _replaced(entered, frame_entered, analysis) -> Optional[dict]:
+    """``{"deg", "source"}``: the nominal angle the frame estimate in the field replaced (``None``: none, or the field
+    no longer holds the frame estimate)."""
+    if _override_source(entered, frame_entered, analysis) != FRAME_SOURCE or len(frame_entered) < 4:
+        return None
+    degrees, source = frame_entered[3]
+    return None if degrees is None else {"deg": float(degrees), "source": source or ""}
 
 class AnalyzeAutomation(IndexingAutomationMixin, SampleRollAutomationMixin, GeometryOriginAutomationMixin):
     def __init__(self, page):
@@ -159,6 +169,8 @@ class AnalyzeAutomation(IndexingAutomationMixin, SampleRollAutomationMixin, Geom
             "incidence_override": state.incidence_deg,
             "incidence_override_source": _override_source(
                 state.incidence_deg, getattr(self._page, "_frame_entered", None), state.analysis),
+            "incidence_replaced": _replaced(state.incidence_deg, getattr(self._page, "_frame_entered", None),
+                                            state.analysis),
             "incidence_suggestion": getattr(self._page, "_incidence_suggestion", None),  # last session's, not used
         }
         analysis = state.analysis

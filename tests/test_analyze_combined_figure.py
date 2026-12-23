@@ -1,6 +1,7 @@
 """Save Image and Plots: the image as shown and both plots of Analyze as one figure two columns wide, (a) to (c)."""
 
 import numpy as np
+import pytest
 from PIL import Image
 from PyQt5.QtWidgets import QFileDialog
 
@@ -29,6 +30,39 @@ def test_the_figure_is_two_columns_wide_with_a_panel_per_plot(tmp_path):
     one = write_image_and_plots(tmp_path / "one.svg", image, plots=[{"curves": []}, _plot("I(χ)", "χ")]).read_text(
         encoding="utf-8")
     assert "(b)" in one and "(c)" not in one  # a plot without a curve is left out, the letters stay in order
+
+
+@pytest.mark.parametrize("phases", [2, 5])
+def test_many_reflections_and_curves_keep_the_i_of_q_panel_readable(tmp_path, monkeypatch, phases):
+    """Three curves, two or five phases and a dozen labelled reflections: the I(q) panel keeps most of its room (it
+    was once squeezed into two thin strips), the legend stands under it and the log axis labels are publication
+    size."""
+    from src.gimap.features.analyze.infrastructure.adapters import combined_figure
+
+    captured = {}
+    monkeypatch.setattr(combined_figure, "save_figure", lambda figure, path: captured.setdefault("figure", figure))
+    q = np.linspace(0.1, 4.8, 600)
+    curves = [(name, q, scale * (12 + 30 * np.exp(-0.5 * ((q - 1.0) / 0.01) ** 2))) for name, scale in
+              (("full ring", 1.0), ("in plane", 0.9), ("out of plane", 1.1))]
+    marks = [("#e6a800", x, f"{index}{index}0", 0.5) for index, x in enumerate(np.linspace(0.7, 2.9, 12))]
+    colors = ["#22c3e6", "#c0392b", "#27ae60", "#8e44ad"][:phases - 1]
+    marks += [(color, x + 0.05 * n, "", 0.6) for n, color in enumerate(colors) for x in (0.9, 1.8, 2.7)]
+    names = [("Invented A", "#e6a800"), *((f"Invented {chr(66 + n)}", color) for n, color in enumerate(colors))]
+    plot = {"curves": curves, "x_label": "q (Å⁻¹)", "y_label": "I (counts/pixel)", "title": "I(q)", "marks": marks,
+            "mark_names": names}
+    write_image_and_plots(tmp_path / "f.png", np.ones((30, 40)), plots=[plot, _plot("I(χ)", "χ")],
+                          extent=(-1, 3, 0, 3), origin_upper=False)
+    figure = captured["figure"]
+    figure.canvas.draw()
+    renderer = figure.canvas.get_renderer()
+    titled = {axes.get_title(): axes for axes in figure.axes}
+    curves_axes, chi_axes = titled["I(q)"], titled["I(χ)"]
+    assert curves_axes.get_position().height > 0.6 * chi_axes.get_position().height
+    (strip,) = curves_axes.child_axes
+    legend = strip.get_legend()
+    assert legend.get_window_extent(renderer).y1 < strip.get_window_extent(renderer).y0
+    assert legend.get_window_extent(renderer).y0 > chi_axes.get_tightbbox(renderer).y1  # above panel (c)
+    assert all(label.get_fontsize() <= 8 for label in curves_axes.yaxis.get_ticklabels(minor=True))
 
 
 def test_the_page_saves_the_q_map_with_its_regions_and_both_plots(tmp_path, monkeypatch):
