@@ -124,14 +124,48 @@ MESOPHASE_ZH = {
         "棒：|q_y| = {q} Å⁻¹ 处的极大从 q_z = {low} 延续到 {high} Å⁻¹，高于经过它的每一个环的顶端（|q| = {radius} Å⁻¹）：结构排列在薄膜平面内（立于衬底的畴、一层颗粒），其长度尺度为 2π/q_y",
     "no rod above q_z = {low} Å⁻¹, where every ring through the maximum has ended. The structure may take every orientation, a ring or arcs in the image (then its length scale is 2π/|q| = {d} nm), or the rod may fade there in the form factor of the film or the particles: compare with the image":
         "q_z = {low} Å⁻¹ 以上没有棒，经过该极大的每一个环在那里都已结束。结构可能取各种取向，图中为环或弧（那时其长度尺度为 2π/|q| = {d} nm），也可能棒在那里随薄膜或颗粒的形状因子变弱：请与图像对照",
-    "no rod above q_z = {low} Å⁻¹, where every ring through the maximum has ended. The structure may take every orientation, a ring or arcs in the image (then its length scale 2π/|q| is {low_d}–{high_d} nm for a film αc from 0 to {critical}°, the cut's exit angle; set the film's critical angle for one value), or the rod may fade there in the form factor of the film or the particles: compare with the image":
-        "q_z = {low} Å⁻¹ 以上没有棒，经过该极大的每一个环在那里都已结束。结构可能取各种取向，图中为环或弧（那时其长度尺度 2π/|q| 在薄膜 αc 从 0 到切线出射角 {critical}° 时为 {low_d}–{high_d} nm；设置薄膜的临界角可得一个值），也可能棒在那里随薄膜或颗粒的形状因子变弱：请与图像对照",
+    "no rod above q_z = {low} Å⁻¹, where every ring through the maximum has ended. The structure may take every orientation, a ring or arcs in the image (then its length scale 2π/|q| is {low_d}–{high_d} nm for a film αc from 0 to {critical}°, the largest the cut allows; set the film's critical angle for one value), or the rod may fade there in the form factor of the film or the particles: compare with the image":
+        "q_z = {low} Å⁻¹ 以上没有棒，经过该极大的每一个环在那里都已结束。结构可能取各种取向，图中为环或弧（那时其长度尺度 2π/|q| 在薄膜 αc 从 0 到切线所允许的最大值 {critical}° 时为 {low_d}–{high_d} nm；设置薄膜的临界角可得一个值），也可能棒在那里随薄膜或颗粒的形状因子变弱：请与图像对照",
     "Rod or ring":
         "棒还是环",
+    "no rod above q_z = {qz} Å⁻¹; for rings 2π/|q| = {d} nm: compare with the image":
+        "q_z = {qz} Å⁻¹ 以上没有棒；若为环，2π/|q| = {d} nm：请与图像对照",
+    "no rod above q_z = {qz} Å⁻¹; for rings 2π/|q| = {low_d}–{high_d} nm: compare with the image":
+        "q_z = {qz} Å⁻¹ 以上没有棒；若为环，2π/|q| = {low_d}–{high_d} nm：请与图像对照",
+    "rings (every orientation): no rod above q_z = {qz} Å⁻¹":
+        "环（各种取向）：q_z = {qz} Å⁻¹ 以上没有棒",
+    "no rod above q_z = {qz} Å⁻¹; rings of {structure} if the film's αc is about {critical}°: set it to confirm":
+        "q_z = {qz} Å⁻¹ 以上没有棒；若薄膜的 αc 约为 {critical}°，则为{structure}的环：请设置它来确认",
+    "rings: no rod above q_z = {low} Å⁻¹, and the maxima index one lattice in |q| = (q_y² + q′_z²)^½, with q′_z = {qz} ± {qz_err} Å⁻¹ of the cut in the film at αc {critical}°; an αc 0.01° higher changes d{index} by {shift} nm":
+        "环：q_z = {low} Å⁻¹ 以上没有棒，这些极大在 |q| = (q_y² + q′_z²)^½ 中可指标化为同一晶格，其中 q′_z = {qz} ± {qz_err} Å⁻¹ 是切线在薄膜内（αc = {critical}°）的值；αc 高 0.01° 时 d{index} 变化 {shift} nm",
+    "no rod above q_z = {low} Å⁻¹, and the maxima index one lattice as rings in |q| if the film's αc is about {critical}°, the middle of the cut's band ({shift} nm in d{index} per 0.01° of αc): set the film's critical angle to confirm":
+        "q_z = {low} Å⁻¹ 以上没有棒；若薄膜的 αc 约为 {critical}°（切线所在带的中部），这些极大在 |q| 中可指标化为同一晶格的环（αc 每变 0.01°，d{index} 变化 {shift} nm）：请设置薄膜的临界角来确认",
+    "rings of {structure} ({ratios} in |q|, film αc {critical}°): d{index} = {d} nm, {length} {a} nm":
+        "{structure}的环（|q| 中为 {ratios}，薄膜 αc {critical}°）：d{index} = {d} nm，{length} {a} nm",
+    "rings of {structure} ({ratios} in |q|) if the film's αc is about {critical}°: d{index} = {d} nm, {length} {a} nm":
+        "{structure}的环（|q| 中为 {ratios}），若薄膜的 αc 约为 {critical}°：d{index} = {d} nm，{length} {a} nm",
+    "rings: domains of every orientation, whose spacings are 2π/|q|, not 2π/q_y of the cut's maximum":
+        "环：各种取向的畴，其间距为 2π/|q|，而不是切线极大的 2π/q_y",
+    "the strongest maximum of the cut, which for rings is not a spacing: the rings (below) give d and the lattice length from 2π/|q| of all their reflections":
+        "切线上最强的极大，对环来说它不是间距：环（见下）由其全部反射的 2π/|q| 给出 d 和晶格长度",
+    "the maxima of the cut are rings of an ordered structure (domains of every orientation), which a particle model does not describe; if they come from particles after all, choose the particle shape and run again":
+        "切线上的极大是有序结构的环（各种取向的畴），颗粒模型描述不了；如果它们其实来自颗粒，请选择颗粒形状后再运行",
+    "no rod continues above the rings through the cut's maximum, and its maxima stand at the ratios of one lattice's reflections in |q| = (q_y² + q′_z²)^½: domains of every orientation, whose spacings are 2π/|q| (Physics and Methods 8.4)":
+        "经过切线极大的环以上没有棒延续，而且这些极大在 |q| = (q_y² + q′_z²)^½ 中位于同一晶格反射的比值上：各种取向的畴，其间距为 2π/|q|（《物理与方法》8.4 节）",
+    "the rings are read at αc = {critical}°, the middle of the cut's band; the film's own αc changes d{index} by {shift} nm per 0.01°":
+        "环是在 αc = {critical}°（切线所在带的中部）下读出的；薄膜自身的 αc 每变 0.01°，d{index} 变化 {shift} nm",
+    "Give the film's critical angle in Analyze (Mask & corrections ▸ Corrections ▸ Refraction in the film, αc): Results then read the rings at it.":
+        "请在分析中给出薄膜的临界角（掩膜与校正 ▸ 校正 ▸ 薄膜内的折射，αc）：结果随后按它读出环。",
+    "The maxima stand at the ratios of this lattice's reflections in |q| = (q_y² + q′_z²)^½, and no rod continues above the rings through the first: domains of every orientation, consistent with this lattice, which does not prove it. The ± joins the maxima's positions and the spread of q′_z over the cut's rows.":
+        "这些极大位于该晶格反射在 |q| = (q_y² + q′_z²)^½ 中的比值上，且经过第一个极大的环以上没有棒延续：各种取向的畴，与该晶格相符，但这不能证明它。± 综合了极大的位置和 q′_z 在切线各行上的分布。",
+    "Without the film's critical angle the rings are read at αc = the middle of the cut's band: set it (Mask & corrections ▸ Corrections ▸ Refraction in the film, αc) to confirm them.":
+        "没有薄膜的临界角时，环按 αc = 切线所在带的中部读出：请设置它（掩膜与校正 ▸ 校正 ▸ 薄膜内的折射，αc）来确认。",
+    "Not fitted: rings of an ordered structure, which a particle model does not describe":
+        "未拟合：这些是有序结构的环，颗粒模型描述不了",
+    "If the maxima come from particles after all, choose the particle shape below and run again.":
+        "如果这些极大其实来自颗粒，请在下方选择颗粒形状后再运行。",
     "a rod at q_z = {low}–{high} Å⁻¹: arranged in the plane, length from q_y":
         "在 q_z = {low}–{high} Å⁻¹ 见到棒：排列在平面内，长度由 q_y 得到",
-    "no rod above q_z = {qz} Å⁻¹: compare with the image":
-        "q_z = {qz} Å⁻¹ 以上没有棒：请与图像对照",
     "A rod keeps its q_y up the frame: the structure is arranged in the plane of the film (domains standing on the substrate with every rotation about its normal, or a layer of particles), and its length scale is 2π/q_y. A ring keeps |q|: the structure takes every orientation, and its length scale is 2π/|q|. The rod is looked for above every ring through the maximum, row by row against a smooth background (Physics and Methods 8.4).":
         "棒沿帧向上保持 q_y：结构排列在薄膜平面内（立于衬底、绕法线取所有转角的畴，或一层颗粒），其长度尺度为 2π/q_y。环保持 |q|：结构取各种取向，其长度尺度为 2π/|q|。在经过该极大的每一个环以上逐行对照平滑背景寻找棒（《物理与方法》8.4 节）。",
     "Set from the horizontal cut of this frame, taking the standing orientation (compare the rods with the image): "

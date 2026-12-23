@@ -7,12 +7,12 @@ from pathlib import Path
 
 from src.gimap.shared import fit_names
 from src.gimap.shared.mesophase_text import IN_PLANE, fill
-from src.gimap.shared.rod_ring_text import rod_ring_text
+from src.gimap.shared.rod_ring_text import RINGS_EVERY_ORIENTATION, rod_ring_text
 from src.gimap.shared.numbers import format_number
 
 from .report_numbers import gisaxs_chi2, spacing_number
 from .gisaxs_choice import (
-    ASK_PROBABILITY, LENGTH_SCALE, ORDERED_LENGTH, ORDERED_NO_FIT,
+    ASK_PROBABILITY, LENGTH_SCALE, ORDERED_LENGTH, ORDERED_NO_FIT, RINGS_LENGTH, RINGS_NO_FIT,
     POOR_CHI2, PRECISE_SHARE, SAME_MODEL_DELTA_BIC, SAME_MODEL_POOR_BIC,
     RISE_REASON, SAME_MODEL_RATIO, SPREAD_RELATIVE, SPREAD_WEIGHT,
     bounds_text, chance, chosen, component_estimate, component_number, composition_modes, model_probability,
@@ -212,6 +212,7 @@ def gisaxs_sections(report: dict, language: str = ENGLISH) -> list[str]:
         lines.append(f"- halves: **{halves['side']}** — {halves['reason']}")
         lines.append("- Horizontal CSV and fit input retain signed qy (Å⁻¹) without averaging the two sides.")
     spacing, ordered = gisaxs.get("spacing"), gisaxs.get("structure")
+    rings = bool((ordered or {}).get("rings"))
     lines += ["", heading("Length scale 2π/q*", language), ""]
     rise = gisaxs.get("rise_to_end")
     if spacing is None and rise:
@@ -225,14 +226,14 @@ def gisaxs_sections(report: dict, language: str = ENGLISH) -> list[str]:
         where = {"maximum": "at the peak of the cut", "broad_maximum": "at a broad peak of the cut"}.get(
             spacing.get("kind"), "at a shoulder of the cut (a change of slope, not a resolved peak)")
         lines.append(f"- 2π/q* = {spacing_number(spacing)} nm {where}, |qy| = {_number(spacing['q'])} Å⁻¹: "
-                     f"{ORDERED_LENGTH if ordered else LENGTH_SCALE}.")
+                     f"{RINGS_LENGTH if rings else ORDERED_LENGTH if ordered else LENGTH_SCALE}.")
         if spacing.get("reading") == "form factor":  # (gisaxs_procedure.FORM_FACTOR)
             lines.append(f"- {FORM_FACTOR_LINE}")
         outer = spacing.get("outer_maximum")
         if outer:
             lines.append("- " + OUTER_LINE.format(q=f"{outer['q']:.4g}", d=f"{outer['distance_nm']:.3g}"))
     if ordered:
-        lines.append(f"- The maxima are {ordered['text']} ({IN_PLANE}).")
+        lines.append(f"- The maxima are {ordered['text']} ({RINGS_EVERY_ORIENTATION if rings else IN_PLANE}).")
     said = rod_ring_text(gisaxs.get("rod_ring"))
     if said is not None:
         sentence = fill(*said)
@@ -240,7 +241,7 @@ def gisaxs_sections(report: dict, language: str = ENGLISH) -> list[str]:
     fit = gisaxs.get("fit")
     lines += ["", heading("Fit of I(qy)", language), ""]
     if not fit and ordered:
-        lines.append(f"Not fitted: {ORDERED_NO_FIT}.")
+        lines.append(f"Not fitted: {RINGS_NO_FIT if rings else ORDERED_NO_FIT}.")
     elif not fit:
         lines.append("Not fitted here: Send to Fitting in GIMaP fits the prepared curve with a chosen model.")
     else:

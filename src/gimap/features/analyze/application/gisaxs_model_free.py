@@ -23,7 +23,7 @@ from typing import Optional
 
 import numpy as np
 
-from ....shared.cut_spacing import CutSpacing, cut_spacing, first_reflection
+from ....shared.cut_spacing import CutSpacing, cut_spacing, first_reflection, first_reflection_error
 from ....shared.geometry.incidence_support import adopted_from_frame
 from ....shared.material_optics import optical_constants
 from ....shared.mesophase_text import NEXT_STRUCTURE, structure_values, unseen_text
@@ -31,13 +31,14 @@ from ....shared.numbers import format_number
 from ....shared.refraction_notes import assumed_critical, highest_critical
 from ....shared.rod_ring_text import ROW_NAME as ORIENTATION_NAME
 from ....shared.rod_ring_text import ROW_TIP as ORIENTATION_TIP
+from ....shared.rod_ring_text import RINGS_STRUCTURE as RINGS_IN_PLANE
 from ....shared.rod_ring_text import rod_ring_row, rod_ring_text
 from ..domain import GISAXS
 from ..domain.film_fringes import FEW_FRINGES, IRREGULAR, NO_FRINGES, TOO_FEW_POINTS, Fringes, film_fringes
 from ..domain.gisaxs import exit_angle_deg_at_row
 from .incidence_record import nominal_incidence
 from .model_free import CHECK, NONE, OK, PARTIAL, Row, row_text
-from .rod_ring_check import rod_ring_of
+from .rod_ring_check import RingLattice, ring_lattice, rod_ring_of
 
 ELECTRON_RADIUS_A = 2.8179403262e-5
 """Classical electron radius r_e in Å."""
@@ -94,6 +95,30 @@ OFF_BAND_NOTE = ("this frame's Yoneda band lies at row {row} (αf {angle}°), ou
                  "{low}–{high}): 2π/q* is read at another exit angle and can differ from the band's; Auto Cuts (Cuts) "
                  "puts the cut on the band")
 """Said after the in-plane length when the cut was held or set elsewhere than the frame's band (``_off_band``)."""
+RINGS_IN_PLANE_TIP = ("No rod continues above the rings through the cut's maximum, and its maxima stand at the ratios "
+                      "of one lattice's reflections in |q| = (q_y² + q′_z²)^½, with q′_z of the cut in the film: "
+                      "domains of every orientation, whose spacings are 2π/|q| (Physics and Methods 8.4). The ± joins "
+                      "the maxima's positions and the spread of q′_z over the cut's rows; an αc 0.01° higher changes "
+                      "d by {shift} nm.")
+CUT_MAXIMUM_NOTE = "2π/q_y of the cut's maximum, {d} nm, is not the ring spacing"
+FOR_RINGS_NOTE = "a spacing of the plane of the film; for rings it is 2π/|q| (row Rod or ring)"
+RINGS_PENDING = ("not determined until the film's αc is set: the maxima index as rings (row Rod or ring), whose "
+                 "spacing is 2π/|q|, not 2π/q_y = {d} nm of the cut's maximum")
+RINGS_PENDING_TIP = ("The maxima stand at the ratios of one lattice's reflections in |q| = (q_y² + q′_z²)^½, and "
+                     "no rod continues above the rings: domains of every orientation, whose spacings are 2π/|q|. "
+                     "q′_z of the cut depends on the film's critical angle: give it in Mask & corrections ▸ "
+                     "Corrections ▸ Refraction in the film, αc, for d and the lattice length here (Physics and "
+                     "Methods 8.4).")
+"""Said after the in-plane length when no rod continues above the rings through the maximum."""
+CROSSINGS = ("the maxima of the vertical cut lie where it crosses the rings of the in-plane structure (row Rod or "
+             "ring), not fringes of one thickness")
+CROSSING_PERIODS = 0.15
+"""A maximum of the vertical cut lies on a ring when within this fraction of a fringe period of where it crosses one
+(and within ``CROSSING_Q1`` of the first ring's |q|): the scatter allowed about the fringes' straight line."""
+CROSSING_Q1 = 0.10
+CROSSING_CHANCE = 0.05
+"""The maxima are the crossings when maxima placed at random along the cut would hit as many with at most this
+chance, given the share of the cut the crossings take up."""
 OFF_BAND_ROWS = 1.0
 """The band lies outside the cut when its row is beyond an edge by more than this many rows and twice its error."""
 NO_SPACING = "none: no side maximum or change of slope of the horizontal cut away from qy = 0"
@@ -319,6 +344,62 @@ def _in_plane_row(found: Optional[CutSpacing]) -> Row:
     return Row("in_plane", IN_PLANE, OK, IN_PLANE_VALUE, values, IN_PLANE_TIP, tip_values, notes=notes)
 
 
+def _rings_row(rings: RingLattice, found: CutSpacing) -> Row:
+    """The in-plane row of maxima indexed as rings: the lattice in |q|, then what 2π/q_y of the maximum is not."""
+    _template, values, notes = structure_values(rings.structure)
+    values = {key: values[key] for key in ("structure", "ratios", "index", "d") if key in values}
+    values.update(critical=f"{rings.critical_deg:.3g}", length=rings.structure.lattice.length,
+                  a=_n(rings.structure.a / 10.0, rings.structure.a_err / 10.0))
+    spacing = found.spacing
+    if spacing is not None:
+        notes = (*notes, (CUT_MAXIMUM_NOTE, {"d": _n(spacing.distance_nm)}))
+    mark, step = (CHECK, NEXT_STRUCTURE) if rings.structure.also else (OK, "")
+    return Row("in_plane", IN_PLANE, mark, RINGS_IN_PLANE, values, RINGS_IN_PLANE_TIP,
+               {"shift": f"{rings.shift_nm:+.2g}"}, step, notes=notes)
+
+
+def _on_rings(analysis, fringes: Fringes, rings: RingLattice) -> bool:
+    """Most maxima of the vertical cut lie where it crosses the rings seen: q′_z = (Q² − q_y²)^½ = K_f ± K_i (the beam
+    scattered from the incident wave, and from the wave reflected at the substrate), within ``CROSSING_PERIODS`` of a
+    fringe period, on two crossings or more, and more of them than maxima at random would hit (``CROSSING_CHANCE``):
+    a film's own fringes that happen to meet some crossings stay."""
+    vertical = analysis.reduction.curve("vertical")
+    edges = [abs(float(value)) for value in dict(getattr(vertical, "region", None) or {}).get("qy_edges") or ()]
+    d = fringes.thickness[0] if fringes.ok else float(fringes.fft_thickness_nm or math.nan)  # (the period's)
+    maxima = [extremum.alpha_f_deg for extremum in fringes.extrema if extremum.kind == "max"]
+    if not edges or not maxima or not (math.isfinite(d) and d > 0):
+        return False
+    geometry, structure = analysis.geometry, rings.structure
+    qy = 0.5 * (min(edges) + max(edges))
+    k = geometry.wavevector_inv_angstrom
+    floor = math.sin(math.radians(rings.critical_deg)) ** 2
+    incident = k * math.sqrt(max(math.sin(geometry.incidence_rad) ** 2 - floor, 0.0))
+    crossings = []
+    for radius in structure.positions:  # (the rings seen, not every reflection the lattice allows)
+        if radius > qy:
+            base = math.sqrt(radius * radius - qy * qy)
+            crossings += [value for value in (base - incident, base + incident) if value > 0]
+    exits = [k * math.sqrt(max(math.sin(math.radians(angle)) ** 2 - floor, 0.0)) for angle in maxima]
+    if not crossings:
+        return False
+    reach = min(CROSSING_PERIODS * 2.0 * math.pi / (10.0 * d), CROSSING_Q1 * structure.q1)
+    nearest = [min(range(len(crossings)), key=lambda index: abs(value - crossings[index])) for value in exits]
+    hit = [index for value, index in zip(exits, nearest) if abs(value - crossings[index]) < reach]
+    if 2 * len(hit) < len(exits) or len(set(hit)) < 2:
+        return False
+    low, high = min(exits) - reach, max(exits) + reach
+    spans = sorted((max(c - reach, low), min(c + reach, high)) for c in crossings
+                   if low < c + reach and c - reach < high)
+    covered, end = 0.0, low
+    for start, stop in spans:
+        covered += max(0.0, stop - max(start, end))
+        end = max(end, stop)
+    share = min(covered / (high - low), 1.0)
+    count = len(exits)
+    chance = sum(math.comb(count, j) * share ** j * (1.0 - share) ** (count - j) for j in range(len(hit), count + 1))
+    return chance <= CROSSING_CHANCE
+
+
 def _orientation_row(record: dict) -> Optional[Row]:
     """Whether the first reflection continues as a Bragg rod above the top of a ring through it."""
     shown = rod_ring_row(record)
@@ -329,8 +410,9 @@ def _orientation_row(record: dict) -> Optional[Row]:
     tip, tip_values = said if said is not None and record.get("verdict") != "undetermined" else (ORIENTATION_TIP, {})
     if record.get("verdict") == "undetermined" and said is not None:
         template, values = said
+    tentative = bool((record.get("rings") or {}).get("tentative"))
     return Row("orientation", ORIENTATION_NAME, {"ok": OK, "check": CHECK}.get(mark, NONE), template, values, tip,
-               tip_values)
+               tip_values, NEXT_CRITICAL if tentative else "", action="critical_angle" if tentative else "")
 
 
 def measured_incidence(analysis) -> Optional[dict]:
@@ -452,8 +534,11 @@ def _yoneda(analysis, estimate) -> tuple[Row, dict]:
             EXIT_TWO, {"angle": _n(angle, pixel), "other": _n(float(other), pixel)})
         taken = analysis.incidence_measurement or {}
         applied = taken.get("applied_deg") is not None or adopted_from_frame(taken)  # (Review αi ▸ Use frame αi)
+        # measured from the reflected beam or the horizon and off αi: check the geometry; from the band alone (the
+        # frame shows neither), nothing on this frame gives the critical angle, which the tip says
+        step = (NEXT_MEASURE if not taken else NEXT_BAND if set(used) & set(INDEPENDENT) else "")
         return Row("yoneda", YONEDA, OK, value, values, EXIT_TIP_BAND if "yoneda" in used and applied else EXIT_TIP,
-                   {"incidence": incidence}, NEXT_BAND if analysis.incidence_measurement else NEXT_MEASURE), record
+                   {"incidence": incidence}, step), record
     error = math.hypot(pixel, measured["error_deg"])
     sine = math.sin(math.radians(angle))
     wavelength = float(geometry.wavelength_angstrom)
@@ -560,9 +645,11 @@ def _thickness_nm(fringes: Optional[Fringes]) -> Optional[float]:
     return value if math.isfinite(value) and value > 0 else None
 
 
-def rod_ring_on_frame(analysis, q1: float, width: float) -> dict:
+def rod_ring_on_frame(analysis, q1: float, width: float, found: Optional[CutSpacing] = None) -> dict:
     """``rod_ring_of`` for the GISAXS frame shown, with the film's thickness from the fringes of its vertical cut when
-    they give one (the rows then span a period of them); ``{}`` without a GISAXS frame."""
+    they give one (the rows then span a period of them), and the rings the maxima of ``found`` (the cut's
+    ``cut_spacing``) index in |q| under ``rings`` when no rod continues (``ring_lattice``); ``{}`` without a GISAXS
+    frame."""
     reduction = getattr(analysis, "reduction", None)
     if reduction is None or reduction.kind != GISAXS or getattr(analysis, "geometry", None) is None:
         return {}
@@ -572,7 +659,10 @@ def rod_ring_on_frame(analysis, q1: float, width: float) -> dict:
         fringes = _vertical_fringes(analysis)[0]
     except ValueError:  # (a cut too short to read)
         fringes = None
-    return rod_ring_of(analysis, q1, width, _thickness_nm(fringes))
+    record = rod_ring_of(analysis, q1, width, _thickness_nm(fringes),
+                         first_reflection_error(found) if found is not None else 0.0)
+    rings = ring_lattice(analysis, found, record) if found is not None else None
+    return {**record, "rings": rings.record()} if rings is not None else record
 
 
 def _geometry_in_doubt(analysis, yoneda_row) -> bool:
@@ -617,7 +707,20 @@ def gisaxs_model_free_report(analysis) -> Optional[GisaxsModelFreeReport]:
         if in_plane.mark != NONE:  # (a length read off the band: said beside it)
             in_plane = replace(in_plane, notes=((OFF_BAND_NOTE, off), *in_plane.notes))
     first = first_reflection(found) if found is not None and not _geometry_in_doubt(analysis, yoneda_row) else None
-    rod_ring = rod_ring_of(analysis, *first, _thickness_nm(fringes)) if first is not None else {}
+    rod_ring = (rod_ring_of(analysis, *first, _thickness_nm(fringes), first_reflection_error(found))
+                if first is not None else {})
+    rings = ring_lattice(analysis, found, rod_ring)
+    if rings is not None:
+        rod_ring = {**rod_ring, "rings": rings.record()}
+        if fringes is not None and (fringes.ok or fringes.reason == IRREGULAR) and _on_rings(analysis, fringes, rings):
+            fringes = replace(fringes, ok=False, reason=CROSSINGS, reason_values={}, fits=())
+    if rings is not None and not rings.tentative:
+        in_plane = _rings_row(rings, found)
+    elif rings is not None and found.spacing is not None:  # (the lattice and its step are in the row Rod or ring)
+        in_plane = Row("in_plane", IN_PLANE, NONE, RINGS_PENDING, {"d": _n(found.spacing.distance_nm)},
+                       RINGS_PENDING_TIP)
+    elif rod_ring.get("verdict") == "not_rod" and in_plane.mark != NONE:
+        in_plane = replace(in_plane, notes=(*in_plane.notes, (FOR_RINGS_NOTE, {})))
     orientation = _orientation_row(rod_ring)
     rows = (_thickness_row(fringes, why, from_band), in_plane, *([orientation] if orientation else []), yoneda_row)
     return GisaxsModelFreeReport(rows, source, fringes, found, yoneda, plot_vertical, plot_horizontal, inputs,

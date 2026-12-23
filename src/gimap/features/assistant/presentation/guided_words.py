@@ -21,7 +21,7 @@ from src.gimap.shared.orientation_notes import COVERAGE_WARNING, NO_EXCESS, RAND
 from ..domain.orientation import (CONSTANT_F, FLAT_RING, MINOR_NORMAL, MINOR_PLANE, NO_ORIENTED_PART, PART_NORMAL,
                                   PART_PLANE)
 
-from ..application.gisaxs_procedure import (MODEL_SPREAD, PRECISE_FIT, PRECISE_WHY, SYSTEMATIC_MISFIT,
+from ..application.gisaxs_procedure import (MODEL_SPREAD, PRECISE_FIT, PRECISE_WHY, RINGS_ASSUMED, SYSTEMATIC_MISFIT,
                                             SYSTEMATIC_SIZE)
 from ..application.gisaxs_procedure import (ABOVE_ANY, ABOVE_ANY_CUT, ABOVE_ANY_HINT, REFLECTED_HINT, SYMMETRY_FAILED,
                                             SYMMETRY_FAR, SYMMETRY_FAR_DECISION, SYMMETRY_SHIFT)
@@ -40,7 +40,8 @@ from ..application.powder_procedure import (INDEXED_LINE, OUTSIDE, PEAKS_LINE, P
                                             WIDTHS_LINE_ONE)
 from src.gimap.shared.mesophase_text import ALSO, NOT_JUDGED, NOT_SEEN, ORDERS_VALUE, STRUCTURE_VALUE
 from src.gimap.shared.rod_ring_text import (NO_REFERENCE, NOT_REACHED, NOT_ROD_RANGE, NOT_ROD_TEXT, NOT_ROD_VACUUM,
-                                             ONE_PLACE, RODS_TEXT, TOO_CLOSE, TOO_FAINT, TOO_FEW_ROWS, WEAK)
+                                             ONE_PLACE, RINGS_STRUCTURE, RINGS_STRUCTURE_TENTATIVE, RINGS_TENTATIVE,
+                                             RINGS_TEXT, RODS_TEXT, TOO_CLOSE, TOO_FAINT, TOO_FEW_ROWS, WEAK)
 from ..application.transmission_procedure import (BEAM_STOP_FAILED, BEAM_STOP_LARGE, BEAM_STOP_MASKED,
                                                    BEAM_STOP_MASKED_HOLDER, BEAM_STOP_MASKED_HOLDER_ONE,
                                                   INCIDENCE_NOT_USED, INCIDENCE_NOT_USED_WHY, SHADOW_FOUND,
@@ -262,6 +263,7 @@ SENTENCES = (
     ORDERS_VALUE, STRUCTURE_VALUE, NOT_SEEN, NOT_JUDGED, ALSO, OUTSIDE, SECOND,  # a powder run's ordered structure
     RODS_TEXT, NOT_ROD_TEXT, NOT_ROD_RANGE, TOO_CLOSE, NOT_REACHED, TOO_FEW_ROWS, WEAK,  # rods or rings
     TOO_FAINT, NO_REFERENCE, NOT_ROD_VACUUM, ONE_PLACE,
+    RINGS_TEXT, RINGS_TENTATIVE, RINGS_STRUCTURE, RINGS_STRUCTURE_TENTATIVE, RINGS_ASSUMED,  # rings indexed in |q|
     BEAM_STOP_LARGE, BEAM_STOP_FAILED, BEAM_STOP_MASKED,  # transmission_procedure: the beam stop of a SAXS frame
     BEAM_STOP_MASKED_HOLDER, BEAM_STOP_MASKED_HOLDER_ONE,
     SHADOW_FOUND, SHADOW_FOUND_PX,  # transmission_procedure: a shadow at the detector's edge
@@ -272,7 +274,7 @@ The fixed sentences (no values) are plain keys of the table. The form with the m
 so a short form never takes a sentence of a longer one ("clear: … beats …")."""
 NESTED = frozenset({"texture", "agree", "extend", "now", "place", "feature", "method", "first_value", "second_value",
                     "fit_values", "fit_weight", "factor", "why", "change", "where", "own", "direction",
-                    "other_axis", "film"})
+                    "other_axis", "film", "structure", "length"})
 """Values that are sentences themselves (a texture, whether the halves agree, how far one goes on, "no frame",
 where the search found a file, a film material's name)."""
 LISTS = frozenset({"bounds", "features", "reasons"})

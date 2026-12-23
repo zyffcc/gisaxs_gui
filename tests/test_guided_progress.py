@@ -69,6 +69,22 @@ def test_the_panel_follows_the_run_and_offers_to_keep_or_discard(tmp_path: Path)
     assert discarded
 
 
+def test_a_finished_run_counts_the_steps_of_its_list() -> None:
+    """Several tools make one step of the list under Steps: the count beside the time is that of the list."""
+    from src.gimap.features.assistant.presentation.guided_progress import GuidedProgressPanel
+    from tests.test_analyze_workspace import _app
+
+    _app()
+    panel = GuidedProgressPanel()
+    panel.start("Working…")
+    for tool in ("get_status", "set_frame", "calibrate_geometry", "calibrate_geometry"):
+        panel.step({"state": "start", "tool": tool, "arguments": {}})
+        panel.step({"state": "done", "tool": tool, "seconds": 0.1})
+    panel.finish({"ok": True, "steps": []})
+    ticked = panel.phases_label.text().count("✓")
+    assert ticked < 4 and panel.elapsed_label.text().startswith(f"{ticked} steps · ")
+
+
 def test_a_step_cut_short_by_stop_ends_the_run_as_stopped_not_failed(tmp_path: Path) -> None:
     """A long step asks for Stop while it runs (the fit of a GISAXS cut, the geometry fit) and ends with an error:
     that is the stop, not a failure of the step."""

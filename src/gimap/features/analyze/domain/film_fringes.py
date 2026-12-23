@@ -43,6 +43,11 @@ IRREGULAR_PERIODS = 0.15
 """The extrema scatter about the straight line by at most this fraction of a period (RMS)."""
 FFT_AGREEMENT = 0.25
 """The line's period and the Fourier transform's agree within this fraction."""
+HALVES_AGREEMENT = 0.20
+"""With at most ``FEW_HALVES_FRINGES`` fringes, the thicknesses of the lower and the upper half of the extrema agree
+within this fraction of d⊥: a few maxima that happen to stand almost evenly (where the cut crosses rings, say) are
+not fringes of one thickness."""
+FEW_HALVES_FRINGES = 5
 YONEDA_CLEARANCE_DEG = 0.1
 PIXELS_PER_FRINGE = 4
 SNR_POINTS = 15
@@ -330,7 +335,9 @@ def _fringes_of(alpha, value, error, kz, wavelength: float, low: float, detect: 
     fits = tuple(_with_spread(_line(angles, orders, wavelength, critical, step), spread / central.thickness_nm)
                  for critical in criticals)
     extrema = tuple(Extremum(float(a), kind, float(m)) for a, (_i, kind), m in zip(angles, found, orders))
-    if central.rms_periods > IRREGULAR_PERIODS or abs(central.thickness_nm / fourier - 1.0) > FFT_AGREEMENT:
+    uneven = len(found) <= 2 * FEW_HALVES_FRINGES + 1 and 2.0 * spread > HALVES_AGREEMENT * central.thickness_nm
+    if (central.rms_periods > IRREGULAR_PERIODS or abs(central.thickness_nm / fourier - 1.0) > FFT_AGREEMENT
+            or uneven):
         return Fringes(False, IRREGULAR, values, span_deg, int(alpha.size), **common, extrema=extrema,
                        fft_thickness_nm=fourier)
     shift = math.nan

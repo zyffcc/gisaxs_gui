@@ -215,12 +215,27 @@ class GisaxsCutsMixin(GisaxsCutDisplayMixin, SpecularCutMixin, YonedaBandsMixin)
             return None
         return tools.range_from_unit(geometry, tools.UNIT_PIXEL, row.band_axis, band)
 
+    def _auto_in_unit(self, row: CutRow, unit: str) -> Optional[tuple[float, float]]:
+        """An automatic band in ``unit``: its q range in q, its detector rows or columns otherwise (rows below α_c
+        share one refracted q_z, which gives no exit angle or row back)."""
+        geometry, reduction = self._cut_geometry(), self.view_model.state.analysis.reduction
+        if geometry is None:
+            return None
+        band = reduction.markers.get("horizontal_band" if row.kind == "horizontal" else "vertical_band")
+        curve = reduction.curve("horizontal") if row.kind == "horizontal" else None
+        if curve is not None:
+            band = (curve.region or {}).get("pixel_rows") or band
+        if unit == tools.UNIT_Q or band is None:
+            q_range = self._auto_range(row)
+            return None if q_range is None else tools.range_to_unit(geometry, unit, row.band_axis, q_range)
+        return tools.band_range_to_unit(geometry, unit, row.band_axis, band)
+
     def _where(self, row: CutRow) -> str:
         geometry = self._cut_geometry()
         if not row.auto:
             return tools.describe_cut(row.cut, geometry, self._cut_unit)
-        q_range = self._auto_range(row)
-        return "" if q_range is None else tools.span_text(geometry, self._cut_unit, row.band_axis, q_range)
+        span = self._auto_in_unit(row, self._cut_unit)
+        return "" if span is None else tools.range_text(self._cut_unit, row.band_axis, *span)
 
     def _refresh_cut_rows(self, analysis, *, force: bool = False) -> None:
         """The table again after an analysis (kept as it is, with the row being edited, when nothing changed)."""
@@ -347,10 +362,12 @@ class GisaxsCutsMixin(GisaxsCutDisplayMixin, SpecularCutMixin, YonedaBandsMixin)
         rows = [("", "", "", ())] * 3
         if row.kind in (tools.HORIZONTAL, tools.VERTICAL):
             axis = row.band_axis
-            q_range = self._auto_range(row) if row.auto else getattr(row.cut, axis)
-            low, high = tools.range_to_unit(geometry, unit, axis, q_range)
-            symbol, suffix = tools.AXIS_SYMBOLS[(axis, unit)]
-            rows[0] = (symbol, "±", suffix, (0.5 * (low + high), 0.5 * (high - low)))
+            span = (self._auto_in_unit(row, unit) if row.auto
+                    else tools.range_to_unit(geometry, unit, axis, getattr(row.cut, axis)))
+            if span is not None:
+                low, high = span
+                symbol, suffix = tools.AXIS_SYMBOLS[(axis, unit)]
+                rows[0] = (symbol, "±", suffix, (0.5 * (low + high), 0.5 * (high - low)))
         elif row.kind == tools.BOX:
             for number, axis in enumerate(("qy", "qz")):
                 symbol, suffix = tools.AXIS_SYMBOLS[(axis, unit)]
@@ -400,11 +417,12 @@ class GisaxsCutsMixin(GisaxsCutDisplayMixin, SpecularCutMixin, YonedaBandsMixin)
                       "wide (k·p/D = {step} Å⁻¹).").format(axes=symbols, step=step)
         others = [unit for unit in tools.UNITS if unit != self._cut_unit]
         if row.auto:
-            q_ranges = {row.band_axis: self._auto_range(row)}
+            spans = [(unit, self._auto_in_unit(row, unit)) for unit in others]
+            parts = [tools.range_text(unit, row.band_axis, *span) for unit, span in spans if span is not None]
         else:
             q_ranges = {axis: getattr(row.cut, axis) for axis in ("qy", "qz") if getattr(row.cut, axis) is not None}
-        parts = [tools.span_text(geometry, unit, axis, q_range) for unit in others
-                 for axis, q_range in q_ranges.items() if q_range is not None]
+            parts = [tools.span_text(geometry, unit, axis, q_range) for unit in others
+                     for axis, q_range in q_ranges.items()]
         hint = "= " + " · ".join(parts)
         if row.auto and row.kind == tools.HORIZONTAL:
             curve = self.view_model.state.analysis.reduction.curve("horizontal")

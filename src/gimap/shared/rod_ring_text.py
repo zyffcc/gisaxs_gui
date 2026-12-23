@@ -3,7 +3,11 @@ cut continues up the frame as a rod, and what that means for its spacing (Physic
 
 from __future__ import annotations
 
+import math
 from typing import Mapping, Optional
+
+from .mesophase_text import SUBSCRIPTS
+from .numbers import format_number
 
 TOO_CLOSE = ("rod or ring not determined: the maximum lies within {limit} widths of q_y = 0, too close to the "
              "specular rod")
@@ -26,16 +30,31 @@ NOT_ROD_TEXT = ("no rod above q_z = {low} Å⁻¹, where every ring through the 
                 "may fade there in the form factor of the film or the particles: compare with the image")
 NOT_ROD_RANGE = ("no rod above q_z = {low} Å⁻¹, where every ring through the maximum has ended. The structure may "
                  "take every orientation, a ring or arcs in the image (then its length scale 2π/|q| is "
-                 "{low_d}–{high_d} nm for a film αc from 0 to {critical}°, the cut's exit angle; set the film's "
+                 "{low_d}–{high_d} nm for a film αc from 0 to {critical}°, the largest the cut allows; set the film's "
                  "critical angle for one value), or the rod may fade there in the form factor of the film or the "
                  "particles: compare with the image")
 NOT_ROD_VACUUM = ("no rod above q_z = {low} Å⁻¹, where every ring through the maximum has ended. The structure may "
                   "take every orientation, a ring or arcs in the image (then its length scale is 2π/|q| = {d} nm, "
                   "from the vacuum q_z of the cut; set the film's critical angle for its own), or the rod may fade "
                   "there in the form factor of the film or the particles: compare with the image")
+RINGS_TEXT = ("rings: no rod above q_z = {low} Å⁻¹, and the maxima index one lattice in |q| = (q_y² + q′_z²)^½, with "
+              "q′_z = {qz} ± {qz_err} Å⁻¹ of the cut in the film at αc {critical}°; an αc 0.01° higher changes "
+              "d{index} by {shift} nm")
+RINGS_TENTATIVE = ("no rod above q_z = {low} Å⁻¹, and the maxima index one lattice as rings in |q| if the film's αc is "
+                   "about {critical}°, the middle of the cut's band ({shift} nm in d{index} per 0.01° of αc): set the "
+                   "film's critical angle to confirm")
+RINGS_STRUCTURE = "rings of {structure} ({ratios} in |q|, film αc {critical}°): d{index} = {d} nm, {length} {a} nm"
+RINGS_STRUCTURE_TENTATIVE = ("rings of {structure} ({ratios} in |q|) if the film's αc is about {critical}°: "
+                             "d{index} = {d} nm, {length} {a} nm")
+RINGS_EVERY_ORIENTATION = ("rings: domains of every orientation, whose spacings are 2π/|q|, not 2π/q_y of the cut's "
+                           "maximum")
 ROW_NAME = "Rod or ring"
 RODS_VALUE = "a rod at q_z = {low}–{high} Å⁻¹: arranged in the plane, length from q_y"
-NOT_ROD_VALUE = "no rod above q_z = {qz} Å⁻¹: compare with the image"
+NOT_ROD_VALUE = "no rod above q_z = {qz} Å⁻¹; for rings 2π/|q| = {d} nm: compare with the image"
+NOT_ROD_RANGE_VALUE = "no rod above q_z = {qz} Å⁻¹; for rings 2π/|q| = {low_d}–{high_d} nm: compare with the image"
+RINGS_VALUE = "rings (every orientation): no rod above q_z = {qz} Å⁻¹"
+TENTATIVE_VALUE = ("no rod above q_z = {qz} Å⁻¹; rings of {structure} if the film's αc is about {critical}°: set it "
+                   "to confirm")
 UNDETERMINED_VALUE = "not determined"
 ROW_TIP = ("A rod keeps its q_y up the frame: the structure is arranged in the plane of the film (domains standing on "
            "the substrate with every rotation about its normal, or a layer of particles), and its length scale "
@@ -43,7 +62,33 @@ ROW_TIP = ("A rod keeps its q_y up the frame: the structure is arranged in the p
            "The rod is looked for above every ring through the maximum, row by row against a smooth background "
            "(Physics and Methods 8.4).")
 TEXTS = (TOO_CLOSE, NOT_REACHED, TOO_FEW_ROWS, WEAK, TOO_FAINT, NO_REFERENCE, ONE_PLACE, RODS_TEXT, NOT_ROD_TEXT,
-         NOT_ROD_RANGE, NOT_ROD_VACUUM, ROW_NAME, RODS_VALUE, NOT_ROD_VALUE, UNDETERMINED_VALUE, ROW_TIP)
+         NOT_ROD_RANGE, NOT_ROD_VACUUM, ROW_NAME, RODS_VALUE, NOT_ROD_VALUE, UNDETERMINED_VALUE, ROW_TIP, RINGS_TEXT,
+         RINGS_TENTATIVE, NOT_ROD_RANGE_VALUE, RINGS_VALUE, TENTATIVE_VALUE, RINGS_STRUCTURE,
+         RINGS_STRUCTURE_TENTATIVE, RINGS_EVERY_ORIENTATION)
+
+
+def rings_values(rings: Mapping) -> dict:
+    """The values of ``RINGS_TEXT`` and ``RINGS_TENTATIVE`` from a ring lattice's record (``rod_ring_check``)."""
+    first = str(rings.get("first_reflection") or "")
+    return {"structure": rings["name"], "ratios": rings["ratios"], "index": SUBSCRIPTS.get(first, first),
+            "d": format_number(rings["d1_A"] / 10.0, rings["d1_err_A"] / 10.0), "length": rings["a_is"],
+            "a": format_number(rings["a_A"] / 10.0, rings["a_err_A"] / 10.0),
+            "critical": f"{float(rings['critical_deg']):.3g}", "qz": f"{float(rings['qz_cut_inv_A']):.4g}",
+            "qz_err": f"{float(rings['qz_cut_half_span_inv_A']):.2g}",
+            "shift": f"{float(rings['d1_shift_per_0.01deg_critical_nm']):+.2g}"}
+
+
+def rings_structure(rings: Mapping) -> tuple[str, dict]:
+    """``(template, values)`` of the lattice a ring lattice's record names (``RINGS_STRUCTURE``, or its tentative
+    form without the film's critical angle)."""
+    return (RINGS_STRUCTURE_TENTATIVE if rings.get("tentative") else RINGS_STRUCTURE), rings_values(rings)
+
+
+def _ring_spacing(record: Mapping) -> str:
+    error = record.get("ring_spacing_err_nm")
+    error = float(error) if error is not None and math.isfinite(float(error)) and float(error) > 0 else math.nan
+    return format_number(float(record["ring_spacing_nm"]), error) if math.isfinite(error) else \
+        f"{float(record['ring_spacing_nm']):.4g}"
 
 
 def rod_ring_text(record: Optional[Mapping]) -> Optional[tuple[str, dict]]:
@@ -51,6 +96,10 @@ def rod_ring_text(record: Optional[Mapping]) -> Optional[tuple[str, dict]]:
     if not record or not record.get("verdict"):
         return None
     verdict, (low, high) = record["verdict"], record.get("qz_range_inv_A") or (float("nan"), float("nan"))
+    rings = record.get("rings")
+    if verdict == "not_rod" and rings:
+        template = RINGS_TENTATIVE if rings.get("tentative") else RINGS_TEXT
+        return template, {"low": f"{low:.3g}", **rings_values(rings)}
     if verdict == "rods":
         return RODS_TEXT, {"q": f"{record['q1_inv_A']:.4g}", "low": f"{low:.3g}", "high": f"{high:.3g}",
                            "radius": f"{record['ring_radius_inv_A']:.4g}"}
@@ -60,7 +109,7 @@ def rod_ring_text(record: Optional[Mapping]) -> Optional[tuple[str, dict]]:
             return NOT_ROD_RANGE, {"low": f"{low:.3g}", "low_d": f"{min(spread):.3g}", "high_d": f"{max(spread):.3g}",
                                    "critical": f"{float(record['critical_upper_deg']):.3g}"}
         template = NOT_ROD_VACUUM if record.get("vacuum_qz") else NOT_ROD_TEXT
-        return template, {"low": f"{low:.3g}", "d": f"{record['ring_spacing_nm']:.4g}"}
+        return template, {"low": f"{low:.3g}", "d": _ring_spacing(record)}
     template = record.get("reason_template")
     return (str(template), dict(record.get("reason_values") or {})) if template else None
 
@@ -75,10 +124,23 @@ def rod_ring_row(record: Optional[Mapping]) -> Optional[tuple[str, dict, str]]:
         low, high = record["qz_range_inv_A"]
         return RODS_VALUE, {"low": f"{low:.3g}", "high": f"{high:.3g}"}, "ok"
     if verdict == "not_rod":
-        return NOT_ROD_VALUE, {"qz": f"{record['qz_range_inv_A'][0]:.3g}"}, "check"
+        where = {"qz": f"{record['qz_range_inv_A'][0]:.3g}"}
+        rings = record.get("rings")
+        if rings and rings.get("tentative"):
+            return TENTATIVE_VALUE, {**where, "structure": rings["name"], "critical": f"{rings['critical_deg']:.3g}"}, \
+                "check"
+        if rings:
+            return RINGS_VALUE, where, "ok"
+        spread = record.get("ring_spacing_range_nm")
+        if spread and len(spread) == 2 and record.get("critical_upper_deg") is not None:
+            return NOT_ROD_RANGE_VALUE, {**where, "low_d": f"{min(spread):.3g}", "high_d": f"{max(spread):.3g}"}, \
+                "check"
+        return NOT_ROD_VALUE, {**where, "d": _ring_spacing(record)}, "check"
     return UNDETERMINED_VALUE, {}, "none"
 
 
-__all__ = ["NOT_REACHED", "NO_REFERENCE", "NOT_ROD_RANGE", "NOT_ROD_TEXT", "NOT_ROD_VACUUM", "NOT_ROD_VALUE",
-           "ONE_PLACE", "RODS_TEXT", "RODS_VALUE", "ROW_NAME", "ROW_TIP", "TEXTS", "TOO_CLOSE", "TOO_FAINT",
-           "TOO_FEW_ROWS", "UNDETERMINED_VALUE", "WEAK", "rod_ring_row", "rod_ring_text"]
+__all__ = ["NOT_REACHED", "NO_REFERENCE", "NOT_ROD_RANGE", "NOT_ROD_RANGE_VALUE", "NOT_ROD_TEXT", "NOT_ROD_VACUUM",
+           "NOT_ROD_VALUE", "ONE_PLACE", "RINGS_EVERY_ORIENTATION", "RINGS_STRUCTURE", "RINGS_STRUCTURE_TENTATIVE",
+           "RINGS_TENTATIVE", "RINGS_TEXT", "RINGS_VALUE", "RODS_TEXT", "RODS_VALUE",
+           "ROW_NAME", "ROW_TIP", "TENTATIVE_VALUE", "TEXTS", "TOO_CLOSE", "TOO_FAINT", "TOO_FEW_ROWS",
+           "UNDETERMINED_VALUE", "WEAK", "rings_structure", "rings_values", "rod_ring_row", "rod_ring_text"]

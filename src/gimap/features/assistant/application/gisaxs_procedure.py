@@ -21,7 +21,7 @@ import math
 from typing import Optional
 
 from src.gimap.shared import fit_names
-from src.gimap.shared.mesophase_text import IN_PLANE, fill
+from src.gimap.shared.mesophase_text import IN_PLANE, SUBSCRIPTS, fill
 from src.gimap.shared.rod_ring_text import rod_ring_text
 from src.gimap.shared.numbers import format_number
 
@@ -34,6 +34,8 @@ from .gisaxs_choice import (
     ORDERED_LENGTH,
     LINEAR_TERMS,
     ORDERED_NO_FIT,
+    RINGS_LENGTH,
+    RINGS_NO_FIT,
     POOR_CHI2,
     PRECISE_SHARE,
     QZ_R_HINT,
@@ -225,6 +227,13 @@ TWO_BANDS_WHY = ("two layers of different electron density, such as a film and i
 ORDERED = "ordered structure"
 """The decision about the structure the maxima of the cut are consistent with (the report's key)."""
 ORDERED_WHY = f"the side maxima of I(qy) stand at the ratios of one lattice's reflections; {IN_PLANE}"
+RINGS_ASSUMED = ("the rings are read at αc = {critical}°, the middle of the cut's band; the film's own αc changes "
+                 "d{index} by {shift} nm per 0.01°")
+RINGS_ASSUMED_HINT = ("Give the film's critical angle in Analyze (Mask & corrections ▸ Corrections ▸ Refraction in the "
+                      "film, αc): Results then read the rings at it.")
+RINGS_WHY = ("no rod continues above the rings through the cut's maximum, and its maxima stand at the ratios of one "
+             "lattice's reflections in |q| = (q_y² + q′_z²)^½: domains of every orientation, whose spacings are 2π/|q| "
+             "(Physics and Methods 8.4)")
 SPACING = "length scale"
 ROD_RING = "rod or ring"
 ROD_RING_WHY = ("a rod keeps its q_y up the frame (an arrangement in the plane of the film: length 2π/q_y); a ring "
@@ -343,11 +352,21 @@ class GisaxsProcedureMixin:
             self._decide("halves", halves["recommended"], halves["reason"])
         ordered = self._spacing()
         if ordered and not getattr(self.options, "particle_shape", None):
-            self._decide("fit", "not run", ORDERED_NO_FIT)
+            self._decide("fit", "not run", RINGS_NO_FIT if ordered == "rings" else ORDERED_NO_FIT)
         elif self.options.fit and self.catalog.fitter is not None:
             self._fit()
         elif self.catalog.fitter is None:
             self._decide("fit", "not run here", "no fitter in this session: Send to Fitting fits the prepared curve")
+        self._uncertainties_without_fit(status)
+
+    def _uncertainties_without_fit(self, status: dict) -> None:
+        """No model fitted, so no R, h or D: the ± the run reports are those of the numbers read without a model."""
+        if ((self.catalog.results.gisaxs or {}).get("fit") or {}).get("solutions"):
+            return
+        said = uncertainty_decision(status.get("error_model"), "gisaxs_no_fit", corrections=status.get("corrections"))
+        for item in self._run.decisions:
+            if item["what"] == "uncertainties":
+                item.update(said)
 
     def _horizontal_cut(self, cuts: dict) -> None:
         source = cuts.get("horizontal_source")
@@ -381,8 +400,9 @@ class GisaxsProcedureMixin:
         else:
             self._decide("horizontal cut", f"set by hand ({where})", "kept as chosen")
 
-    def _spacing(self) -> bool:
-        """The length scale of the cut, and the ordered structure its maxima are consistent with: True when one is."""
+    def _spacing(self):
+        """The length scale of the cut, and the ordered structure its maxima are consistent with: True when one is
+        (``"rings"`` when they index rings in |q|), else False."""
         found = self._call("in_plane_spacing")
         if found is None:
             return False
@@ -391,6 +411,7 @@ class GisaxsProcedureMixin:
         catalog = getattr(self, "catalog", None)  # (a stand-in without the record reads the tool's answer)
         spacing = (catalog.results.gisaxs.get("spacing") if catalog is not None else None) or found.get("spacing")
         ordered = found.get("structure")
+        rings = bool((ordered or {}).get("rings"))
         if spacing is None and rise:
             self._decide(SPACING, f"2π/q* ≤ {rise['bound_nm']:.3g} nm (peak beyond the end of the cut)",
                          f"{RISE_REASON} (from |qy| = {rise['from_q']:.4g} to {rise['end_q']:.4g} Å⁻¹)")
@@ -404,7 +425,7 @@ class GisaxsProcedureMixin:
             where = "the peak" if spacing["kind"] == "maximum" else "a broad peak"
             self._decide(
                 SPACING, f"2π/q* = {spacing_number(spacing)} nm at {where} of the cut (|qy| = {spacing['q']:.4g} Å⁻¹)",
-                ORDERED_LENGTH if ordered else LENGTH_SCALE,
+                RINGS_LENGTH if rings else ORDERED_LENGTH if ordered else LENGTH_SCALE,
             )
         else:
             self._decide(
@@ -413,11 +434,16 @@ class GisaxsProcedureMixin:
                 f"{LENGTH_SCALE}; a form factor or the beam tail makes a shoulder too",
             )
         if ordered:
-            self._decide(ORDERED, ordered["text"], ORDERED_WHY)
+            self._decide(ORDERED, ordered["text"], RINGS_WHY if rings else ORDERED_WHY)
+        if rings and ordered.get("tentative"):
+            first = SUBSCRIPTS.get(str(ordered.get("first_reflection")), str(ordered.get("first_reflection")))
+            self._attention("film critical angle", RINGS_ASSUMED.format(
+                critical=f"{float(ordered['critical_deg']):.3g}", index=first,
+                shift=f"{float(ordered['d1_shift_per_0.01deg_critical_nm']):+.2g}"), None, RINGS_ASSUMED_HINT)
         said = rod_ring_text(found.get("rod_ring"))
         if said is not None:
             self._decide(ROD_RING, fill(*said), ROD_RING_WHY)
-        return bool(ordered)
+        return "rings" if rings else bool(ordered)
 
     def _fit(self) -> None:
         # The time grows with the points and the compositions tried (``pipeline_progress.FIT_TAKES``): no one figure.

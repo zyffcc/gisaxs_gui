@@ -15,7 +15,7 @@ from src.gimap.shared.cut_spacing import NOT_REFLECTIONS, SPACING_MIN_POINTS, cu
 from src.gimap.shared.signed_cut import prepare_cut
 
 from src.gimap.shared.mesophase_text import SEPARATOR, fill, left_out, left_out_note, structure_text, unseen_text
-from src.gimap.shared.rod_ring_text import rod_ring_text
+from src.gimap.shared.rod_ring_text import rings_structure, rod_ring_text
 
 from ..domain import choose_halves
 from ..domain.substrate_optics import substrate_record
@@ -312,8 +312,12 @@ class GisaxsToolsMixin:
         self.results.gisaxs["rise_to_end"] = rise
         rods = self._rod_or_ring(found)
         self.results.gisaxs["rod_ring"] = rods
-        ordered = found.structure
-        if ordered is not None:  # the other structures with the reflections they would add; the maxima left out
+        ordered, rings = found.structure, (rods or {}).get("rings")
+        if ordered is None and rings:  # rings indexed in |q|: an ordered structure of every orientation
+            ordered = {**rings, "rings": True, "also": rings.get("also") or [],
+                       "not_seen_text": rings.get("not_seen") or "",
+                       "left_out_inv_A": [], "text": fill(*rings_structure(rings))}
+        elif ordered is not None:  # the other structures with the reflections they would add; the maxima left out
             judged = [abs(float(peak.q)) for peak in found.peaks
                       if abs(peak.q) >= found.q_min and not NOT_REFLECTIONS.intersection(peak.flags)]
             weak = left_out_note(ordered, judged)
@@ -344,7 +348,7 @@ class GisaxsToolsMixin:
         """Whether the first reflection of the structure ``found`` names continues as a Bragg rod up the frame
         (``workbench.rod_or_ring``); None without a structure or that look."""
         look, first = getattr(self.workbench, "rod_or_ring", None), first_reflection(found)
-        return None if look is None or first is None else (look(*first) or None)
+        return None if look is None or first is None else (look(*first, found) or None)
 
     def _tool_fit_horizontal_cut(self, side: Optional[str] = None, components=None, substrate=None,
                                  shape: Optional[str] = None) -> ToolOutcome:

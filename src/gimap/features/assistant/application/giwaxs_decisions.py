@@ -59,6 +59,10 @@ UNCERTAINTIES = {
     "gisaxs": ("the σ of the cuts' points (the σ column of the saved curves), by which the fit's χ²ᵣ is normalised, "
                "come from {model}; the intervals of R, h and D are the posterior of Predict parameters given these σ "
                "and the model; the geometry (beam centre, distance, αi) and refraction are not included"),
+    "gisaxs_no_fit": ("the σ of the cuts' points (the σ column of the saved curves) come from {model}; the ± of the "
+                      "maxima's positions, and of the lattice indexed from them, follow from these σ (for rings with "
+                      "the spread of q′_z over the cut's rows; no model was fitted); the uncertainty of the geometry "
+                      "(beam centre, distance, αi) and of the film's critical angle is not included"),
     "transmission": ("the ± of R_g, p, the characteristic length and the invariant come from fits to the full-ring "
                      "I(q), whose σ come from {model}; the geometry (beam centre, distance) is not included"),
     "powder": ("the ± of q, d, FWHM and sizes (the peak fits to the full-ring I(q)) come from {model}; the ± of a "

@@ -159,6 +159,17 @@ def reflection_contrast(image, valid, qy, rows: tuple[int, int], q1: float, widt
     return _contrast(_fits(image, usable, qy, qy, q1, width, counts))[0]
 
 
+def film_qz(k: float, incidence_deg: float, critical_deg: float, alpha_f_deg, samples: int = 41) -> tuple[float, float]:
+    """``(mean, half span)`` in Å⁻¹ of q′_z = K_i + K_f over a band of exit angles ``alpha_f_deg`` (low, high), with
+    K_i = k(sin²α_i − sin²α_c)^½ and K_f = k(sin²α_f − sin²α_c)^½, 0 for α_f ≤ α_c where the exit wave runs along the
+    surface (α_c = 0: the vacuum q_z). The band's rows weigh alike."""
+    floor = math.sin(math.radians(max(critical_deg, 0.0))) ** 2
+    incident = k * math.sqrt(max(math.sin(math.radians(incidence_deg)) ** 2 - floor, 0.0))
+    angles = np.radians(np.linspace(min(alpha_f_deg), max(alpha_f_deg), samples))
+    values = incident + k * np.sqrt(np.maximum(np.sin(angles) ** 2 - floor, 0.0))
+    return float(np.mean(values)), 0.5 * float(np.max(values) - np.min(values))
+
+
 def span_of(width: float, thickness_nm: Optional[float] = None) -> float:
     """The q_z range (Å⁻¹) of the rows for a reflection of FWHM ``width``, a film of ``thickness_nm`` if known."""
     period = 2.0 * math.pi / (10.0 * float(thickness_nm)) if thickness_nm and thickness_nm > 0 else 0.0
@@ -223,5 +234,5 @@ def rod_or_ring(image, valid, qy, qz, q1: float, width: float, qz_cut: float, in
     return RodRing(RODS, **common)
 
 
-__all__ = ["ABSENT_Z", "FAINT", "NOT_ROD", "PRESENT_Z", "RODS", "RodRing", "UNDETERMINED", "reflection_contrast",
-           "rod_or_ring", "span_of"]
+__all__ = ["ABSENT_Z", "FAINT", "NOT_ROD", "PRESENT_Z", "RODS", "RodRing", "UNDETERMINED", "film_qz",
+           "reflection_contrast", "rod_or_ring", "span_of"]

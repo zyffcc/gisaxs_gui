@@ -16,14 +16,14 @@ bend of any central peak too (a third of its width out, wherever the cut starts)
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Optional
 
 import numpy as np
 
 from .mesophase import Structure, structure
 from .profiles import Profile
-from .radial_peaks import find_peaks
+from .radial_peaks import BROAD_RELATIVE_WIDTH, find_peaks
 from .signed_cut import choose_halves, prepare_cut
 
 SPACING_MIN_POINTS = 10
@@ -92,6 +92,31 @@ def ordered_structure(peaks, *, q_min: float, step: float) -> Optional[Structure
     return found if found.ok else None
 
 
+def ring_structure(found, qz: float) -> Optional[Structure]:
+    """The ordered structure the side maxima of a cut along q_y at ``qz`` (Å⁻¹) name as rings: their ratios in
+    |q| = (q_y² + q_z²)^½ (Physics and Methods 8.4), the structure's q in |q|; None when they name none."""
+    if not (math.isfinite(qz) and qz >= 0) or not getattr(found, "peaks", None):
+        return None
+    lifted = []
+    for peak in found.peaks:
+        if abs(float(peak.q)) < found.q_min:
+            continue
+        q = math.hypot(float(peak.q), qz)
+        width = float(peak.fwhm) * abs(float(peak.q)) / q  # (a ring crosses the band aslant: its q_y width is wider)
+        flags = tuple(flag for flag in peak.flags if flag != "broad")
+        if not (math.isfinite(width) and width <= BROAD_RELATIVE_WIDTH * q):
+            flags += ("broad",)
+        lifted.append(replace(peak, q=q, fwhm=width, flags=flags))
+    return ordered_structure(lifted, q_min=0.0, step=float(getattr(found, "step", 0.0) or 0.0))
+
+
+def ring_q1(found: Structure, qz_from: float, qz_to: float) -> float:
+    """Q₁ of rings indexed at ``qz_from`` refitted with the same reflections at ``qz_to``: the q_y of each stays."""
+    ratios = [math.sqrt(m / found.lattice.squares[0]) for m in found.matched]
+    lifted = [math.hypot(math.sqrt(max(q * q - qz_from * qz_from, 0.0)), qz_to) for q in found.positions]
+    return sum(r * q for r, q in zip(ratios, lifted)) / sum(r * r for r in ratios)
+
+
 def first_reflection(found) -> Optional[tuple[float, float]]:
     """``(|q_y|, FWHM)`` in Å⁻¹ of the maximum whose rod a frame is searched for: the first reflection of the ordered
     structure a ``CutSpacing`` names (its first maximum matched), else its side maximum, resolved or broad (not a
@@ -127,6 +152,18 @@ def _strongest(peaks):
     the central peak where the search starts is strong in counts but has no position of its own (``at_edge``)."""
     inside = [peak for peak in peaks if "at_edge" not in peak.flags]
     return max(inside or peaks, key=lambda peak: peak.snr)
+
+
+def first_reflection_error(found) -> float:
+    """The standard error (Å⁻¹) of ``first_reflection``'s q: that of the resolved peak on it, else half the cut's
+    q step; 0 when neither is known."""
+    first = first_reflection(found)
+    step = 0.5 * float(getattr(found, "step", 0.0) or 0.0)
+    if first is None or not getattr(found, "peaks", None):
+        return step
+    peak = min(found.peaks, key=lambda item: abs(abs(float(item.q)) - first[0]))
+    error = float(getattr(peak, "q_err", math.nan))
+    return error if _same_maximum(peak, first[0]) and math.isfinite(error) and error > 0 else step
 
 
 def _same_maximum(peak, q_found: float) -> bool:
@@ -372,6 +409,8 @@ class CutSpacing:
     q_min: float
     rise: Optional[tuple[float, float, float, float]] = None
     """Without a side maximum: the cut rising to the end of its range (``rise_to_end``), else None."""
+    step: float = 0.0
+    """The cut's median q step (Å⁻¹): a maximum's position is uncertain by half of it."""
 
 
 def cut_spacing(q, intensity, sigma, pixels, side: Optional[str] = None, *, min_points: int = SPACING_MIN_POINTS,
@@ -395,10 +434,11 @@ def cut_spacing(q, intensity, sigma, pixels, side: Optional[str] = None, *, min_
             spacing = None
         else:
             rise = None
-    return CutSpacing(spacing, structure, tuple(search.peaks), side, prepared.note, q_min, rise)
+    return CutSpacing(spacing, structure, tuple(search.peaks), side, prepared.note, q_min, rise, step)
 
 
 __all__ = ["CutSpacing", "FLATTENING_MIN", "FLATTENING_Z", "MAXIMUM_DEPTH", "MAXIMUM_Z", "NOT_REFLECTIONS",
            "OUTER_RATIO", "SHOULDER_MIN_SNR", "SLOPE_WINDOW", "SPACING_MIN_POINTS", "SPACING_WINDOW", "Spacing",
-           "broad_maxima", "broad_maximum", "cut_spacing", "ordered_structure", "rise_to_end", "slope_flattening",
-           "spacing_from_peaks"]
+           "broad_maxima", "broad_maximum", "cut_spacing", "first_reflection", "first_reflection_error",
+           "ordered_structure", "ring_q1",
+           "ring_structure", "rise_to_end", "slope_flattening", "spacing_from_peaks"]

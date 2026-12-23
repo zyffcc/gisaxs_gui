@@ -42,6 +42,7 @@ from ..application.gisaxs_choice import (
 )
 from ..application.operations import halves_label
 from .guided_details import SolutionDetails, candidate_row
+from .guided_glance import ORDERED_NOT_FITTED, ORDERED_NOT_FITTED_TIP, RINGS_NOT_FITTED, RINGS_NOT_FITTED_TIP
 from .guided_populations import (OPEN_DETAIL, SHARE_NAME, population_text, scattered, share_percent,
                                  tentative_text)
 from .guided_text import GOOD, NOTE, WARN, ask_save_path, badge, label, listed, save_failed_toast, saved_toast, table
@@ -374,6 +375,13 @@ class GisaxsResults(QWidget):
         solutions = self.fit.get("solutions") or []
         by_bic = bool(solutions) and fit_names.weight_key(solutions[0]) == "bic_weight"
         self._heading("Fit of I(qy)", layout).setToolTip(tr(BIC_TIP if by_bic else FIT_TIP))
+        ordered = (self.report.get("gisaxs") or {}).get("structure")
+        if not solutions and ordered:  # (no particle model describes them: the reason, and no way to one)
+            said = (RINGS_NOT_FITTED, RINGS_NOT_FITTED_TIP) if ordered.get("rings") else \
+                (ORDERED_NOT_FITTED, ORDERED_NOT_FITTED_TIP)
+            layout.addWidget(label(tr(said[0]), self))
+            layout.addWidget(label(tr(said[1]), self))
+            return
         refine = QPushButton(tr("Refine in Fitting"), self)
         refine.setObjectName("guidedRefineFit")
         refine.setToolTip(tr("Open the prepared curve (the halves chosen) in Fitting and fit it with a model you choose."))

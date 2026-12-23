@@ -121,11 +121,12 @@ class AnalysisWorkbench(Protocol):
         ``why`` when there are none. Nothing changes. Optional: without it a transmission run gives no numbers."""
         ...
 
-    def rod_or_ring(self, q1: float, width: float) -> dict:
+    def rod_or_ring(self, q1: float, width: float, found=None) -> dict:
         """GISAXS: whether the reflection at |q_y| = ``q1`` (FWHM ``width``, Å⁻¹) of the horizontal cut continues as a
         Bragg rod above the top of a ring through it (``verdict`` rods / not_rod / undetermined, ``rod_z``,
-        ``qz_range_inv_A``, ``ring_radius_inv_A``, ``ring_spacing_nm``, ``vacuum_qz``, ``reason``); ``{}`` when it
-        cannot be looked at.
+        ``qz_range_inv_A``, ``ring_radius_inv_A``, ``ring_spacing_nm``, ``vacuum_qz``, ``reason``), and when not, the
+        rings the maxima of ``found`` (the cut's ``shared.cut_spacing``) index in |q| (``rings``: the structure's
+        record with ``critical_deg``, ``tentative``, ``qz_cut_inv_A``); ``{}`` when it cannot be looked at.
         Nothing changes. Optional: without it a run does not look."""
         ...
 

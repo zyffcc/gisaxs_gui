@@ -130,11 +130,27 @@ def width_from_unit(geometry: DetectorGeometry, unit: str, width: float) -> floa
     return float(width)
 
 
-def span_text(geometry: DetectorGeometry, unit: str, axis: str, q_range) -> str:
-    low, high = range_to_unit(geometry, unit, axis, q_range)
+def band_range_to_unit(geometry: DetectorGeometry, unit: str, axis: str, band) -> tuple[float, float]:
+    """An automatic band of detector rows or columns (the coordinates of its pixels' edges) in ``unit``, from the pixels
+    themselves: with refraction every row below α_c has the same q′_z, from which no exit angle or row follows."""
+    low, high = sorted(float(value) for value in band)
+    if unit == UNIT_PIXEL:
+        return low, high
+    if unit == UNIT_Q:
+        return range_from_unit(geometry, UNIT_PIXEL, axis, (low, high))
+    flat = _vacuum(geometry)  # the exit and in-plane angles of the rays, which refraction in the film leaves
+    return range_to_unit(flat, unit, axis, range_from_unit(flat, UNIT_PIXEL, axis, (low, high)))
+
+
+def range_text(unit: str, axis: str, low: float, high: float) -> str:
+    """A range of an axis in ``unit`` as its middle ± half its width."""
     symbol, suffix = AXIS_SYMBOLS[(axis, unit)]
     digits = DECIMALS[unit]
     return f"{symbol} {0.5 * (low + high):.{digits}f} ± {0.5 * (high - low):.{digits}f} {suffix}"
+
+
+def span_text(geometry: DetectorGeometry, unit: str, axis: str, q_range) -> str:
+    return range_text(unit, axis, *range_to_unit(geometry, unit, axis, q_range))
 
 
 def describe_cut(cut: GisaxsCut, geometry: Optional[DetectorGeometry], unit: str) -> str:
@@ -415,7 +431,8 @@ __all__ = [
     "ALONG_QY", "ALONG_QZ", "BOX", "CUT_KINDS", "CUT_TEMPLATES", "GisaxsCut", "HORIZONTAL", "LINE", "SECTOR", "VERTICAL", "cut_key",
     "cut_rect",
     "AXIS_SYMBOLS", "CutSetup", "DECIMALS", "UNITS", "UNIT_ANGLE", "UNIT_PIXEL", "UNIT_Q", "WIDTH_SYMBOLS",
-    "axis_from_unit", "axis_to_unit", "band_outline_q", "q_at", "span_text", "copy_name", "cut_at", "cut_between", "cut_setup",
+    "axis_from_unit", "axis_to_unit", "band_outline_q", "band_range_to_unit", "q_at", "range_text", "span_text",
+    "copy_name", "cut_at", "cut_between", "cut_setup",
     "cut_to_dict", "cuts_from_dicts", "describe_cut", "detector_outlines", "new_cut", "q_extent", "q_outlines",
     "range_from_unit", "range_to_unit", "renamed", "setup_changes", "width_from_unit", "width_to_unit",
 ]

@@ -239,6 +239,18 @@ MODEL_FREE_ZH = {
     "none: no Yoneda band between the horizon and αf = 1.5°": "无：地平线与 αf = 1.5° 之间没有 Yoneda 带",
     "For one value, give the film's critical angle: Mask & corrections ▸ Corrections ▸ Refraction in the film, αc.":
         "要得到单一数值，请给出薄膜的临界角：掩膜与校正 ▸ 校正 ▸ 薄膜内的折射，αc。",
+    "No rod continues above the rings through the cut's maximum, and its maxima stand at the ratios of one lattice's reflections in |q| = (q_y² + q′_z²)^½, with q′_z of the cut in the film: domains of every orientation, whose spacings are 2π/|q| (Physics and Methods 8.4). The ± joins the maxima's positions and the spread of q′_z over the cut's rows; an αc 0.01° higher changes d by {shift} nm.":
+        "经过切线极大的环以上没有棒延续，而且切线的极大在 |q| = (q_y² + q′_z²)^½ 中位于同一晶格反射的比值上，其中 q′_z 是切线在薄膜内的值：各种取向的畴，其间距为 2π/|q|（《物理与方法》8.4 节）。± 综合了极大的位置和 q′_z 在切线各行上的分布；αc 高 0.01° 时 d 变化 {shift} nm。",
+    "2π/q_y of the cut's maximum, {d} nm, is not the ring spacing":
+        "切线极大的 2π/q_y = {d} nm 不是环的间距",
+    "a spacing of the plane of the film; for rings it is 2π/|q| (row Rod or ring)":
+        "这是薄膜平面内的间距；对环来说是 2π/|q|（见“棒还是环”一行）",
+    "not determined until the film's αc is set: the maxima index as rings (row Rod or ring), whose spacing is 2π/|q|, not 2π/q_y = {d} nm of the cut's maximum":
+        "未确定，需先设置薄膜的 αc：这些极大可按环指标化（见“棒还是环”一行），环的间距是 2π/|q|，而不是切线极大的 2π/q_y = {d} nm",
+    "The maxima stand at the ratios of one lattice's reflections in |q| = (q_y² + q′_z²)^½, and no rod continues above the rings: domains of every orientation, whose spacings are 2π/|q|. q′_z of the cut depends on the film's critical angle: give it in Mask & corrections ▸ Corrections ▸ Refraction in the film, αc, for d and the lattice length here (Physics and Methods 8.4).":
+        "这些极大位于某一晶格的反射在 |q| = (q_y² + q′_z²)^½ 中的比值处，且没有棒在环以上延续：各种取向的畴，其间距是 2π/|q|。切线的 q′_z 取决于薄膜的临界角：在 掩膜与校正 ▸ 校正 ▸ 薄膜内的折射，αc 中给出它，这里就给出 d 和晶格长度（《物理与方法》8.4 节）。",
+    "the maxima of the vertical cut lie where it crosses the rings of the in-plane structure (row Rod or ring), not fringes of one thickness":
+        "垂直切线的极大位于它与面内结构的环相交之处（见“棒还是环”一行），不是同一厚度的条纹",
     "Move or widen the vertical cut (Cuts) so that it reaches higher exit angles.":
         "移动或加宽垂直切线（切线），使它达到更高的出射角。",
     "Fit the vertical cut in Fitting: Analyze ▸ Send Both Cuts to Fitting.":

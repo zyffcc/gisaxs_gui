@@ -2311,6 +2311,21 @@ the end of this version before you update.
   particles) or *no rod above qz = …: compare with the image*, with the length scale 2π/|q| for the case of a ring (a
   range until the film's critical angle is set). A frame too faint to show the rod leaves it not determined. The export
   records it, and the Methods paragraph says that the rod was followed.
+- **Rings indexed in |q|.** When no rod continues and the maxima of the horizontal cut stand at one lattice's ratios
+  in |q| = (qy² + q′z²)^½, Results and Run Automatic Analysis read them as rings of domains of every orientation:
+  the lattice with d and its ± (peak positions and the spread of q′z over the cut's rows), how much d changes for an
+  αc 0.01° higher, and a Methods sentence. Without the film's critical angle the lattice is only suggested, with the
+  step to set it, and **In-plane length** begins with *not determined* until it is set. A run that reads rings lists
+  the lattice before 2π/q\*, fits no particle model and says why in its fit section. Maxima of the vertical cut where
+  it crosses those rings, and fringes whose two halves differ by more than 20 %, give no thickness.
+- **The run's Methods paragraph** now says how the thickness, the ordered structure, the rod or the rings were read,
+  as the exported `<stem>_methods.txt` does; without a fitted model its uncertainty line speaks of the maxima's
+  positions, not of R, h and D. The count beside the run's time is that of the steps in its list.
+- **Cuts editor below the film's αc.** An automatic horizontal band below the critical angle set in **Refraction in
+  the film, αc** keeps its exit angle and rows in the editor, where it read *nan*.
+- **Yoneda band after an αi measured from the band alone.** The row no longer asks to check αi and the beam centre:
+  with no reflected beam or horizon on the frame, its tooltip says why the band gives no critical angle. Typing αi
+  after a measurement selects **Keep entered αi**, as the manual now says.
 - **Thickness fringes across detector modules.** The fringes of the vertical cut are read in the stretch between
   module gaps that shows the most of them, not in the longest one, where far out they have often faded: a cut that
   gave *fewer than three fringes* now gives d⊥. When the film's αc makes no difference within the error, the

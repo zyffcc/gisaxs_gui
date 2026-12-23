@@ -114,7 +114,7 @@ def test_analyze_results_show_the_orientation_beside_the_structure():
     reduction = SimpleNamespace(kind="gisaxs", curve=lambda key: horizontal if key == "horizontal" else None)
     analysis = SimpleNamespace(reduction=reduction, geometry=GEOMETRY, data=image, valid=valid)
     record = rod_ring_of(analysis, Q1, FWHM)
-    assert record["verdict"] == RODS and record["vacuum_qz"] and abs(record["qz_cut_inv_A"] - QZ_CUT) < 1e-12
+    assert record["verdict"] == RODS and record["vacuum_qz"] and abs(record["qz_cut_inv_A"] - QZ_CUT) < 0.001
     assert abs(record["incident_inv_A"] - INCIDENT) < 1e-12
     row = _orientation_row(record)
     assert row.name == "Rod or ring" and row.mark == "ok" and "a rod at q_z" in row.value
@@ -135,12 +135,14 @@ def test_with_the_films_critical_angle_the_cut_and_the_rings_are_in_the_film():
     film = GEOMETRY.with_critical_angle(0.10)
     k = film.wavevector_inv_angstrom
     incident = k * math.sqrt(math.sin(film.incidence_rad) ** 2 - math.sin(math.radians(0.10)) ** 2)
-    for angles, exit_part in (([0.05, 0.09], 0.0), ([0.15, 0.25], math.sqrt(math.sin(math.radians(0.2)) ** 2
-                                                                             - math.sin(math.radians(0.1)) ** 2))):
+    for angles in ([0.05, 0.09], [0.15, 0.25]):  # below α_c the exit wave is evanescent: K_f = 0 over the band
         horizontal = SimpleNamespace(region={"qz_edges": [0.01, 0.02], "alpha_f_edges_deg": angles})
         reduction = SimpleNamespace(curve=lambda key, curve=horizontal: curve)
-        qz_cut, k_i = _cut_qz(SimpleNamespace(reduction=reduction, geometry=film))
-        assert abs(k_i - incident) < 1e-12 and abs(qz_cut - (incident + k * exit_part)) < 1e-12
+        qz_cut, k_i, half = _cut_qz(SimpleNamespace(reduction=reduction, geometry=film))
+        exits = k * np.sqrt(np.clip(np.sin(np.radians(np.linspace(*angles, 2001))) ** 2
+                                    - math.sin(math.radians(0.10)) ** 2, 0.0, None))
+        assert abs(k_i - incident) < 1e-12 and abs(qz_cut - (incident + exits.mean())) < 2e-5
+        assert abs(half - 0.5 * (exits.max() - exits.min())) < 1e-9
 
 
 def test_a_faint_frame_does_not_count_as_no_rod():

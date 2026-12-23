@@ -236,6 +236,12 @@ FRINGES_RANGE = ("The film thickness d was obtained from {count} fringe maxima a
                  "critical angle was not known.")
 STRUCTURE_INDEXED = ("The maxima of the horizontal cut at {ratios} × q₁ were indexed as {structure}, with q₁ fitted "
                      "to all of them.")
+RINGS_INDEXED = ("No rod was found above q_z = {low} Å⁻¹ at the q_y of the horizontal cut's maximum. Its maxima were "
+                 "converted to |q| = (q_y² + q′_z²)^½, with q′_z = K_i + K_f of the cut's rows in the film, "
+                 "K_i = k(sin²α_i − sin²α_c)^½ and K_f = k(sin²α_f − sin²α_c)^½ (k = 2π/λ, α_c = {critical}°, "
+                 "K_f = 0 for α_f ≤ α_c), and those at {ratios} × Q₁ were indexed as rings of "
+                 "{structure}, with Q₁ fitted to all of them; its error joins the maxima's positions and the spread of "
+                 "q′_z over the rows.")
 ROD_CONTINUES = ("The maximum of the horizontal cut at q_y = {q} Å⁻¹ continues as a rod from q_z = {low} to "
                  "{high} Å⁻¹, above the top of every ring through it (including the branch scattered from the wave "
                  "reflected at the substrate), fitted row by row and on both sides with a Gaussian above a quadratic "
@@ -826,6 +832,13 @@ def _numbers(record: Mapping[str, Any]) -> list:
     if rod.get("verdict") == "rods" and len(span) == 2 and None not in span and _number(rod.get("q1_inv_A")):
         sentences.append(Phrase(ROD_CONTINUES, {"q": _g(float(rod["q1_inv_A"]), 4), "low": _g(span[0], 3),
                                                 "high": _g(span[1], 3)}))
+    rings = rod.get("rings") or {}
+    critical = _number(rings.get("critical_deg"))
+    if (rod.get("verdict") == "not_rod" and rings.get("name") and rings.get("ratios") and not rings.get("tentative")
+            and critical is not None and span and span[0] is not None):
+        sentences.append(Phrase(RINGS_INDEXED, {"low": _g(span[0], 3), "critical": _g(critical, 3),
+                                                "ratios": str(rings["ratios"]),
+                                                "structure": Phrase(str(rings["name"]))}))
     return sentences
 
 

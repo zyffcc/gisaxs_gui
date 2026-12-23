@@ -372,6 +372,8 @@ ASSISTANT_ZH = {
     "parameter values": "参数值",
     "Crystal orientation": "晶体取向",
     "crystal orientation": "晶体取向",
+    "Film critical angle": "薄膜的临界角",
+    "film critical angle": "薄膜的临界角",
     "Cell refinement": "晶胞精修",
     "cell refinement": "晶胞精修",
     "Phase that fits only with every d scaled": "所有 d 等比缩放后才吻合的物相",

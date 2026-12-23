@@ -238,7 +238,8 @@ class GuidedProgressPanel(QFrame):
                 self.title_label.setText(tr("Automatic analysis — needs input"))
             else:
                 self.title_label.setText(tr("Automatic analysis — done"))
-            self.elapsed_label.setText(tr("{steps} steps · {time}").format(steps=self._steps, time=total))
+            # (the steps of the list under Steps, each ticked: one step can take several tools)
+            self.elapsed_label.setText(tr("{steps} steps · {time}").format(steps=len(self._phases), time=total))
             text = tr("It finished the last step before it could stop.") if self._stopping else ""
             self.now_label.setText(text)
             self.now_label.setVisible(bool(text))

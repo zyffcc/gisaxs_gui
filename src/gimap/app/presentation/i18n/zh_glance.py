@@ -28,8 +28,11 @@ GLANCE_ZH = {
     "{d} nm (peak)": "{d} nm（峰）",
     "{d} nm (shoulder)": "{d} nm（肩峰）",
     "{d} nm (broad peak)": "{d} nm（宽峰）",
+    "{d} nm at the cut's maximum: not the ring spacing": "切线极大处 {d} nm：不是环的间距",
     "At |qy| = {q} Å⁻¹: the strongest maximum of the cut. The ordered structure (next row) gives d and the lattice length from all its reflections.":
         "位于 |qy| = {q} Å⁻¹：切线最强的极大。有序结构（下一行）由它的全部反射给出 d 和晶格长度。",
+    "At |qy| = {q} Å⁻¹: the strongest maximum of the cut, which for rings is not a spacing. The rings (row above) give d and the lattice length from 2π/|q| of all their reflections.":
+        "位于 |qy| = {q} Å⁻¹：切线上最强的极大，对环来说它不是间距。环（上一行）由其全部反射的 2π/|q| 给出 d 和晶格长度。",
     "At |qy| = {q} Å⁻¹. A length the curve shows (2π/q* of its side maximum or shoulder): not necessarily the "
     "particle spacing.": "位于 |qy| = {q} Å⁻¹。这是曲线显示的长度（侧峰或肩峰的 2π/q*），不一定是颗粒间距。",
     "No side maximum or change of slope away from qy = 0": "qy = 0 之外既没有侧峰，也没有斜率变化",

@@ -53,6 +53,9 @@ LENGTH_SCALE = "a length scale, not necessarily the particle spacing; check it w
 ORDERED_LENGTH = ("the strongest maximum of the cut; with an ordered structure (below) d and the lattice length come "
                   "from all its reflections")
 """What 2π/q* is when the maxima name an ordered structure: no model fit checks it then."""
+RINGS_LENGTH = ("the strongest maximum of the cut, which for rings is not a spacing: the rings (below) give d and the "
+                "lattice length from 2π/|q| of all their reflections")
+"""What 2π/q* is when the maxima index rings in |q| (``shared.rod_ring_text``)."""
 RISE_REASON = ("the cut falls from qy = 0 and rises to the end of the measured range: a side maximum the end of the "
                "detector cuts off (the correlation peak of particles, or a maximum of their form factor), beyond the "
                "|qy| from which the cut is highest; scattering near the edge of the detector rises too, which the "
@@ -66,6 +69,10 @@ ORDERED_NO_FIT = (
     "particles after all, choose the particle shape and run again"
 )
 """Why no particle model is fitted to a cut whose maxima name an ordered structure (``shared.mesophase``)."""
+RINGS_NO_FIT = ("the maxima of the cut are rings of an ordered structure (domains of every orientation), which a "
+                "particle model does not describe; if they come from particles after all, choose the particle shape "
+                "and run again")
+"""Why no particle model is fitted to a cut whose maxima index rings in |q|."""
 POOR_CHI2 = 10.0
 """A converged reported solution whose χ²ᵣ is above this is a poor fit: it misses the curve by far more than the σ
 of its points. The limit is Fitting's (``fitting/application/series_fit.POOR_CHI2``, for the same χ²ᵣ); features
@@ -726,7 +733,7 @@ def interface_caveat(solution: Optional[dict], cut: Optional[dict]) -> str:
 
 
 __all__ = ["no_measurement", "ASK_PROBABILITY", "AT_LOWER", "AT_UPPER", "BOUND_NAMES", "INTERVAL_KEYS", "LENGTH_SCALE",
-    "ORDERED_LENGTH", "RISE_REASON",
+    "ORDERED_LENGTH", "RINGS_LENGTH", "RINGS_NO_FIT", "RISE_REASON",
     "LINEAR_TERMS", "GIVEN_SHAPE_RADIUS_ERROR", "NEGLIGIBLE_SHARE", "ORDERED_NO_FIT", "POOR_CHI2", "PRECISE_SHARE",
     "SPREAD_RELATIVE", "SPREAD_WEIGHT", "negligible", "open_radii", "radius_error", "SAME_MODEL_DELTA_BIC",
     "STATED_VALUE", "stated_radii", "stated_text",

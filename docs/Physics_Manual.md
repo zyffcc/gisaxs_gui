@@ -3878,7 +3878,8 @@ largest of 0.03 Å⁻¹, 10 w and one period 2π/d of the film's fringes (at mos
 thickness d, with w the FWHM of the resolved peak on the maximum (0.15 q₁ for a structure's reflection without
 one). With
 the film's critical angle set, Q, K_i and the rows' q_z are the film's, K_i = k(sin²α_i − sin²α_c)^½ and
-q_z,cut = K_i + K_f at the band's middle exit angle (K_f = 0 below α_c, where the exit wave runs along the surface);
+q_z,cut = K_i + K_f averaged over the exit angles of the band's rows (K_f = 0 below α_c, where the exit wave runs along
+the surface);
 without it they are the vacuum ones, K_i = k sin α_i, which lie higher on the detector than the film's. Each row there
 and each side of the specular rod is fitted against |q_y| (within ± 2.5 w of q₁) by weighted least squares with a
 quadratic background, which takes up the slope and curvature of the smooth scattering under the rod (the particles'
@@ -3893,17 +3894,39 @@ standard errors) below a quarter of the maximum's contrast in the cut's own rows
 maximum that cannot be measured in the cut's rows, is not determined. In between, with fewer than five detector rows,
 or on a frame that does not reach that high: not determined.
 Without the film's critical angle, 2π/Q is given as a range: from the vacuum q_z of the cut (α_c = 0) to α_c equal
-to the cut's exit angle (at the Yoneda band, α_c itself), where K_f = 0 and q_z,cut = k(sin²α_i − sin²α_f)^½; for
-a cut at or above α_i, the vacuum value alone. On the
-synthetic frame of standing cylinders above (vacuum q_z), the run finds the rod from q_z = 0.0832 to 0.113 Å⁻¹, with an
+to the exit angle at the top of the cut's band (a band on the Yoneda band holds α_c; at most the densest material's
+α_c), where K_f = 0 over the band and q_z,cut = k(sin²α_i − sin²α_c)^½; for a cut at or above α_i, the vacuum value
+alone. A single value's ± joins the error of the maximum's q_y with half the spread of q_z,cut over the band's rows.
+On the
+synthetic frame of standing cylinders above (vacuum q_z), the run finds the rod from q_z = 0.0831 to 0.113 Å⁻¹, with an
 assumed width of 0.0015 to 0.0025 Å⁻¹ alike. On a synthetic frame of a film whose hexagonal cylinders (d₁₀ 22.0 nm,
 film α_c 0.10°) take every orientation, the cut shows a broad peak at q_y = 0.02156 Å⁻¹ (2π/q_y = 29.1 nm) and no
-rod is found above q_z = 0.0922 Å⁻¹; the spacing 2π/Q is given as 16.4–22.1 nm for α_c from 0 to 0.0973°, and with
-α_c = 0.10° set as 22.2 nm. On invented frames, a rod a quarter as high as the background under it gives 10–14
+rod is found above q_z = 0.0912 Å⁻¹; the spacing 2π/Q of that maximum is given as 16.4–22.4 nm for α_c from 0 to
+0.105°, and with α_c = 0.10° set as 21.8 ± 0.9 nm. On invented frames, a rod a quarter as high as the background under it gives 10–14
 standard errors; a strong ring with its reflected branch, or the smooth form factor of discs alone, give none
 (|z| < 2 in each of eight noise draws); a spot about three rows high and a streak on one side are not determined.
 Results (section 8.8) show the verdict as the row Rod or ring, the export records it as `rod_or_ring`, and the
 Methods paragraph says that the rod was followed when it was found.
+
+**Rings indexed in |q|.** When no rod is found and the maxima name no structure in q_y, each maximum of the cut is
+taken to |q| = (q_y² + q_z,cut²)^½ and the lattices of the ordered films above are tested again on those positions,
+with Q₁ fitted to all reflections. A ring crosses the cut at a slant, so a maximum's width is taken to |q| as
+w·q_y/|q| and the flag broad is judged on that width. The error of d joins that of the fitted Q₁ with half the change
+of Q₁ between q_z,cut ± half its spread over the band's rows; the record also gives how much d changes for an α_c
+0.01° higher. With the film's critical angle set, the row In-plane length gives the lattice (*rings of hexagonally
+packed cylinders (1:√3:2:√7 in |q|, film αc 0.1°): d₁₀ = …*) and says that 2π/q_y of the cut's maximum is not the
+ring spacing; the row Rod or ring
+reads *rings (every orientation)*; the Methods paragraph says how the rings were indexed. Without it the lattices are
+tested at α_c equal to the exit angle of the middle of the cut's band (a cut on the film's Yoneda band, whose exit
+angle is α_c; absorption puts the band a little below α_c), with K_f = 0 over the band and q_z,cut = K_i, and the
+error joins the spread of K_f at that α_c and of K_i over the band; the cut must hold the frame's Yoneda band and lie
+below α_i and the densest material's α_c. A lattice found so is only suggested in the row Rod or ring, with the step
+to set the film's critical angle; the row In-plane length then begins with *not determined*, since 2π/q_y of the
+maximum is no spacing of rings; and Run Automatic Analysis lists it under Needs attention. A run that reads rings as the structure fits no particle model to
+the cut. On the synthetic frame of randomly oriented cylinders above, the maxima at q_y = 0.0213, 0.0456, 0.0538 and
+0.0731 Å⁻¹ index as hexagonally packed cylinders, 1:√3:2:√7 in |q|: with α_c = 0.10° set, d₁₀ = 21.99 ± 0.25 nm
+(true 22.0 nm), 0.20 nm more for an α_c 0.01° higher; without it, at α_c = 0.0973°, d₁₀ = 22.08 ± 0.30 nm. On an invented
+frame of such rings with d₁₀ = 20.0 nm and α_c = 0.10°, d₁₀ = 20.00 ± 0.12 nm.
 
 Implementation: `src/gimap/shared/cut_spacing.py` (also for the Results tab, section 8.8),
 `src/gimap/features/assistant/domain/gisaxs_cut.py`, `src/gimap/features/assistant/application/gisaxs_tools.py`,
@@ -4119,7 +4142,8 @@ Like the GIWAXS report (section 7.9), the GISAXS report's *Decisions* always say
 - *uncertainties*: statistical only, from the σ of the cut's points (which normalise χ²ᵣ) with the error model of the
   frame (Poisson counting statistics, or the pixel scatter of each bin). The geometry and refraction are not included.
   The 68 % intervals of R, h and D (*fit intervals*, section 8.5) are those of the posterior within the model given
-  these σ; the choice of model is not in them.
+  these σ; the choice of model is not in them. A run that fits no model (an ordered structure or rings) says that the
+  ± of the maxima's positions and of the lattice follow from these σ, and that the film's α_c is not included.
 
 ### 8.7 The specular reflection in the horizontal cut
 
@@ -4198,7 +4222,15 @@ when q_z is the one inside the film.
   the slope (from the scatter about the line, at least δk/√12 per extremum) with half the difference between d⊥ of the
   lower and of the upper half of the extrema, fitted alone: a spacing that changes along the cut (objects of several
   heights) is not seen in the scatter about one line. The extrema must lie within 0.15 periods (RMS) of the line, and
-  d⊥ within 25 % of the power spectrum's.
+  d⊥ within 25 % of the power spectrum's. With five fringes or fewer, the two halves' d⊥ must also agree within 20 %
+  of d⊥: a few maxima that happen to stand almost evenly, as where the vertical cut crosses the rings of a structure of
+  every orientation, are not fringes of one thickness. When the maxima of the horizontal cut index rings (section 8.4),
+  the vertical cut's maxima are compared with where it crosses them, at k′_z = (Q_j² − q_y²)^½ ∓ K_i for each ring Q_j
+  seen, at the middle q_y of the cut and K_i at the rings' α_c: when half of them or more lie within 0.15 of a fringe
+  period (at most 0.1 Q₁) of a crossing, on two crossings or more, and maxima placed at random would hit as many with
+  a chance of 5 % or less, given the share of the cut the crossings take up, no thickness is given and the row names
+  the rings; a film's own fringes that meet some crossings by chance stay. On the synthetic frame of randomly oriented
+  cylinders (section 8.4) the four maxima of the vertical cut are such crossings.
 
 The ± comes from the fringe positions alone, not from the α_c given. The row therefore names the α_c it was read
 with and says how much d⊥ falls for an α_c 0.01° higher (the line fitted again with it); on the synthetic cuts below that is about 0.25 % of d⊥, several
@@ -8565,7 +8597,7 @@ a mirror fill, the intensity corrections
 named by these ranges and not by their names; the q box; for GISAXS the q range of each cut), for GISAXS how the
 thickness and the in-plane structure of Results were read when they were (the fringe extrema, their α_f window and the
 α_c or α_c range, 8.8; the ratios indexed and the structure, 8.4; the rod above every ring when one was found,
-8.4; `numbers_without_model` of the record, not their values), the normalisation and its unit (4.12), the error model (14.2) and the release that wrote the record.
+or the rings indexed in |q| with the film's α_c, 8.4; `numbers_without_model` of the record, not their values), the normalisation and its unit (4.12), the error model (14.2) and the release that wrote the record.
 
 - An item the record does not hold gives no sentence; nothing is estimated or assumed in its place. A record with an
   incidence preview says that α_i was not known and q_z is not to be used.

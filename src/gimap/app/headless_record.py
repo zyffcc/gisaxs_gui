@@ -47,13 +47,15 @@ MADE_BY_THE_RUN = "automatic analysis:"
 
 
 def analysis_record(session) -> Optional[dict]:
-    """The record Analyze writes beside its exports, for the frame as it is analysed now (``None``: no frame)."""
+    """The record Analyze writes beside its exports, for the frame as it is analysed now (``None``: no frame), with
+    the numbers Results read without a model, as Export writes them (the Methods paragraph says how they were read)."""
     from ..features.analyze.application.export_record import analysis_metadata
+    from ..features.analyze.application.gisaxs_model_free import numbers_without_model
 
     analysis = session.page.view_model.state.analysis
     if analysis is None:
         return None
-    record = analysis_metadata(analysis)
+    record = {**analysis_metadata(analysis), **numbers_without_model(analysis)}
     profile = record.get("instrument_profile")
     if profile and str(profile.get("source") or "").startswith(MADE_BY_THE_RUN):
         # A profile the run made itself is as old as the run: its clock time would differ between two equal runs.

@@ -240,12 +240,12 @@ def test_a_measurement_that_also_took_the_band_but_was_not_applied_reads_the_ban
                   if row.key == "yoneda")
     assert yoneda.value == CRITICAL_VALUE and yoneda.tip == CRITICAL_TIP_SET  # (the band is not circular here)
     # applied, its αi rests on the band: no αc, said so; kept with the band alone: as set, not "measured from it";
-    # after a measurement the next step is no longer to measure
-    for record, tip in ((dict(kept, applied_deg=INCIDENCE), EXIT_TIP_BAND),
-                        (dict(kept, used_estimators=["yoneda"], specular=None), EXIT_TIP)):
+    # after a measurement the next step is no longer to measure: with the band alone the frame gives no other
+    for record, tip, step in ((dict(kept, applied_deg=INCIDENCE), EXIT_TIP_BAND, NEXT_BAND),
+                              (dict(kept, used_estimators=["yoneda"], specular=None), EXIT_TIP, "")):
         yoneda = next(row for row in gisaxs_model_free_report(_frame(measurement=record, band=0.18)).rows
                       if row.key == "yoneda")
-        assert yoneda.value == EXIT_VALUE and yoneda.tip == tip and yoneda.next == NEXT_BAND
+        assert yoneda.value == EXIT_VALUE and yoneda.tip == tip and yoneda.next == step
     yoneda = next(row for row in gisaxs_model_free_report(_frame(band=0.18)).rows if row.key == "yoneda")
     assert yoneda.next == NEXT_MEASURE
 

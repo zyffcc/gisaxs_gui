@@ -27,7 +27,7 @@ from src.gimap.shared.mesophase import LATTICES
 from src.gimap.shared.mesophase_text import ALSO, IN_PLANE, NEXT_STRUCTURE, NOT_JUDGED, NOT_SEEN, SUBSCRIPTS, fill
 from src.gimap.shared.rod_ring_text import ROW_NAME as ROD_RING_NAME
 from src.gimap.shared.rod_ring_text import ROW_TIP as ROD_RING_TIP
-from src.gimap.shared.rod_ring_text import rod_ring_row, rod_ring_text
+from src.gimap.shared.rod_ring_text import rings_structure, rod_ring_row, rod_ring_text
 from src.gimap.shared.mesophase import PROMINENT_SHARE
 from src.gimap.shared.numbers import format_number
 from src.gimap.shared.orientation_notes import background_above, range_ends, two_shares, wide_range
@@ -73,6 +73,16 @@ ORDERED_TIP = ("The maxima of I(qy) stand at the ratios of this lattice's reflec
 ORDERED_NOT_FITTED = "Not fitted: Bragg reflections, which a particle model does not describe"
 ORDERED_NOT_FITTED_TIP = ("Fit Peaks in a Window (Analyze menu) fits the reflections. If the maxima come from particles "
                           "after all, choose the particle shape below and run again.")
+RINGS_SPACING_TIP = ("At |qy| = {q} Å⁻¹: the strongest maximum of the cut, which for rings is not a spacing. The rings "
+                     "(row above) give d and the lattice length from 2π/|q| of all their reflections.")
+RINGS_TIP = ("The maxima stand at the ratios of this lattice's reflections in |q| = (q_y² + q′_z²)^½, and no rod "
+             "continues above the rings through the first: domains of every orientation, consistent with this lattice, "
+             "which does not prove it. The ± joins the maxima's positions and the spread of q′_z over the cut's rows.")
+RINGS_CONFIRM = ("Without the film's critical angle the rings are read at αc = the middle of the cut's band: set it "
+                 "(Mask & corrections ▸ Corrections ▸ Refraction in the film, αc) to confirm them.")
+RINGS_NOT_FITTED = "Not fitted: rings of an ordered structure, which a particle model does not describe"
+RINGS_LENGTH_VALUE = "{d} nm at the cut's maximum: not the ring spacing"
+RINGS_NOT_FITTED_TIP = "If the maxima come from particles after all, choose the particle shape below and run again."
 SHARE = "{percent} % of the intensity"
 MINOR_SHARE = "minor: {percent} % of the intensity"
 NEGLIGIBLE_SHARE = "— {family}: negligible ({percent} % of the intensity)"
@@ -317,9 +327,12 @@ def gisaxs_rows(report: dict) -> list[Row]:
     if spacing:
         template = {"maximum": "{d} nm (peak)", "broad_maximum": "{d} nm (broad peak)"}.get(
             spacing.get("kind"), "{d} nm (shoulder)")
-        tip = ORDERED_SPACING_TIP if gisaxs.get("structure") else SPACING_TIP  # (no fit checks it then)
-        rows = [Row(tr("Length scale 2π/q*"), trf(template, d=f"{spacing['distance_nm']:.3g}"), OK,
-                    trf(tip, q=f"{spacing['q']:.4g}"))]
+        ordered = gisaxs.get("structure") or {}  # (no fit checks it then)
+        if ordered.get("rings"):  # (not a spacing: said after the lattice)
+            template = RINGS_LENGTH_VALUE
+        tip = RINGS_SPACING_TIP if ordered.get("rings") else ORDERED_SPACING_TIP if ordered else SPACING_TIP
+        rows = [Row(tr("Length scale 2π/q*"), trf(template, d=f"{spacing['distance_nm']:.3g}"),
+                    NONE if ordered.get("rings") else OK, trf(tip, q=f"{spacing['q']:.4g}"))]
     elif rise := gisaxs.get("rise_to_end"):  # a side maximum the end of the detector cuts off: a bound
         rows = [Row(tr("Length scale 2π/q*"), trf("≤ {d} nm (peak beyond the end of the cut)",
                                                     d=f"{rise['bound_nm']:.3g}"), PARTIAL,
@@ -327,15 +340,17 @@ def gisaxs_rows(report: dict) -> list[Row]:
     else:
         rows = [Row(tr("Length scale 2π/q*"), tr("No side maximum or change of slope away from qy = 0"), NONE)]
     ordered = gisaxs.get("structure")
-    if ordered:
-        rows.append(_ordered_row(ordered))
+    if ordered:  # (rings: the lattice before the maximum's 2π/q_y, which is no spacing of theirs)
+        rows.insert(0 if ordered.get("rings") else len(rows), _ordered_row(ordered))
     oriented = _rod_ring_row(gisaxs.get("rod_ring"))
     if oriented is not None:
         rows.append(oriented)
     fit = gisaxs.get("fit") or {}
     _index, best = chosen_solution(fit)
     if best is None and ordered:
-        return rows + [Row(tr("Model"), tr(ORDERED_NOT_FITTED), NONE, tr(ORDERED_NOT_FITTED_TIP))] + _incidence(report)
+        said = (RINGS_NOT_FITTED, RINGS_NOT_FITTED_TIP) if ordered.get("rings") else \
+            (ORDERED_NOT_FITTED, ORDERED_NOT_FITTED_TIP)
+        return rows + [Row(tr("Model"), tr(said[0]), NONE, tr(said[1]))] + _incidence(report)
     if best is None:
         return rows + [Row(tr("Model"), tr("Not fitted here: Refine in Fitting fits a model you choose"), NONE)] + \
             _incidence(report)
@@ -403,6 +418,15 @@ def _rod_ring_row(record) -> "Row | None":
 
 def _ordered_row(ordered: dict) -> Row:
     """The ordered structure the maxima of the cut are consistent with, its notes and what it means in the tooltip."""
+    if ordered.get("rings"):  # (indexed in |q|: ``shared.rod_ring_text``)
+        unseen = ordered.get("not_seen_text") or ordered.get("not_seen")
+        notes = [fill(NOT_SEEN, {"ratios": unseen}, tr)] if unseen else []
+        notes += [fill(ALSO, {"structure": other, "unseen": unseen}, tr) for other, unseen in ordered.get("also") or ()]
+        confirm = [tr(RINGS_CONFIRM)] if ordered.get("tentative") else []
+        decide = [tr(NEXT_STRUCTURE)] if ordered.get("also") else []
+        return Row(tr("Ordered structure"), fill(*rings_structure(ordered), tr),
+                   CHECK if ordered.get("tentative") or ordered.get("also") else OK,
+                   "\n".join([*notes, *decide, *confirm, tr(RINGS_TIP)]))
     lattice = next((item for item in LATTICES if item.key == ordered.get("structure")), None)
     name = lattice.name if lattice is not None else str(ordered.get("structure"))
     a = format_number(float(ordered["a_A"]) / 10.0, float(ordered["a_err_A"]) / 10.0)
