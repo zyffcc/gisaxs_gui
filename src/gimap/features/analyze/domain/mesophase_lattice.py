@@ -1,7 +1,7 @@
 """Where the reflections of an ordered mesophase in a film lie (Physics and Methods 8.9): positions only.
 
-Six structures, each with one lattice plane parallel to the substrate and every azimuth about the substrate normal
-(a fibre texture, the usual state of a film):
+Six structures with one lattice plane parallel to the substrate and every azimuth about the substrate normal (a
+fibre texture, the usual state of a film), and five lattices of domains in every orientation:
 
 * lamellae parallel to the substrate: Bragg sheets at q_z = 2πn/d, extended along q_∥;
 * lamellae standing on the substrate: Bragg rods at q_∥ = 2πn/d, extended along q_z;
@@ -10,7 +10,9 @@ Six structures, each with one lattice plane parallel to the substrate and every 
 * cylinders standing on the substrate, hexagonally packed: rods at q_∥ = q₁₀ √(h² + hk + k²);
 * spheres on a body-centred cubic lattice, (110) parallel to the substrate, and
 * spheres on a face-centred cubic lattice, (111) parallel to the substrate: spots of the reciprocal lattice
-  (h + k + l even; h, k, l all even or all odd) at q_z = G · n̂ and q_∥ = √(|G|² − q_z²).
+  (h + k + l even; h, k, l all even or all odd) at q_z = G · n̂ and q_∥ = √(|G|² − q_z²);
+* lamellae, hexagonally packed cylinders, BCC and FCC spheres and the double gyroid in domains of every orientation:
+  each reflection a ring of radius |q| = q₁ (m / m₁)^½ in the film (m = h² + k² + l², h² + hk + k² or n²).
 
 The spacing given is d₁ of the first reflection (the lamellar period, d₁₀, d₁₁₀, d₁₁₁); the lattice length is
 ``Lattice.factor`` · d₁ (``shared.mesophase``). ``vertical_scale`` is the spacing normal to the substrate divided by
@@ -27,17 +29,19 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from src.gimap.shared.mesophase import BCC, FCC, HEXAGONAL, LAMELLAE, Lattice
+from src.gimap.shared.mesophase import BCC, FCC, GYROID, HEXAGONAL, LAMELLAE, Lattice
 
 from .crystal import hkl_text
 
-SPOT, ROD, SHEET = "spot", "rod", "sheet"
+SPOT, ROD, SHEET, RING = "spot", "rod", "sheet", "ring"
 LAMELLAE_PARALLEL = "lamellae_parallel"
 LAMELLAE_STANDING = "lamellae_standing"
 CYLINDERS_LYING = "cylinders_lying"
 CYLINDERS_STANDING = "cylinders_standing"
 BCC_110 = "bcc_110"
 FCC_111 = "fcc_111"
+LAMELLAE_RINGS, CYLINDERS_RINGS, BCC_RINGS, FCC_RINGS, GYROID_RINGS = (
+    "lamellae_rings", "cylinders_rings", "bcc_rings", "fcc_rings", "gyroid_rings")
 
 
 @dataclass(frozen=True)
@@ -60,8 +64,17 @@ STRUCTURES = (
     Orientation(CYLINDERS_STANDING, "Cylinders standing on the substrate", HEXAGONAL, False, "Cylinders, standing"),
     Orientation(BCC_110, "Spheres, BCC, (110) parallel to the substrate", BCC, True, "BCC (110)"),
     Orientation(FCC_111, "Spheres, FCC, (111) parallel to the substrate", FCC, True, "FCC (111)"),
+    Orientation(LAMELLAE_RINGS, "Lamellae, every orientation (rings)", LAMELLAE, False, "Lamellae, rings"),
+    Orientation(CYLINDERS_RINGS, "Cylinders, hexagonally packed, every orientation (rings)", HEXAGONAL, False,
+                "Cylinders, rings"),
+    Orientation(BCC_RINGS, "Spheres, BCC, every orientation (rings)", BCC, False, "BCC, rings"),
+    Orientation(FCC_RINGS, "Spheres, FCC, every orientation (rings)", FCC, False, "FCC, rings"),
+    Orientation(GYROID_RINGS, "Double gyroid, every orientation (rings)", GYROID, False, "Gyroid, rings"),
 )
 BY_KEY = {structure.key: structure for structure in STRUCTURES}
+RINGS = {LAMELLAE.key: LAMELLAE_RINGS, HEXAGONAL.key: CYLINDERS_RINGS, BCC.key: BCC_RINGS, FCC.key: FCC_RINGS,
+         GYROID.key: GYROID_RINGS}
+"""The structure of rings of each lattice (``shared.mesophase``)."""
 MAX_FEATURES = 80
 """Reflections kept at most (the lowest |q| first): more cannot be told apart on a detector image."""
 CUBIC_INDEX_LIMIT, HEXAGONAL_INDEX_LIMIT = 16, 40
@@ -75,7 +88,8 @@ HEX_INDICES = {1: "10", 3: "11", 4: "20", 7: "21", 9: "30", 12: "22", 13: "31", 
 @dataclass(frozen=True)
 class Feature:
     """One reflection (or a set that coincide under the fibre texture): a spot at (q_∥, q_z), a rod at q_∥ along q_z,
-    or a sheet at q_z along q_∥ (Å⁻¹; q_z inside the film; NaN where it does not apply)."""
+    a sheet at q_z along q_∥, or a ring of radius |q| = q_∥ (q_z NaN) (Å⁻¹; q_z inside the film; NaN where it does
+    not apply)."""
 
     kind: str
     label: str
@@ -107,7 +121,11 @@ def lattice_features(key: str, d1_A: float, *, q_max: float, vertical_scale: flo
     scale = float(vertical_scale) if structure.scaled else 1.0
     q1 = 2.0 * math.pi / float(d1_A)
     last = int(q_max / q1)
-    if key == LAMELLAE_PARALLEL:
+    if key in RINGS.values():
+        lattice = structure.lattice
+        features = [Feature(RING, _ring_index(lattice.key, m), q1 * math.sqrt(m / lattice.squares[0]), math.nan)
+                    for m in lattice.squares if q1 * math.sqrt(m / lattice.squares[0]) <= q_max]
+    elif key == LAMELLAE_PARALLEL:
         features = [Feature(SHEET, str(n), math.nan, n * q1) for n in range(-last, last + 1) if n != 0]
     elif key == LAMELLAE_STANDING:
         features = [Feature(ROD, str(n), n * q1, math.nan) for n in range(1, last + 1)]
@@ -121,6 +139,37 @@ def lattice_features(key: str, d1_A: float, *, q_max: float, vertical_scale: flo
     features = [feature for feature in features if not feature.qz < qz_min - 1e-12]  # (NaN: a rod stays)
     features.sort(key=lambda feature: (feature.q, feature.label))
     return tuple(features[:MAX_FEATURES])
+
+
+def _cubic_allowed(lattice: str, hkl: tuple[int, int, int]) -> bool:
+    """Whether reflection ``hkl`` (h ≥ k ≥ l ≥ 0) of a cubic lattice is allowed: BCC h + k + l even; FCC all even or all
+    odd; the gyroid (Ia3̄d) h + k + l even, 0kl with k and l even, hhl with 2h + l a multiple of 4, 00l with l = 4n."""
+    h, k, l = hkl
+    if lattice == "fcc":
+        return len({h % 2, k % 2, l % 2}) == 1
+    if (h + k + l) % 2:
+        return False
+    if lattice != "gyroid":
+        return True
+    if k == l == 0:
+        return h % 4 == 0
+    if l == 0 and (h % 2 or k % 2):
+        return False
+    pairs = [(a, c) for a, b, c in ((h, k, l), (k, l, h), (h, l, k)) if a == b]  # hhl: (the repeated, the other)
+    return all((2 * a + c) % 4 == 0 for a, c in pairs)
+
+
+def _ring_index(lattice: str, m: int) -> str:
+    """The index of a ring of ``m``: n of lamellae, hk of cylinders, the allowed hkl with the smallest largest index
+    of a cubic lattice (431, not 510)."""
+    if lattice == "lamellae":
+        return str(math.isqrt(m))
+    if lattice == "hexagonal":
+        return HEX_INDICES.get(m, f"√{m}")
+    limit = math.isqrt(m)
+    found = [(h, k, l) for h in range(limit + 1) for k in range(h + 1) for l in range(k + 1)
+             if h * h + k * k + l * l == m and _cubic_allowed(lattice, (h, k, l))]
+    return hkl_text(min(found)) if found else f"√{m}"
 
 
 def _merged(points: dict, q_max: float) -> list[Feature]:
@@ -176,7 +225,7 @@ def _cubic_spots(key: str, a_A: float, q_max: float, scale: float) -> list[Featu
 
 
 __all__ = [
-    "BCC_110", "BY_KEY", "CYLINDERS_LYING", "CYLINDERS_STANDING", "FCC_111", "Feature", "LAMELLAE_PARALLEL",
-    "LAMELLAE_STANDING", "MAX_FEATURES", "Orientation", "ROD", "SHEET", "SPOT", "STRUCTURES", "lattice_features",
-    "lattice_length",
+    "BCC_110", "BCC_RINGS", "BY_KEY", "CYLINDERS_LYING", "CYLINDERS_RINGS", "CYLINDERS_STANDING", "FCC_111",
+    "FCC_RINGS", "Feature", "GYROID_RINGS", "LAMELLAE_PARALLEL", "LAMELLAE_RINGS", "LAMELLAE_STANDING", "MAX_FEATURES",
+    "Orientation", "RING", "RINGS", "ROD", "SHEET", "SPOT", "STRUCTURES", "lattice_features", "lattice_length",
 ]

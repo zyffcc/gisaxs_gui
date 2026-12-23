@@ -331,7 +331,9 @@ class AnalyzeStepsView:
         self.yoneda_material_combo = QComboBox(self.yoneda_angle_row)
         self.yoneda_material_combo.setSizeAdjustPolicy(QComboBox.AdjustToContents)
         self.yoneda_material_combo.addItem("Enter angle", None)
-        self.yoneda_material_combo.setToolTip("Choose the material that produces the Yoneda band.")
+        self.yoneda_material_combo.setToolTip(
+            "The material that makes the Yoneda band, for αi from the band. The film's refraction is set apart: Mask & "
+            "corrections ▸ Corrections ▸ Refraction in the film.")
         material.addWidget(self.yoneda_material_combo)
         self.yoneda_angle_spin = QDoubleSpinBox(self.yoneda_angle_row)
         self.yoneda_angle_spin.setRange(0.0, 89.9999)

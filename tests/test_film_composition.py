@@ -207,7 +207,17 @@ def test_ticking_refraction_with_the_fields_starting_value_says_so_and_a_typed_o
     from tests.test_review_analyze_run_and_clear import _frames, _profiles
 
     toasts = []
-    monkeypatch.setattr(options, "show_toast", lambda _window, text, **_kw: toasts.append(text))
+
+    class Shown(str):
+        closed = False
+
+        def close(self):
+            self.closed = True
+
+    def show(_window, text, **_kw):
+        toasts.append(Shown(text))
+        return toasts[-1]
+    monkeypatch.setattr(options, "show_toast", show)
     page = _page(_context(_profiles()))
     try:
         page.set_mode_choice("giwaxs")
@@ -224,6 +234,7 @@ def test_ticking_refraction_with_the_fields_starting_value_says_so_and_a_typed_o
         _done(page)
         corrections = page.view_model.state.corrections
         assert corrections.critical_angle_source == "entered in Mask & Corrections" and len(toasts) == 1
+        assert toasts[0].closed  # (its warning no longer holds)
         page.critical_angle_spin.setValue(0.21)
         _done(page)
         corrections = page.view_model.state.corrections

@@ -4,8 +4,10 @@ The lattice (``domain/mesophase_lattice``) gives each reflection's q_∥ and q_z
 sheet is seen in two DWBA channels (``crystal.fibre``): T, scattered from the incident wave, and R, scattered from
 the wave the substrate reflected, which leaves higher by about 2 k_z,i. Both are refracted at the film surface with
 the film's critical angle: the one given here, else that of Mask & corrections ▸ Refraction in the film, else none.
-A Bragg rod is a line along q_z and has no channels. The positions are drawn on the detector image and on the
-q_y–q_z map; the intensities, which depend on the particles' form factor, are not computed."""
+A Bragg rod is a line along q_z and has no channels. Domains of every orientation give each reflection as a ring of
+radius |q| in the film, (q_∥, q_z) = |q| (cos θ, sin θ); T sees the part with q_z ≥ k_z,i, R the part with
+q_z ≥ −k_z,i, so for |q| < k_z,i only R is seen, as a closed loop. The positions are drawn on the detector image and on
+the q_y–q_z map; the intensities, which depend on the particles' form factor, are not computed."""
 
 from __future__ import annotations
 
@@ -20,12 +22,14 @@ from src.gimap.shared.geometry import DetectorGeometry
 from src.gimap.shared.geometry.q_inverse import exit_sine_of_qz, positions_of_q, q_of_positions
 
 from ..domain.crystal import REFLECTED, TRANSMITTED, exit_sine, incident_kz, observed_qz
-from ..domain.mesophase_lattice import (BCC_110, BY_KEY, CYLINDERS_STANDING, LAMELLAE_STANDING, ROD, SHEET, SPOT,
-                                        Feature, lattice_features, lattice_length)
+from ..domain.mesophase_lattice import (BCC_110, BY_KEY, CYLINDERS_STANDING, LAMELLAE_STANDING, RING, RINGS, ROD,
+                                        SHEET, SPOT, Feature, lattice_features, lattice_length)
 from .indexing import detector_positions, map_critical_angle, q_y_of
 
 LINE_POINTS = 241
 """Points along a drawn rod or sheet."""
+RING_POINTS = 721
+"""Points around a drawn ring (every half degree)."""
 Q_MARGIN = 1.5
 """Reflections are listed up to this × the largest |q| of the map (refraction moves them)."""
 CUT_REACH = 0.05
@@ -44,6 +48,15 @@ STANDING = {"hexagonal": CYLINDERS_STANDING, "lamellae": LAMELLAE_STANDING}
 """The structures an in-plane (horizontal) cut names alone, as they stand on the substrate: the cut holds the
 reflections normal to it. Cubic reflections in that cut depend on the plane parallel to the substrate, which the cut
 does not tell."""
+FROM_RINGS = ("Set from the rings indexed on this frame (Results ▸ Rod or ring): {structure}, d₁ = {d} nm, with the "
+              "film's αc = {critical}°.")
+FROM_RINGS_TENTATIVE = ("Set from the rings suggested on this frame: {structure}, d₁ = {d} nm, taking αc = {critical}° "
+                        "(the film's critical angle is not set): compare the drawn rings with the image.")
+FROM_RINGS_TENTATIVE_SET = ("Set from the rings suggested on this frame: {structure}, d₁ = {d} nm, taking αc = "
+                            "{critical}°, at which they index (not the film's αc of {set}°): compare the drawn rings "
+                            "with the image.")
+RINGS_TABLE = ("Each reflection is a ring of radius |q| in the film, T solid and R dashed; the table gives the top of "
+               "each ring (q∥ = 0, qz in the film = |q|).")
 NO_CHANNEL = "Tick T or R to draw the reflections."
 EVANESCENT = ("αi ≤ αc of the film: the incident wave does not enter the film (evanescent), and T and R coincide.")
 CRITICAL_GIVEN, CRITICAL_ANALYZE, CRITICAL_NONE = "given here", "Mask & corrections ▸ Refraction in the film", "none"
@@ -159,6 +172,18 @@ def _exit_deg(sine) -> np.ndarray:
         return np.degrees(np.arcsin(np.clip(np.asarray(sine, dtype=float), -1.0, 1.0)))
 
 
+def _ring_angles(radius: float, k_in: float, channel: str) -> np.ndarray:
+    """The angles θ at which a ring of ``radius`` is drawn in ``channel``: every half degree, and the two ends of the
+    branch, where k_z,f = 0 (q_z = k_z,i in T, −k_z,i in R), just inside it, so that it reaches the Yoneda line."""
+    theta = np.linspace(0.0, 2.0 * math.pi, RING_POINTS)
+    if not 0.0 < k_in < radius:
+        return theta
+    end, inside = math.asin(k_in / radius), 1e-6  # (k_z,f ≈ 10⁻⁸ Å⁻¹: inverted on the map without rounding)
+    ends = ((end + inside, math.pi - end - inside) if channel == TRANSMITTED
+            else (math.pi + end - inside, 2.0 * math.pi - end + inside))
+    return np.sort(np.concatenate([theta, ends]))
+
+
 def lattice_overlay(setup: LatticeSetup, geometry: Optional[DetectorGeometry],
                     map_range: Optional[tuple[tuple[float, float], tuple[float, float]]]) -> LatticeOverlay:
     """The reflections of ``setup`` on a GISAXS frame of ``geometry`` whose q map spans ``map_range``
@@ -183,7 +208,7 @@ def lattice_overlay(setup: LatticeSetup, geometry: Optional[DetectorGeometry],
         return LatticeOverlay(setup, features, a_nm=a_nm, critical_deg=critical, critical_source=source,
                               incidence_deg=incidence, reason=NO_CHANNEL)
     map_critical = map_critical_angle(geometry)
-    notes = [POSITIONS_ONLY]
+    notes = [POSITIONS_ONLY, *([RINGS_TABLE] if any(feature.kind == RING for feature in features) else [])]
     if critical <= 0:
         notes.append(VACUUM)
     elif incidence <= critical:
@@ -196,6 +221,21 @@ def lattice_overlay(setup: LatticeSetup, geometry: Optional[DetectorGeometry],
 
     spots, lines, rows = [], [], []
     for index, feature in enumerate(features):
+        if feature.kind == RING:  # (the top of the ring in the table; every point of it in each channel drawn)
+            values = {}
+            for channel in (TRANSMITTED, REFLECTED):
+                on_map, sine = shown(np.array([feature.q_parallel]), channel)
+                values[channel] = (float(on_map[0]), float(_exit_deg(sine)[0]))
+            rows.append(LatticeRow(feature.label, RING, 0.0, feature.q_parallel, values[TRANSMITTED][0],
+                                   values[REFLECTED][0], values[TRANSMITTED][1], values[REFLECTED][1]))
+            for channel in setup.channels():
+                theta = _ring_angles(feature.q_parallel, k_in, channel)
+                q_parallel = feature.q_parallel * np.cos(theta)
+                qz = shown(feature.q_parallel * np.sin(theta), channel)[0]
+                if np.isfinite(qz).any():
+                    x, y = detector_positions(geometry, q_parallel, qz)
+                    lines.append(LatticeLine(index, channel, q_y_of(geometry, q_parallel, qz), qz, x, y))
+            continue
         if feature.kind == ROD:
             rows.append(LatticeRow(feature.label, ROD, feature.q_parallel, math.nan))
             qz = np.linspace(max(qz0, 0.0), qz1, LINE_POINTS)
@@ -239,7 +279,8 @@ def lattice_overlay(setup: LatticeSetup, geometry: Optional[DetectorGeometry],
 
 def cut_spans(analysis) -> tuple[Optional[tuple[float, float]], Optional[tuple[float, float]]]:
     """The q_z the horizontal cut spans on the beam column and the q_y the vertical cut spans at the horizon (Å⁻¹,
-    signed), from the rows and columns of a GISAXS reduction (``None`` where a cut has no band)."""
+    signed), from the rows and columns of a GISAXS reduction (``None`` where a cut has no band). On a map refracted
+    with α_c, rows above the horizon but below α_c take the q_z of α_f = α_c, where the map holds them (k_z,i)."""
     geometry, reduction = getattr(analysis, "geometry", None), getattr(analysis, "reduction", None)
     if geometry is None or reduction is None:
         return None, None
@@ -247,7 +288,14 @@ def cut_spans(analysis) -> tuple[Optional[tuple[float, float]], Optional[tuple[f
     horizontal = vertical = None
     rows = markers.get("horizontal_band")
     if rows is not None:
-        _, qz = q_of_positions(geometry, geometry.beam_center_x_px, np.asarray(rows, dtype=float))
+        rows = np.asarray(rows, dtype=float)
+        _, qz = q_of_positions(geometry, geometry.beam_center_x_px, rows)
+        critical = map_critical_angle(geometry)
+        if critical > 0 and not np.all(np.isfinite(qz)):
+            _, vacuum = q_of_positions(geometry.with_critical_angle(0.0), geometry.beam_center_x_px, rows)
+            above = vacuum > geometry.wavevector_inv_angstrom * math.sin(math.radians(geometry.incidence_deg))
+            floor = incident_kz(geometry.wavevector_inv_angstrom, float(geometry.incidence_deg), critical)
+            qz = np.where(np.isfinite(qz) | ~above, qz, floor)
         if np.all(np.isfinite(qz)):
             horizontal = (float(np.min(qz)), float(np.max(qz)))
     columns = markers.get("vertical_band")
@@ -267,11 +315,25 @@ def _add(marks: dict, x: float, label: str) -> None:
         labels.append(label)
 
 
+def _crossings(along, values, level: float) -> list[float]:
+    """``values`` where ``along`` passes ``level`` between neighbouring finite points (linear between them)."""
+    along, values = np.asarray(along, dtype=float), np.asarray(values, dtype=float)
+    found = []
+    for i in range(len(along) - 1):
+        a, b = along[i] - level, along[i + 1] - level
+        if not (math.isfinite(a) and math.isfinite(b) and math.isfinite(values[i]) and math.isfinite(values[i + 1])):
+            continue
+        if a == 0.0 or a * b < 0.0:
+            found.append(float(values[i] + (values[i + 1] - values[i]) * (a / (a - b) if a != b else 0.0)))
+    return found
+
+
 def cut_marks(overlay: LatticeOverlay, horizontal_qz: Optional[tuple[float, float]],
               vertical_qy: Optional[tuple[float, float]]) -> tuple[list[tuple[float, str]], list[tuple[float, str]]]:
     """Where the reflections fall on the cut plots, ``(x, label)``: on I(q_y) every rod and every column of spots (one
     in-plane q_∥, labelled by its spot nearest the horizontal cut, since a thin film stretches its spots along q_z);
-    on I(q_z) every Bragg sheet and the spots of the columns the vertical cut takes in (``CUT_REACH``)."""
+    on I(q_z) every Bragg sheet and the spots of the columns the vertical cut takes in (``CUT_REACH``). A ring is
+    marked where each channel crosses the middle of the cut's band."""
     top, bottom, columns = {}, {}, {}
     reach = CUT_REACH * 2.0 * math.pi / (overlay.setup.d1_nm * 10.0)
     centre = 0.5 * (horizontal_qz[0] + horizontal_qz[1]) if horizontal_qz is not None else 0.0
@@ -281,6 +343,20 @@ def cut_marks(overlay: LatticeOverlay, horizontal_qz: Optional[tuple[float, floa
             finite = np.flatnonzero(np.isfinite(line.qy))
             if finite.size:
                 _add(top, line.qy[finite[0]], feature.label)
+        elif feature.kind == RING:
+            label = f"{feature.label} {line.channel}"
+            if horizontal_qz is not None:
+                crossings = _crossings(line.qz, line.qy, centre)
+                lowest = float(np.nanmin(line.qz))
+                if not crossings and horizontal_qz[0] - 1e-7 <= lowest <= horizontal_qz[1] + 1e-7:
+                    # (a band on the Yoneda line: the branch ends there, at k_z,f = 0, on both sides)
+                    end = round(float(np.abs(line.qy[int(np.nanargmin(line.qz))])), 6)  # (T and R end together)
+                    crossings = [end, -end] if math.isfinite(end) else []
+                for qy in crossings:
+                    _add(top, qy, label)
+            if vertical_qy is not None:
+                for qz in _crossings(line.qy, line.qz, 0.5 * (vertical_qy[0] + vertical_qy[1])):
+                    _add(bottom, qz, label)
         elif line.channel:
             _add(bottom, line.qz[0], f"{feature.label} {line.channel}")
     for spot in overlay.spots:
@@ -318,10 +394,31 @@ def setup_from_cut(curve, setup: LatticeSetup) -> Optional[tuple[LatticeSetup, d
                            setup.reflected, setup.critical_angle_deg)
     return started, {"structure": BY_KEY[started.structure].name, "d": f"{d1:.4g}"}
 
+def setup_from_rings(rings: Optional[dict], setup: LatticeSetup) -> Optional[tuple[LatticeSetup, dict, str]]:
+    """``setup`` with the rings of the frame's Results (``rod_ring["rings"]`` of the GISAXS report): their structure
+    in every orientation, d₁ = 2π/q₁ and the αc they were indexed at, the values of the banner and the banner
+    (``FROM_RINGS``, or ``FROM_RINGS_TENTATIVE`` when that αc is the cut's exit angle); ``None`` without rings."""
+    if not rings:
+        return None
+    key = RINGS.get(str(rings.get("structure") or ""))
+    q1, critical = float(rings.get("q1_inv_A") or math.nan), float(rings.get("critical_deg") or 0.0)
+    if key is None or not (math.isfinite(q1) and q1 > 0 and math.isfinite(critical) and critical >= 0):
+        return None
+    d1 = 2.0 * math.pi / q1 / 10.0
+    started = LatticeSetup(key, round(d1, 3), setup.vertical_scale, setup.transmitted, setup.reflected,
+                           round(critical, 3))
+    values = {"structure": BY_KEY[key].name, "d": f"{d1:.4g}", "critical": f"{critical:.3f}"}
+    if rings.get("critical_set_deg") is not None:
+        return started, {**values, "set": f"{float(rings['critical_set_deg']):.3g}"}, FROM_RINGS_TENTATIVE_SET
+    return started, values, FROM_RINGS_TENTATIVE if rings.get("tentative") else FROM_RINGS
+
+
 __all__ = [
     "CRITICAL_ANALYZE", "CRITICAL_GIVEN", "CRITICAL_NONE", "EVANESCENT", "LatticeLine", "LatticeOverlay", "LatticeRow",
     "LatticeSetup", "LatticeSpot", "NO_CHANNEL", "NONE_ON_FRAME", "NO_GEOMETRY", "NO_INCIDENCE", "POSITIONS_ONLY",
     "SHEET", "SPOT", "ROD",
     "VACUUM",
-    "FROM_CUT", "cut_marks", "cut_spans", "lattice_overlay", "setup_from_cut",
+    "FROM_CUT", "FROM_RINGS", "FROM_RINGS_TENTATIVE", "FROM_RINGS_TENTATIVE_SET", "RING", "RINGS_TABLE", "cut_marks",
+    "cut_spans",
+    "lattice_overlay", "setup_from_cut", "setup_from_rings",
 ]

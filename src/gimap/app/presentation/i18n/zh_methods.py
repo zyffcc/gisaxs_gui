@@ -153,6 +153,8 @@ METHODS_ZH = {
     "q_z was calculated inside the film, with a critical angle of {critical}° {source}, for the refracted incident and "
     "exit beams.": "q_z 按薄膜内折射后的入射束和出射束计算，临界角 {critical}°（{source}）。",
     "computed from the composition {formula} at {density} g/cm³": "由组分 {formula}、密度 {density} g/cm³ 算出",
+    "computed for a mixture of {first_percent} vol% {first} at {first_density} g/cm³ and {second_percent} vol% {second} at {second_density} g/cm³":
+        "按 {first_percent} vol% 的 {first}（{first_density} g/cm³）与 {second_percent} vol% 的 {second}（{second_density} g/cm³）的混合物算出",
     "computed from the composition and density of the crystal (a film with pores or ligands has a smaller one)":
         "由晶体的组分和密度算出（有孔隙或配体的薄膜临界角更小）",
     "from the Yoneda band": "来自 Yoneda 峰",
@@ -196,6 +198,12 @@ METHODS_ZH = {
         "水平切线上位于 {ratios} × q₁ 的极大被指标化为{structure}，q₁ 由它们全部拟合得到。",
     "No rod was found above q_z = {low} Å⁻¹ at the q_y of the horizontal cut's maximum. Its maxima were converted to |q| = (q_y² + q′_z²)^½, with q′_z = K_i + K_f of the cut's rows in the film, K_i = k(sin²α_i − sin²α_c)^½ and K_f = k(sin²α_f − sin²α_c)^½ (k = 2π/λ, α_c = {critical}°, K_f = 0 for α_f ≤ α_c), and those at {ratios} × Q₁ were indexed as rings of {structure}, with Q₁ fitted to all of them; its error joins the maxima's positions and the spread of q′_z over the rows.":
         "在水平切线极大的 q_y 处，q_z = {low} Å⁻¹ 以上没有发现棒。其极大被换算为 |q| = (q_y² + q′_z²)^½，其中 q′_z = K_i + K_f 取切线各行在薄膜内的值，K_i = k(sin²α_i − sin²α_c)^½，K_f = k(sin²α_f − sin²α_c)^½（k = 2π/λ，α_c = {critical}°，α_f ≤ α_c 时 K_f = 0），位于 {ratios} × Q₁ 的极大被指标化为{structure}的环，Q₁ 由它们全部拟合得到；其误差综合了极大的位置和 q′_z 在各行上的分布。",
+    "No rod was found above q_z = {low} Å⁻¹ at the q_y of the horizontal cut's maximum. Its maxima were converted to |q| = (q_y² + q′_z²)^½ with q′_z = K_i = k(sin²α_i − sin²α_c)^½ (k = 2π/λ, α_c = {critical}°): the cut lies on the film's Yoneda band, whose maximum, at α_f = α_c where K_f = 0, makes them. Those at {ratios} × Q₁ were indexed as rings of {structure}, with Q₁ fitted to all of them; its error joins the maxima's positions and the spread of K_i + K_f over the cut's rows.":
+        "在水平切线极大的 q_y 处，q_z = {low} Å⁻¹ 以上没有发现棒。其极大被换算为 |q| = (q_y² + q′_z²)^½，其中 q′_z = K_i = k(sin²α_i − sin²α_c)^½（k = 2π/λ，α_c = {critical}°）：切线位于薄膜的 Yoneda 带上，这些极大来自带的极大，即 α_f = α_c、K_f = 0 处。位于 {ratios} × Q₁ 的极大被指标化为{structure}的环，Q₁ 由它们全部拟合得到；其误差综合了极大的位置和 K_i + K_f 在切线各行上的分布。",
+    "No rod was found above q_z = {low} Å⁻¹ at the q_y of the horizontal cut's maximum. Its maxima, converted to |q| = (q_y² + q′_z²)^½ with q′_z = K_i = k(sin²α_i − sin²α_c)^½ (k = 2π/λ), stand at {ratios} × Q₁ of rings of {structure} for α_c = {critical}°, the exit angle of the film's Yoneda band on which the cut lies (where K_f = 0); the spacing of the first ring changes by {shift} nm per 0.01° of α_c.":
+        "在水平切线极大的 q_y 处，q_z = {low} Å⁻¹ 以上没有发现棒。其极大换算为 |q| = (q_y² + q′_z²)^½（q′_z = K_i = k(sin²α_i − sin²α_c)^½，k = 2π/λ）后，在 α_c = {critical}°（切线所在的薄膜 Yoneda 带的出射角，此处 K_f = 0）下位于{structure}的环的 {ratios} × Q₁ 处；α_c 每变 0.01°，第一个环的间距变化 {shift} nm。",
+    "At the film's critical angle given for refraction, {set}°, they index no lattice.":
+        "在为折射给出的薄膜临界角 {set}° 下，它们不能指标化为任何晶格。",
     "The maximum of the horizontal cut at q_y = {q} Å⁻¹ continues as a rod from q_z = {low} to {high} Å⁻¹, above the top of every ring through it (including the branch scattered from the wave reflected at the substrate), fitted row by row and on both sides with a Gaussian above a quadratic background: the structure is arranged in the plane of the film, and lengths were taken from q_y.":
         "水平切线上 q_y = {q} Å⁻¹ 处的极大作为棒从 q_z = {low} 延续到 {high} Å⁻¹，高于经过它的每一个环的顶端（包括由衬底反射波散射出的分支），在两侧逐行以二次背景上的高斯拟合：结构排列在薄膜平面内，长度由 q_y 得到。",
     "A horizontal cut I(q_y) was taken through the Yoneda band at α_f = {alpha_low}–{alpha_high}° (vacuum q_z = {low}–{high} Å⁻¹), below the film's critical angle of {critical}° assumed for refraction":

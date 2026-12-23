@@ -532,8 +532,8 @@ q_y and q_∥ do not change; |q| of (2.10) and χ of (2.13) use the q_z of (2.18
 - The model is one homogeneous film with the transmitted waves only, without the reflected-wave terms of the DWBA, a
   substrate or a depth profile. α_c is taken as given (for example from the film's density, or from the Yoneda band,
   section 2.3). A wrong α_c moves q_z most near α_f ≈ α_c.
-- **From composition…** beside the field computes α_c = √(2δ) from a formula and density or from a phase in Phases
-  (9.17); a phase gives the density of its crystal, the α_c of a dense film (a film with pores or ligands has a
+- **From composition…** beside the field computes α_c = √(2δ) from a formula and density (a common material fills
+  both, and two can be mixed by volume) or from a phase in Phases (9.17); a phase gives the density of its crystal, the α_c of a dense film (a film with pores or ligands has a
   smaller one). The record keeps where α_c came from (`corrections.critical_angle_source`), and the Methods paragraph
   names it (a composition, the crystal, the Yoneda band, tabulated constants; never a file name). The field starts at
   0.15°, a value of no film: ticked with that value neither typed nor computed, the source reads *the field's default,
@@ -3913,20 +3913,32 @@ taken to |q| = (q_y² + q_z,cut²)^½ and the lattices of the ordered films abov
 with Q₁ fitted to all reflections. A ring crosses the cut at a slant, so a maximum's width is taken to |q| as
 w·q_y/|q| and the flag broad is judged on that width. The error of d joins that of the fitted Q₁ with half the change
 of Q₁ between q_z,cut ± half its spread over the band's rows; the record also gives how much d changes for an α_c
-0.01° higher. With the film's critical angle set, the row In-plane length gives the lattice (*rings of hexagonally
-packed cylinders (1:√3:2:√7 in |q|, film αc 0.1°): d₁₀ = …*) and says that 2π/q_y of the cut's maximum is not the
-ring spacing; the row Rod or ring
-reads *rings (every orientation)*; the Methods paragraph says how the rings were indexed. Without it the lattices are
+0.01° higher. With the film's critical angle set, q_z,cut is taken in the film at it: K_i + K_f averaged over the
+band's rows, or K_i alone when the cut lies on the frame's Yoneda band and α_c within or above its rows, since the
+band's maximum, at α_c where K_f = 0, makes the maxima (the spread of K_f over the rows stays in the error). The row
+In-plane length then gives the lattice (*rings of hexagonally packed cylinders (1:√3:2:√7 in |q|, film αc 0.1°): d₁₀
+= …*) and says that 2π/q_y of the cut's maximum is not the ring spacing; the row Rod or ring
+reads *rings (every orientation)*; the Methods paragraph says how the rings were indexed. When the maxima index no
+lattice at the α_c set, or α_c ≥ α_i, they are suggested as without it, and the rows say that the α_c set does not
+index them (*rings of … if the film's αc is about 0.0973°, not 0.105°: check αc*); at α_c ≥ α_i the rod is also looked for
+with the vacuum q_z, since no incident beam would enter such a film. Without it the lattices are
 tested at α_c equal to the exit angle of the middle of the cut's band (a cut on the film's Yoneda band, whose exit
 angle is α_c; absorption puts the band a little below α_c), with K_f = 0 over the band and q_z,cut = K_i, and the
 error joins the spread of K_f at that α_c and of K_i over the band; the cut must hold the frame's Yoneda band and lie
 below α_i and the densest material's α_c. A lattice found so is only suggested in the row Rod or ring, with the step
-to set the film's critical angle; the row In-plane length then begins with *not determined*, since 2π/q_y of the
-maximum is no spacing of rings; and Run Automatic Analysis lists it under Needs attention. A run that reads rings as the structure fits no particle model to
+to set the film's critical angle; the row In-plane length then begins with *not determined* and gives d₁ of the
+suggested rings at that α_c, as Run Automatic Analysis does, since 2π/q_y of the maximum is no spacing of rings; the run
+lists it under Needs attention, and the Methods paragraph names the α_c the rings were read at (and, when one was set,
+that they index no lattice at it). When no rod is found and the maxima index no lattice, In-plane length marks 2π/q_y
+to check: without a rod it is likely no spacing of the plane of the film. q_z,cut = K_i depends on α_i as much as on
+α_c. A run that reads rings as the structure fits no particle model to
 the cut. On the synthetic frame of randomly oriented cylinders above, the maxima at q_y = 0.0213, 0.0456, 0.0538 and
-0.0731 Å⁻¹ index as hexagonally packed cylinders, 1:√3:2:√7 in |q|: with α_c = 0.10° set, d₁₀ = 21.99 ± 0.25 nm
-(true 22.0 nm), 0.20 nm more for an α_c 0.01° higher; without it, at α_c = 0.0973°, d₁₀ = 22.08 ± 0.30 nm. On an invented
-frame of such rings with d₁₀ = 20.0 nm and α_c = 0.10°, d₁₀ = 20.00 ± 0.12 nm.
+0.0731 Å⁻¹ index as hexagonally packed cylinders, 1:√3:2:√7 in |q|: with α_c = 0.10° set, d₁₀ = 22.10 ± 0.24 nm
+(true 22.0 nm), 0.09 nm more for an α_c 0.01° higher, and with 0.090° to 0.100° set, 22.02 to 22.10 nm; without it, at
+α_c = 0.0973°, d₁₀ = 22.08 ± 0.30 nm. With 0.105° set (a PS/PMMA mixture of bulk densities) they index no lattice, the
+first maximum being broad and its |q| changing most with q_z,cut, and are suggested at 0.0973°. With α_i entered as
+0.192° instead of 0.20°, the band's exit angle becomes 0.105° and the maxima index no lattice, with or without α_c. On an invented frame
+of such rings with d₁₀ = 20.0 nm and α_c = 0.10°, d₁₀ = 20.03 ± 0.12 nm.
 
 Implementation: `src/gimap/shared/cut_spacing.py` (also for the Results tab, section 8.8),
 `src/gimap/features/assistant/domain/gisaxs_cut.py`, `src/gimap/features/assistant/application/gisaxs_tools.py`,
@@ -4229,8 +4241,11 @@ when q_z is the one inside the film.
   seen, at the middle q_y of the cut and K_i at the rings' α_c: when half of them or more lie within 0.15 of a fringe
   period (at most 0.1 Q₁) of a crossing, on two crossings or more, and maxima placed at random would hit as many with
   a chance of 5 % or less, given the share of the cut the crossings take up, no thickness is given and the row names
-  the rings; a film's own fringes that meet some crossings by chance stay. On the synthetic frame of randomly oriented
-  cylinders (section 8.4) the four maxima of the vertical cut are such crossings.
+  the rings. When no rod is found but the maxima index no lattice, the rings seen are the maxima's |q| from the cut's
+  first reflection on, at the q_z,cut and α_c section 8.4 takes. Fringes not shown to be such crossings keep their
+  thickness, marked to check, since the vertical cut crosses those rings anyway. On the synthetic frame of randomly
+  oriented cylinders (section 8.4) the four maxima of the vertical cut are such crossings; with α_i entered 0.008° low
+  and α_c = 0.105° set they are not shown to be, and the 73 nm they give is marked to check.
 
 The ± comes from the fringe positions alone, not from the α_c given. The row therefore names the α_c it was read
 with and says how much d⊥ falls for an α_c 0.01° higher (the line fitted again with it); on the synthetic cuts below that is about 0.25 % of d⊥, several
@@ -4297,6 +4312,12 @@ denser substrate (sapphire, a metal), or α_i or the beam centre is off. Without
 reading.
 With a second band (section 6.7) the row gives its exit angle too, and with α_i measured on the frame its α_c and ρ_e
 by (8.9), with the same σ_α: a film and its substrate.
+A film's critical angle set for refraction (section 2.6) more than max(0.03°, 3 (σ_Y² + σ_αi²)^½) above every band,
+with σ_αi the error of an α_i measured on the frame (0 otherwise), makes the row ask to check the film's material and
+density, or the energy: absorption puts the band a little below α_c, and α_i is seldom known better than 0.01°, so a
+smaller excess is no sign of a wrong α_c. A band from a substrate less dense than the film lies below the film's α_c
+too, which the row names. Not when α_i was taken from the band itself. An α_c at or above α_i is questioned whatever the
+band, since no incident beam would enter such a film (an evanescent wave only).
 
 **Save…** writes the rows as `<stem>_model_free.csv` with the record of each (window, extrema, both ends of a range,
 the line) and the analysis record beside it. Batch Export ▸ **Numbers without a model** applies the same rules to
@@ -4315,8 +4336,12 @@ gives positions only. The intensities depend on the form factor of the domains a
 can be missing where the form factor has a minimum. The method is that of GIXSGUI (Jiang, 2015; see also Hexemer &
 Müller-Buschbaum, 2015).
 
-*Start.* At its first opening, when the horizontal cut of the frame names hexagonal cylinders or lamellae (8.4), the
-window starts on standing cylinders or standing lamellae with d₁ = 2π/q₁ of the cut: a horizontal cut holds the
+*Start.* At its first opening, when Results indexed rings on the frame (8.4, *Rings indexed in |q|*), the window
+starts on those rings: their structure in every orientation, d₁ = 2π/q₁ in |q| and the α_c they were indexed at (the
+cut's exit angle when the film's α_c is not set, which the window then says), and a window still on them follows
+when Results indexes them again (the film's α_c set). Otherwise, when the horizontal cut of
+the frame names hexagonal cylinders or lamellae (8.4), the window starts on standing cylinders or standing lamellae
+with d₁ = 2π/q₁ of the cut: a horizontal cut holds the
 reflections normal to the surface, which for these two structures are those of the standing orientation. A cubic
 structure in that cut is not used, since which of its reflections lie in the plane depends on the plane parallel to
 the substrate, which the cut does not tell.
@@ -4347,6 +4372,25 @@ Reflections at the same (q_∥, q_z) are one spot, labelled by the index with th
 Bragg sheets with −k_z,i < q_z < 0 in the film are listed too and seen in R only: this is the +q_z reflection
 scattered downwards and then reflected by the substrate. Up to 80 reflections are listed, the lowest |q| first, out
 to 1.5 times the largest |q| of the frame.
+
+**Every orientation (rings).** Domains of every orientation give each reflection as a ring of radius
+|q| = q₁ (m / m₁)^½ in the film, with m the n², h² + hk + k² or h² + k² + l² of the lattice's allowed reflections
+(8.4, the double gyroid's included), labelled by its index (for a cubic lattice the allowed hkl with the smallest
+largest entry). A point of the ring leaves the film where its exit wave has k_z,f ≥ 0 by (7.38):
+
+```text
+(q_∥, q_z) = |q| (cos θ, sin θ),        T: k_z,f = q_z − k_z,i,        R: k_z,f = q_z + k_z,i
+```
+
+T is the cap above q_z = k_z,i and R the ring above q_z = −k_z,i; for |q| < k_z,i only R is seen, as a closed loop.
+Both branches end on the Yoneda line (k_z,f = 0, α_f = α_c) at |q_∥| = (|q|² − k_z,i²)^½, and R reaches |q_∥| = |q|
+where k_z,f = k_z,i. Each point is projected through its vacuum exit angle, as the spots are. On a map corrected with
+the film's α_c, T is the circle q_y² + q′_z² = |q|² and R the same circle 2 k_z,i higher. T is drawn solid and R
+dashed, each labelled at its top; the table gives the top of each ring (q_∥ = 0, q_z = |q|) and where T and R put it.
+A ring is marked on each cut where a branch crosses the middle of the cut's band; a horizontal band on the Yoneda line
+(rows below α_c count, on a map refracted with α_c, as α_f = α_c) is marked where both branches end. On a frame,
+absorption (β > 0) spreads the ends of the branches a little below α_c. Refine from the Frame does not apply; the
+spacing of rings comes from Results (8.4).
 
 **Refraction and the two channels.** Each spot and each Bragg sheet leaves the film in the two channels of section
 7.10, with (7.38)–(7.40): T, scattered from the incident wave, and R, scattered from the wave the substrate reflected,
@@ -5899,6 +5943,18 @@ CH(NH₂)₂. The mass fractions follow from the standard atomic weights; the el
 Na, Si, Ca, I, Au, Pb), and a formula with another element is refused with its name. The critical angle is
 αc = √(2δ). MAPbI₃ at 4.09 g/cm³ gives δ = 4.82 · 10⁻⁶, β = 2.90 · 10⁻⁷ at 12 keV (β/δ = 0.06) and
 δ = 1.08 · 10⁻⁵, β = 1.26 · 10⁻⁶ at 8.048 keV (β/δ = 0.12). A porous film has a lower density than its crystal.
+**Material** fills the formula and bulk density of polystyrene, PMMA, cellulose, Kapton, SiO₂, Si or Au (the
+densities of section 9.17). **Mix with a second material** gives a film of two such materials mixed by volume, a
+fraction φ of it the first, assuming no change of volume on mixing: the atoms per volume of each scale with its volume,
+so
+
+```text
+δ = φ δ₁ + (1 − φ) δ₂,        β = φ β₁ + (1 − φ) β₂,        α_c = √(2δ)
+```
+
+and not a mean of the two critical angles. At 12 keV polystyrene (1.05 g/cm³, α_c = 0.1034°) and PMMA (1.18 g/cm³,
+0.1099°) mixed 70 : 30 give α_c = 0.1054°; polystyrene with 10 vol% gold gives 0.1474°, where the mean of the two
+critical angles would give 0.128°. The record keeps both materials and their volume percentages, and Methods names them.
 The same dialog takes a phase loaded in Phases instead: its atoms per cell (the CIF's sum formula × Z, else its atom
 sites) in its cell volume, as for the film transmission of section 7.11, which is the density of the crystal.
 
@@ -8271,7 +8327,8 @@ source keeps its name.
 
 A provisional 0° adds `PREVIEW: incidence unknown, 0 deg assumed` to `# geometry:`, an unverified calibration
 `geometry: unverified`, and an α_i carried over from another folder `alpha_i carried over from <folder> (not
-confirmed)`.
+confirmed)`. With refraction in the film, `# geometry:` gives `q_z refracted, alpha_c <value> deg` and, in
+parentheses, where α_c came from (entered, read from a settings file, computed from a formula or a mixture).
 
 Text tables begin with `#` lines, so that `numpy.loadtxt`, Origin and spreadsheet programs skip them. They are
 UTF-8 without a byte-order mark; GIMaP's own symbols are written in ASCII (`1/A`, `deg`).
@@ -8280,7 +8337,9 @@ UTF-8 without a byte-order mark; GIMaP's own symbols are written in ASCII (`1/A`
   `# source:` (the path as it is), `# frame:`, `# sum of …` when frames were summed, `# files:` when the frame was read
   from several files, the record lines of section 14.10 (`# GIMaP v… (Analyze); settings and decisions in
   <stem>_analysis.json`, one `# input: <file> sha256 <digest>` per input file, `# geometry:`), `# curve:` and
-  `# region:` (JSON). The fit input, the q map and the cake carry the same record lines. Where a curve has gaps, its
+  `# region:` (JSON; its `rows` and `columns` are pixel edges, the first included and the last not), with
+  `# pixels:` under it counting those rows and columns with both ends included. The fit input, the q map and the cake
+  carry the same record lines. Where a curve has gaps, its
   CSV and fit input add `# no points between`.
 - Fit input `<stem>_fit_input.dat` (q in Å⁻¹, the curve Fitting reads): the title
   `# GIMaP Analyze fit input (q in 1/A)`, the source, frame and curve lines, `# observation:` (JSON) and

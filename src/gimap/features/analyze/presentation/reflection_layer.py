@@ -16,6 +16,8 @@ MAX_LABELS = 60
 SMALLEST, LARGEST = 5.0, 17.0
 LINE_LABEL_HEIGHTS = (0.92, 0.74, 0.56)
 """Where along a vertical line (a fraction of the plot's height) its label sits, in turn from line to line."""
+SOLID = "solid"
+"""The fourth item of an arc drawn solid (``ReflectionLayer.draw``)."""
 
 
 @dataclass
@@ -90,7 +92,8 @@ class ReflectionLayer:
         return item
 
     def draw(self, spots: list[Spots], *, arcs=(), lines=(), labels: bool = True, legend=(), texts=()) -> None:
-        """``arcs``: ``(color, xs, ys)`` curves; ``lines``: ``(color, x, text)`` vertical lines; ``legend``:
+        """``arcs``: ``(color, xs, ys)`` dashed curves (``(color, xs, ys, SOLID)``: solid); ``lines``:
+        ``(color, x, text)`` vertical lines; ``legend``:
         ``(name, color)`` of the phases, written in the corner; ``texts``: ``(x, y, text, color)`` labels (of an arc,
         where it ends)."""
         import pyqtgraph as pg
@@ -99,8 +102,9 @@ class ReflectionLayer:
         self.clear()
         self.arcs, self.spots, self.legend = arcs, spots, legend
         self.lines, self._line_labels = tuple(lines), labels
-        for color, xs, ys in arcs:
-            self._add(pg.PlotDataItem(xs, ys, pen=pg.mkPen(color, width=1.2, style=Qt.DashLine), connect="finite"))
+        for color, xs, ys, *style in arcs:  # (dashed unless the fourth item is SOLID)
+            line = Qt.SolidLine if style and style[0] == SOLID else Qt.DashLine
+            self._add(pg.PlotDataItem(xs, ys, pen=pg.mkPen(color, width=1.2, style=line), connect="finite"))
         for index, (color, x, text) in enumerate(sorted(lines, key=lambda entry: float(entry[1]))):
             line = self._add(pg.InfiniteLine(pos=float(x), angle=90, movable=False,
                                              pen=pg.mkPen(color, width=1, style=Qt.DashLine)))

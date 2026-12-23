@@ -43,9 +43,14 @@ RINGS_TEXT = ("rings: no rod above q_z = {low} Å⁻¹, and the maxima index one
 RINGS_TENTATIVE = ("no rod above q_z = {low} Å⁻¹, and the maxima index one lattice as rings in |q| if the film's αc is "
                    "about {critical}°, the middle of the cut's band ({shift} nm in d{index} per 0.01° of αc): set the "
                    "film's critical angle to confirm")
+RINGS_TENTATIVE_SET = ("no rod above q_z = {low} Å⁻¹; the maxima index no lattice in |q| at the film's αc of {set}°, "
+                       "but index one as rings if it is about {critical}°, the middle of the cut's band ({shift} nm "
+                       "in d{index} per 0.01° of αc): check the film's critical angle")
 RINGS_STRUCTURE = "rings of {structure} ({ratios} in |q|, film αc {critical}°): d{index} = {d} nm, {length} {a} nm"
 RINGS_STRUCTURE_TENTATIVE = ("rings of {structure} ({ratios} in |q|) if the film's αc is about {critical}°: "
                              "d{index} = {d} nm, {length} {a} nm")
+RINGS_STRUCTURE_TENTATIVE_SET = ("rings of {structure} ({ratios} in |q|) if the film's αc is about {critical}°, not "
+                                 "{set}°: d{index} = {d} nm, {length} {a} nm")
 RINGS_EVERY_ORIENTATION = ("rings: domains of every orientation, whose spacings are 2π/|q|, not 2π/q_y of the cut's "
                            "maximum")
 ROW_NAME = "Rod or ring"
@@ -55,6 +60,8 @@ NOT_ROD_RANGE_VALUE = "no rod above q_z = {qz} Å⁻¹; for rings 2π/|q| = {low
 RINGS_VALUE = "rings (every orientation): no rod above q_z = {qz} Å⁻¹"
 TENTATIVE_VALUE = ("no rod above q_z = {qz} Å⁻¹; rings of {structure} if the film's αc is about {critical}°: set it "
                    "to confirm")
+TENTATIVE_SET_VALUE = ("no rod above q_z = {qz} Å⁻¹; rings of {structure} if the film's αc is about {critical}°, not "
+                       "{set}°: check αc")
 UNDETERMINED_VALUE = "not determined"
 ROW_TIP = ("A rod keeps its q_y up the frame: the structure is arranged in the plane of the film (domains standing on "
            "the substrate with every rotation about its normal, or a layer of particles), and its length scale "
@@ -64,13 +71,21 @@ ROW_TIP = ("A rod keeps its q_y up the frame: the structure is arranged in the p
 TEXTS = (TOO_CLOSE, NOT_REACHED, TOO_FEW_ROWS, WEAK, TOO_FAINT, NO_REFERENCE, ONE_PLACE, RODS_TEXT, NOT_ROD_TEXT,
          NOT_ROD_RANGE, NOT_ROD_VACUUM, ROW_NAME, RODS_VALUE, NOT_ROD_VALUE, UNDETERMINED_VALUE, ROW_TIP, RINGS_TEXT,
          RINGS_TENTATIVE, NOT_ROD_RANGE_VALUE, RINGS_VALUE, TENTATIVE_VALUE, RINGS_STRUCTURE,
-         RINGS_STRUCTURE_TENTATIVE, RINGS_EVERY_ORIENTATION)
+         RINGS_STRUCTURE_TENTATIVE, RINGS_EVERY_ORIENTATION, RINGS_TENTATIVE_SET, RINGS_STRUCTURE_TENTATIVE_SET,
+         TENTATIVE_SET_VALUE)
+
+
+def set_aside(rings: Optional[Mapping]) -> bool:
+    """Whether a ring lattice's record is suggested at the cut's exit angle because the maxima index no lattice at
+    the film's αc set (``critical_set_deg``)."""
+    return bool(rings) and rings.get("critical_set_deg") is not None
 
 
 def rings_values(rings: Mapping) -> dict:
     """The values of ``RINGS_TEXT`` and ``RINGS_TENTATIVE`` from a ring lattice's record (``rod_ring_check``)."""
     first = str(rings.get("first_reflection") or "")
-    return {"structure": rings["name"], "ratios": rings["ratios"], "index": SUBSCRIPTS.get(first, first),
+    extra = {"set": f"{float(rings['critical_set_deg']):.3g}"} if set_aside(rings) else {}
+    return {**extra, "structure": rings["name"], "ratios": rings["ratios"], "index": SUBSCRIPTS.get(first, first),
             "d": format_number(rings["d1_A"] / 10.0, rings["d1_err_A"] / 10.0), "length": rings["a_is"],
             "a": format_number(rings["a_A"] / 10.0, rings["a_err_A"] / 10.0),
             "critical": f"{float(rings['critical_deg']):.3g}", "qz": f"{float(rings['qz_cut_inv_A']):.4g}",
@@ -81,7 +96,9 @@ def rings_values(rings: Mapping) -> dict:
 def rings_structure(rings: Mapping) -> tuple[str, dict]:
     """``(template, values)`` of the lattice a ring lattice's record names (``RINGS_STRUCTURE``, or its tentative
     form without the film's critical angle)."""
-    return (RINGS_STRUCTURE_TENTATIVE if rings.get("tentative") else RINGS_STRUCTURE), rings_values(rings)
+    template = (RINGS_STRUCTURE_TENTATIVE_SET if set_aside(rings) else RINGS_STRUCTURE_TENTATIVE
+                if rings.get("tentative") else RINGS_STRUCTURE)
+    return template, rings_values(rings)
 
 
 def _ring_spacing(record: Mapping) -> str:
@@ -98,7 +115,8 @@ def rod_ring_text(record: Optional[Mapping]) -> Optional[tuple[str, dict]]:
     verdict, (low, high) = record["verdict"], record.get("qz_range_inv_A") or (float("nan"), float("nan"))
     rings = record.get("rings")
     if verdict == "not_rod" and rings:
-        template = RINGS_TENTATIVE if rings.get("tentative") else RINGS_TEXT
+        template = (RINGS_TENTATIVE_SET if set_aside(rings) else RINGS_TENTATIVE if rings.get("tentative")
+                    else RINGS_TEXT)
         return template, {"low": f"{low:.3g}", **rings_values(rings)}
     if verdict == "rods":
         return RODS_TEXT, {"q": f"{record['q1_inv_A']:.4g}", "low": f"{low:.3g}", "high": f"{high:.3g}",
@@ -127,8 +145,10 @@ def rod_ring_row(record: Optional[Mapping]) -> Optional[tuple[str, dict, str]]:
         where = {"qz": f"{record['qz_range_inv_A'][0]:.3g}"}
         rings = record.get("rings")
         if rings and rings.get("tentative"):
-            return TENTATIVE_VALUE, {**where, "structure": rings["name"], "critical": f"{rings['critical_deg']:.3g}"}, \
-                "check"
+            values = {**where, "structure": rings["name"], "critical": f"{rings['critical_deg']:.3g}"}
+            if set_aside(rings):
+                return TENTATIVE_SET_VALUE, {**values, "set": f"{float(rings['critical_set_deg']):.3g}"}, "check"
+            return TENTATIVE_VALUE, values, "check"
         if rings:
             return RINGS_VALUE, where, "ok"
         spread = record.get("ring_spacing_range_nm")
@@ -141,6 +161,8 @@ def rod_ring_row(record: Optional[Mapping]) -> Optional[tuple[str, dict, str]]:
 
 __all__ = ["NOT_REACHED", "NO_REFERENCE", "NOT_ROD_RANGE", "NOT_ROD_RANGE_VALUE", "NOT_ROD_TEXT", "NOT_ROD_VACUUM",
            "NOT_ROD_VALUE", "ONE_PLACE", "RINGS_EVERY_ORIENTATION", "RINGS_STRUCTURE", "RINGS_STRUCTURE_TENTATIVE",
-           "RINGS_TENTATIVE", "RINGS_TEXT", "RINGS_VALUE", "RODS_TEXT", "RODS_VALUE",
-           "ROW_NAME", "ROW_TIP", "TENTATIVE_VALUE", "TEXTS", "TOO_CLOSE", "TOO_FAINT", "TOO_FEW_ROWS",
-           "UNDETERMINED_VALUE", "WEAK", "rings_structure", "rings_values", "rod_ring_row", "rod_ring_text"]
+           "RINGS_STRUCTURE_TENTATIVE_SET", "RINGS_TENTATIVE", "RINGS_TENTATIVE_SET", "RINGS_TEXT", "RINGS_VALUE",
+           "RODS_TEXT", "RODS_VALUE", "ROW_NAME", "ROW_TIP", "TENTATIVE_SET_VALUE", "TENTATIVE_VALUE", "TEXTS",
+           "TOO_CLOSE", "TOO_FAINT", "TOO_FEW_ROWS",
+           "UNDETERMINED_VALUE", "WEAK", "rings_structure", "rings_values", "rod_ring_row", "rod_ring_text",
+           "set_aside"]

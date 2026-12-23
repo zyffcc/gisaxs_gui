@@ -46,6 +46,8 @@ class DepthFilm:
     formula: str = ""
     density_g_cm3: float = 0.0
     """The chemical formula and mass density of a film given by its composition (``film_from_formula``)."""
+    mixture: tuple = ()
+    """A film of two materials mixed by volume (``film_mixture``): ``((percent, formula, density), (…))``."""
 
     @property
     def critical_angle_deg(self) -> float:
@@ -55,11 +57,17 @@ class DepthFilm:
         return {"delta": self.delta, "beta": self.beta, "source": self.source, "detail": self.detail,
                 "beta_assumed": self.beta_assumed, "critical_angle_deg": self.critical_angle_deg,
                 **({"assumption": f"beta = {ASSUMED_RATIO:g} delta"} if self.beta_assumed else {}),
-                **({"formula": self.formula, "density_g_cm3": self.density_g_cm3} if self.formula else {})}
+                **({"formula": self.formula, "density_g_cm3": self.density_g_cm3} if self.formula else {}),
+                **({"mixture": [{"volume_percent": percent, "formula": formula, "density_g_cm3": density}
+                                for percent, formula, density in self.mixture]} if self.mixture else {})}
 
 
 def composition_source(film: DepthFilm) -> str:
     """Where an αc computed for ``film`` came from, for the record (``Corrections.critical_angle_source``)."""
+    if film.mixture:
+        (p1, f1, d1), (p2, f2, d2) = film.mixture
+        return (f"computed from the compositions of a mixture of {p1:g} vol% {f1} at {d1:g} g/cm³ and {p2:g} vol% "
+                f"{f2} at {d2:g} g/cm³")
     if film.formula:
         return f"computed from the composition {film.formula} at {film.density_g_cm3:g} g/cm³"
     if film.source == "cif":
@@ -80,6 +88,28 @@ def film_from_formula(formula: str, density_g_cm3: float, wavelength_angstrom: f
     text = str(formula).strip()
     return DepthFilm(delta, beta, "composition", f"{text}, {float(density_g_cm3):g} g/cm3 (Henke f1 and f2)",
                      formula=text, density_g_cm3=float(density_g_cm3))
+
+
+MIXTURE_NEEDS_FORMULAS = "A mixture needs the formula and density of both materials."
+MIXTURE_FRACTION = "The volume fraction of the first material must lie between 0 and 1."
+
+
+def film_mixture(first: DepthFilm, second: DepthFilm, fraction: float) -> DepthFilm:
+    """A film of two materials mixed by volume, ``fraction`` of it ``first`` (Physics and Methods 2.6): the numbers of
+    atoms per volume, and so δ and β, add in proportion to the volumes (no change of volume on mixing); αc = √(2δ) of
+    the mixture, not a mean of the two critical angles."""
+    if not (first.formula and second.formula):
+        raise ValueError(MIXTURE_NEEDS_FORMULAS)
+    fraction = float(fraction)
+    if not (math.isfinite(fraction) and 0 < fraction < 1):
+        raise ValueError(MIXTURE_FRACTION)
+    delta = fraction * first.delta + (1 - fraction) * second.delta
+    beta = fraction * first.beta + (1 - fraction) * second.beta
+    first_percent = float(f"{100 * fraction:.4g}")
+    mixture = ((first_percent, first.formula, first.density_g_cm3),
+               (float(f"{100 - first_percent:.4g}"), second.formula, second.density_g_cm3))
+    detail = " and ".join(f"{p:g} vol% {f}, {d:g} g/cm3" for p, f, d in mixture)
+    return DepthFilm(delta, beta, "composition", f"{detail} (Henke f1 and f2)", mixture=mixture)
 
 
 def film_from_critical_angle(alpha_c_deg: float) -> DepthFilm:
@@ -271,5 +301,5 @@ def export_series_ratio(writer: CurveWriter, series, table: RatioTable, path, *,
 __all__ = ["ANGLE", "ANGLE_NAME", "ASSUMED_RATIO", "DEPTH", "DEPTH_NAME", "DepthFilm", "RatioTable", "angle_scan",
            "composition_source", "critical_side",
            "default_window_b", "depth_axis_record", "depth_quantity", "export_series_ratio", "film_entered",
-           "film_from_cif", "film_from_critical_angle", "film_from_formula", "film_from_phase", "ratio_table",
-           "row_angles"]
+           "film_from_cif", "film_from_critical_angle", "film_from_formula", "film_from_phase", "film_mixture",
+           "ratio_table", "row_angles"]

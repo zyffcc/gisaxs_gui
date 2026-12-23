@@ -40,11 +40,13 @@ def figure_options(parent, previous):
     return None
 
 
-def displayed_layers(page):
+def displayed_layers(page, regions: bool = True):
+    """What is drawn on the image, for its figure: the regions (``regions``: on the q map), the reflections of the
+    Phases and of the Lattice window with their labels and legend, the direct beam and the horizon."""
     view = page.detector_view
-    layer = page._image_reflections
+    drawn = [layer for layer in (page._image_reflections, getattr(page, "_lattice_image", None)) if layer is not None]
     lines, legend = [], []
-    if view.marks.is_visible("shapes"):
+    if regions and view.marks.is_visible("shapes"):
         outlines, rectangles = page.region_shapes(1)
         lines.extend(outlines)
         for _key, x0, y0, x1, y1, color, _editable in rectangles:
@@ -52,15 +54,16 @@ def displayed_layers(page):
         colors = {color for _x, _y, color in lines}
         rows = page._visible_cut_rows() if page.view_model.state.analysis.kind == "gisaxs" else page._visible_rows()
         legend = [(tr(row.name), row.color) for row in rows if row.color in colors]
-    if view.box_roi.isVisible():
+    if regions and view.box_roi.isVisible():
         x, y = view.box_roi.pos()
         w, h = view.box_roi.size()
         lines.append(([x, x + w, x + w, x, x], [y, y, y + h, y + h, y], "#facc15"))
         legend.append((tr("q box"), "#facc15"))
     return {
-        "region_lines": lines, "regions": legend, "arcs": layer.arcs,
-        "spots": [(s.color, s.x, s.y, s.sizes, s.hollow) for s in layer.spots if s.x],
-        "labels": layer.labels, "phases": layer.legend,
+        "region_lines": lines, "regions": legend, "arcs": [arc for layer in drawn for arc in layer.arcs],
+        "spots": [(s.color, s.x, s.y, s.sizes, s.hollow) for layer in drawn for s in layer.spots if s.x],
+        "labels": [label for layer in drawn for label in layer.labels],
+        "phases": [entry for layer in drawn for entry in layer.legend],
         "beam": (view.beam_target.pos().x(), view.beam_target.pos().y()) if view.beam_target.isVisible() else None,
         "horizon": view.horizon_line.pos().y() if view.horizon_line.isVisible() else None,
         "limits": view.view_box.viewRange(), "colorbar": view.marks.is_visible("colorbar"),

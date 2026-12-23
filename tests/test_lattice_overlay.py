@@ -15,8 +15,8 @@ from src.gimap.features.analyze.application.lattice_overlay import (
     LatticeSetup, cut_marks, lattice_overlay,
 )
 from src.gimap.features.analyze.domain.mesophase_lattice import (
-    BCC_110, CYLINDERS_LYING, CYLINDERS_STANDING, FCC_111, LAMELLAE_PARALLEL, LAMELLAE_STANDING, ROD, SHEET, SPOT,
-    STRUCTURES, lattice_features, lattice_length,
+    BCC_110, CYLINDERS_LYING, CYLINDERS_STANDING, FCC_111, LAMELLAE_PARALLEL, LAMELLAE_STANDING, RINGS, ROD, SHEET,
+    SPOT, STRUCTURES, lattice_features, lattice_length,
 )
 from src.gimap.shared.geometry import InstrumentProfile
 from tests.test_analyze_domain import _gisaxs_geometry
@@ -57,7 +57,8 @@ def test_each_structure_puts_its_reflections_where_its_lattice_does() -> None:
     assert lattice_length(FCC_111, D1_A) == pytest.approx(D1_A * math.sqrt(3))
     assert lattice_length(CYLINDERS_LYING, D1_A) == pytest.approx(D1_A * 2 / math.sqrt(3))
     assert {structure.key for structure in STRUCTURES} == {
-        LAMELLAE_PARALLEL, LAMELLAE_STANDING, CYLINDERS_LYING, CYLINDERS_STANDING, BCC_110, FCC_111}
+        LAMELLAE_PARALLEL, LAMELLAE_STANDING, CYLINDERS_LYING, CYLINDERS_STANDING, BCC_110, FCC_111,
+        *RINGS.values()}  # (and every lattice in every orientation)
 
 
 def test_a_film_that_shrank_normal_to_the_substrate_moves_its_spots_up() -> None:
@@ -282,6 +283,33 @@ def test_the_lattice_window_draws_the_film_reflections_and_records_them(page, tm
         assert "只给出位置" in dialog.note_label.text()
     finally:
         apply_language("en", [dialog])
+
+
+def test_a_saved_figure_keeps_the_lattice_drawn_on_the_frame_and_the_cuts(page, tmp_path, monkeypatch) -> None:
+    from src.gimap.features.analyze.infrastructure.adapters import qmap_layers
+    from src.gimap.features.analyze.presentation.bindings.lattice import LATTICE_COLOR
+    from tests.test_analyze_workspace import _app
+
+    drawn = []
+    monkeypatch.setattr(qmap_layers, "draw_layers", lambda axes, layers, font_pt: drawn.append(layers))
+    dialog = page.open_lattice()
+    dialog.set_setup(LatticeSetup(BCC_110, 15.0, critical_angle_deg=0.16))
+    dialog.changed.emit()
+    _app().processEvents()
+    assert page.view_combo.currentIndex() == 0  # (the frame on its detector axes)
+    state = page._shown_image()
+    layers = state["layers"]
+    assert (layers["arcs"] or layers["spots"]) and layers["region_lines"] == []
+    assert any(color == LATTICE_COLOR for _name, color in layers["phases"])
+    written = page.view_model.save_image_figure(tmp_path / "detector.png", state.pop("image"), **state)
+    assert written.is_file() and drawn and drawn[-1] is layers
+    marks, names = page.top_plot.figure_marks()  # (Save Image and Plots: the cut's marks)
+    assert any(color == LATTICE_COLOR for color, *_rest in marks) and ("Lattice", LATTICE_COLOR) in names
+    dialog.show_check.setChecked(False)
+    _app().processEvents()
+    assert "layers" not in page._shown_image()  # nothing drawn: the plain frame
+    assert not page.top_plot.figure_marks()[0]
+    dialog.close()
 
 
 def test_the_lattice_button_is_for_GISAXS_frames(page) -> None:

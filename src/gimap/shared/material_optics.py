@@ -36,6 +36,8 @@ class Material:
     density: float
     """g/cm³"""
     mass_fractions: Mapping[str, float]
+    formula: str = ""
+    """The chemical formula, when the material has one (plate glass has a composition by mass only)."""
 
 
 def _of_formula(label: str, density: float, formula: str) -> Material:
@@ -43,14 +45,14 @@ def _of_formula(label: str, density: float, formula: str) -> Material:
     counts = parse_formula(formula)
     mass = sum(count * ATOMIC_WEIGHT[element] for element, count in counts.items())
     fractions = {element: count * ATOMIC_WEIGHT[element] / mass for element, count in counts.items()}
-    return Material(label, density, fractions)
+    return Material(label, density, fractions, formula)
 
 
 MATERIALS = {
-    "Si": Material("Si", 2.33, {"Si": 1.0}),
-    "SiO2": Material("SiO₂", 2.20, {"Si": 0.467435, "O": 0.532565}),
+    "Si": Material("Si", 2.33, {"Si": 1.0}, "Si"),
+    "SiO2": Material("SiO₂", 2.20, {"Si": 0.467435, "O": 0.532565}, "SiO2"),
     "glass": Material("Glass (plate)", 2.40, {"O": 0.4598, "Na": 0.096441, "Si": 0.336553, "Ca": 0.107205}),
-    "Au": Material("Au", 19.32, {"Au": 1.0}),
+    "Au": Material("Au", 19.32, {"Au": 1.0}, "Au"),
     "kapton": _of_formula("Kapton (polyimide)", 1.42, "C22H10N2O5"),
     "PS": _of_formula("Polystyrene (PS)", 1.05, "C8H8"),
     "PMMA": _of_formula("PMMA", 1.18, "C5H8O2"),
@@ -65,6 +67,8 @@ SUBSTRATES = ("Si", "SiO2", "glass", "Au", "kapton")
 band read as a polymer's, or the reverse, gives a wrong αi)."""
 FILMS = tuple(key for key in MATERIALS if key not in SUBSTRATES)
 """The film materials of the table (offered as a top layer and as the Yoneda material, not as a substrate)."""
+FILM_PRESETS = ("PS", "PMMA", "cellulose", "kapton", "SiO2", "Si", "Au")
+"""The materials with a formula offered by Film from Its Composition: they fill its formula and bulk density."""
 
 
 

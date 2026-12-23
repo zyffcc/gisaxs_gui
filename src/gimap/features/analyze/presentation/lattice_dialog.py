@@ -15,20 +15,22 @@ from src.gimap.app.presentation.i18n import language_changed, tr, trf
 
 from src.gimap.shared.numbers import format_number
 
-from ..application.lattice_overlay import (CRITICAL_GIVEN, CRITICAL_NONE, FROM_CUT, ROD, SHEET, LatticeOverlay,
-                                           LatticeSetup)
+from ..application.lattice_overlay import (CRITICAL_GIVEN, CRITICAL_NONE, FROM_CUT, RING, ROD, SHEET,
+                                           LatticeOverlay, LatticeSetup)
 from ..application.lattice_refine import ERRORS_ARE, NEEDS_SPOTS, LatticeFit
-from ..domain.mesophase_lattice import BY_KEY, CYLINDERS_STANDING, LAMELLAE_PARALLEL, LAMELLAE_STANDING
+from ..domain.mesophase_lattice import BY_KEY, CYLINDERS_STANDING, LAMELLAE_PARALLEL, LAMELLAE_STANDING, RINGS
 from .views.lattice_view import LatticeView
 
 LENGTH = "a = {a} nm, the {length}"
 LENGTH_PLANE = "a = {a} nm, the {length} in the plane"
 NORMAL = "spacing normal to the substrate s·d₁ = {d} nm"
 ANGLES = "αi = {incidence}°; αc of the film = {critical}° ({source})."
-ROD_LABEL, SHEET_LABEL = "{label} (rod)", "{label} (sheet)"
+ROD_LABEL, SHEET_LABEL, RING_LABEL = "{label} (rod)", "{label} (sheet)", "{label} (ring, top)"
 RODS_ONLY = (LAMELLAE_STANDING, CYLINDERS_STANDING)
 EMPTY = "—"
-NO_SPOTS = (*RODS_ONLY, LAMELLAE_PARALLEL)
+NO_SPOTS = (*RODS_ONLY, LAMELLAE_PARALLEL, *RINGS.values())
+RINGS_NO_REFINE = ("Refine from the Frame needs spots: for rings take d₁ from Results ▸ Rod or ring, which indexes "
+                   "them in |q|.")
 REFINING = "Looking for the spots drawn on the frame…"
 REFINED = "d₁ = {d1} nm"
 REFINED_SCALE = "s = {scale}: the spacing normal to the substrate is {normal} nm, {change} % {way} than in the plane"
@@ -44,6 +46,7 @@ LEFT_OUT = ("From {used} of the {drawn} spots drawn off the specular rod ({t} T,
 APPLY_HINT = "Apply puts these values in the fields and moves the drawn spots."
 APPLIED = "Applied: the fields and the drawn spots hold these values."
 TYPED = "typed in this window"
+FROM_FRAME = "set from this frame, as said above"
 WORDS = ("higher", "lower", "smaller", "larger")
 VALUES = "{values}."
 
@@ -131,21 +134,31 @@ class LatticeDialog(QDialog, LatticeView):
         self._enable()
 
     _origin: Optional[tuple] = None
-    """The structure and d₁ the frame's horizontal cut set, and the values of ``FROM_CUT``."""
+    """The structure, d₁ and αc set from the frame, the values of the banner and the banner."""
 
-    def start_from_cut(self, setup: LatticeSetup, values: dict) -> None:
-        """Show ``setup``, set from the frame's horizontal cut, and say so until the structure or d₁ is changed."""
+    def start_from_cut(self, setup: LatticeSetup, values: dict, banner: str = FROM_CUT) -> None:
+        """Show ``setup``, set from the frame (its horizontal cut, ``FROM_CUT``, or its rings), and say so with
+        ``banner`` until the structure, d₁ or αc is changed."""
         self.set_setup(setup)
-        self._origin = ((setup.structure, round(float(setup.d1_nm), 3)), dict(values))
+        self._origin = (self._origin_key(), dict(values), banner)
         self._origin_line()
 
+    def origin_banner(self) -> Optional[str]:
+        """The banner of the start set from the frame while the window still holds it (``None`` once changed)."""
+        return self._origin[2] if self._origin is not None and self._origin[0] == self._origin_key() else None
+
+    def _origin_key(self) -> tuple:
+        return (str(self.structure_combo.currentData()), round(float(self.spacing_spin.value()), 3),
+                round(float(self.critical_spin.value()), 3))
+
     def _origin_line(self) -> None:
-        shown = self._origin is not None and self._origin[0] == (
-            str(self.structure_combo.currentData()), round(float(self.spacing_spin.value()), 3))
+        shown = self._origin is not None and self._origin[0] == self._origin_key()
         if not shown:
             self._origin = None
-        values = self._origin[1] if shown else {}
-        self.origin_label.setText(trf(FROM_CUT, structure=tr(values["structure"]), d=values["d"]) if shown else "")
+        values = dict(self._origin[1]) if shown else {}
+        if shown:
+            values["structure"] = tr(values["structure"])
+        self.origin_label.setText(trf(self._origin[2], **values) if shown else "")
         self.origin_label.setVisible(shown)
 
     def setup(self) -> LatticeSetup:
@@ -170,7 +183,8 @@ class LatticeDialog(QDialog, LatticeView):
         self.critical_fit_check.setEnabled(spots)
         self.refine_button.setToolTip(tr(
             "Find the spots drawn on the frame and fit d₁ and s (and αc, if ticked) to their positions; start with the "
-            "drawn spots near the bright ones (d₁ and s within about 10 %)") if spots else tr(NEEDS_SPOTS))
+            "drawn spots near the bright ones (d₁ and s within about 10 %)") if spots else tr(
+            RINGS_NO_REFINE if structure.key in RINGS.values() else NEEDS_SPOTS))
         self._show_normal()
 
     def _show_normal(self) -> None:
@@ -279,8 +293,9 @@ class LatticeDialog(QDialog, LatticeView):
                 "Open a GISAXS frame with a geometry first."))
             self.table.setRowCount(0)
             return
-        source = {CRITICAL_NONE: tr("none"), CRITICAL_GIVEN: tr(TYPED)}.get(overlay.critical_source,
-                                                                           tr(overlay.critical_source))
+        given = FROM_FRAME if self.origin_banner() is not None else TYPED  # (the start from the frame, untouched)
+        source = {CRITICAL_NONE: tr("none"), CRITICAL_GIVEN: tr(given)}.get(overlay.critical_source,
+                                                                            tr(overlay.critical_source))
         lines = [trf(ANGLES, incidence=f"{overlay.incidence_deg:.3f}", critical=f"{overlay.critical_deg:.3f}",
                      source=source)]
         lines += [tr(note) for note in overlay.notes]
@@ -292,6 +307,8 @@ class LatticeDialog(QDialog, LatticeView):
                 label = trf(ROD_LABEL, label=label)
             elif item.kind == SHEET:
                 label = trf(SHEET_LABEL, label=label)
+            elif item.kind == RING:
+                label = trf(RING_LABEL, label=label)
             values = (label, _number(item.q_parallel, 4), _number(item.qz, 4), _number(item.qz_t, 4),
                       _number(item.qz_r, 4), _number(item.alpha_t, 3), _number(item.alpha_r, 3))
             for column, text in enumerate(values):
@@ -311,4 +328,5 @@ class LatticeDialog(QDialog, LatticeView):
 
 
 __all__ = ["ANGLES", "APPLIED", "APPLY_HINT", "FROM_SPOTS", "KEPT_CRITICAL_INCIDENCE", "LENGTH_PLANE", "PER_INCIDENCE", "TYPED", "KEPT_CRITICAL", "LEFT_OUT", "LENGTH", "LatticeDialog", "NORMAL", "REFINED",
-           "REFINED_CRITICAL", "REFINED_SCALE", "REFINING", "ROD_LABEL", "RODS_ONLY", "SHEET_LABEL", "fit_text"]
+           "REFINED_CRITICAL", "REFINED_SCALE", "REFINING", "RING_LABEL", "ROD_LABEL", "RODS_ONLY", "SHEET_LABEL",
+           "fit_text"]

@@ -300,12 +300,18 @@ def test_the_panel_shows_the_rows_draws_each_view_and_speaks_chinese(tmp_path, m
         apply_language("zh", [panel])
         assert panel.title_label.text() != GISAXS_TITLE and "GISAXS" in panel.title_label.text()
         monkeypatch.setattr(model_free_panel, "export_stem", lambda _analysis: "film_0001")
-        monkeypatch.setattr(model_free_panel, "analysis_metadata", lambda _analysis: {"source": "film_0001.tif"})
+        geometry = {"distance_m": 3.0, "beam_center_x_px": 300.0, "beam_center_y_px": 900.0,
+                    "wavelength_angstrom": 1.0332, "incidence_deg": 0.2, "critical_angle_deg": 0.105}
+        source = "computed from the composition C8H8 at 1.05 g/cm³"
+        monkeypatch.setattr(model_free_panel, "analysis_metadata", lambda _analysis: {
+            "source": "film_0001.tif", "geometry": geometry, "corrections": {"critical_angle_source": source}})
         monkeypatch.setattr(model_free_panel, "show_toast", lambda *args, **kwargs: None)
         target = tmp_path / "film_0001_model_free.csv"
         monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *args, **kwargs: (str(target), ""))
         panel._save()
         assert target.is_file() and target.with_suffix(".json").is_file()
+        said = [line for line in target.read_text(encoding="utf-8").splitlines() if line.startswith("# geometry: ")]
+        assert len(said) == 1 and said[0].endswith(f"q_z refracted, alpha_c 0.105 deg ({source})")  # αc and its source
     finally:
         apply_language("en", [panel])
         panel.dispose()

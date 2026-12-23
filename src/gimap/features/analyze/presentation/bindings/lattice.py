@@ -15,15 +15,25 @@ from src.gimap.app.presentation.i18n import tr, trf
 from src.gimap.shared.geometry.q_inverse import q_of_positions
 
 from ...application import GISAXS
-from ...application.lattice_overlay import (NO_GEOMETRY, LatticeOverlay, LatticeSetup, cut_marks, cut_spans,
-                                            lattice_overlay, setup_from_cut)
+from ...application.lattice_overlay import (FROM_RINGS, FROM_RINGS_TENTATIVE, FROM_RINGS_TENTATIVE_SET, NO_GEOMETRY,
+                                            LatticeOverlay, LatticeSetup, cut_marks, cut_spans, lattice_overlay,
+                                            setup_from_cut, setup_from_rings)
 from ...application.lattice_refine import LatticeFit, refine_lattice
 from ...domain.crystal import REFLECTED, TRANSMITTED
-from ...domain.mesophase_lattice import BY_KEY, ROD
-from ..reflection_layer import ReflectionLayer, Spots
+from ...domain.mesophase_lattice import BY_KEY, RING, ROD
+from ..reflection_layer import SOLID, ReflectionLayer, Spots
 from ..views.lattice_view import make_lattice_button
 
 LATTICE_COLOR = "#ff5fd2"
+
+
+def _with_lattice_marks(marks, layer):
+    """The plot's marks for a saved figure (``marks``: those it had, or None) and the Lattice window's on the cut."""
+    def both():
+        lines, names = marks() if marks is not None else ((), ())
+        extra = layer.figure_lines()
+        return [*lines, *extra], [*names, *([(tr("Lattice"), LATTICE_COLOR)] if extra else [])]
+    return both
 FOUND_COLOR = "#38e8ff"
 """The maxima Refine from the Frame used."""
 FOUND_SIZE = 5.0
@@ -32,6 +42,7 @@ SAME = (0.0005, 0.00005, 0.0005)
 """d₁ (nm), s and αc (°) closer than these are the refined values: the record then carries the refinement."""
 SPOT_SIZE = 9.0
 LEGEND = "{structure}, d₁ = {d} nm"
+LEGEND_CRITICAL = "{structure}, d₁ = {d} nm, αc = {critical}°"
 SPOT_TIP = "{label}  q∥ = {q_parallel} Å⁻¹, qz = {qz} Å⁻¹ ({channel})"
 CHANNELS = {"T": "T: scattered from the incident wave", "R": "R: scattered from the wave the substrate reflected"}
 WEDGE = "{tip}; {gap} Å⁻¹ inside the missing wedge, seen through the width of the spot"
@@ -87,6 +98,8 @@ class LatticeMixin:
         self.lattice_button.toggled.connect(self._lattice_toggled)
         self._lattice_image = ReflectionLayer(self.detector_view.plot)
         self._lattice_cuts = (ReflectionLayer(self.top_plot.plot), ReflectionLayer(self.bottom_plot.plot))
+        for plot, layer in zip((self.top_plot, self.bottom_plot), self._lattice_cuts):
+            plot.figure_marks = _with_lattice_marks(plot.figure_marks, layer)  # (a saved plot keeps its marks)
         self.analysisShown.connect(self._lattice_analysis_shown)
 
     def _lattice_analysis_shown(self, analysis) -> None:
@@ -134,6 +147,8 @@ class LatticeMixin:
 
             self._lattice_dialog = LatticeDialog(self, self.lattice_setup)
             self._lattice_start_from_cut(self._lattice_dialog)
+            if hasattr(self, "model_free_panel"):
+                self.model_free_panel.reportShown.connect(self._lattice_follow_rings)
             self._lattice_dialog.changed.connect(self._lattice_changed)
             self._lattice_dialog.refineRequested.connect(self._lattice_refine)
             self._lattice_dialog.finished.connect(self._lattice_closed)
@@ -148,15 +163,37 @@ class LatticeMixin:
         return dialog
 
     def _lattice_start_from_cut(self, dialog) -> None:
-        """At the first opening, with nothing chosen yet: the structure and d₁ the frame's horizontal cut names."""
+        """At the first opening, with nothing chosen yet: the rings Results indexed on the frame, else the structure
+        and d₁ the frame's horizontal cut names."""
         analysis = self.view_model.state.analysis
         if self.lattice_setup != LatticeSetup() or analysis is None or analysis.kind != GISAXS:
             return
-        reduction = getattr(analysis, "reduction", None)
-        started = setup_from_cut(reduction.curve("horizontal") if reduction is not None else None, self.lattice_setup)
+        report = self.model_free_panel.report_of(analysis) if hasattr(self, "model_free_panel") else None
+        started = setup_from_rings((getattr(report, "rod_ring", None) or {}).get("rings"), self.lattice_setup)
+        if started is None:
+            reduction = getattr(analysis, "reduction", None)
+            started = setup_from_cut(reduction.curve("horizontal") if reduction is not None else None,
+                                     self.lattice_setup)
         if started is not None:
             self.lattice_setup = started[0]
             dialog.start_from_cut(*started)
+
+    def _lattice_follow_rings(self, analysis) -> None:
+        """New numbers of the frame shown (the film's αc set, say): a window still on the rings it started from, or on
+        nothing chosen, takes the rings Results now gives."""
+        dialog = self._lattice_dialog
+        if dialog is None or analysis is None or analysis is not self.view_model.state.analysis:
+            return
+        if (dialog.origin_banner() not in (FROM_RINGS, FROM_RINGS_TENTATIVE, FROM_RINGS_TENTATIVE_SET)
+                and dialog.setup() != LatticeSetup()):
+            return
+        report = self.model_free_panel.report_of(analysis)
+        started = setup_from_rings((getattr(report, "rod_ring", None) or {}).get("rings"), dialog.setup())
+        if started is None or (started[0] == dialog.setup() and dialog.origin_banner() == started[2]):
+            return
+        self.lattice_setup = started[0]
+        dialog.start_from_cut(*started)
+        self._sync_lattice()
 
     def _lattice_toggled(self, checked: bool) -> None:
         if checked:
@@ -176,6 +213,10 @@ class LatticeMixin:
 
     def _dispose_lattice(self) -> None:
         if self._lattice_dialog is not None:
+            try:
+                self.model_free_panel.reportShown.disconnect(self._lattice_follow_rings)
+            except (AttributeError, TypeError, RuntimeError):
+                pass
             self._lattice_dialog.dispose()
             self._lattice_dialog.close()
             self._lattice_dialog.deleteLater()
@@ -300,9 +341,13 @@ class LatticeMixin:
             finite = np.flatnonzero(np.isfinite(xs) & np.isfinite(ys))
             if finite.size < 2:
                 continue
-            arcs.append((LATTICE_COLOR, xs, ys))
             feature = overlay.features[line.feature]
-            if feature.kind == ROD:  # labelled at its top, on the +q_∥ side if that one is drawn
+            solid = feature.kind == RING and line.channel == TRANSMITTED  # (rings: T solid, R dashed)
+            arcs.append((LATTICE_COLOR, xs, ys, SOLID) if solid else (LATTICE_COLOR, xs, ys))
+            if feature.kind == RING:  # labelled at its top
+                top = finite[int(np.argmax(np.asarray(line.qz)[finite]))]
+                _place(ends, float(xs[top]), float(ys[top]), f"{feature.label} {line.channel}", near, char)
+            elif feature.kind == ROD:  # labelled at its top, on the +q_∥ side if that one is drawn
                 positive = bool(line.qy[finite[-1]] >= 0)
                 if line.feature not in rods or positive:
                     rods[line.feature] = (abs(float(line.qy[finite[-1]])), float(xs[finite[-1]]),
@@ -315,7 +360,9 @@ class LatticeMixin:
             _place(rod_labels, x, y, text, near, char)
         texts = [(x, y, text, LATTICE_COLOR) for x, y, text in [*rod_labels, *ends]]
         setup = overlay.setup
-        legend = [(trf(LEGEND, structure=tr(BY_KEY[setup.structure].short), d=f"{setup.d1_nm:g}"), LATTICE_COLOR)]
+        named = {"structure": tr(BY_KEY[setup.structure].short), "d": f"{setup.d1_nm:g}"}
+        legend = [(trf(LEGEND_CRITICAL, critical=f"{overlay.critical_deg:.3g}", **named) if overlay.critical_deg > 0
+                   else trf(LEGEND, **named), LATTICE_COLOR)]  # (a saved figure says the αc the lines were drawn at)
         found = self._found_spots(detector, inside)
         self._lattice_image.draw([spots, found] if found is not None else [spots], arcs=arcs, legend=legend,
                                  texts=texts)

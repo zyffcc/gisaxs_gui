@@ -229,6 +229,10 @@ ORDERED = "ordered structure"
 ORDERED_WHY = f"the side maxima of I(qy) stand at the ratios of one lattice's reflections; {IN_PLANE}"
 RINGS_ASSUMED = ("the rings are read at αc = {critical}°, the middle of the cut's band; the film's own αc changes "
                  "d{index} by {shift} nm per 0.01°")
+RINGS_ASSUMED_SET = ("the maxima index no lattice at the film's αc of {set}°: the rings are read at αc = {critical}°, "
+                     "the middle of the cut's band; the film's own αc changes d{index} by {shift} nm per 0.01°")
+RINGS_ASSUMED_SET_HINT = ("Check the film's critical angle in Analyze (Mask & corrections ▸ Corrections ▸ Refraction "
+                          "in the film, αc): its material, density and the X-ray energy.")
 RINGS_ASSUMED_HINT = ("Give the film's critical angle in Analyze (Mask & corrections ▸ Corrections ▸ Refraction in the "
                       "film, αc): Results then read the rings at it.")
 RINGS_WHY = ("no rod continues above the rings through the cut's maximum, and its maxima stand at the ratios of one "
@@ -437,9 +441,13 @@ class GisaxsProcedureMixin:
             self._decide(ORDERED, ordered["text"], RINGS_WHY if rings else ORDERED_WHY)
         if rings and ordered.get("tentative"):
             first = SUBSCRIPTS.get(str(ordered.get("first_reflection")), str(ordered.get("first_reflection")))
-            self._attention("film critical angle", RINGS_ASSUMED.format(
-                critical=f"{float(ordered['critical_deg']):.3g}", index=first,
-                shift=f"{float(ordered['d1_shift_per_0.01deg_critical_nm']):+.2g}"), None, RINGS_ASSUMED_HINT)
+            values = {"critical": f"{float(ordered['critical_deg']):.3g}", "index": first,
+                      "shift": f"{float(ordered['d1_shift_per_0.01deg_critical_nm']):+.2g}"}
+            if ordered.get("critical_set_deg") is not None:
+                self._attention("film critical angle", RINGS_ASSUMED_SET.format(
+                    set=f"{float(ordered['critical_set_deg']):.3g}", **values), None, RINGS_ASSUMED_SET_HINT)
+            else:
+                self._attention("film critical angle", RINGS_ASSUMED.format(**values), None, RINGS_ASSUMED_HINT)
         said = rod_ring_text(found.get("rod_ring"))
         if said is not None:
             self._decide(ROD_RING, fill(*said), ROD_RING_WHY)

@@ -11,8 +11,8 @@ def draw_layers(axes, layers, font_pt):
     axes.set_aspect("equal", adjustable="box")
     for xs, ys, color in layers["region_lines"]:
         axes.plot(xs, ys, color=color, lw=0.8)
-    for color, xs, ys in layers["arcs"]:
-        axes.plot(xs, ys, color=color, lw=0.7, linestyle="--")
+    for color, xs, ys, *style in layers["arcs"]:  # (dashed unless the fourth item is "solid")
+        axes.plot(xs, ys, color=color, lw=0.7, linestyle="-" if style and style[0] == "solid" else "--")
     for color, xs, ys, sizes, hollow in layers["spots"]:
         axes.scatter(xs, ys, s=[(size * 0.42)**2 for size in sizes], edgecolors=color,
                      facecolors=["none" if open_circle else color for open_circle in hollow], linewidths=0.6)
@@ -25,7 +25,12 @@ def draw_layers(axes, layers, font_pt):
         axes.axhline(layers["horizon"], color="#a1a1aa", lw=0.65, ls="--")
     entries = [Line2D([], [], color=color, label=name, lw=0.8) for name, color in layers["regions"]]
     spot_colors = {color for color, *_ in layers["spots"]}
+    solid = {color for color, _xs, _ys, *style in layers["arcs"] if style and style[0] == "solid"}
     for name, color in layers["phases"]:
+        if color in solid:  # (rings: the transmitted branch solid, the reflected one dashed, as drawn)
+            entries += [Line2D([], [], color=color, label=f"{name}, T", lw=0.8),
+                        Line2D([], [], color=color, label=f"{name}, R", lw=0.8, linestyle="--")]
+            continue
         style = {"marker": "o", "markersize": 4, "linestyle": "none"} if color in spot_colors else {"linestyle": "--"}
         entries.append(Line2D([], [], color=color, label=name, lw=0.8, **style))
     if entries:

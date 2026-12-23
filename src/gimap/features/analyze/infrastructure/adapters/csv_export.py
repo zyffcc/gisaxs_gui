@@ -154,6 +154,22 @@ def _combined_lines(combined: Mapping[str, Any]) -> list[str]:
     return lines
 
 
+def _pixel_lines(region: dict) -> list[str]:
+    """The detector rows and columns of a region as people count pixels (both ends included): the region's own
+    ``rows`` and ``columns`` are the edges of its pixels, the first included and the last not."""
+    parts = []
+    for name in ("rows", "columns"):
+        edges = region.get(name) or region.get(f"pixel_{name}")
+        if isinstance(edges, (list, tuple)) and len(edges) == 2 and all(
+                isinstance(v, (int, float)) and not isinstance(v, bool) and float(v).is_integer()
+                for v in edges):  # (whole pixels only)
+            first, stop = sorted((int(edges[0]), int(edges[1])))
+            parts.append(f"{name} {first}-{max(first, stop - 1)}")
+    if not parts:
+        return []
+    return [f"# pixels: {', '.join(parts)} (both ends included; the region's rows and columns are pixel edges)\n"]
+
+
 def _gap_lines(curve: Curve) -> list[str]:
     """Where the curve has no point (a detector gap, a masked range, the missing wedge): no row is written there."""
     ranges = gap_ranges(curve.x)
@@ -303,6 +319,7 @@ class CsvCurveWriter:
                 stream.writelines(_record_lines(metadata, f"{stem}_analysis.json"))
                 stream.write(f"# curve: {export_text(curve.title)}\n")
                 stream.write(f"# region: {json.dumps(_jsonable(curve.region))}\n")
+                stream.writelines(_pixel_lines(curve.region or {}))
                 corrections = ring_correction_line(curve.region or {})
                 if corrections:
                     stream.write(f"# {export_text(corrections)}\n")

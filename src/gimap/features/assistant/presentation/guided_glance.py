@@ -80,6 +80,9 @@ RINGS_TIP = ("The maxima stand at the ratios of this lattice's reflections in |q
              "which does not prove it. The ± joins the maxima's positions and the spread of q′_z over the cut's rows.")
 RINGS_CONFIRM = ("Without the film's critical angle the rings are read at αc = the middle of the cut's band: set it "
                  "(Mask & corrections ▸ Corrections ▸ Refraction in the film, αc) to confirm them.")
+RINGS_CONFIRM_SET = ("The maxima index no lattice at the film's αc in Refraction in the film, so the rings are read "
+                     "at αc = the middle of the cut's band: check that αc (Mask & corrections ▸ Corrections ▸ "
+                     "Refraction in the film).")
 RINGS_NOT_FITTED = "Not fitted: rings of an ordered structure, which a particle model does not describe"
 RINGS_LENGTH_VALUE = "{d} nm at the cut's maximum: not the ring spacing"
 RINGS_NOT_FITTED_TIP = "If the maxima come from particles after all, choose the particle shape below and run again."
@@ -422,7 +425,8 @@ def _ordered_row(ordered: dict) -> Row:
         unseen = ordered.get("not_seen_text") or ordered.get("not_seen")
         notes = [fill(NOT_SEEN, {"ratios": unseen}, tr)] if unseen else []
         notes += [fill(ALSO, {"structure": other, "unseen": unseen}, tr) for other, unseen in ordered.get("also") or ()]
-        confirm = [tr(RINGS_CONFIRM)] if ordered.get("tentative") else []
+        confirm = ([tr(RINGS_CONFIRM_SET if ordered.get("critical_set_deg") is not None else RINGS_CONFIRM)]
+                   if ordered.get("tentative") else [])
         decide = [tr(NEXT_STRUCTURE)] if ordered.get("also") else []
         return Row(tr("Ordered structure"), fill(*rings_structure(ordered), tr),
                    CHECK if ordered.get("tentative") or ordered.get("also") else OK,

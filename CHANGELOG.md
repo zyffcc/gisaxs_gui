@@ -2323,6 +2323,33 @@ the end of this version before you update.
   positions, not of R, h and D. The count beside the run's time is that of the steps in its list.
 - **Cuts editor below the film's αc.** An automatic horizontal band below the critical angle set in **Refraction in
   the film, αc** keeps its exit angle and rows in the editor, where it read *nan*.
+- **Rings in Lattice.** **Lattice** offers lamellae, hexagonally packed cylinders, BCC and FCC spheres and the double
+  gyroid in domains of **every orientation (rings)**: each reflection is drawn as a ring of radius |q| in the film,
+  solid in T and dashed in R, with both branches ending on the Yoneda band, and marked where it crosses the cuts. On a
+  frame whose rings Results indexed, the window opens on them, with their d₁ and αc, and follows them when Results
+  indexes them again. Saved figures of the image, on the detector axes as on the q map, and the figure of the image
+  and plots keep the drawn reflections, their legend (with αc, and T solid and R dashed for rings) and the marks on
+  the cuts.
+- **Rings at the film's αc set.** On the film's Yoneda band the rings are read at q′_z = K_i, where the band's maximum
+  makes them, so an αc set within or above the cut's rows indexes them; an αc at which they index no lattice leaves
+  them suggested at the band's exit angle, and **Rod or ring** says that the αc set does not index them. The vertical
+  cut's crossings of those rings are then no false thickness. **In-plane length** gives the d₁ of rings suggested at the
+  band's αc after *not determined*, as Run Automatic Analysis does, and the Methods paragraph names the αc they were
+  read at. Rings that index no lattice (for example with αi entered 0.01° off) leave no ✓ on 2π/q_y or on a thickness
+  from the vertical cut, which still crosses them. The Lattice window names a start taken from the frame as the source
+  of its αc, and Return in one of its fields no longer closes it.
+- **Common film materials and mixtures.** **From composition…** fills the formula and bulk density of polystyrene,
+  PMMA, cellulose, Kapton, SiO₂, Si or Au, and **Mix with a second material** gives a blend or a block copolymer of
+  two by volume: δ and β weighted by volume, and αc from the mixture's δ. The record and the Methods paragraph name
+  both materials and their volume percentages.
+- **Film αc well above the Yoneda band.** When the critical angle set in **Refraction in the film, αc** lies more than
+  0.03° (and three standard errors) above every Yoneda band of the frame, the row **Yoneda band** asks to check the
+  film's material and density, or the energy, and says when it is at or above αi. The warning that the field's
+  starting value is used closes once a value is typed or computed. The Geometry tooltip of the Yoneda material says that it serves αi, and
+  that the film's refraction is set in Mask & corrections.
+- **Pixel rows of a cut in the CSV.** Under its `# region:` line, whose rows and columns are pixel edges, an exported
+  cut gives `# pixels:` with the rows and columns counted as the window counts them, both ends included. `# geometry:`
+  of the curve files and of the saved numbers without a model gives the film's αc with where it came from.
 - **Yoneda band after an αi measured from the band alone.** The row no longer asks to check αi and the beam centre:
   with no reflected beam or horizon on the frame, its tooltip says why the band gives no critical angle. Typing αi
   after a measurement selects **Keep entered αi**, as the manual now says.

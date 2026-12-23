@@ -148,6 +148,9 @@ class LatticeView:
         layout.addWidget(self.table, 1)
         self.buttons = QDialogButtonBox(QDialogButtonBox.Close, dialog)
         layout.addWidget(self.buttons)
+        for button in dialog.findChildren(QPushButton):  # (Return in a field applies it, not Close or Refine)
+            button.setAutoDefault(False)
+            button.setDefault(False)
 
 
 __all__ = ["COLUMNS", "LatticeView", "make_lattice_button"]

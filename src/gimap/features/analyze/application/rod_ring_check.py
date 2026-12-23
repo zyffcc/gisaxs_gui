@@ -11,7 +11,7 @@ import numpy as np
 
 from ..domain.gisaxs import gisaxs_maps
 from ..domain.gisaxs_cuts import row_band_q
-from src.gimap.shared.cut_spacing import ring_q1, ring_structure
+from src.gimap.shared.cut_spacing import first_reflection, ring_q1, ring_structure
 from src.gimap.shared.mesophase import Structure
 from src.gimap.shared.refraction_notes import highest_critical
 
@@ -89,6 +89,9 @@ def rod_ring_of(analysis, q1: float, width: float, thickness_nm: Optional[float]
     reduction, geometry = getattr(analysis, "reduction", None), getattr(analysis, "geometry", None)
     if reduction is None or reduction.kind != GISAXS or geometry is None:
         return {}
+    if geometry.refraction and float(geometry.critical_angle_deg) >= float(geometry.incidence_deg):
+        analysis = _InVacuum(analysis)  # (no beam would enter such a film: the rings are looked above in vacuum)
+        geometry = analysis.geometry
     qz_cut, incident, half_span = _cut_qz(analysis)
     if not math.isfinite(qz_cut):
         return {}
@@ -123,6 +126,17 @@ def rod_ring_of(analysis, q1: float, width: float, thickness_nm: Optional[float]
     return record
 
 
+class _InVacuum:
+    """A frame seen without refraction: for a film's α_c at or above α_i, which no incident beam would enter."""
+
+    def __init__(self, analysis) -> None:
+        self._analysis = analysis
+        self.geometry = analysis.geometry.with_critical_angle(0.0)
+
+    def __getattr__(self, name):
+        return getattr(self._analysis, name)
+
+
 CRITICAL_STEP_DEG = 0.01
 """The change of the film's αc for which the change of the rings' d is given."""
 
@@ -141,47 +155,121 @@ class RingLattice:
     qz_half_span: float
     shift_nm: float
     """How much d₁ changes when αc is ``CRITICAL_STEP_DEG`` higher."""
+    critical_set_deg: float = math.nan
+    """The film's αc set when the maxima index no lattice at it (then they are suggested at the cut's exit angle)."""
+    incident_only: bool = False
+    """q′_z = K_i alone (a cut on the film's Yoneda band), not K_i + K_f averaged over the cut's rows."""
 
     def record(self) -> dict:
-        return {**self.structure.record(), "also": [list(pair) for pair in self.structure.also],
-                "critical_deg": self.critical_deg, "tentative": self.tentative,
-                "qz_cut_inv_A": self.qz, "qz_cut_half_span_inv_A": self.qz_half_span,
-                "d1_shift_per_0.01deg_critical_nm": self.shift_nm}
+        record = {**self.structure.record(), "also": [list(pair) for pair in self.structure.also],
+                  "critical_deg": self.critical_deg, "tentative": self.tentative,
+                  "qz_cut_inv_A": self.qz, "qz_cut_half_span_inv_A": self.qz_half_span,
+                  "d1_shift_per_0.01deg_critical_nm": self.shift_nm}
+        if math.isfinite(self.critical_set_deg):
+            record["critical_set_deg"] = self.critical_set_deg
+        record["qz_cut"] = "K_i" if self.incident_only else "K_i + K_f"
+        return record
 
 
 def ring_lattice(analysis, found, record: dict) -> Optional[RingLattice]:
     """Rings of an ordered structure: when no rod continues above the rings through the cut's maximum (``record``
     of ``rod_ring_of``) and its maxima name no structure in q_y, their ratios in |q| (Physics and Methods 8.4). With
-    the film's critical angle set they are taken in the film; without it at α_c = the exit angle of the middle of the
-    cut's band (a cut on the film's Yoneda band, below α_i and the densest material's α_c) with K_f = 0, the spread
-    of K_f at that α_c and of K_i over the band joined to the error, and only suggested. None when they name none."""
+    the film's critical angle set they are taken in the film at it (``_rings_at``); without it, or when they index
+    no lattice at the αc set or that αc is not below α_i, they are only suggested at α_c = the exit angle of the
+    middle of the cut's band (``_suggested``), with the αc set in the record. None when they name none."""
     if not record or record.get("verdict") != "not_rod" or found is None or found.structure is not None:
         return None
     geometry = analysis.geometry
-    incidence = float(geometry.incidence_deg)
-    if geometry.refraction:
-        critical, tentative = float(geometry.critical_angle_deg), False
-        if not 0.0 <= critical < incidence:
-            return None
-        qz, _incident_film, half = _cut_qz(analysis, critical)
+    if not geometry.refraction:
+        return _suggested(analysis, found)
+    critical = float(geometry.critical_angle_deg)
+    rings = _rings_at(analysis, found, critical) if 0.0 < critical < float(geometry.incidence_deg) else None
+    if rings is not None:
+        return rings
+    suggested = _suggested(analysis, found)
+    return replace(suggested, critical_set_deg=critical) if suggested is not None else None
 
-        def at(angle):
-            return _cut_qz(analysis, angle)[0]
-    else:
-        # α_c at the middle of the band, where the film's Yoneda band puts it; absorption puts the band a little below
-        # α_c, so K_f = 0 over the band and q′_z = K_i. The error joins the spread of K_f at that α_c and of K_i over
-        # the band.
-        critical, tentative = _cut_exit_deg(analysis), True
-        low, high = _cut_exit_deg(analysis, "bottom"), _cut_exit_deg(analysis, "top")
-        if (critical is None or high is None or high >= incidence or not _on_yoneda(analysis, low or 0.0, high)
-                or critical > highest_critical(float(geometry.wavelength_angstrom))):
-            return None
-        qz = _incident(geometry, critical)
-        half = math.hypot(_cut_qz(analysis, critical)[2],
-                          0.5 * (_incident(geometry, low or 0.0) - _incident(geometry, high)))
 
-        def at(angle):
+def seen_rings(analysis, found, record: dict) -> Optional[tuple[tuple[float, ...], float]]:
+    """The |q| of the cut's maxima, sorted, and the α_c their q′_z was taken at (as ``ring_lattice`` takes it), when
+    no rod continues above the rings but the maxima index no lattice: the rings seen still cross the vertical cut.
+    None without such rings."""
+    if not record or record.get("verdict") != "not_rod" or found is None or found.structure is not None:
+        return None
+    geometry = analysis.geometry
+    critical = float(geometry.critical_angle_deg) if geometry.refraction else 0.0
+    taken = _film_qz(analysis, critical)[:3] if 0.0 < critical < float(geometry.incidence_deg) else None
+    if taken is None:
+        critical, taken = _cut_exit_deg(analysis), _band_qz(analysis)
+    if taken is None or not math.isfinite(taken[0]):
+        return None
+    first = first_reflection(found)
+    if first is None:
+        return None
+    low = max(float(found.q_min), first[0] - 0.5 * max(first[1], float(found.step or 0.0)))  # (from the first on)
+    radii = sorted(math.hypot(abs(float(peak.q)), taken[0]) for peak in found.peaks if abs(peak.q) >= low)
+    return (tuple(radii), float(critical)) if len(radii) >= 2 else None
+
+
+def _rings_at(analysis, found, critical: float) -> Optional[RingLattice]:
+    """The rings at the film's α_c set (``_film_qz``)."""
+    qz, half, at, incident_only = _film_qz(analysis, critical)
+    rings = _indexed(analysis, found, qz, half, critical, False, at)
+    return replace(rings, incident_only=incident_only) if rings is not None else None
+
+
+def _film_qz(analysis, critical: float):
+    """``(q′_z, error, q′_z at an α_c, K_i alone)`` of the cut at the film's α_c set: K_i + K_f averaged over the
+    band's rows, with half their spread as the error; when the cut lies on the frame's Yoneda band and that α_c within
+    or above its rows, K_i alone, since the band's maximum, at α_c where K_f = 0, makes the maxima (the spread of K_f
+    over the rows stays in the error)."""
+    geometry = analysis.geometry
+    qz, _incident_film, half = _cut_qz(analysis, critical)
+
+    def at(angle):
+        return _cut_qz(analysis, angle)[0]
+    low, high = _cut_exit_deg(analysis, "bottom") or 0.0, _cut_exit_deg(analysis, "top")
+    if high is not None and critical >= low - YONEDA_REACH_DEG and _on_yoneda(analysis, low, high):
+        def incident(angle):
             return _incident(geometry, angle)
+        return incident(critical), half, incident, True
+    return qz, half, at, False
+
+
+def _suggested(analysis, found) -> Optional[RingLattice]:
+    """The rings at α_c = the exit angle of the middle of the cut's band (``_band_qz``)."""
+    taken = _band_qz(analysis)
+    if taken is None:
+        return None
+    qz, half, at = taken
+    rings = _indexed(analysis, found, qz, half, _cut_exit_deg(analysis), True, at)
+    return replace(rings, incident_only=True) if rings is not None else None
+
+
+def _band_qz(analysis):
+    """``(q′_z, error, q′_z at an α_c)`` at α_c = the exit angle of the middle of the cut's band (a cut on the film's
+    Yoneda band, below α_i and the densest material's α_c), where the film's Yoneda band puts it; absorption puts the
+    band a little below α_c, so K_f = 0 over the band and q′_z = K_i. The error joins the spread of K_f at that α_c
+    and of K_i over the band. None for a cut elsewhere."""
+    geometry = analysis.geometry
+    critical = _cut_exit_deg(analysis)
+    low, high = _cut_exit_deg(analysis, "bottom"), _cut_exit_deg(analysis, "top")
+    if (critical is None or high is None or high >= float(geometry.incidence_deg)
+            or not _on_yoneda(analysis, low or 0.0, high)
+            or critical > highest_critical(float(geometry.wavelength_angstrom))):
+        return None
+    half = math.hypot(_cut_qz(analysis, critical)[2],
+                      0.5 * (_incident(geometry, low or 0.0) - _incident(geometry, high)))
+
+    def at(angle):
+        return _incident(geometry, angle)
+    return _incident(geometry, critical), half, at
+
+
+def _indexed(analysis, found, qz: float, half: float, critical: float, tentative: bool, at) -> Optional[RingLattice]:
+    """The lattice the maxima index at q′_z = ``qz`` ± ``half``, its q₁ error joined with that of the band, and the
+    change of d₁ for an α_c ``CRITICAL_STEP_DEG`` higher (``at``: q′_z at an α_c); None when they index none."""
+    incidence = float(analysis.geometry.incidence_deg)
     lattice = ring_structure(found, qz) if math.isfinite(qz) else None
     if lattice is None:
         return None
@@ -205,4 +293,4 @@ def _on_yoneda(analysis, low: float, high: float) -> bool:
     return angle is not None and low - YONEDA_REACH_DEG <= float(angle) <= high + YONEDA_REACH_DEG
 
 
-__all__ = ["CRITICAL_STEP_DEG", "RingLattice", "ring_lattice", "rod_ring_of"]
+__all__ = ["CRITICAL_STEP_DEG", "RingLattice", "ring_lattice", "rod_ring_of", "seen_rings"]

@@ -332,12 +332,14 @@ def provenance_lines(record: Mapping[str, Any], written_by: str, settings: Optio
         tilt = math.degrees(math.acos(max(-1.0, min(1.0, math.cos(geometry.get("rot1_rad") or 0.0)
                                                     * math.cos(geometry.get("rot2_rad") or 0.0)))))
         critical = float(geometry.get("critical_angle_deg") or 0.0)
+        source = str((record.get("corrections") or {}).get("critical_angle_source") or "")  # (where α_c came from)
         roll = float(geometry.get("sample_roll_deg") or 0.0)
         lines.append(
             f"geometry: distance {geometry['distance_m'] * 1e3:.4f} mm, direct beam ({geometry['beam_center_x_px']:.3f}, "
             f"{geometry['beam_center_y_px']:.3f}) px, wavelength {geometry['wavelength_angstrom']:.6g} A, "
             f"alpha_i {geometry['incidence_deg']:.4g} deg, sample roll {roll:.4g} deg, detector tilt {tilt:.4g} deg" + (
-                f", q_z refracted, alpha_c {critical:.4g} deg" if critical > 0.0 else ""))
+                f", q_z refracted, alpha_c {critical:.4g} deg" + (f" ({source})" if source else "")
+                if critical > 0.0 else ""))
         if (record.get("geometry_resolution") or {}).get("incidence_preview"):
             lines[-1] += ", PREVIEW: incidence unknown, 0 deg assumed"
         if record.get("geometry_status") == "unverified":

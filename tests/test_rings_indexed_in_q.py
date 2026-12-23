@@ -93,10 +93,11 @@ def test_without_the_critical_angle_the_rings_are_only_suggested(frame):
     rings = report.rod_ring["rings"]
     yoneda = report.yoneda["alpha_f_deg"]
     assert rings["tentative"] and abs(rings["critical_deg"] - yoneda) < 0.01 and rings["structure"] == "hexagonal"
-    in_plane = rows["in_plane"]  # not determined first: 2π/q_y of the maximum after it, said to be no ring spacing
+    in_plane = rows["in_plane"]  # not determined first, then the rings' d₁₀ at the suggested αc, as the procedure gives
     assert in_plane.mark == "none" and not in_plane.next
-    assert row_text(in_plane).startswith("not determined until the film's αc is set: the maxima index as rings")
-    assert "not 2π/q_y = 24.8 nm of the cut's maximum" in row_text(in_plane)
+    assert row_text(in_plane).startswith("not determined until the film's αc is set: rings with d₁₀ = ")
+    assert f"nm if it is about {rings['critical_deg']:.3g}° (row Rod or ring)" in row_text(in_plane)
+    assert "2π/q_y of the cut's maximum, 24.8 nm, is not the ring spacing" in row_text(in_plane)
     orientation = rows["orientation"]
     assert orientation.mark == "check" and orientation.next == NEXT_CRITICAL and orientation.action == "critical_angle"
     assert "rings of hexagonally packed cylinders if the film's αc is about" in row_text(orientation)
@@ -143,8 +144,9 @@ def test_maxima_where_the_vertical_cut_crosses_the_rings_are_no_thickness(frame)
         return Fringes(True, window_deg=(angles[0], angles[-1]), critical_deg=CRITICAL, extrema=extrema,
                        fits=(LineFit(CRITICAL, thickness, 0.5, 0.0, period, 0.05),))
 
-    assert _on_rings(probe, fringes(0.0), rings)
-    assert not _on_rings(probe, fringes(0.5), rings)  # half a period off every crossing: fringes of a film
+    seen = (tuple(structure.positions), rings.critical_deg)
+    assert _on_rings(probe, fringes(0.0), *seen)
+    assert not _on_rings(probe, fringes(0.5), *seen)  # half a period off every crossing: fringes of a film
 
 
 def test_fringes_whose_two_halves_differ_are_not_one_thickness():
@@ -169,7 +171,8 @@ def test_fringes_whose_two_halves_differ_are_not_one_thickness():
 
 
 def test_the_methods_say_how_rings_were_indexed():
-    from src.gimap.shared.methods_text import RINGS_INDEXED, _numbers
+    from src.gimap.shared.methods_text import (RINGS_INDEXED, RINGS_INDEXED_BAND, RINGS_SUGGESTED, RINGS_SUGGESTED_SET,
+                                               _numbers)
 
     rings = {"structure": "hexagonal", "name": "hexagonally packed cylinders", "ratios": "1:√3:2:√7",
              "critical_deg": 0.1, "tentative": False}
@@ -178,8 +181,14 @@ def test_the_methods_say_how_rings_were_indexed():
     said = _numbers(record)
     assert [phrase.template for phrase in said] == [RINGS_INDEXED]
     assert said[0].values["critical"] == "0.1" and said[0].values["ratios"] == "1:√3:2:√7"
-    record["numbers_without_model"]["rod_or_ring"]["rings"] = {**rings, "tentative": True}
-    assert _numbers(record) == []  # a suggestion without the film's critical angle is no method
+    record["numbers_without_model"]["rod_or_ring"]["rings"] = {**rings, "qz_cut": "K_i"}  # on the film's band
+    assert [phrase.template for phrase in _numbers(record)] == [RINGS_INDEXED_BAND]
+    record["numbers_without_model"]["rod_or_ring"]["rings"] = {  # a suggestion: the αc it was read at, and the set one
+        **rings, "tentative": True, "qz_cut": "K_i", "d1_shift_per_0.01deg_critical_nm": 0.084,
+        "critical_set_deg": 0.105}
+    said = _numbers(record)
+    assert [phrase.template for phrase in said] == [RINGS_SUGGESTED, RINGS_SUGGESTED_SET]
+    assert said[0].values["shift"] == "+0.084" and said[1].values["set"] == "0.105"
 
 
 QZ = 0.0185
@@ -281,7 +290,7 @@ def test_the_runs_record_holds_the_rings_its_methods_describe(frame, monkeypatch
     """The record of a run's report (Record section, Methods) holds the numbers Results read, as Export writes them."""
     from src.gimap.app import headless_record
     from src.gimap.features.analyze.application import export_record
-    from src.gimap.shared.methods_text import RINGS_INDEXED, _numbers
+    from src.gimap.shared.methods_text import RINGS_INDEXED, RINGS_INDEXED_BAND, _numbers
 
     monkeypatch.setattr(export_record, "analysis_metadata", lambda analysis: {"source": analysis.path})
     session = SimpleNamespace(page=SimpleNamespace(view_model=SimpleNamespace(
@@ -290,4 +299,81 @@ def test_the_runs_record_holds_the_rings_its_methods_describe(frame, monkeypatch
     assert record["source"] == "ring_film.tif"
     rings = record["numbers_without_model"]["rod_or_ring"]["rings"]
     assert rings["structure"] == "hexagonal" and not rings["tentative"]
-    assert any(sentence.template == RINGS_INDEXED for sentence in _numbers(record))
+    assert any(sentence.template in (RINGS_INDEXED, RINGS_INDEXED_BAND) for sentence in _numbers(record))
+
+
+def test_a_film_critical_angle_within_the_band_reads_the_rings_at_its_maximum(frame):
+    """On the film's Yoneda band the maxima come from the band's maximum, at αc where K_f = 0: an αc set a little
+    below the film's own, within the cut's rows, still indexes the rings (q′_z = K_i), the rows above it in the ±."""
+    from src.gimap.features.analyze.application.rod_ring_check import _cut_exit_deg
+
+    low = _cut_exit_deg(_analysis(frame, CRITICAL), "bottom")
+    for critical in (CRITICAL - 0.004, CRITICAL):
+        report, _rows = _report(frame, critical)
+        rings = report.rod_ring["rings"]
+        assert not rings["tentative"] and "critical_set_deg" not in rings, critical
+        assert critical >= low and abs(rings["d1_A"] / 10.0 - D10) < 2.5 * rings["d1_err_A"] / 10.0
+        k = GEOMETRY.wavevector_inv_angstrom
+        incident = k * math.sqrt(math.sin(GEOMETRY.incidence_rad) ** 2 - math.sin(math.radians(critical)) ** 2)
+        assert rings["qz_cut_inv_A"] == pytest.approx(incident)
+
+
+def test_a_film_critical_angle_at_which_no_lattice_indexes_leaves_the_rings_suggested_and_says_so(frame):
+    from src.gimap.features.analyze.application.gisaxs_model_free import NEXT_FILM_CRITICAL, RINGS_PENDING_SET
+    from src.gimap.features.analyze.application.lattice_overlay import (FROM_RINGS_TENTATIVE_SET, LatticeSetup,
+                                                                       setup_from_rings)
+    from src.gimap.features.analyze.application.model_free import row_text
+    from src.gimap.shared.rod_ring_text import rings_structure
+
+    suggested = _report(frame, 0.0)[0].rod_ring["rings"]
+    for critical in (0.16, 0.25):  # (far above the band; above αi: the beam does not enter the film)
+        report, rows = _report(frame, critical)
+        rings = report.rod_ring["rings"]
+        assert rings["tentative"] and rings["critical_set_deg"] == pytest.approx(critical)
+        assert rings["critical_deg"] == pytest.approx(suggested["critical_deg"])
+        assert rings["d1_A"] == pytest.approx(suggested["d1_A"])
+        orientation = rows["orientation"]
+        assert orientation.mark == "check" and orientation.next == NEXT_FILM_CRITICAL
+        assert f"if the film's αc is about {rings['critical_deg']:.3g}°, not {critical:.3g}°: check αc" in row_text(
+            orientation)
+        assert f"index no lattice in |q| at the film's αc of {critical:.3g}°" in orientation.tip.format(
+            **orientation.tip_values)
+        assert rows["in_plane"].value == RINGS_PENDING_SET and rows["in_plane"].mark == "none"
+        assert row_text(rows["in_plane"]).startswith(f"not determined at the film's αc of {critical:.3g}°")
+        template, values = rings_structure(rings)
+        assert f"not {critical:.3g}°: d₁₀" in template.format(**values)
+        if critical >= GEOMETRY.incidence_deg:  # (no beam would enter: the rod is looked for above the rings in vacuum)
+            assert report.rod_ring["vacuum_qz"] and report.rod_ring["qz_cut_inv_A"] > 0.01
+        started = setup_from_rings(rings, LatticeSetup())
+        assert started[2] == FROM_RINGS_TENTATIVE_SET and started[1]["set"] == f"{critical:.3g}"
+        assert started[0].critical_angle_deg == pytest.approx(round(rings["critical_deg"], 3))
+
+
+def test_rings_that_index_no_lattice_leave_no_tick_on_a_length_or_a_thickness(frame, monkeypatch):
+    """αi entered 0.01° low: no rod continues above the rings, yet their maxima index no lattice at that αi. The
+    cut's 2π/q_y then gets no ✓ (it is no spacing of the plane), and fringes of the vertical cut get none either,
+    since the rings still cross it; the rings seen start at the cut's first reflection."""
+    from src.gimap.features.analyze.application import gisaxs_model_free as model_free
+    from src.gimap.features.analyze.application.rod_ring_check import seen_rings
+    from src.gimap.features.analyze.domain import reduce_gisaxs
+    from src.gimap.features.analyze.domain.film_fringes import exit_kz, film_fringes
+
+    analysis = _analysis(frame, CRITICAL)
+    analysis.geometry = replace(analysis.geometry, incidence_deg=0.19)
+    analysis.reduction = reduce_gisaxs(*frame, analysis.geometry)
+    alpha = np.linspace(0.12, 0.60, 700)
+    kz = exit_kz(alpha, 1.0332, CRITICAL)
+    value = 1e4 * np.exp(-kz / 0.01) * (1.0 + 0.6 * np.cos(700.0 * kz)) + 5.0  # (fringes of a 70 nm film)
+    fringes = film_fringes(alpha, value, 0.2 * np.sqrt(value), 1.0332, critical_deg=CRITICAL, critical_high_deg=0.2,
+                           yoneda_deg=CRITICAL)
+    assert fringes.ok
+    shown = model_free._vertical_fringes(analysis)
+    monkeypatch.setattr(model_free, "_vertical_fringes", lambda _analysis: (fringes, *shown[1:]))
+    monkeypatch.setattr(model_free, "_on_rings", lambda *_args: False)  # (crossings not shown: the rings still there)
+    report = model_free.gisaxs_model_free_report(analysis)
+    rows = {row.key: row for row in report.rows}
+    assert report.rod_ring["verdict"] == "not_rod" and "rings" not in report.rod_ring
+    assert rows["in_plane"].mark == "check" and (model_free.FOR_RINGS_NOTE, {}) in rows["in_plane"].notes
+    assert rows["thickness"].mark == "check" and (model_free.RINGS_CROSS_NOTE, {}) in rows["thickness"].notes
+    radii, critical = seen_rings(analysis, report.spacing, report.rod_ring)
+    assert critical == CRITICAL and len(radii) >= 3 and radii[0] > 0.9 * 2 * math.pi / (10 * D10)  # (from q₁₀ on)

@@ -594,6 +594,28 @@ SERIES_MAP_ZH = {
         "由薄膜的化学式和质量密度，或由“物相”中的一个物相，按当前帧的波长算出 δ、β 和临界角 αc（Henke 散射因子）。",
     "Formula and density": "化学式和密度",
     "Phase {name} (its CIF)": "物相 {name}（其 CIF）",
+    "{name}: {formula}, {density} g/cm³":
+        "{name}：{formula}，{density} g/cm³",
+    "Mixed by volume: δ and β of the two materials (αc {first}° and {second}° alone) weighted by their volumes, and αc = √(2δ) of the mixture.":
+        "按体积混合：两种材料的 δ 和 β（单独时 αc 分别为 {first}° 和 {second}°）按体积加权，αc 取混合物的 √(2δ)。",
+    "Material":
+        "材料",
+    "Fills the formula and the bulk density of a common material: change the density for a porous or spin-coated film":
+        "填入一种常用材料的化学式和体材料密度：多孔或旋涂的薄膜请改小密度",
+    "Mix with a second material":
+        "与第二种材料混合",
+    "A blend or a block copolymer of two materials: δ and β of the two weighted by their volumes":
+        "两种材料的共混物或嵌段共聚物：两者的 δ 和 β 按体积加权",
+    "Second material":
+        "第二种材料",
+    "The volume fraction of the first material, between 0 and 1 (0.7 for 70 vol%).":
+        "第一种材料的体积分数，介于 0 和 1 之间（70 vol% 填 0.7）。",
+    "Volume fraction of the first material":
+        "第一种材料的体积分数",
+    "A mixture needs the formula and density of both materials.":
+        "混合物需要两种材料各自的化学式和密度。",
+    "The volume fraction of the first material must lie between 0 and 1.":
+        "第一种材料的体积分数必须介于 0 和 1 之间。",
     ("The density of the crystal in the CIF: a porous or mixed film is less dense, with a smaller αc. Type its "
      "formula and density when you know them."):
         "这是 CIF 中晶体的密度：多孔或混合的薄膜密度更小，αc 也更小。知道薄膜的化学式和密度时，请输入它们。",

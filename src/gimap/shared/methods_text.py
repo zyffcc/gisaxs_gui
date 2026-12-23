@@ -194,6 +194,8 @@ REFRACTED = ("q_z was calculated inside the film, with a critical angle of {crit
 REFRACTED_FROM = ("q_z was calculated inside the film, with a critical angle of {critical}° {source}, for the "
                   "refracted incident and exit beams.")
 CRITICAL_COMPOSITION = "computed from the composition {formula} at {density} g/cm³"
+CRITICAL_MIXTURE = ("computed for a mixture of {first_percent} vol% {first} at {first_density} g/cm³ and "
+                    "{second_percent} vol% {second} at {second_density} g/cm³")
 CRITICAL_CRYSTAL = ("computed from the composition and density of the crystal (a film with pores or ligands has a "
                     "smaller one)")
 CRITICAL_YONEDA = "from the Yoneda band"
@@ -242,6 +244,18 @@ RINGS_INDEXED = ("No rod was found above q_z = {low} Å⁻¹ at the q_y of the h
                  "K_f = 0 for α_f ≤ α_c), and those at {ratios} × Q₁ were indexed as rings of "
                  "{structure}, with Q₁ fitted to all of them; its error joins the maxima's positions and the spread of "
                  "q′_z over the rows.")
+RINGS_INDEXED_BAND = ("No rod was found above q_z = {low} Å⁻¹ at the q_y of the horizontal cut's maximum. Its maxima "
+                      "were converted to |q| = (q_y² + q′_z²)^½ with q′_z = K_i = k(sin²α_i − sin²α_c)^½ (k = 2π/λ, "
+                      "α_c = {critical}°): the cut lies on the film's Yoneda band, whose maximum, at α_f = α_c where "
+                      "K_f = 0, makes them. Those at {ratios} × Q₁ were indexed as rings of {structure}, with Q₁ "
+                      "fitted to all of them; its error joins the maxima's positions and the spread of K_i + K_f over "
+                      "the cut's rows.")
+RINGS_SUGGESTED = ("No rod was found above q_z = {low} Å⁻¹ at the q_y of the horizontal cut's maximum. Its maxima, "
+                   "converted to |q| = (q_y² + q′_z²)^½ with q′_z = K_i = k(sin²α_i − sin²α_c)^½ (k = 2π/λ), stand at "
+                   "{ratios} × Q₁ of rings of {structure} for α_c = {critical}°, the exit angle of the film's Yoneda "
+                   "band on which the cut lies (where K_f = 0); the spacing of the first ring changes by {shift} nm "
+                   "per 0.01° of α_c.")
+RINGS_SUGGESTED_SET = "At the film's critical angle given for refraction, {set}°, they index no lattice."
 ROD_CONTINUES = ("The maximum of the horizontal cut at q_y = {q} Å⁻¹ continues as a rod from q_z = {low} to "
                  "{high} Å⁻¹, above the top of every ring through it (including the branch scattered from the wave "
                  "reflected at the substrate), fitted row by row and on both sides with a Gaussian above a quadratic "
@@ -687,6 +701,11 @@ def _refraction(record: Mapping[str, Any]) -> list:
 def _critical_source(source: str) -> Optional[Phrase]:
     """Where a critical angle came from, for Methods (``Corrections.critical_angle_source``); ``None`` for one entered
     or given to the run. A CIF's file name is not said."""
+    mixture = re.fullmatch(r"computed from the compositions of a mixture of ([0-9.eE+-]+) vol% (.+) at "
+                           r"([0-9.eE+-]+) g/cm³ and ([0-9.eE+-]+) vol% (.+) at ([0-9.eE+-]+) g/cm³", source)
+    if mixture:
+        keys = ("first_percent", "first", "first_density", "second_percent", "second", "second_density")
+        return Phrase(CRITICAL_MIXTURE, dict(zip(keys, mixture.groups())))
     composition = re.fullmatch(r"computed from the composition (.+) at ([0-9.eE+-]+) g/cm³", source)
     if composition:
         return Phrase(CRITICAL_COMPOSITION, {"formula": composition.group(1), "density": composition.group(2)})
@@ -834,11 +853,18 @@ def _numbers(record: Mapping[str, Any]) -> list:
                                                 "high": _g(span[1], 3)}))
     rings = rod.get("rings") or {}
     critical = _number(rings.get("critical_deg"))
-    if (rod.get("verdict") == "not_rod" and rings.get("name") and rings.get("ratios") and not rings.get("tentative")
-            and critical is not None and span and span[0] is not None):
-        sentences.append(Phrase(RINGS_INDEXED, {"low": _g(span[0], 3), "critical": _g(critical, 3),
-                                                "ratios": str(rings["ratios"]),
-                                                "structure": Phrase(str(rings["name"]))}))
+    if not (rod.get("verdict") == "not_rod" and rings.get("name") and rings.get("ratios") and critical is not None
+            and span and span[0] is not None):
+        return sentences
+    values = {"low": _g(span[0], 3), "critical": _g(critical, 3), "ratios": str(rings["ratios"]),
+              "structure": Phrase(str(rings["name"]))}
+    if not rings.get("tentative"):
+        template = RINGS_INDEXED_BAND if rings.get("qz_cut") == "K_i" else RINGS_INDEXED
+        return [*sentences, Phrase(template, values)]
+    shift = _number(rings.get("d1_shift_per_0.01deg_critical_nm"))  # (a suggestion: the αc it was read at, said)
+    sentences.append(Phrase(RINGS_SUGGESTED, {**values, "shift": f"{shift:+.2g}" if shift is not None else "?"}))
+    if (given := _number(rings.get("critical_set_deg"))) is not None:
+        sentences.append(Phrase(RINGS_SUGGESTED_SET, {"set": _g(given, 3)}))
     return sentences
 
 

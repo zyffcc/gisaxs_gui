@@ -219,12 +219,22 @@ class OptionsMixin(NormalisationMixin, ReductionErrorsMixin, CorrectionSpreadMix
     def _refraction_changed(self, *_args, source: str = CRITICAL_ENTERED) -> None:
         on = self.refraction_check.isChecked()
         self.critical_angle_spin.setEnabled(on)
+        self._close_critical_default_toast()  # (a value typed, composed or unticked: its warning goes)
         if on and source == CRITICAL_ENTERED and getattr(self, "_critical_angle_untouched", True):
             source = CRITICAL_DEFAULT  # ticked with the field's starting value: no film's αc
-            show_toast(self.window(), trf(CRITICAL_DEFAULT_TOAST, critical=f"{self.critical_angle_spin.value():g}"),
-                       level="warning", timeout_ms=20000)
+            self._critical_default_toast = show_toast(
+                self.window(), trf(CRITICAL_DEFAULT_TOAST, critical=f"{self.critical_angle_spin.value():g}"),
+                level="warning", timeout_ms=20000)
         self.view_model.set_critical_angle(self.critical_angle_spin.value() if on else None, source)
         self._options_changed()
+
+    def _close_critical_default_toast(self) -> None:
+        toast, self._critical_default_toast = getattr(self, "_critical_default_toast", None), None
+        if toast is not None:
+            try:
+                toast.close()
+            except RuntimeError:  # (closed and deleted already)
+                pass
 
     def _film_from_composition(self):
         """The film of From composition… (``None``: cancelled), at the wavelength of the frame on screen: from the
@@ -237,11 +247,12 @@ class OptionsMixin(NormalisationMixin, ReductionErrorsMixin, CorrectionSpreadMix
         phases = tuple(spec for spec in getattr(getattr(self, "indexing", None), "phases", ())
                        if spec.visible and spec.source)  # shown, and from a CIF (a typed cell has no composition)
         dialog = FilmCompositionDialog(self, wavelength_angstrom=wavelength, formula=formula, density=density,
-                                       phases=phases, phase=phase)
+                                       phases=phases, phase=phase, mixture=getattr(self, "_film_mixture", ("", "")))
         try:
             if dialog.exec_() != QDialog.Accepted or dialog.film is None:
                 return None
             self._film_composition = (dialog.formula_edit.text(), dialog.density_edit.text(), dialog.phase_name)
+            self._film_mixture = dialog.mixture
             return dialog.film
         finally:
             dialog.deleteLater()

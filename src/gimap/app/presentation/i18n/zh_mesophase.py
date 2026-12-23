@@ -96,6 +96,38 @@ MESOPHASE_ZH = {
     "αi = {incidence}°; αc of the film = {critical}° ({source}).": "αi = {incidence}°；薄膜的 αc = {critical}°（{source}）。",
     "{label} (rod)": "{label}（棒）",
     "{label} (sheet)": "{label}（片）",
+    "{label} (ring, top)":
+        "{label}（环，顶部）",
+    "Lamellae, every orientation (rings)":
+        "层状，各种取向（环）",
+    "Cylinders, hexagonally packed, every orientation (rings)":
+        "六方堆积的柱，各种取向（环）",
+    "Spheres, BCC, every orientation (rings)":
+        "球，BCC，各种取向（环）",
+    "Spheres, FCC, every orientation (rings)":
+        "球，FCC，各种取向（环）",
+    "Double gyroid, every orientation (rings)":
+        "双连续 gyroid 相，各种取向（环）",
+    "Lamellae, rings":
+        "层状，环",
+    "Cylinders, rings":
+        "柱，环",
+    "BCC, rings":
+        "BCC，环",
+    "FCC, rings":
+        "FCC，环",
+    "Gyroid, rings":
+        "Gyroid，环",
+    "Set from the rings indexed on this frame (Results ▸ Rod or ring): {structure}, d₁ = {d} nm, with the film's αc = {critical}°.":
+        "由当前帧上已指标化的环设定（结果 ▸ 棒还是环）：{structure}，d₁ = {d} nm，薄膜的 αc = {critical}°。",
+    "Set from the rings suggested on this frame: {structure}, d₁ = {d} nm, taking αc = {critical}° (the film's critical angle is not set): compare the drawn rings with the image.":
+        "由当前帧上推测的环设定：{structure}，d₁ = {d} nm，取 αc = {critical}°（薄膜的临界角尚未设置）：请把画出的环与图像对照。",
+    "Set from the rings suggested on this frame: {structure}, d₁ = {d} nm, taking αc = {critical}°, at which they index (not the film's αc of {set}°): compare the drawn rings with the image.":
+        "由当前帧上推测的环设定：{structure}，d₁ = {d} nm，取能使它们指标化的 αc = {critical}°（不是薄膜的 αc = {set}°）：请把画出的环与图像对照。",
+    "Each reflection is a ring of radius |q| in the film, T solid and R dashed; the table gives the top of each ring (q∥ = 0, qz in the film = |q|).":
+        "每个反射是薄膜内半径为 |q| 的环，T 为实线、R 为虚线；表中给出每个环的顶部（q∥ = 0，薄膜内的 qz = |q|）。",
+    "Refine from the Frame needs spots: for rings take d₁ from Results ▸ Rod or ring, which indexes them in |q|.":
+        "“从帧精修”需要斑点：环的 d₁ 请取自结果 ▸ 棒还是环，那里按 |q| 给环做指标化。",
     "The T and R positions need αi: enter αi first.": "T 和 R 的位置需要 αi：请先输入 αi。",
     "Positions only: the intensities depend on the particles' form factor and are not computed; a reflection can be "
     "missing where the form factor has a minimum.":
@@ -136,14 +168,20 @@ MESOPHASE_ZH = {
         "环（各种取向）：q_z = {qz} Å⁻¹ 以上没有棒",
     "no rod above q_z = {qz} Å⁻¹; rings of {structure} if the film's αc is about {critical}°: set it to confirm":
         "q_z = {qz} Å⁻¹ 以上没有棒；若薄膜的 αc 约为 {critical}°，则为{structure}的环：请设置它来确认",
+    "no rod above q_z = {qz} Å⁻¹; rings of {structure} if the film's αc is about {critical}°, not {set}°: check αc":
+        "q_z = {qz} Å⁻¹ 以上没有棒；若薄膜的 αc 约为 {critical}°（而不是 {set}°），则为{structure}的环：请检查 αc",
     "rings: no rod above q_z = {low} Å⁻¹, and the maxima index one lattice in |q| = (q_y² + q′_z²)^½, with q′_z = {qz} ± {qz_err} Å⁻¹ of the cut in the film at αc {critical}°; an αc 0.01° higher changes d{index} by {shift} nm":
         "环：q_z = {low} Å⁻¹ 以上没有棒，这些极大在 |q| = (q_y² + q′_z²)^½ 中可指标化为同一晶格，其中 q′_z = {qz} ± {qz_err} Å⁻¹ 是切线在薄膜内（αc = {critical}°）的值；αc 高 0.01° 时 d{index} 变化 {shift} nm",
     "no rod above q_z = {low} Å⁻¹, and the maxima index one lattice as rings in |q| if the film's αc is about {critical}°, the middle of the cut's band ({shift} nm in d{index} per 0.01° of αc): set the film's critical angle to confirm":
         "q_z = {low} Å⁻¹ 以上没有棒；若薄膜的 αc 约为 {critical}°（切线所在带的中部），这些极大在 |q| 中可指标化为同一晶格的环（αc 每变 0.01°，d{index} 变化 {shift} nm）：请设置薄膜的临界角来确认",
+    "no rod above q_z = {low} Å⁻¹; the maxima index no lattice in |q| at the film's αc of {set}°, but index one as rings if it is about {critical}°, the middle of the cut's band ({shift} nm in d{index} per 0.01° of αc): check the film's critical angle":
+        "q_z = {low} Å⁻¹ 以上没有棒；在薄膜的 αc = {set}° 下，这些极大在 |q| 中不能指标化为任何晶格，但若 αc 约为 {critical}°（切线所在带的中部），则可指标化为同一晶格的环（αc 每变 0.01°，d{index} 变化 {shift} nm）：请检查薄膜的临界角",
     "rings of {structure} ({ratios} in |q|, film αc {critical}°): d{index} = {d} nm, {length} {a} nm":
         "{structure}的环（|q| 中为 {ratios}，薄膜 αc {critical}°）：d{index} = {d} nm，{length} {a} nm",
     "rings of {structure} ({ratios} in |q|) if the film's αc is about {critical}°: d{index} = {d} nm, {length} {a} nm":
         "{structure}的环（|q| 中为 {ratios}），若薄膜的 αc 约为 {critical}°：d{index} = {d} nm，{length} {a} nm",
+    "rings of {structure} ({ratios} in |q|) if the film's αc is about {critical}°, not {set}°: d{index} = {d} nm, {length} {a} nm":
+        "{structure}的环（|q| 中为 {ratios}），若薄膜的 αc 约为 {critical}°（而不是 {set}°）：d{index} = {d} nm，{length} {a} nm",
     "rings: domains of every orientation, whose spacings are 2π/|q|, not 2π/q_y of the cut's maximum":
         "环：各种取向的畴，其间距为 2π/|q|，而不是切线极大的 2π/q_y",
     "the strongest maximum of the cut, which for rings is not a spacing: the rings (below) give d and the lattice length from 2π/|q| of all their reflections":
@@ -156,10 +194,16 @@ MESOPHASE_ZH = {
         "环是在 αc = {critical}°（切线所在带的中部）下读出的；薄膜自身的 αc 每变 0.01°，d{index} 变化 {shift} nm",
     "Give the film's critical angle in Analyze (Mask & corrections ▸ Corrections ▸ Refraction in the film, αc): Results then read the rings at it.":
         "请在分析中给出薄膜的临界角（掩膜与校正 ▸ 校正 ▸ 薄膜内的折射，αc）：结果随后按它读出环。",
+    "the maxima index no lattice at the film's αc of {set}°: the rings are read at αc = {critical}°, the middle of the cut's band; the film's own αc changes d{index} by {shift} nm per 0.01°":
+        "在薄膜的 αc = {set}° 下，这些极大不能指标化为任何晶格：环是在 αc = {critical}°（切线所在带的中部）下读出的；薄膜自身的 αc 每变 0.01°，d{index} 变化 {shift} nm",
+    "Check the film's critical angle in Analyze (Mask & corrections ▸ Corrections ▸ Refraction in the film, αc): its material, density and the X-ray energy.":
+        "请在分析中检查薄膜的临界角（掩膜与校正 ▸ 校正 ▸ 薄膜内的折射，αc）：它的材料、密度以及 X 射线能量。",
     "The maxima stand at the ratios of this lattice's reflections in |q| = (q_y² + q′_z²)^½, and no rod continues above the rings through the first: domains of every orientation, consistent with this lattice, which does not prove it. The ± joins the maxima's positions and the spread of q′_z over the cut's rows.":
         "这些极大位于该晶格反射在 |q| = (q_y² + q′_z²)^½ 中的比值上，且经过第一个极大的环以上没有棒延续：各种取向的畴，与该晶格相符，但这不能证明它。± 综合了极大的位置和 q′_z 在切线各行上的分布。",
     "Without the film's critical angle the rings are read at αc = the middle of the cut's band: set it (Mask & corrections ▸ Corrections ▸ Refraction in the film, αc) to confirm them.":
         "没有薄膜的临界角时，环按 αc = 切线所在带的中部读出：请设置它（掩膜与校正 ▸ 校正 ▸ 薄膜内的折射，αc）来确认。",
+    "The maxima index no lattice at the film's αc in Refraction in the film, so the rings are read at αc = the middle of the cut's band: check that αc (Mask & corrections ▸ Corrections ▸ Refraction in the film).":
+        "在“薄膜内的折射”中给出的薄膜 αc 下，这些极大不能指标化为任何晶格，因此环按 αc = 切线所在带的中部读出：请检查这个 αc（掩膜与校正 ▸ 校正 ▸ 薄膜内的折射）。",
     "Not fitted: rings of an ordered structure, which a particle model does not describe":
         "未拟合：这些是有序结构的环，颗粒模型描述不了",
     "If the maxima come from particles after all, choose the particle shape below and run again.":
@@ -177,6 +221,7 @@ MESOPHASE_ZH = {
     "Mask & corrections ▸ Refraction in the film": "掩膜与校正 ▸ 薄膜内的折射",
     "none": "无",
     "{structure}, d₁ = {d} nm": "{structure}，d₁ = {d} nm",
+    "{structure}, d₁ = {d} nm, αc = {critical}°": "{structure}，d₁ = {d} nm，αc = {critical}°",
     "{label}  q∥ = {q_parallel} Å⁻¹, qz = {qz} Å⁻¹ ({channel})": "{label}  q∥ = {q_parallel} Å⁻¹，qz = {qz} Å⁻¹（{channel}）",
     "T: scattered from the incident wave": "T：由入射波散射",
     "R: scattered from the wave the substrate reflected": "R：由衬底反射的波散射",
@@ -205,6 +250,7 @@ MESOPHASE_ZH = {
     "larger": "大",
     "a = {a} nm, the {length} in the plane": "a = {a} nm，即面内的{length}",
     "typed in this window": "在此窗口中输入",
+    "set from this frame, as said above": "由当前帧设定，见上文",
     "Apply puts these values in the fields and moves the drawn spots.": "“应用”把这些值填进输入框，并移动画出的衍射点。",
     "Applied: the fields and the drawn spots hold these values.": "已应用：输入框和画出的衍射点都已是这些值。",
     "These spots can fix αc as well: tick Also fit αc and refine again.":

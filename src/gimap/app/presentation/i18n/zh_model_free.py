@@ -2,6 +2,8 @@
 of a GISAXS frame."""
 
 MODEL_FREE_ZH = {
+    "the vertical cut also crosses the rings of the in-plane structure (row Rod or ring), whose crossings can pass for fringes: compare the maxima with the rings drawn by Lattice":
+        "垂直切线也穿过面内结构的环（见“棒还是环”一行），这些交点可能被当成条纹：请把极大与“晶格”画出的环对照",
     "Without a model: full-ring I(q)": "不依赖模型的结果：整环 I(q)",
     "{file} · {curve} in {unit} · q = {low}–{high} Å⁻¹ · {points} points":
         "{file} · {curve}（{unit}）· q = {low}–{high} Å⁻¹ · {points} 个点",
@@ -203,6 +205,12 @@ MODEL_FREE_ZH = {
     "For a film, enter this δ in Fitting: Cut geometry and substrate… ▸ Top layer ▸ Layer material ▸ Typed δ, β.":
         "若是薄膜，可在拟合工作区输入这个 δ：切线几何与基底… ▸ 表层薄膜 ▸ 膜层材料 ▸ 输入 δ、β。",
     "If the substrate is Si or glass, check αi and the beam centre (Geometry).": "如果基底是 Si 或玻璃，请检查几何中的 αi 和光束中心。",
+    "the film's critical angle in Refraction in the film, αc = {critical}°, lies well above this band: check the film's material and density, or the X-ray energy (expected only when the band comes from a substrate less dense than the film)":
+        "“薄膜内的折射”中的薄膜临界角 αc = {critical}° 明显高于这一条带：请检查薄膜的材料和密度，或 X 射线能量（只有当条带来自比薄膜更稀疏的基底时才会如此）",
+    "Check the film's critical angle: Mask & corrections ▸ Corrections ▸ Refraction in the film, αc.":
+        "请检查薄膜的临界角：掩膜与校正 ▸ 校正 ▸ 薄膜内的折射，αc。",
+    "at αc ≥ αi = {incidence}° the incident beam would not enter the film (only an evanescent wave), yet this frame shows the film's scattering":
+        "在 αc ≥ αi = {incidence}° 时入射光束不会进入薄膜（只有倏逝波），但这张帧显示了薄膜的散射",
     "The Yoneda band lies where the exit angle equals the critical angle of the layer that makes it: αc = √(2δ), "
     "ρe = π sin²αc / (r_e λ²). Absorption moves the maximum slightly below αc, the angular resolution slightly "
     "above. αi = {incidence}° was measured on the frame from the specular reflection or the sample horizon. "
@@ -245,8 +253,12 @@ MODEL_FREE_ZH = {
         "切线极大的 2π/q_y = {d} nm 不是环的间距",
     "a spacing of the plane of the film; for rings it is 2π/|q| (row Rod or ring)":
         "这是薄膜平面内的间距；对环来说是 2π/|q|（见“棒还是环”一行）",
-    "not determined until the film's αc is set: the maxima index as rings (row Rod or ring), whose spacing is 2π/|q|, not 2π/q_y = {d} nm of the cut's maximum":
-        "未确定，需先设置薄膜的 αc：这些极大可按环指标化（见“棒还是环”一行），环的间距是 2π/|q|，而不是切线极大的 2π/q_y = {d} nm",
+    "not determined until the film's αc is set: rings with d{index} = {ring_d} nm if it is about {critical}° (row Rod or ring)":
+        "未确定，需先设置薄膜的 αc：若 αc 约为 {critical}°，则为 d{index} = {ring_d} nm 的环（见“棒还是环”一行）",
+    "not determined at the film's αc of {set}°: rings with d{index} = {ring_d} nm if it is about {critical}° (row Rod or ring)":
+        "在薄膜的 αc = {set}° 下未确定：若 αc 约为 {critical}°，则为 d{index} = {ring_d} nm 的环（见“棒还是环”一行）",
+    "The maxima stand at the ratios of one lattice's reflections in |q| = (q_y² + q′_z²)^½ only at another film's αc, and no rod continues above the rings: domains of every orientation, whose spacings are 2π/|q|. q′_z of the cut depends on the film's critical angle: check it in Mask & corrections ▸ Corrections ▸ Refraction in the film, αc (Physics and Methods 8.4).":
+        "只有在另一个薄膜 αc 下，这些极大才位于某一晶格的反射在 |q| = (q_y² + q′_z²)^½ 中的比值处，且没有棒在环以上延续：各种取向的畴，其间距是 2π/|q|。切线的 q′_z 取决于薄膜的临界角：请在 掩膜与校正 ▸ 校正 ▸ 薄膜内的折射，αc 中检查它（《物理与方法》8.4 节）。",
     "The maxima stand at the ratios of one lattice's reflections in |q| = (q_y² + q′_z²)^½, and no rod continues above the rings: domains of every orientation, whose spacings are 2π/|q|. q′_z of the cut depends on the film's critical angle: give it in Mask & corrections ▸ Corrections ▸ Refraction in the film, αc, for d and the lattice length here (Physics and Methods 8.4).":
         "这些极大位于某一晶格的反射在 |q| = (q_y² + q′_z²)^½ 中的比值处，且没有棒在环以上延续：各种取向的畴，其间距是 2π/|q|。切线的 q′_z 取决于薄膜的临界角：在 掩膜与校正 ▸ 校正 ▸ 薄膜内的折射，αc 中给出它，这里就给出 d 和晶格长度（《物理与方法》8.4 节）。",
     "the maxima of the vertical cut lie where it crosses the rings of the in-plane structure (row Rod or ring), not fringes of one thickness":

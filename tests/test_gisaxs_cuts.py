@@ -437,6 +437,11 @@ def test_the_export_states_each_cut_in_q(page, tmp_path: Path) -> None:
     assert region["qy"] == pytest.approx(list(page.view_model.gisaxs_cuts[0].qy)) and "two_theta_f_deg" in region
     horizontal = next(path for path in written if path.name.endswith("_horizontal.csv")).read_text(encoding="utf-8")
     assert '"qz_edges"' in horizontal and '"alpha_f_edges_deg"' in horizontal
+    # the rows as the window counts them (both ends), beside the region's pixel edges
+    lines = horizontal.splitlines()
+    first, stop = json.loads(next(line for line in lines if line.startswith("# region: "))[len("# region: "):])["rows"]
+    pixels = next(line for line in lines if line.startswith("# pixels: "))
+    assert pixels.startswith(f"# pixels: rows {first}-{stop - 1}, columns ") and "(both ends included" in pixels
     sampling = "signed qy, halves not averaged"
     assert sampling in horizontal and sampling not in cut.read_text(encoding="utf-8")
     for suffix in ("_analysis.json", "_fit_input.dat"):

@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import Optional
 
 import numpy as np
-from PyQt5.QtCore import Qt
+from PyQt5.QtCore import Qt, pyqtSignal
 from PyQt5.QtGui import QFont
 from PyQt5.QtWidgets import QComboBox, QFileDialog, QFrame, QGridLayout, QHBoxLayout, QLabel, QPushButton, QVBoxLayout
 
@@ -29,6 +29,7 @@ from src.gimap.app.presentation.i18n import tr, trf
 
 from ..application import (analysis_metadata, curve_in_q, export_stem, intensity_unit, model_free_report, row_text,
                            with_ordered_structure, write_model_free)
+from ..application.export_record import provenance_lines
 from ..application.gisaxs_model_free import gisaxs_model_free_report, write_gisaxs_model_free
 from ..domain.film_fringes import exit_kz
 from .frames_model import band_rows
@@ -88,6 +89,8 @@ def _same_geometry(measured, geometry) -> bool:
 
 
 class ModelFreePanel(QFrame):
+    reportShown = pyqtSignal(object)
+    """The numbers of a frame are shown (its analysis): the Lattice window can follow its rings."""
     """See the module docstring. ``page``: the Analyze page (its view model, tasks and export folder)."""
 
     def __init__(self, page):
@@ -162,6 +165,10 @@ class ModelFreePanel(QFrame):
         self._page.tasks.submit("model-free", lambda: build(analysis),
                                 on_done=lambda report: self._show(report, analysis), on_error=self._failed)
 
+    def report_of(self, analysis):
+        """The report shown when it is that of ``analysis`` (else ``None``: another frame, or still computing)."""
+        return self.report if analysis is not None and self._analysis is analysis else None
+
     def _failed(self, _kind: str, _message: str) -> None:
         self.report = self._plain = None
         self.hide()
@@ -209,6 +216,7 @@ class ModelFreePanel(QFrame):
         self.refresh_language()
         self._draw()
         self.show()
+        self.reportShown.emit(analysis)
 
     # -- texts ------------------------------------------------------------------------------------------------------
 
@@ -433,8 +441,12 @@ class ModelFreePanel(QFrame):
         path = Path(path)
         path.parent.mkdir(parents=True, exist_ok=True)
         record = analysis_metadata(analysis)
-        header = {"source": record.get("source") or str(analysis.path), "frame": record.get("frame"),
-                  "software": record.get("software_version") or record.get("software")}
+        header = {"source": record.get("source") or str(analysis.path), "frame": record.get("frame")}
+        geometry = next((line.split(": ", 1)[1] for line in provenance_lines(record, "Analyze")
+                         if line.startswith("geometry: ")), None)  # (with the film's α_c and where it came from)
+        if geometry:
+            header["geometry"] = geometry
+        header["software"] = record.get("software_version") or record.get("software")
         (write_gisaxs_model_free if self._kind == GISAXS else write_model_free)(report, path, header)
         payload = {"kind": "GIMaP model-free numbers", "analysis": record, "model_free": report.record()}
         path.with_suffix(".json").write_text(json.dumps(payload, ensure_ascii=False, indent=1, default=str),

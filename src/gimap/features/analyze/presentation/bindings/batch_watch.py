@@ -189,6 +189,11 @@ class BatchWatchMixin(ExportTargetMixin, WatchSeriesMixin):
             analysis = self.view_model.state.analysis
             if analysis is not None:
                 state["title"] = detector_title(analysis)
+            from ..qmap_figure import displayed_layers
+
+            layers = displayed_layers(self, regions=False)  # (reflections drawn on the frame: the Phases, the Lattice)
+            if layers["arcs"] or layers["spots"]:
+                state["layers"] = layers
         elif view == 1:
             from ..qmap_figure import displayed_layers
 
