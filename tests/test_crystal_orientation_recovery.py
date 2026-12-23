@@ -185,7 +185,7 @@ def test_public_p08_automatic_crystal_orientation_zero_roll():
     assert mapi["film_optics"]["beta"] == pytest.approx(1.26942e-7, rel=1e-4)
     assert mapi["reduced_chi2_statistical"] == pytest.approx(8.77, abs=.15)
     assert [r["reduced_chi2_statistical"] for r in mapi["rings"]] == pytest.approx(
-        [32.79, 4.74, 2.62, 10.13, 12.82, 1.28, 7.20, 4.29, 2.82, 1.61], abs=.25)
+        [32.53, 4.68, 2.62, 9.79, 12.95, 1.28, 7.20, 4.24, 2.17, 1.61], abs=.25)
     strong = mapi["rings"][0]
     assert {r["hkl"] for r in strong["components"]} == {"110", "002"}
     assert strong["profile_settings"]["min_exit_deg"] == 0.
@@ -227,10 +227,11 @@ def test_public_p08_without_phases_keeps_the_existing_single_ring_results():
     report = public_frame(with_phases=False, incidence_deg=.075, sample_roll_deg=0.0)
     assert "crystal_orientation" not in report
     strong = report["rings"][0]
-    assert strong["herman"] == pytest.approx(0.13724, abs=2e-4)  # 0.14187 with b constant in χ
+    assert strong["herman"] == pytest.approx(0.13678, abs=2e-4)  # 0.14187 with b constant in χ
     pole = strong["pole_figure"]
     assert pole["model"] == "gaussian"
-    assert pole["reduced_chi2_statistical"] == pytest.approx(27.380, abs=0.06)  # 31.2265 with b constant in χ
+    # 31.2265 with b constant in χ, 27.380 without the radial sampling of the bins (Physics and Methods 7.7)
+    assert pole["reduced_chi2_statistical"] == pytest.approx(26.189, abs=0.06)
     assert pole["reduced_chi2"] > 5. and pole["relative_systematic_floor"] == .02
     assert "reduced χ² exceeds 5" in pole["quality_reasons"]
 
@@ -288,7 +289,7 @@ def test_measured_angles_and_absorption_reach_public_crystal_orientation():
         assert "near-random" not in report_text and "conditional on the preferred candidate" in report_text
     assert attenuated["reduced_chi2_statistical"] == pytest.approx(2.95, abs=.08)
     assert [r["reduced_chi2_statistical"] for r in attenuated["rings"]] == pytest.approx(
-        [3.25, 1.87, 1.46, 7.93, 3.95, 0.95, 3.49, 1.42, 1.90, 2.81], abs=.12)
+        [3.31, 1.87, 1.49, 7.89, 3.93, 0.94, 3.52, 1.47, 1.91, 2.54], abs=.12)
     horizon = attenuated["rings"][0]
     assert horizon["fit_mask"][84]
     assert horizon["observed"][84] < horizon["fitted"][84] - 2.5 * horizon["sigma"][84]

@@ -231,6 +231,7 @@ class AnalyzeAutomation(IndexingAutomationMixin, SampleRollAutomationMixin, Geom
             "lorentz_band_px": corrections.lorentz_band_px,
             "orientation_min_exit_deg": corrections.orientation_min_exit_deg,
             "orientation_polarization": corrections.orientation_polarization,
+            "orientation_radial_sampling": corrections.orientation_radial_sampling,
             "normalisation": None if analysis.normalisation is None else analysis.normalisation.to_record(),
             "solid_angle": bool(analysis.corrections.solid_angle),
             "polarization": analysis.corrections.polarization,

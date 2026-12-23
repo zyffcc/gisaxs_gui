@@ -385,6 +385,8 @@ def pole_summary(record: dict) -> dict:
         summary["relative_crystallinity"] = {**summary["relative_crystallinity"], "filled": None, "filled_share": None}
     background = record.get("background")
     summary["background"] = background.get("value") if isinstance(background, dict) else background
+    if isinstance(background, dict) and background.get("herman_measured_constant") is not None:
+        summary["herman_constant_background"] = background["herman_measured_constant"]
     return summary
 
 

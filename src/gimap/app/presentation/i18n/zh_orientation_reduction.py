@@ -27,4 +27,8 @@ ORIENTATION_REDUCTION_ZH = {
         "环取向分析默认作偏振校正。图像和径向曲线的强度校正可按需开启。",
     "Optional upper χ limit after the minimum exit angle in Mask & Corrections.":
         "在“掩膜与校正”中指定最低出射角后，还可在这里限制拟合的 χ 上限。",
+    "Correct I(χ) for how each bin samples the ring":
+        "按每个区间对环的采样校正 I(χ)",
+    "The pixels of a χ bin can lie mostly at the centre of a narrow ring or mostly at its edges. Each bin is divided by the mean of the ring's radial profile (the Gaussian fitted to I(q)) at its pixels, relative to its mean over the q window. Off: each bin is the plain mean of its pixels.":
+        "一个 χ 区间的像素可能大多落在窄环的中心，也可能大多落在环的边缘。每个区间除以环的径向轮廓（对 I(q) 拟合的高斯）在其像素处的平均值，再除以该轮廓在 q 窗口内的平均值。未勾选时，每个区间是其像素的简单平均。",
 }

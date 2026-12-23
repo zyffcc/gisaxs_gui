@@ -83,9 +83,13 @@ class OptionsModelMixin:
         """GIWAXS: divide by the Lorentz factor of a fibre texture."""
         self.state.corrections = replace(self.state.corrections, lorentz=bool(on))
 
-    def set_orientation_options(self, band_px: float, minimum_exit: Optional[float], polarize: bool) -> None:
+    def set_orientation_options(self, band_px: float, minimum_exit: Optional[float], polarize: bool,
+                                radial_sampling: Optional[bool] = None) -> None:
+        """``radial_sampling``: ``None`` keeps it."""
+        sampling = self.state.corrections.orientation_radial_sampling if radial_sampling is None else radial_sampling
         self.state.corrections = replace(self.state.corrections, lorentz_band_px=float(band_px),
-                                         orientation_min_exit_deg=minimum_exit, orientation_polarization=polarize)
+                                         orientation_min_exit_deg=minimum_exit, orientation_polarization=polarize,
+                                         orientation_radial_sampling=bool(sampling))
 
     def set_flat_field(self, path: Optional[str | Path]) -> None:
         """Divide every analysed frame by this flat field (``None`` stops)."""

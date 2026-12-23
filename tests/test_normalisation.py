@@ -127,7 +127,8 @@ def test_with_every_new_option_off_the_curves_and_errors_are_those_of_the_releas
     for name, (frame, mode, geometry, shape) in cases.items():
         analysis = _analyze(InstrumentProfile(name, geometry, None, shape))(AnalysisRequest(
             path=DATA / frame, mode=mode, profile_name=name,
-            corrections=Corrections(pooled_scatter=False, orientation_min_exit_deg=0.0, orientation_polarization=False)))
+            corrections=Corrections(pooled_scatter=False, orientation_min_exit_deg=0.0, orientation_polarization=False,
+                                    orientation_radial_sampling=False)))
         assert analysis.normalisation is None and analysis.intensity_scale is None
         record = analysis_metadata(analysis)
         assert record["normalisation"] is None and not any("normalised" in line or "dark frame" in line

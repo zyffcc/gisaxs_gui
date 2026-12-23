@@ -48,7 +48,9 @@ PEAK_COLUMNS = (
                          "surface normal) compared with the in-plane sector (χ ≈ ±90°). OOP: mainly out-of-plane; "
                          "IP: mainly in-plane; both: alike in the two; OOP* or IP*: only that sector could be "
                          "measured (the other is shadowed or off the detector), so nothing is compared; neither: "
-                         "seen in neither sector; n/a: not measured at this q, or the sectors cannot be compared."),
+                         "seen in neither sector; n/a: not measured at this q, or the sectors cannot be compared; two "
+                         "directions: the ring's pole fit finds two directions, whose shares the cell's tooltip "
+                         "gives."),
 )
 """The full name of every column of the peak table and how its value is obtained (the header tooltips).
 The verdict first, the orientation last (the column that stretches)."""
@@ -163,6 +165,22 @@ def _peak_review(peak):
     return (verdict, "\n".join(reasons)), short
 
 
+TWO_SECTORS = ("{shares} (the ring's pole fit). The sectors compare the intensity per pixel ({sector}): crystallites "
+               "with these planes parallel to the substrate put their intensity into a narrow cone at χ ≈ 0°, those "
+               "perpendicular spread it round the sample plane, so the out-of-plane sector is brighter than their "
+               "shares.")
+"""The tooltip of the orientation cell of a peak whose ring two directions describe."""
+
+
+def _orientation_cell(peak: dict, compact: bool) -> tuple[str, str]:
+    """The orientation cell's words and sentence: the sector comparison, or the ring's two directions."""
+    orientation = str(peak.get("orientation") or "")
+    shares = peak.get("two_directions")
+    if shares:
+        return tr("two directions"), trf(TWO_SECTORS, shares=words(shares), sector=tr(orientation) or "—")
+    return (compact_orientation(orientation) if compact else short_orientation(orientation)), tr(orientation)
+
+
 def peak_rows(peaks: list[dict]) -> list[list]:
     """The full words of every cell of the peak table (``PEAK_COLUMNS``), each with its whole sentence."""
     return [row for row, _short in _peak_rows(peaks)]
@@ -171,7 +189,6 @@ def peak_rows(peaks: list[dict]) -> list[list]:
 def _peak_rows(peaks):
     for peak in peaks:
         size = peak.get("size_nm")
-        orientation = str(peak.get("orientation") or "")
         size_text = "—" if size is None else bound_size(size, peak.get("size_err_nm"), peak.get("size_is_lower_bound"),
                                                          compact=True)
         review, short = _peak_review(peak)
@@ -180,7 +197,7 @@ def _peak_rows(peaks):
             review,
             (size_text, tr(str(peak.get("size_note") or (NOT_SIZED if size is None else
                                                           LOWER_BOUND if peak.get("size_is_lower_bound") else "")))),
-            (short_orientation(orientation), tr(orientation)),
+            _orientation_cell(peak, compact=False),
         ], short
 
 
@@ -196,7 +213,8 @@ def peak_cells(peaks: list[dict]) -> list[list]:
             full[0], (full[1], cu_two_theta(peak.get("d_A"))), full[2],
             (short, _joined(verdict, why), "warning" if why else "success"),
             (size, size_note),
-            (compact_orientation(str(peak.get("orientation") or "")), _joined(words, sentence)),
+            (_orientation_cell(peak, compact=True)[0] if peak.get("two_directions")
+             else compact_orientation(str(peak.get("orientation") or "")), _joined(words, sentence)),
         ])
     return cells
 

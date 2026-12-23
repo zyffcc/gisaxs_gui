@@ -45,7 +45,7 @@ class RegionRow:
     index: Optional[int] = None
 
     def q_text(self) -> str:
-        return "all" if self.q_range is None else f"{self.q_range[0]:.3f}–{self.q_range[1]:.3f}"
+        return "all" if self.q_range is None else f"{self.q_range[0]:.4f}–{self.q_range[1]:.4f}"
 
     def chi_text(self) -> str:
         low, high = self.chi_range

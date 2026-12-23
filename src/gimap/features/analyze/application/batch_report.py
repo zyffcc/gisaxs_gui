@@ -49,6 +49,7 @@ from .batch_fit import (
 )
 from .batch_folder import RECORD_FORMAT
 from .batch_gisaxs_numbers import numbers_plot_text, numbers_record, yoneda_lines
+from .batch_orientation_methods import orientation_methods
 from .export_record import provenance_lines
 from .geometry_checks import check_record, conflict_lines
 from .peak_window_follow import followed_line, moved_windows
@@ -620,6 +621,9 @@ def readme_text(choices: BatchChoices, *, batch: str, frame: str, frames: int, c
             lines += ["", heading, methods] + (["", "Not the same in every frame:"] + differ if differ else []) + [""]
         elif differ:
             lines += ["", "Not the same in every frame:"] + differ + [""]
+        if choices.fit == FIT_ORIENTATION:  # how the ring's orientation was measured in every frame
+            ring = orientation_methods(run.orientation_setup, run.fit_frames)
+            lines += ["Orientation of the ring in every frame:", ring, ""] if ring else []
         if run.window_setup is not None and choices.fit == FIT_WINDOW:  # how the window was fitted in every frame
             window = batch_window_text(run.window_first_fit, run.fit_frames, start=choices.fit_start,
                                        time_step_s=run.time_step_s)

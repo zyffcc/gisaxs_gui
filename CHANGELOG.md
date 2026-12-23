@@ -997,6 +997,37 @@ the end of this version before you update.
   exceeds 10 are named in the window table too.
 - **A peak at the window's edge.** A peak whose centre stopped at an edge of the window has no position also when it
   overlaps another peak, and is not called the strongest.
+- **I(χ) of a narrow ring.** Each 1° bin of a ring's I(χ) is corrected for where its pixels fall across the ring's
+  radial profile (near the beam a bin holds a few tens of pixels, whose uneven sampling of a narrow ring scatters the
+  bins by several per cent), so that a pole fit that describes a strong ring passes its χ² test. On an invented series
+  of known orientation it gives the oriented fraction and the FWHM within their errors, and rDoC with the wedge it
+  fills stays constant while the orientation sharpens.
+- **A ring without a preferred orientation says so.** A ring whose f agrees with a random ring over the measured χ,
+  whose I(χ) is flat within its errors and whose pole fit finds no oriented part (or one broader than 100°) reads *no
+  preferred orientation* in Results, without the width and share such a fit gives from noise. A pole fit whose
+  oriented fraction is uncertain by more than 1 (a ring of few counts, whose fit takes a spike of noise for the
+  oriented part) is not determined.
+- **I(χ) sampling correction can be switched off.** Mask & Corrections ▸ **Correct I(χ) for how each bin samples
+  the ring** (on by default); off, each bin of I(χ) is the plain mean of its pixels.
+- **A minor oriented part is named.** A ring whose f is close to that of a random ring but whose pole fit finds a
+  narrow oriented part above its error reads *a minor part with these planes parallel to the substrate* (or
+  perpendicular; from 20 % of the ring *an oriented part*) with its share and width, in place of *no clear preferred
+  orientation*.
+- **The ring row says the direction.** The Results row of a ring says whether its oriented planes lie parallel or
+  perpendicular to the substrate without hovering; a ring that two directions and a random part describe
+  gives their shares there in place of *width not determined*, and its peak in the peak table reads *two
+  directions* in place of the sector comparison, which weighs intensity per pixel. Where the background changed around the ring, the
+  tooltip gives the f a background constant in χ would give. The I(χ) window is given to four decimals in the
+  region list and in Batch Export, where Run Automatic Analysis has centred it on the ring of the frame it analysed.
+- **The orientation batch has its Methods paragraph.** The README of Batch Export ▸ Orientation of the I(χ) ring says
+  how the ring was measured in every frame: the q window, the exit-angle cut, the polarisation factor its pixels were
+  divided by, the background, f with its systematic range and f_iso, the pole model and rDoC. A frame the Series map
+  finds odd for its intensity alone says in its note that its rDoC does not compare (also in the table of Series ▸
+  Results), the table's header names it, and the trend figure draws that rDoC hollow.
+  Where the background changed around the ring and was subtracted at each χ, the background source says so with the
+  range of its levels.
+- **The number of fitted candidates that gave a peak.** The line under the peak table says how many of the fitted
+  candidates gave a peak, as the report does.
 - **Why 2π/q\* exceeds the centre distance.** The tooltip of the in-plane length says that for particles it is often
   larger than their centre distance, since a form factor that falls under a broad peak pulls its maximum inward;
   Physics and Methods 8.4 derives the shift and its limits.
@@ -2521,6 +2552,9 @@ the end of this version before you update.
 
 ### Analyze: series
 
+- **A ring that grows under a fading halo is one stage.** A boundary is also left out where the absolute intensities
+  keep one course while the frames' overall level changes, as when a ring grows at a steady rate while a broad halo
+  fades: relative to that level the ring's intensity bends, in absolute intensity it does not.
 - **Stages that change with a new map are said.** When a new map of the same frames gives other stages (a Batch
   Export builds the map again with the cut it followed), a message names the stages before and now.
 - **Frames that slipped together.** Three or more frames in a row whose αi, measured in each frame, lies on the same

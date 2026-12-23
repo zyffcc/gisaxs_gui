@@ -22,6 +22,7 @@ from typing import Callable, Optional, Sequence
 import numpy as np
 
 from ....shared.numbers import format_number
+from ....shared.orientation_notes import CHI2_ABOVE, NOT_CONVERGED, NOT_IDENTIFIABLE, two_directions_found, two_shares
 from ....shared.ring_profile import SHADOW_FRACTION, fold_levels, fold_ring, measured_hermans
 from ....shared.ring_sectors import ChiBackground
 from .profiles import Profile, estimate_background
@@ -218,6 +219,9 @@ class RingOrientation:
     herman_thick_film: Optional[float] = None
     """f of the same ring in the thick-film limit (the absorption of a thick film divided out) when no film
     absorption was entered; ``herman`` is then the thin-film limit."""
+    flat_chi2: Optional[float] = None
+    """Reduced χ² of a constant net intensity over the measured |χ| (the counting error and ``FLAT_FLOOR`` of each
+    bin's intensity): near 1 for a ring without structure in I(χ) (``random_texture``)."""
 
     orientation_settings: dict = field(default_factory=dict)
     pole_figure: dict = field(default_factory=dict)
@@ -233,6 +237,11 @@ def _runs(mask: np.ndarray, minimum: int = 2) -> tuple[tuple[float, float], ...]
                 runs.append((float(start), float(index)))
             start = None
     return tuple(runs)
+
+
+ISOTROPIC_NOISE = "isotropic within the noise (random orientation)"
+NO_CLEAR = "no clear preferred orientation"
+"""The texture sentences that name no orientation from I(χ) alone (``minor_texture`` may name one from the fit)."""
 
 
 def ring_orientation(
@@ -323,6 +332,10 @@ def ring_orientation(
                      f"{reference}: compare f with that, not with 0.")
     excess = None if herman is None else float(herman - (herman_isotropic or 0.0))
     margin = _texture_margin(herman_err)
+    spread = np.hypot(error[measured], FLAT_FLOOR * np.abs(values + background))
+    level_weights = 1.0 / spread**2
+    constant = float(np.sum(level_weights * values) / np.sum(level_weights))
+    flat = float(np.sum(((values - constant) / spread) ** 2) / max(values.size - 1, 1))
     filled = np.interp(chi, angles, values)
     smooth = gaussian_filter1d(filled, 1.5, mode="nearest")
     typical_error = float(np.nanmedian(error[measured]))
@@ -365,7 +378,7 @@ def ring_orientation(
     high = float(np.max(observed))
     anisotropy = high / low if low > 0 else None
     if high - low < min_snr * typical_error:
-        texture = "isotropic within the noise (random orientation)"
+        texture = ISOTROPIC_NOISE
     else:
         top_index = int(np.flatnonzero(measured)[int(np.argmax(observed))])
         top = float(chi[top_index])
@@ -385,7 +398,7 @@ def ring_orientation(
                 f"{rival['chi']:.0f}°"
             )
         elif excess is not None and abs(excess) < margin and (top < NORMAL_CHI or top > PLANE_CHI):
-            texture = f"no clear preferred orientation; the strongest measured bin is at |χ| ≈ {top:.0f}°"
+            texture = f"no clear preferred orientation; the strongest measured bin is at |χ| ≈ {top:.0f}°"  # NO_CLEAR
         elif excess is not None and ((top < NORMAL_CHI and excess < 0) or (top > PLANE_CHI and excess > 0)):
             texture = f"no single preferred orientation: the maximum at |χ| ≈ {top:.0f}° and the measured moment disagree"
         elif top < NORMAL_CHI:
@@ -403,11 +416,121 @@ def ring_orientation(
         tuple(float(value) for value in q_window), float(background), coverage, missing,
         None if herman is None else float(herman), herman_err, None if cos2 is None else float(cos2),
         tuple(maxima), anisotropy, texture, "", tuple(notes), weighted, herman_isotropic, shadowed,
-        excess, None if excess is None else margin,
+        excess, None if excess is None else margin, flat_chi2=flat,
     )
 
 
+NO_ORIENTED_PART = ("no preferred orientation: the pole fit finds no oriented part ({detail}) and f agrees with a "
+                    "random ring over the measured |χ|")
+"""The texture of a ring that is random within its errors (``random_texture``)."""
+FLAT_RING = ("no preferred orientation: I(χ) is flat within its errors and f agrees with a random ring over the "
+             "measured |χ|")
+"""The same for a ring of a few counts whose pole fit cannot identify an oriented part."""
+BROADEST_ORIENTED = 100.0
+RANDOM_MARGIN = 0.03
+"""|f − f_iso| below max(``RANDOM_MARGIN``, 3σ_f) is needed to call a ring random (``random_texture``): a broad but
+real texture lies further from f_iso."""
+FLAT_CHI2, FLAT_FLOOR = 2.5, 0.02
+"""A random ring's I(χ) is flat: the reduced χ² of a constant with ``FLAT_FLOOR`` of each bin's intensity added to its
+error at most ``FLAT_CHI2``. A ring with maxima at χ ≈ 0° and 90° (two directions) gives f ≈ f_iso but is not flat."""
+"""An oriented part broader than this FWHM (°) is not told from a random one."""
+
+
+def two_direction_texture(pole: Optional[dict]) -> Optional[str]:
+    """The texture of a ring that two directions and a random part describe (``TWO_SHARES``), or ``None``."""
+    return two_shares((pole or {}).get("systematics")) or None
+
+
+CONSTANT_F = "With a background constant in χ, f would be {value}."
+"""A note of a ring whose background changed around it and was subtracted at each χ (Pole Figure says it too)."""
+
+
+def constant_background_note(ring: RingOrientation, pole: Optional[dict]) -> tuple[str, ...]:
+    """The ring's notes with ``CONSTANT_F`` when its background was subtracted at each χ and the pole fit measured f
+    with a constant one."""
+    constant = (pole or {}).get("herman_constant_background")
+    around = (ring.orientation_settings or {}).get("background_chi")
+    if not around or constant is None or not math.isfinite(float(constant)):
+        return tuple(ring.notes)
+    return (*ring.notes, CONSTANT_F.format(value=f"{float(constant):#.3g}"))
+
+
+MINOR_NORMAL = ("a minor part with these planes parallel to the substrate (χ ≈ 0°): {share} % of the ring, FWHM "
+                "{fwhm}°; the rest is random, so f is close to that of a random ring")
+MINOR_PLANE = ("a minor part with these planes perpendicular to the substrate (χ ≈ 90°): {share} % of the ring, FWHM "
+               "{fwhm}°; the rest is random, so f is close to that of a random ring")
+PART_NORMAL = ("an oriented part with these planes parallel to the substrate (χ ≈ 0°): {share} % of the ring, FWHM "
+               "{fwhm}°; the rest is random, so f is close to that of a random ring")
+PART_PLANE = ("an oriented part with these planes perpendicular to the substrate (χ ≈ 90°): {share} % of the ring, "
+              "FWHM {fwhm}°; the rest is random, so f is close to that of a random ring")
+"""The texture of a ring whose f and I(χ) name no orientation but whose pole fit finds an oriented part
+(``minor_texture``): minor below ``MINOR_SHARE``."""
+MINOR_SHARE = 0.2
+"""Below this share of the ring an oriented part is called minor (an in-plane part of 25–50 % can leave f near
+f_iso)."""
+DIRECTION_WITHIN = 20.0
+"""χ0 within this of 0° or 90° (°) names the direction of a minor part."""
+
+
+def minor_texture(ring: RingOrientation, pole: Optional[dict]) -> Optional[str]:
+    """``MINOR_NORMAL`` or ``MINOR_PLANE`` (``PART_…`` from ``MINOR_SHARE`` up) when the texture from I(χ) names no
+    orientation (``NO_CLEAR``, ``ISOTROPIC_NOISE``) but the pole fit passes its test and finds one oriented part above
+    ``TEXTURE_SIGMAS`` of its error, narrower than ``BROADEST_ORIENTED``, along the normal or in the plane. ``None``
+    otherwise."""
+    if not pole or not pole.get("ok") or pole.get("quality_reasons"):
+        return None
+    if not (ring.texture.startswith(NO_CLEAR) or ring.texture == ISOTROPIC_NOISE):
+        return None
+    if two_directions_found(pole.get("systematics")):
+        return None
+    share, error = pole.get("oriented_fraction"), pole.get("oriented_fraction_err")
+    width, width_err, direction = pole.get("fwhm_deg"), pole.get("fwhm_deg_err"), pole.get("chi0_deg")
+    if None in (share, error, width, direction) or not math.isfinite(float(error)):
+        return None
+    if float(share) < TEXTURE_SIGMAS * float(error) or not float(width) < BROADEST_ORIENTED:
+        return None
+    minor = float(share) < MINOR_SHARE
+    if abs(float(direction)) <= DIRECTION_WITHIN:
+        template = MINOR_NORMAL if minor else PART_NORMAL
+    elif abs(abs(float(direction)) - 90.0) <= DIRECTION_WITHIN:
+        template = MINOR_PLANE if minor else PART_PLANE
+    else:
+        return None
+    fwhm = format_number(float(width), float(width_err)) if width_err is not None else f"{float(width):.3g}"
+    return template.format(share=format_number(100 * float(share), 100 * float(error)), fwhm=fwhm)
+
+
+def random_texture(ring: RingOrientation, pole: Optional[dict]) -> Optional[str]:
+    """``NO_ORIENTED_PART`` when the ring is random within its errors: |f − f_iso| below max(``RANDOM_MARGIN``, 3σ_f),
+    I(χ) flat (``FLAT_CHI2``), no second direction, and the pole fit's oriented fraction below ``TEXTURE_SIGMAS`` of
+    its error or that part broader than ``BROADEST_ORIENTED``. The maxima of such a ring's I(χ) are its noise and
+    the remaining unevenness of the corrections, not an orientation. ``None`` otherwise.
+    """
+    if not pole or not pole.get("ok") or ring.herman_excess is None or ring.herman_err is None:
+        return None
+    reasons = set(pole.get("quality_reasons") or ())
+    if reasons & {NOT_CONVERGED, CHI2_ABOVE}:
+        return None  # (a part at a bound or broader than 100° is what a ring without an oriented part gives)
+    if abs(ring.herman_excess) >= max(RANDOM_MARGIN, TEXTURE_SIGMAS * float(ring.herman_err)):
+        return None
+    if ring.flat_chi2 is None or ring.flat_chi2 > FLAT_CHI2 or two_directions_found(pole.get("systematics")):
+        return None
+    if NOT_IDENTIFIABLE in reasons:  # a few counts: the flat I(χ) says it, the fit's share is no number
+        return FLAT_RING
+    share, error, width = (pole.get(key) for key in ("oriented_fraction", "oriented_fraction_err", "fwhm_deg"))
+    if width is not None and math.isfinite(float(width)) and float(width) >= BROADEST_ORIENTED:
+        detail = f"FWHM > {BROADEST_ORIENTED:g}°"
+    elif share is not None and error is not None and float(share) < TEXTURE_SIGMAS * float(error):
+        detail = f"1 − φ = {format_number(100 * float(share), 100 * float(error))} %"
+    else:
+        return None
+    return NO_ORIENTED_PART.format(detail=detail)
+
+
 __all__ = [
-    "RingOrientation", "SHADOW_FRACTION", "SectorComparison", "compare_sectors", "herman_decimals", "ring_orientation",
-    "signed",
+    "BROADEST_ORIENTED", "CONSTANT_F", "DIRECTION_WITHIN", "FLAT_CHI2", "FLAT_FLOOR", "FLAT_RING", "ISOTROPIC_NOISE",
+    "MINOR_NORMAL", "MINOR_PLANE", "MINOR_SHARE", "NO_CLEAR", "NO_ORIENTED_PART", "PART_NORMAL", "PART_PLANE",
+    "RANDOM_MARGIN", "RingOrientation",
+    "SHADOW_FRACTION", "SectorComparison", "compare_sectors", "constant_background_note", "herman_decimals",
+    "minor_texture", "random_texture", "ring_orientation", "signed", "two_direction_texture",
 ]

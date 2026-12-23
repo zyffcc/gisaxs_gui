@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Optional
 
 from src.gimap.shared.geometry.header_check import header_placeholder
+from src.gimap.shared.orientation_notes import two_shares
 
 from ..domain import caveat
 from .peak_status import search_record
@@ -41,6 +42,11 @@ def peak_rows(results) -> list[dict]:
             "size_is_lower_bound": None if size is None else size.lower_bound,
             "size_note": None if size is None else size.reason,
         }
+        rings = getattr(results, "rings", ())
+        ring = next((item for item in rings if min(item.q_window) <= peak.q <= max(item.q_window)), None)
+        shares = two_shares((ring.pole_figure or {}).get("systematics")) if ring is not None else ""
+        if shares:  # (the peak table defers to the ring's answer: its sectors compare intensity per pixel)
+            row["two_directions"] = shares
         if getattr(peak, "joint_with", ()):  # fitted together with these neighbours (radial_peaks._fit_neighbours_together)
             row["fitted_with"] = [float(q) for q in peak.joint_with]
         pixels = min(results.peak_pixels, key=lambda item: abs(item["q"] - peak.q), default=None)

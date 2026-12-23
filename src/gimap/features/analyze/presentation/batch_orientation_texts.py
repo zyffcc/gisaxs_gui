@@ -44,7 +44,9 @@ def orientation_setup_text(setup: Optional[OrientationSetup]) -> str:
     direction = {None: "fitted", 0.0: "normal", 90.0: "plane"}.get(setup.direction, "set")
     directions = dict(DIRECTION_ITEMS)
     said = (tr(directions[direction]) if direction != "set" else f"χ0 = {float(setup.direction):g}°")
-    return trf(ORIENTATION_SETUP, low=f"{setup.window[0]:.4g}", high=f"{setup.window[1]:.4g}",
+    # (four decimals: Run Automatic Analysis centres the window on the ring of the frame it analysed, and two
+    # frames' windows can differ in the fourth)
+    return trf(ORIENTATION_SETUP, low=f"{setup.window[0]:.4f}", high=f"{setup.window[1]:.4f}",
                model=tr(models.get(setup.model, setup.model)), direction=said)
 
 

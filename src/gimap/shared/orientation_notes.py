@@ -129,6 +129,20 @@ def share_text(value, error) -> str:
     return f"{value:.1f} ± {max(error, 0.1):.1f} %"
 
 
+TWO_SHARES = ("two directions: {normal} with these planes parallel to the substrate, {plane} perpendicular, "
+              "{random} random")
+"""The answer of a ring that two directions and a random part describe, in its texture and its Results row."""
+
+
+def two_shares(systematics, format_text=str.format) -> str:
+    """``TWO_SHARES`` of a ring whose two-direction fit is found and passes its tests, else ""."""
+    two = (systematics or {}).get("two_directions") or {}
+    if not two.get("found") or two.get("reasons"):
+        return ""
+    shares = {name: share_text(two[name], two.get(f"{name}_err")) for name in ("along_normal", "in_plane", "random")}
+    return format_text(TWO_SHARES, normal=shares["along_normal"], plane=shares["in_plane"], random=shares["random"])
+
+
 ONE_DIRECTION_FAILS = "One direction does not describe this ring ({reasons}); the two directions above do."
 """In place of "pole fit not determined" when the ring has two directions (reasons of the one-direction fit)."""
 ONE_DIRECTION_WORSE = "One direction describes this ring less well than the two directions above."
@@ -141,6 +155,12 @@ TWO_FIT_LINE = ("Two directions and random: FWHM {normal}° along the normal, {p
 def one_direction_text(reasons: str, format_text=str.format) -> str:
     """What the one-direction fit says beside a ring with two directions (``reasons``: why it fails, "" when not)."""
     return format_text(ONE_DIRECTION_FAILS, reasons=reasons) if reasons else format_text(ONE_DIRECTION_WORSE)
+
+
+NOT_CONVERGED, CHI2_ABOVE, NOT_IDENTIFIABLE = ("fit did not converge", "reduced χ² exceeds 5",
+                                             "fit parameters are not identifiable")
+"""The reasons a pole fit fails (its ``quality_reasons``); the others say that a part of the model reached a bound or
+broadened past 100°, which a ring without an oriented part also gives."""
 
 
 def two_directions_found(systematics) -> bool:

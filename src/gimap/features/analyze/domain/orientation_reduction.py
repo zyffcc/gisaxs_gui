@@ -17,6 +17,7 @@ from .intensity import assumed_polarization, film_absorption_on, polarization_fa
 from .models import Curve
 from .refracted_film import internal_qz
 from .ring_background import BACKGROUND_FLANKS, BACKGROUND_PEAK, RingBackground, local_background, ring_excess
+from .ring_sampling import radial_sampling, resampled, sampling_record
 from .ring_side_bands import band_range, chi_background
 
 THICK_FILM = "thick_film"
@@ -104,12 +105,23 @@ def measured_ring_profiles(maps, image, valid, counts, geometry, window, step, c
     error_model = {"sigma": "sigma_frame", "scatter": "pixel_scatter",
                    "poisson": "scaled_poisson" if propagated else "poisson"}[errors.model]
     shadow = None
+    # (the Gaussian fitted to I(q) under the window: how each bin's pixels sample the ring across it, ring_sampling)
+    radial = (float(found.centre), float(found.fwhm))
+
+    def sampled(chosen, azimuth, means, sigma):
+        if not corrections.orientation_radial_sampling:
+            return means, sigma, None
+        factor = radial_sampling(q[chosen], chi[chosen], *radial, low, high, azimuth)
+        level = background if varying is None else varying.at(azimuth)
+        return (*resampled(means, sigma, level, factor), sampling_record(factor))
+
     for multiplier in (0.5, 1.0, 2.0):
         limit = multiplier * threshold
         selected = ring & (sin_exit >= math.sin(math.radians(min(90.0, limit)))) & (limit <= 90.0)
         acc = BinnedMean.linear(-90.0, 90.0, 180)
         acc.add(chi[selected], signal[selected], errors=errors.subset(selected))
         azimuth, means, sigma, pixels = acc.result(counts=errors)
+        means, sigma, sampling = sampled(selected, azimuth, means, sigma)
         min_qz = float(refracted_qz(math.sin(math.radians(min(90.0, limit))), math.sin(geometry.incidence_rad),
                                     geometry.critical_rad, geometry.wavevector_inv_angstrom))
         # At the outer edge of the q window, cos χ = qz / q gives the largest accessible |χ|.
@@ -130,7 +142,8 @@ def measured_ring_profiles(maps, image, valid, counts, geometry, window, step, c
                   "polarization_line": polar_line, "tilt_solid_angle": tilt_solid_angle,
                   "lorentz": False, "mirror_fill": False, "background": background,
                   "background_source": method, "background_sigma": error, "error_model": error_model,
-                  "background_chi": around.record(), "ring_excess": excess, "ring_centre_q": centre}
+                  "background_chi": around.record(), "ring_excess": excess, "ring_centre_q": centre,
+                  "radial_sampling": sampling}
         region["pole_angle_coordinate"] = "inside film" if film_index is not None else "active q map"
         profiles[multiplier] = Curve("azimuthal", f"I(χ), q = {low:.3f}–{high:.3f} Å⁻¹",
                                      azimuth, means, sigma, pixels, "χ (°)", region=region)
@@ -139,15 +152,15 @@ def measured_ring_profiles(maps, image, valid, counts, geometry, window, step, c
         # A changing background is taken at the centre of each pixel's 1° bin, so a bin's mean of it is its level.
         pixel_background = background if varying is None else varying.at(np.floor(np.clip(chi, -90, 89.999)) + 0.5)
         profiles[THICK_FILM] = _thick_film(profiles[1.0], shadow, chi, signal, errors, pixel_background, sin_exit,
-                                           math.sin(geometry.incidence_rad), selected)
+                                           math.sin(geometry.incidence_rad), selected, sampled)
     indices = np.ravel_multi_index((row[selected], column[selected]), image.shape)
     return profiles, indices, sin_exit[selected], chi[selected]
 
 
-def _thick_film(nominal, shadow, chi, signal, errors, background, sin_exit, sin_in, selected):
+def _thick_film(nominal, shadow, chi, signal, errors, background, sin_exit, sin_in, selected, sampled):
     """The nominal I(χ) with the thick-film absorption 2 / (1 + sin αi / sin αf) divided out of the net intensity of
     every pixel with αf ≥ αi; |χ| bins shadowed in the nominal ring stay unmeasured. ``None`` at αi = 0.
-    ``background``: b, or b at each pixel."""
+    ``background``: b, or b at each pixel; ``sampled`` corrects the bins for their pixels' radial sampling."""
     if sin_in <= 0.0:
         return None
     usable = selected & (sin_exit >= sin_in)
@@ -164,6 +177,7 @@ def _thick_film(nominal, shadow, chi, signal, errors, background, sin_exit, sin_
     acc = BinnedMean.linear(-90.0, 90.0, 180)
     acc.add(chi[usable], values[usable], errors=errors.subset(usable))
     azimuth, means, sigma, pixels = acc.result(counts=errors)
+    means, sigma, _ = sampled(usable, azimuth, means, sigma)
     if shadow is not None and np.any(shadow):
         folded = np.clip(np.floor(np.abs(azimuth)), 0, 89).astype(int)
         dark = shadow[folded]

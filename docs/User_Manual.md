@@ -133,7 +133,14 @@ stays in the set-up for the next frames.
 *GIWAXS — 12 peaks (6 with a warning) · 3 rings analysed*. Each peak with a warning counts once; the **To check**
 list below it counts points to look at, not peaks.
 Below it, one row per answer: **Peaks**, **Phases**, each analysed ring (its f and its pole fit: the width and the
-share of the ring's poles in the oriented part, *% of the ring oriented*) and the incidence angle. A phase that
+share of the ring's poles in the oriented part, *% of the ring oriented*, or *% of the ring with these planes
+parallel to the substrate* (or perpendicular) when the direction is one of the two; a ring whose f agrees with a
+random ring,
+whose I(χ) is flat within its errors and whose pole fit finds no oriented part reads *no preferred orientation*; one
+whose f is close to a random ring's but whose fit finds a narrow oriented part is said to hold *a minor part with
+these planes parallel to the substrate* (from 20 % of the ring: *an oriented part*), with its share; one that two
+directions and a random part describe gives their shares, *two directions: … with these planes parallel to the
+substrate, … perpendicular, … random*) and the incidence angle. A phase that
 indexes a single peak is named in the **Phases** row (*PbI2 on one peak only*, ≈): no second reflection confirms it,
 and **Phases ▸ Rank Phases** says how likely a chance match is. A ✓ marks a determined value, a ≈ a range or an answer with a part missing, a ! a value to check,
 a — a value not available; hover over a row for the details. **To check (n)** lists each point to look at, with what to do next under it (*Next: …*).
@@ -143,7 +150,9 @@ open **Fit details**. A clear peak can still have a poor Gaussian fit. Check its
 using the width or the size derived from it.
 
 - **Peaks**: q and FWHM in Å⁻¹, d in Å, L (Scherrer size, a lower bound) in nm, and whether the peak
-  is out-of-plane (OOP) or in-plane (IP). Here you find peaks near q = 0.90, 1.00, 1.41, 1.99 and
+  is out-of-plane (OOP) or in-plane (IP) by the intensity per pixel of the two sectors; a peak whose ring the pole
+  fit describes by two directions reads *two directions*, with their shares in its tooltip. Here you find peaks near
+  q = 0.90, 1.00, 1.41, 1.99 and
   2.22 Å⁻¹. The data's README names 0.899 Å⁻¹ as PbI₂ (001) and 0.999 Å⁻¹ as MAPbI₃ (110).
   To compare candidate reflections, give the phases in **Phases** (section 5.9).
 - Under **Details** (closed until you open it), the orientation summary marks the analysed ring with the largest fitted peak area. For each analysed ring,
@@ -2183,6 +2192,9 @@ the frame. On a tilted detector (a `.poni` with rot1 or rot2) the ring profile a
 solid angle changes around the ring, unless **Solid angle of each pixel (cos³2θ)** is ticked; the report says so.
 **Orientation minimum αf** excludes pixels by their exit angle. **Automatic** uses twice the film critical
 angle when supplied, otherwise twice the incidence angle. Enter a threshold in degrees to override it.
+**Correct I(χ) for how each bin samples the ring** (on by default) divides each χ bin of a narrow ring by how its
+pixels sample the ring across q, so that bins at a detector edge or gap compare with the others (Physics and
+Methods 7.7); off, each bin is the plain mean of its pixels.
 
 The command-line equivalent is `--orientation-min-exit-deg` in degrees.
 
@@ -3888,17 +3900,25 @@ scan, without `_m01`.
 - **Orientation of the I(χ) ring** (GIWAXS): the ring of the I(χ) window on screen (the purple band over I(q)),
   fitted in every frame with the **Model** and **Direction** of **Phases and Indexing ▸ Pole Figure**; the line under
   the choice names them, and without a ring in I(χ) the choice is greyed out. The q window is the same in every frame.
+  **Run Automatic Analysis** centres the window on the ring of the frame it analysed, so after a run it is that
+  frame's; the line and the region list give it to four decimals.
   One row per frame: the measured Hermans `f measured` with its error and systematic range (`f sys low`, `f sys high`),
   `f_iso` of an isotropic ring over the same χ, `rDoC` with its error (and `rDoC filled` with the fitted wedge), the
   pole model's f, oriented fraction, FWHM and direction, the shares of a ring with two directions (`fraction parallel`,
   `fraction perpendicular`, `fraction random`, each with its error; empty unless the ring has two directions), the
-  background and its source, αi, the exposure and the saturated pixels in the ring. A frame whose ring does not stand above the background (an amorphous or molten film)
+  background and its source (with the range of its levels where it changed around the ring and was subtracted at
+  each χ), αi, the exposure and the saturated pixels in the ring. A frame whose ring does not stand above the background (an amorphous or molten film)
   keeps its rDoC, near 0, and has no f; neither has an f outside [−0.5, 1]. The note says why, and also when the
   ring's centre lies near the edge of the window (move or widen the band) or pixels are saturated. The trend plot
   shows f in its systematic range with f_iso, the three shares where a frame has two directions (f averages them and
   can fall toward f_iso while the crystallites turn from one direction to the other), and rDoC. A line under the table's header says when rDoC is not
   directly comparable between the frames: exposure times that differ while the frames are not divided by them
-  (**Normalisation**, section 5.2), or different incidence angles. **Try on This Frame** shows f, rDoC and the pole
+  (**Normalisation**, section 5.2), or different incidence angles. With the Series map drawn, a frame the map finds
+  odd for its intensity alone (a shorter exposure, an attenuator, a drop of the beam) says in its note, in the file
+  and in the table of Series ▸ Results, that its rDoC does not compare; its f does. The trend figure draws that rDoC
+  hollow, without a bar. The README's Methods has a paragraph on how the ring was measured in every frame
+  (the q window, the exit-angle cut, the polarisation factor, the background, f with its range, the pole model and
+  rDoC). **Try on This Frame** shows f, rDoC and the pole
   model of the frame on screen (*Physics and Methods* 11.19). To follow another ring (a second phase, or another
   reflection of the same one), move the purple band onto it and export again into the same folder: **Keep Both in a
   New Subfolder** keeps the first ring's table beside the new one.
@@ -4231,9 +4251,11 @@ Read f and its same-bin isotropic reference f_iso together. The limits below ide
 and attenuation give the smallest and largest f. Compare these with f from the full fitted distribution, including the missing wedge.
 The plot shows the measured points and the fit. The results give the oriented fraction 1 − φ, FWHM, χ0, 2D
 order and reduced χ². The reduced χ² counts a 2 % systematic error of each 1° bin besides counting statistics
-(Physics and Methods 7.11); the ± values use counting statistics. The oriented fraction depends on the background b. A fit is marked
-*not determined* if it fails to converge, reduced χ² exceeds 5, a fitted parameter reaches a bound, or
-FWHM exceeds 100°. The result gives the reason and leaves that fit's wedge fill out of the measured f range.
+(Physics and Methods 7.11); the ± values use counting statistics. Each bin is first corrected for where its pixels
+fall across a narrow ring (a few tens of pixels per bin near the beam sample its radial profile unevenly; Physics and
+Methods 7.7), so a model that describes a strong ring passes this test. The oriented fraction depends on the background b. A fit is marked
+*not determined* if it fails to converge, reduced χ² exceeds 5, a fitted parameter reaches a bound, its
+oriented fraction is uncertain by more than 1 (a ring of few counts), or FWHM exceeds 100°. The result gives the reason and leaves that fit's wedge fill out of the measured f range.
 Every ring is also fitted with two directions, along the normal and in the plane, plus a random part. When that fit
 describes the ring clearly better than one direction, the plot draws it (*Two directions and random*), the result
 opens with the three shares, says that one direction does not describe the ring (or describes it less well) and gives
@@ -5642,7 +5664,8 @@ series (islands, coalescence, film) are a different thing, described in chapter 
    A boundary is kept only where the intensity itself changes course. An intensity that grows or falls at one
    steady rate bends in log I; at such a bend the most-changing intensities still follow one straight line, so it
    makes no stage, and the series reads *One stage: a steady change, without a jump, a delayed start or a change of
-   pace by 1.5 times or more*. A jump, a delayed start, a change of pace by 1.5 times or more and a second process
+   pace by 1.5 times or more*. A ring that grows at a steady rate while a broad halo fades is one stage too: relative
+   to the frames' overall level its intensity bends, in absolute intensity it does not. A jump, a delayed start, a change of pace by 1.5 times or more and a second process
    that starts while the first runs on keep their boundary. Peaks that drift steadily by up to half their width stay
    one stage; a drift by about one width or more may be cut into stages, because the intensity at a fixed q bends as
    a peak passes: follow its position with a trace (**Window…**). When the strongest peak drifts steadily by a width

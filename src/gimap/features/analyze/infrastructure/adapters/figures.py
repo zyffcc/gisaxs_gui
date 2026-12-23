@@ -83,7 +83,8 @@ class MatplotlibFigureWriter:
         hollow, without a bar, not joined, named in the legend; ``options`` ``{"min_span": f}`` keeps the y axis at
         least ``f`` times the values wide (values without bars whose scatter is not a trend); ``{"poor": mask}`` draws
         the points of the frames
-        ``mask`` marks (fits that are not measurements) hollow and not joined to the others, named in the legend;
+        ``mask`` marks (fits that are not measurements) hollow and not joined to the others, named in the legend
+        (``{"poor_label": text}``: what the legend calls them in place of a poor fit);
         ``{"unjoined": True}`` draws points without lines (values of different models from frame to frame).
         ``error`` is one σ per point, or two rows (below, above) for an interval that is not symmetric.
 
@@ -116,7 +117,8 @@ class MatplotlibFigureWriter:
                 if poor.shape == x.shape and poor.any():
                     shown = poor & np.isfinite(y)
                     axes.plot(x[shown], y[shown], ls="none", marker="o", markersize=3.2, mfc="white", mec=color,
-                              mew=0.8, label=f"{name}: poor fit, not a measurement" if shown.any() else None)
+                              mew=0.8, label=(f"{name}: {option.get('poor_label') or 'poor fit, not a measurement'}"
+                                              if shown.any() else None))
                     y, hollow = np.where(poor, np.nan, y), hollow or bool(shown.any())
                 weak = np.asarray(rest[2], dtype=bool) if len(rest) > 2 and rest[2] is not None else None
                 if weak is not None and weak.shape == x.shape and (weak & np.isfinite(y)).any():

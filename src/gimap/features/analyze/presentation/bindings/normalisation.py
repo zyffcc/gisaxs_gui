@@ -86,6 +86,7 @@ class NormalisationMixin:
         self.lorentz_band_spin.valueChanged.connect(self._orientation_options_changed)
         self.orientation_exit_spin.valueChanged.connect(self._orientation_options_changed)
         self.orientation_polar_check.toggled.connect(self._orientation_options_changed)
+        self.orientation_sampling_check.toggled.connect(self._orientation_options_changed)
         self._sync_normalisation_widgets()
 
     # -- the dark frame -------------------------------------------------------------------
@@ -202,7 +203,8 @@ class NormalisationMixin:
     def _orientation_options_changed(self, *_args) -> None:
         threshold = self.orientation_exit_spin.value()
         self.view_model.set_orientation_options(self.lorentz_band_spin.value(), None if threshold < 0 else threshold,
-                                                self.orientation_polar_check.isChecked())
+                                                self.orientation_polar_check.isChecked(),
+                                                self.orientation_sampling_check.isChecked())
         self._options_changed()
 
     def _fill_monitors(self, monitors: dict) -> None:
@@ -275,6 +277,8 @@ class NormalisationMixin:
                 widget.setValue(widget.minimum() if value is None else value)
         with QSignalBlocker(self.orientation_polar_check):
             self.orientation_polar_check.setChecked(corrections.orientation_polarization)
+        with QSignalBlocker(self.orientation_sampling_check):
+            self.orientation_sampling_check.setChecked(corrections.orientation_radial_sampling)
         for spin, value in ((self.dark_scale_spin, corrections.dark_scale), (self.dark_frame_spin, corrections.dark_frame),
                             (self.exposure_spin, norm.exposure_s), (self.transmission_spin, norm.transmission),
                             (self.thickness_spin, norm.thickness_mm)):

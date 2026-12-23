@@ -103,8 +103,9 @@ def _heading(text: str, parent: QWidget) -> QLabel:
     return heading
 
 
-CAPPED = ("The {cap} most prominent of {candidates} candidate peaks were fitted: the others are not in the table, "
-          "the phases or the rings. Many candidates merge or fail when fitted.")
+CAPPED = ("The {cap} most prominent of {candidates} candidate peaks were fitted; {kept} of them gave a peak and are "
+          "in the table (many candidates merge or fail when fitted). The other candidates are not in the table, the "
+          "phases or the rings.")
 MORE_PEAKS_BUTTON = "Fit the {n} Most Prominent"
 MORE_PEAKS_TIP = "Runs the automatic analysis again on this frame, fitting up to {n} peaks (slower)."
 MORE_PEAKS_MOST = 60
@@ -323,7 +324,7 @@ class GuidedResultsPanel(QWidget):
         self.peak_table.setMinimumHeight(min(360, 60 + 30 * len(peaks)))
         self.layout_.addWidget(self.peak_table)
         self.layout_.addWidget(label(tr(PEAK_LEGEND), self, role="muted"))
-        self._capped(report.get("peak_search") or {})
+        self._capped(report.get("peak_search") or {}, len(report.get("peaks") or ()))
         if any(peak.get("size_nm") is not None for peak in peaks):
             self.layout_.addWidget(label(tr(SIZE_NEXT_TRANSMISSION if powder else SIZE_NEXT), self, role="muted"))
         if (report.get("powder") or {}).get("widths"):
@@ -349,12 +350,13 @@ class GuidedResultsPanel(QWidget):
         self._details_tip(peaks[first] if peaks else {}, report)  # how the peaks were found and fitted
         self.peak_table.selectRow(first)
 
-    def _capped(self, search: dict) -> None:
-        """When the cap cut the candidate peaks: how many were fitted of how many, and a button to fit more."""
+    def _capped(self, search: dict, kept: int) -> None:
+        """When the cap cut the candidate peaks: how many were fitted of how many, how many of them gave a peak
+        (``kept``), and a button to fit more."""
         cap, candidates = int(search.get("max_peaks") or 0), int(search.get("candidates") or 0)
         if not search.get("truncated") or cap <= 0:
             return
-        line = label(trf(CAPPED, cap=cap, candidates=candidates), self, role="muted")
+        line = label(trf(CAPPED, cap=cap, candidates=candidates, kept=kept), self, role="muted")
         line.setObjectName("guidedPeaksCapped")
         self.layout_.addWidget(line)
         more = min(candidates, MORE_PEAKS_MOST, max(2 * cap, cap + 12))

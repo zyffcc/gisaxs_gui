@@ -85,7 +85,7 @@ _CORRECTIONS = (
     (("mirror_fill",), "mirror filling"),
     (("minimum", "maximum", "gap_guard_px", "bad_pixels"), "pixel limits"),
     (("solid_angle", "polarization", "film_thickness_nm", "attenuation_length_um", "film_delta", "film_beta", "film_cif_path", "lorentz", "lorentz_band_px",
-      "orientation_min_exit_deg", "orientation_polarization"), "intensity corrections"),
+      "orientation_min_exit_deg", "orientation_polarization", "orientation_radial_sampling"), "intensity corrections"),
     (("critical_angle_deg",), "refraction"),
 )
 _GIWAXS = (

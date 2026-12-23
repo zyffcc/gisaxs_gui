@@ -37,6 +37,11 @@ def test_each_ring_row_is_marked_by_how_much_of_its_answer_is_given() -> None:
     row = _row(_ring())
     assert row.mark == OK
     assert row.value == "f = 0.1400 ± 0.0030 · FWHM 12.00 ± 0.50° · 30.0 ± 2.0 % of the ring oriented"
+    normal = _ring()
+    normal["pole_figure"]["chi0_deg"] = 0.0
+    assert _row(normal).value.endswith("30.0 ± 2.0 % of the ring with these planes parallel to the substrate")
+    normal["pole_figure"]["chi0_deg"] = 88.0
+    assert _row(normal).value.endswith("30.0 ± 2.0 % of the ring with these planes perpendicular to the substrate")
     row = _row(_ring(limits=(0.0711, 0.157)))
     assert row.mark == PARTIAL and row.value.startswith("f between 0.07 and 0.16 · FWHM 12.00")
     row = _row(_ring(reasons=["reduced χ² exceeds 5"]))

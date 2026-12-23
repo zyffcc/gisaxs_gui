@@ -75,7 +75,7 @@ from ..application import (
 )
 from ..application.batch_fit import START_FRESH, ChainedStarts, chain_frame
 from ..application.peak_window_follow import WindowFollower, followed_line, with_window
-from ..application.batch_series_checks import map_checks
+from ..application.batch_series_checks import DIM_NOTE, ODD_POINTS, dim_rows, note_previews, series_findings
 from ..application.batch_window_lengths import broad_length_lines
 from ..application.batch_report import SHARES_PANEL, SCATTERED_NOTE, scattered_frames
 from ..application.fit_trend import STANDS_OUT
@@ -196,8 +196,10 @@ def _trend_panels(table: FitTable, kind: str, setup=None) -> list:
         if measured and low and high:
             name, frames, values, errors = measured[0]
             measured = [(name, frames, values, errors, (low[0][2], high[0][2]))]
+        odd = np.asarray([str(row.get("note") or "").startswith(DIM_NOTE.split(":")[0] + ":") for row in table.rows])
+        rdoc = table.trend("rDoC", "rDoC err")
         panels = [("Hermans f", measured + table.trend("f_iso")), (SHARES_PANEL, _share_trend(table)),
-                  ("rDoC", table.trend("rDoC", "rDoC err"))]
+                  ("rDoC", rdoc, {"poor": odd, "poor_label": ODD_POINTS}) if odd.any() else ("rDoC", rdoc)]
         return [panel for panel in panels if panel[1]]
     if kind == FIT_NUMBERS:  # d⊥ (or its range), 2π/q* and the Yoneda band, with their 1σ
         return numbers_panels(table)
@@ -721,7 +723,12 @@ class BatchModelMixin:
         """Write the curve tables, the fit table and its trend plot, ``README.txt`` and ``<stem>_batch.json`` —
         the batch as it went (``application/batch_report.py``). Returns what was written here."""
         choices, destination, stem = run.choices, run.destination, run.stem
-        run.map_checks = map_checks(run.check_series)  # (here, on the worker: the odd frames take a moment)
+        # (here, on the worker: the odd frames take a moment)
+        run.map_checks, dim = series_findings(run.check_series)
+        dim_lines = dim_rows(run.fit_table.rows, dim) if choices.fit == FIT_ORIENTATION and run.fit_table else []
+        if dim_lines:  # (the rows shown in Series ▸ Results are copies: they take the note too)
+            with run.preview_lock:
+                note_previews(run.fit_previews, run.fit_table.rows, dim)
         writer = self._export.writer
         fit_key = run.fit_keys[0] if run.fit_keys else None
         names = output_names(choices, batch=stem, frame=run.first_frame or "frame",
@@ -739,7 +746,7 @@ class BatchModelMixin:
                 orientation_comments(run.orientation_setup, run.fit_table.rows,
                                      exposure_divided=all(frame.get("exposure_divided") for frame in run.fit_frames),
                                      corrections=next((frame["corrections"] for frame in run.fit_frames
-                                                       if frame.get("corrections")), None))
+                                                       if frame.get("corrections")), None)) + dim_lines
                 if choices.fit == FIT_ORIENTATION else None) or [
                 f"start values: {choices.fit_start}; peak shape: {choices.fit_profile} on a straight background"
                 if choices.fit == FIT_PEAKS else

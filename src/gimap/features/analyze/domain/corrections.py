@@ -101,6 +101,9 @@ class Corrections:
     """Minimum exit angle for ring orientation; automatic uses twice αc, or twice αi without αc."""
     orientation_polarization: bool = True
     """Use horizontal polarisation f=0.99 for ring orientation when no frame factor was specified."""
+    orientation_radial_sampling: bool = True
+    """Divide each I(χ) bin of a ring by how its pixels sample the ring's radial profile (``ring_sampling``); off,
+    each bin is the plain mean of its pixels."""
 
     background_dark_scale: Optional[float] = None
     background_already_dark_subtracted: bool = False

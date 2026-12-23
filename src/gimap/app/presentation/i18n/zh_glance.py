@@ -73,6 +73,8 @@ GLANCE_ZH = {
     "background beside the ring above it": "环旁的背景高于环",
     "f not determined": "f 未确定",
     "{percent} % of the ring oriented": "此环取向部分 {percent} %",
+    "{percent} % of the ring with these planes parallel to the substrate": "此环 {percent} % 这组晶面平行于基底",
+    "{percent} % of the ring with these planes perpendicular to the substrate": "此环 {percent} % 这组晶面垂直于基底",
     "pole fit not determined": "极图拟合未确定",
     "Orientation of {phase}": "{phase} 的取向",
     "the fit misses most at |χ| = {chi}°, near the horizon: set Fit up to χ to about {limit}° in Pole Figure with "
@@ -87,9 +89,11 @@ GLANCE_ZH = {
     "Background and resolution ({n})": "背景与分辨率（{n}）",
     "Background, beam tail, diffuse scattering and resolution: the terms of the curve that are not the particles":
         "背景、光束拖尾、漫散射和分辨率：曲线中不属于颗粒的各项",
-    "The {cap} most prominent of {candidates} candidate peaks were fitted: the others are not in the table, "
-    "the phases or the rings. Many candidates merge or fail when fitted.":
-        "拟合了 {candidates} 个候选峰中最突出的 {cap} 个：其余的不在表格、物相和环中。许多候选峰在拟合时会合并或失败。",
+    "The {cap} most prominent of {candidates} candidate peaks were fitted; {kept} of them gave a peak and are in the "
+    "table (many candidates merge or fail when fitted). The other candidates are not in the table, the phases or the "
+    "rings.":
+        "拟合了 {candidates} 个候选峰中最突出的 {cap} 个，其中 {kept} 个给出了峰，列在表格中（许多候选峰在拟合时会合并或失败）。"
+        "其余的候选峰不在表格、物相和环中。",
     "Fit the {n} Most Prominent": "拟合最突出的 {n} 个",
     "Runs the automatic analysis again on this frame, fitting up to {n} peaks (slower).":
         "在这一帧上重新运行自动分析，最多拟合 {n} 个峰（较慢）。",

@@ -60,6 +60,12 @@ REDRAW_EVERY = 5
 """Rows added between redraws of the growing map."""
 
 
+def wanted_curve(keys: list, *candidates, default: str) -> str:
+    """The first of ``candidates`` (the curve last chosen in the Curve box, that of the map drawn, the one on show)
+    that the frame has, else ``default``."""
+    return next((key for key in candidates if key is not None and key in keys), default)
+
+
 class SeriesMixin(SeriesDepthMixin, SeriesDisplayMixin, SeriesPickMixin, SeriesExportsMixin, SeriesFitResultsMixin,
                   SeriesTrendFitMixin, SeriesTimelineMixin,
                   SeriesMixedMixin, SeriesEventsMixin, SeriesLogMixin, SeriesMonitorMixin, SeriesNamesMixin,
@@ -115,7 +121,9 @@ class SeriesMixin(SeriesDepthMixin, SeriesDisplayMixin, SeriesPickMixin, SeriesE
     # -- curves offered ----------------------------------------------------------------
 
     def _refresh_series_curves(self, analysis) -> None:
-        """The curves of the frame on screen, the mode's usual one first chosen."""
+        """The curves of the frame on screen: the curve last chosen in the box, else that of the map drawn, else the
+        one on show, else the mode's usual one (a frame shown without the map's curve, such as an I(χ) not yet
+        reduced, does not leave the box on another curve afterwards)."""
         reduction = analysis.reduction if analysis is not None else None
         curves = [curve for curve in (reduction.curves if reduction is not None else ()) if not curve.is_empty]
         current = self.series_curve_combo.currentData()
@@ -124,7 +132,8 @@ class SeriesMixin(SeriesDepthMixin, SeriesDisplayMixin, SeriesPickMixin, SeriesE
             for curve in curves:
                 self.series_curve_combo.addItem(curve_title(curve.title), curve.key)
             keys = [curve.key for curve in curves]
-            wanted = current if current in keys else DEFAULT_CURVE.get(getattr(analysis, "kind", None), "radial")
+            wanted = wanted_curve(keys, getattr(self, "_series_curve_chosen", None), getattr(self, "_series_key", None),
+                                  current, default=DEFAULT_CURVE.get(getattr(analysis, "kind", None), "radial"))
             if wanted in keys:
                 self.series_curve_combo.setCurrentIndex(keys.index(wanted))
         popup = self.series_curve_combo.view()  # the combo may be narrower than a name: its list shows them whole

@@ -26,7 +26,7 @@ from src.gimap.shared import fit_names
 from src.gimap.shared.mesophase import LATTICES
 from src.gimap.shared.mesophase_text import ALSO, IN_PLANE, NEXT_STRUCTURE, NOT_SEEN, fill
 from src.gimap.shared.numbers import format_number
-from src.gimap.shared.orientation_notes import background_above, range_ends, wide_range
+from src.gimap.shared.orientation_notes import background_above, range_ends, two_shares, wide_range
 
 from ..application import chosen_solution, rivals
 from ..application.giwaxs_summary import one_peak_phases, review_count
@@ -37,6 +37,7 @@ from ..application.gisaxs_choice import (GIVEN_SHAPE_RADIUS_ERROR, NEGLIGIBLE_SH
                                          undecided_values, weight_text)
 from ..application.peak_status import no_detection, search_problem
 from ..application.report_numbers import gisaxs_chi2
+from ..domain.orientation import DIRECTION_WITHIN, NO_ORIENTED_PART
 from .guided_inputs import angle_note, incidence_line, transmission_geometry
 from .guided_populations import (MAY_BE_BIASED, SPAN, UNDETERMINED_FLAGS, WITHIN, left_aside, population_facts,
                                  share_percent, span_text, tentative_text)
@@ -450,6 +451,11 @@ def _phase_row(fit: dict) -> Row:
     return Row(name, value, CHECK, trf("Values of the preferred candidate, for diagnosis only: {values}", values=found))
 
 
+RANDOM_PREFIX = NO_ORIENTED_PART.split(":")[0]
+RANDOM_ROW = "no preferred orientation: f = {f}, as a random ring over the measured χ gives ({iso})"
+"""The row of a ring random within its errors (``random_texture``)."""
+
+
 def _ring_row(ring: dict) -> Row:
     """One analysed ring: the measured Hermans f (a value, or its systematic range when the measured χ range leaves it
     open) and the pole fit's width and oriented share when that fit is determined. ✓ when all are given, ≈ for a
@@ -466,6 +472,13 @@ def _ring_row(ring: dict) -> Row:
             parts.append("rDoC = " + format_number(crystallinity["measured"], crystallinity.get("measured_err")))
         summary, detail = ring_summary(ring)
         return Row(trf("Ring {q} Å⁻¹", q=f"{float(ring['q']):.3f}"), " · ".join(parts), CHECK if above else NONE,
+                   summary + ("\n" + detail if detail else ""))
+    if ring.get("herman") is not None and str(ring.get("texture") or "").startswith(RANDOM_PREFIX):
+        summary, detail = ring_summary(ring)  # (a random ring: the pole fit's tiny or very broad part is its noise)
+        iso = ring.get("herman_isotropic")
+        value = trf(RANDOM_ROW, f=format_number(ring["herman"], ring.get("herman_err")),
+                    iso=format_number(iso) if iso is not None else "?")
+        return Row(trf("Ring {q} Å⁻¹", q=f"{float(ring['q']):.3f}"), value, OK,
                    summary + ("\n" + detail if detail else ""))
     if ring.get("herman") is None and limits:  # too little measured for one value; the range is the answer
         low, high = range_ends(limits)
@@ -484,11 +497,14 @@ def _ring_row(ring: dict) -> Row:
         mark = PARTIAL
     else:
         parts.append(f"f = {format_number(ring['herman'], ring.get('herman_err'))}")
-    if pole and pole.get("ok") and not pole.get("quality_reasons"):
+    two = two_shares(pole.get("systematics"), trf) if pole else ""
+    if two:  # (two directions and random describe the ring: their shares are its answer, not one direction's)
+        parts.append(two)
+    elif pole and pole.get("ok") and not pole.get("quality_reasons"):
         if pole.get("fwhm_deg") is not None:
             parts.append(f"FWHM {format_number(pole['fwhm_deg'], pole.get('fwhm_deg_err'))}°")
         if pole.get("oriented_fraction") is not None:
-            parts.append(trf("{percent} % of the ring oriented", percent=format_number(
+            parts.append(trf(_oriented_where(pole.get("chi0_deg")), percent=format_number(
                 100 * pole["oriented_fraction"], 100 * (pole.get("oriented_fraction_err") or 0.0) or None)))
     elif pole:
         why = _joined(words(str(reason)) for reason in pole.get("quality_reasons") or ())
@@ -497,6 +513,21 @@ def _ring_row(ring: dict) -> Row:
     summary, detail = ring_summary(ring)
     value = " · ".join(parts) + (" — " if parts and gaps else "") + _joined(gaps)
     return Row(trf("Ring {q} Å⁻¹", q=f"{float(ring['q']):.3f}"), value, mark, summary + ("\n" + detail if detail else ""))
+
+
+ORIENTED_NORMAL = "{percent} % of the ring with these planes parallel to the substrate"
+ORIENTED_PLANE = "{percent} % of the ring with these planes perpendicular to the substrate"
+
+
+def _oriented_where(direction) -> str:
+    """The ring row's oriented share, with its direction when the fitted χ0 is near the normal or the plane."""
+    if direction is None or not math.isfinite(float(direction)):
+        return "{percent} % of the ring oriented"
+    if abs(float(direction)) <= DIRECTION_WITHIN:
+        return ORIENTED_NORMAL
+    if abs(abs(float(direction)) - 90.0) <= DIRECTION_WITHIN:
+        return ORIENTED_PLANE
+    return "{percent} % of the ring oriented"
 
 
 WIDTHS_TIP = ("The widths include the instrument's broadening. On a calibrant they are the instrument's resolution: "

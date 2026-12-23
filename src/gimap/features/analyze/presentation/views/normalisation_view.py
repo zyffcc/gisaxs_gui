@@ -64,6 +64,10 @@ def _combo(parent, items) -> QComboBox:
     return combo
 
 
+SAMPLING_TIP = ("The pixels of a χ bin can lie mostly at the centre of a narrow ring or mostly at its edges. Each bin "
+                "is divided by the mean of the ring's radial profile (the Gaussian fitted to I(q)) at its pixels, "
+                "relative to its mean over the q window. Off: each bin is the plain mean of its pixels.")
+
 class NormalisationView:
     """``_dark_row`` (placed in Corrections before the background), ``_normalisation_section`` and
     ``_lorentz_row`` (in the intensity corrections)."""
@@ -178,6 +182,11 @@ class NormalisationView:
         form.addRow("Incidence-plane half-width", self.lorentz_band_spin)
         form.addRow("Orientation minimum αf", self.orientation_exit_spin)
         section.add_layout(form)
+        self.orientation_sampling_check = QCheckBox("Correct I(χ) for how each bin samples the ring", section)
+        self.orientation_sampling_check.setObjectName("analyzeOrientationSamplingCheck")
+        self.orientation_sampling_check.setChecked(True)
+        self.orientation_sampling_check.setToolTip(SAMPLING_TIP)
+        section.add_widget(self.orientation_sampling_check)
 
 
-__all__ = ["EXPOSURE_ITEMS", "MONITOR_ITEMS", "NORMALISATION_TIP", "NormalisationView"]
+__all__ = ["EXPOSURE_ITEMS", "MONITOR_ITEMS", "NORMALISATION_TIP", "NormalisationView", "SAMPLING_TIP"]

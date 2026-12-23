@@ -1316,3 +1316,14 @@ def test_rows_of_a_frame_axis_over_decades_read_apart() -> None:
     close = np.array([10.0, 10.04, 20.0, 30.0, 40.0])
     names = [name for level in frame_ticks(close, whole=False) for _, name in level]
     assert len(set(names)) == close.size
+
+
+def test_a_frame_without_the_chosen_curve_does_not_leave_the_box_on_another() -> None:
+    """Showing a frame whose I(χ) is not reduced yet fills the Curve box without it (on I(q)); the next frame with
+    it is back on I(χ), the curve last chosen, not on the I(q) shown in between."""
+    from src.gimap.features.analyze.presentation.bindings.series import wanted_curve
+
+    assert wanted_curve(["radial"], "azimuthal", "azimuthal", "azimuthal", default="radial") == "radial"
+    assert wanted_curve(["radial", "azimuthal"], "azimuthal", "azimuthal", "radial", default="radial") == "azimuthal"
+    assert wanted_curve(["radial", "azimuthal"], None, "azimuthal", "radial", default="radial") == "azimuthal"
+    assert wanted_curve(["radial", "in_plane"], "in_plane", "azimuthal", "radial", default="radial") == "in_plane"

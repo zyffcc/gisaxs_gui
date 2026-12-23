@@ -238,12 +238,12 @@ def test_the_dialog_offers_the_orientation_only_with_a_ring_and_not_for_gisaxs()
     finally:
         plain.deleteLater()
     text = orientation_setup_text(OrientationSetup(LAMELLAR))
-    assert text == "q = 0.37 to 0.43 Å⁻¹, Gaussian + isotropic, Along the normal (χ0 = 0°)"
+    assert text == "q = 0.3700 to 0.4300 Å⁻¹, Gaussian + isotropic, Along the normal (χ0 = 0°)"
     ready = dialog(text)
     try:
         assert ready.fit_orientation_radio.isEnabled() and ready.choices().fit == FIT_ORIENTATION
         ready._sync()
-        assert ready.fit_targets_label.text().startswith("Ring: q = 0.37 to 0.43 Å⁻¹")
+        assert ready.fit_targets_label.text().startswith("Ring: q = 0.3700 to 0.4300 Å⁻¹")
         assert ready.fit_start_caption.isHidden()  # (every frame on its own)
     finally:
         ready.deleteLater()

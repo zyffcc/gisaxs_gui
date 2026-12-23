@@ -2487,6 +2487,29 @@ h_χ = max( 0.75 FWHM, 2 Δq ),   limited to 0.04 q_0 for a broad peak          
 
 Without a fitted peak the window is ±1.5 % of the requested q. The pixels with q in this window give I(χ) in 1° bins.
 
+**Radial sampling.** A ring a few pixels wide in q is caught by a few tens of pixels per 1° bin, and where they fall
+across its radial profile changes from bin to bin (more of one bin's pixels at the ring's top, more of the next one's
+on its flanks): on a Pilatus-like detector (172 µm pixels, 200 mm) a ring at q = 1 Å⁻¹ with a FWHM of 0.019 Å⁻¹ gives
+bin means that scatter by ±6 % about the orientation distribution, more than the counting error of a strong ring,
+and a model that describes the ring fails its χ² test. With a Gaussian fitted to I(q) under the window (centre q_c,
+width w, the fit that gives b below), the net intensity of each bin is multiplied by
+
+```text
+s_χ = ⟨g⟩_window / ⟨g⟩_bin,     g(q) = exp(−4 ln 2 (q − q_c)² / w²)                         (7.21a)
+```
+
+the mean of g over the window (uniform in q) divided by its mean over the bin's pixels, and its error by the same
+factor. Over a window of ±0.75 w a bin whose pixels sample the ring evenly has s_χ = 1, one whose pixels all lie at
+its top 0.65, one whose pixels all lie at the window's edges 3.1 (where a detector edge or gap cuts the ring's top);
+there its mean depends on the shape of the tails, where a Lorentzian ring lies above the Gaussian. A bin with
+s_χ > 4, possible in a window much wider than the ring, is unmeasured. A bin of one or two pixels is corrected
+like the others; its error, scaled by the same factor, is large. The correction assumes that the
+ring's centre and radial shape are the same at every χ; a ring whose q changes with χ (strain, refraction near the
+sample horizon) is corrected with the shape at its mean q. This leaves about ±1–2 % in the example, from the polar
+angles of the pixels inside each bin. Without a fitted Gaussian the bins are not corrected. The record of I(χ) gives
+the range of s_χ and the bins left unmeasured (`radial_sampling`). The correction is on by default and can be switched
+off (Mask & Corrections), which leaves each bin the plain mean of its pixels.
+
 **Pixel selection and background.** The orientation profile uses measured pixels, with polarisation correction on by default (when no frame value is selected: factor 0 for a laboratory Kα wavelength, else 0.99; §5.3) and the selected solid-angle, absorption and flat-field corrections. On a tilted detector (pyFAI's rot1, rot2) a ring lies at different distances from the sample around its circumference, and so does the solid angle of a pixel: ∝ L/|t|³, L = D cos τ the perpendicular distance, D the distance to the direct beam, τ the tilt and t the vector from the sample to the pixel. Unless the frame is divided by its solid angle, the profile divides each pixel by its solid angle relative to a detector perpendicular to the beam at the same 2θ, cos τ (D/t_∥)³ with t_∥ the component of t along the beam; this is 1 on an untilted detector, where the solid angle is the same all around a ring. With rot1 = 5° and rot2 = 3°, at 2θ ≈ 22°, the ratio spans 0.88–1.14 around the ring. Pixels with α_f below the selected minimum are removed before binning. The automatic minimum is twice the film critical angle when supplied, otherwise twice the incidence angle. A Gaussian on a straight baseline is fitted to the radial pixel means, in the same intensity units, over three ring-window widths. Where I(q) bends there (the steep small-angle tail under a low-q ring, an amorphous halo under a sharp ring), a straight baseline passes above or below it at the ring: by about 2 % of the background on the tail 30 + 300 exp(−q / 0.25 Å⁻¹) under a ring at 0.40 Å⁻¹ with a window 0.06 Å⁻¹ wide, which a weak ring feels most. The Gaussian is therefore also fitted on a quadratic baseline, its FWHM held between two q steps and twice the window width; the quadratic baseline is kept when its corrected Akaike criterion, AICc = χ² + 2p + 2p(p + 1)/(N − p − 1) with p the number of parameters and N of points, is the lower and its quadratic term and the peak area each exceed three standard errors. The baseline at the window centre is the background b, and the centre of the Gaussian is the ring's centre in q. Without a peak fit whose centre lies in the window, the adjacent radial bins give b. The test of section 11.19, (11.75), keeps a background from being read as a ring. Results ▸ Orientation
 applies that test to the frame on screen too, and Run Automatic Analysis to each ring it analyses: without a ring
 above the background it gives rDoC and says why the measured f and the pole fit are not determined.
@@ -2613,8 +2636,25 @@ fold edge (0° or 90°) has its width doubled. The texture sentence follows thes
 | highest maximum above 70° | oriented in the sample plane |
 | otherwise | tilted, maximum at ±χ |
 
-A maximum next to an unmeasured range is flagged, since the true maximum may lie inside that range. The report's
-*Decisions* line *texture rule* states the rule, and every ring row gives the measured f, its statistical error and
+A maximum next to an unmeasured range is flagged, since the true maximum may lie inside that range.
+
+Once the pole fit (§7.11) has run, a ring whose fit converged with χ²_red ≤ 5 and identifiable parameters (its
+isotropic fraction or width may end at a bound, or its FWHM exceed 100°: that is what a ring without an oriented part
+gives) is said to have *no preferred orientation*, in place of the sentence above, when all of these hold: abs(f − f_iso) < max(0.03, 3σ_f); the net I(χ)
+is flat, the reduced χ² of a constant over the measured bins at most 2.5 with 2 % of each bin's intensity added to
+its error; the fit finds no second direction; and its oriented fraction 1 − φ is below three standard errors, or its
+FWHM is 100° or more. The maxima of such a ring are its noise and the remaining unevenness of the corrections. A ring
+with maxima at χ ≈ 0° and 90° can give f ≈ f_iso, but its I(χ) is not flat; a broad real texture lies more than 0.03
+from f_iso. When the fit cannot identify its parameters (a ring of a few counts, whose fit takes a spike of noise for
+the oriented part) but the other conditions hold, the ring is said to have no preferred orientation from its flat
+I(χ) and f alone, without a value of 1 − φ. Conversely, when the sentence above names no orientation (*isotropic
+within the noise* or *no clear preferred orientation*) but the pole fit passes its test with one oriented part
+above three standard errors, narrower than 100° and with χ₀ within 20° of 0° or 90°, the ring is said to hold *a
+minor part with these planes parallel to the substrate* (or *perpendicular to the substrate*), with 1 − φ and the
+FWHM; from 1 − φ = 20 % it is *an oriented part*, since an in-plane part of 25–50 % can leave f near f_iso. A few
+per cent of the crystallites in a narrow cone change f by little, but the fit resolves them.
+
+The report's *Decisions* line *texture rule* states the rule, and every ring row gives the measured f, its statistical error and
 its systematic range. f − f_iso is a coverage diagnostic for the texture rule; it does not restore the intensity
 missing from f.
 
@@ -3055,7 +3095,9 @@ which includes the missing wedge as the model fills it, next to f from the measu
 and the 2D order `2⟨cos²χ⟩ − 1` of ρ along the ring without the sin χ weight (the orientation parameter
 SciAnalysis reports). Statistical errors of the fit and of its derived moments use the fitted covariance. For the filled-wedge sensitivity, the measured bins are held fixed and the Jacobian of the hybrid moment propagates covariance of all fitted parameters through the extrapolation.
 
-**Automatic analysis.** A Gaussian cone plus an isotropic component is fitted to each selected ring. The highest I(χ) maximum fixes χ₀ to 0° below 20° or to 90° above 70°. Other directions are fitted. The report gives the measured f, the model f and the oriented fraction together. **1 − φ depends on the background b.** A fit is *not determined* when it does not converge, reaches a bound of a free parameter, gives χ²_red > 5 (7.48a) or FWHM > 100°, or has parameters that cannot be identified. *Decisions* gives the reason; the values of such a fit are diagnostic only and are not reported as the ring's width or oriented fraction, and its extrapolation is left out of the systematic range of §7.7. The ring's f, from the measured bins (7.25–7.26), does not depend on it.
+**Automatic analysis.** A Gaussian cone plus an isotropic component is fitted to each selected ring. The highest I(χ) maximum fixes χ₀ to 0° below 20° or to 90° above 70°. Other directions are fitted. The report gives the measured f, the model f and the oriented fraction together. **1 − φ depends on the background b.** A fit is *not determined* when it does not converge, reaches a bound of a free parameter, gives χ²_red > 5 (7.48a) or FWHM > 100°, or has parameters that cannot be identified (an infinite standard error, or
+an error of the isotropic fraction above 1, its whole range: a fit of a few counts that takes a spike of noise for
+the oriented part). *Decisions* gives the reason; the values of such a fit are diagnostic only and are not reported as the ring's width or oriented fraction, and its extrapolation is left out of the systematic range of §7.7. The ring's f, from the measured bins (7.25–7.26), does not depend on it.
 
 **Export.** *Export…* writes the profile as CSV (`chi_deg N sigma measured model`; the source, geometry and fit in
 `#` lines) and `<stem>_indexing.json` beside it: the record of the frame (14.2), the phases with their source files
@@ -6396,6 +6438,14 @@ D   = max_f |h_f − ŷ_f|,     D ≥ G · (max_f h_f − min_f h_f)   and   D �
 ```
 
 A course for which (11.48b) holds changes course there: the common course with `G = 0.04`, a single trace with `G = 0.15`; a flat course (`D` or the range zero) does not. A boundary where neither changes course is left out (`steady` in the record) and one stage fewer is suggested, until every boundary of the suggested cut has one or one stage is left. A pace that changes 1.5 times halfway departs by 0.05 of the range, 2 times by 0.09, 2.5 times by 0.11, and an induction period of a sixth of the series by about 0.1; a straight trend in noise reaches 3 σ_y in about 2 % of the courses of 12 rows and in under 1 % from 20 rows. The single traces catch a second process that starts, steps or stops while a larger one runs on and leaves the common course nearly straight. Their larger `G` is for a moving peak: the intensity at a fixed q bends as the peak passes, by up to 0.07 of the range for a drift of one to two peak widths. The common course departs by up to 0.03 for a drift of every peak by up to half its width and by 0.02–0.05 for up to one width: on invented series of 12 and 30 frames (noise 5 % of √I) a steady drift by up to half a width stays one stage, one by about one width is cut into two stages in about half of them, and one by two widths always. The position of a peak follows such a drift (section 11.2). When two or more stages are suggested and the strongest peak of the first frames drifts steadily (section 11.2, *a broad peak and its path*), the stages are said to possibly mark where the peak passes a fixed q, with the peak's first and last centre on its path and its drift in widths. The noise comes from the traces, not from error bars, which may be under-estimated. One stage with a boundary left out reads "a steady change, without a jump, a delayed start or a change of pace by 1.5 times or more", with the frame of the bend in log I. On invented series of 12 and 30 frames (one peak growing by up to 2×, four fading by up to 60 %, noise 5 % of √I), a change linear in intensity is one stage (2–3 without this check), while a step, an onset at mid-series, a rise-and-fall, a pace that changes 1.5, 2 or 2.5 times halfway, an induction period of 15 % or 25 %, a 20 % fading of two peaks that starts halfway while the others change linearly, and a weak peak growing 5× with a late start, a step, a doubled pace or a sigmoid while strong peaks fade linearly stay 2 stages or more.
+
+When the frames' mean intensity over the compared bins, `m_f = mean_b 10^{y_{f,b}}`, keeps one course by (11.48b)
+with `G = 0.04` (no jump of the beam and no change of pace of the whole curve), the same test is made on the absolute
+traces `z_f · 10^{ȳ_f}`, and a boundary where they keep their course is left out as well. A ring that grows at a
+steady rate while a broad halo under the whole compared range fades changes the geometric mean of the frames, and
+relative to it the ring's intensity bends although every intensity changes linearly: on an invented GIWAXS series of
+12 frames in which a ring grows 2.7 times while the halo fades by three quarters, its pace relative to the geometric
+mean grows 2.5 times, and the series is one stage only with the absolute traces.
 
 **What changes between stages.** For each stage, the mean of `log10 I` over its kept rows on the compared bins (unfilled values). Between stage `s−1` and `s`:
 

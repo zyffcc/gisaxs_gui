@@ -129,7 +129,10 @@ def frame_orientation(analysis: Optional[FrameAnalysis], setup: OrientationSetup
     checks.update(edge_q=edge_centre(region.get("ring_centre_q"), setup.window), excess=region.get("ring_excess"),
                   saturated=saturated_in_ring(analysis, setup.window))
     corrections = {"polarization": result.polarization, "polarization_source": result.polarization_source,
-                   "tilt_solid_angle": bool(result.tilt_solid_angle)}
+                   "tilt_solid_angle": bool(result.tilt_solid_angle), "min_exit_deg": region.get("min_exit_deg"),
+                   "exit_angle_source": region.get("exit_angle_source"),
+                   "background_chi": bool((region.get("background_chi") or {}).get("active")),
+                   "radial_sampling": region.get("radial_sampling") is not None}
     profile, fit = result.fit.profile, result.fit
     row = orientation_row(label, result, **checks)
     points = None
@@ -142,6 +145,10 @@ def frame_orientation(analysis: Optional[FrameAnalysis], setup: OrientationSetup
                   "model_chi": drawn.curve_chi.tolist() if model else [],
                   "model_value": drawn.curve_value.tolist() if model else []}
     return {"row": row, "points": points, "exposure_divided": divided, "corrections": corrections}
+
+
+AROUND_RING = "{source}; changes around the ring ({low:.4g}-{high:.4g}), subtracted at each chi"
+"""The background source of a frame whose background changes around the ring (``PoleFigure.background_range``)."""
 
 
 def orientation_row(label: str, result: Optional[PoleFigure] = None, *, error: str = "", alpha_i=None,
@@ -159,8 +166,11 @@ def orientation_row(label: str, result: Optional[PoleFigure] = None, *, error: s
     fit = result.fit
     crystallinity = result.relative_crystallinity or {}
     rdoc, rdoc_err = _number(crystallinity.get("measured")), _number(crystallinity.get("measured_err"))
+    source, spread = result.background_source, getattr(result, "background_range", None)
+    if spread is not None:  # (b is then the mean level; each chi had its own)
+        source = AROUND_RING.format(source=source, low=spread[0], high=spread[1])
     row.update({"rDoC": rdoc, "rDoC err": rdoc_err, "unmeasured chi (deg)": _span(crystallinity.get("unmeasured_deg")),
-                "background": _number(result.background), "background source": result.background_source,
+                "background": _number(result.background), "background source": source,
                 "f_iso": _number(fit.herman_isotropic)})
     if saturated:
         notes.append(SATURATED.format(n=int(saturated)))
@@ -241,7 +251,8 @@ def orientation_comments(setup: OrientationSetup, rows: Sequence[dict], *, expos
         f"rDoC err, or I(q) in the window not {RING_STANDS:g} standard errors above I(q) beside it in any "
         f"{SECTOR_DEG:g} deg of chi; and where the moment is outside [-0.5, 1]. The note says which",
         "background: in each frame, the baseline of a Gaussian fitted to I(q) at the ring (straight, or quadratic "
-        "where that fits better), else the mean of I(q) beside the window; background source says which",
+        "where that fits better), else the mean of I(q) beside the window; background source says which, and where "
+        "the background changed around the ring the range of its levels, subtracted at each chi",
         "fraction parallel / perpendicular / random: where two directions describe the ring (Physics and Methods "
         "7.11), the shares of the crystallites with these planes parallel to the substrate (chi near 0), "
         "perpendicular to it (chi near 90 deg) and random, each with its 1 sigma; f pole model, chi2_red and rDoC filled "

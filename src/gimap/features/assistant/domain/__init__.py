@@ -40,7 +40,10 @@ from .calibration_quality import (
 )
 from .gisaxs_cut import HalvesChoice, Spacing, choose_halves, fit_curve, ordered_structure, spacing_from_peaks
 from .notes import conflicting_energies, energy_from_notes, incidence_from_notes, pixel_size_from_notes
-from .orientation import RingOrientation, SectorComparison, compare_sectors, herman_decimals, ring_orientation, signed
+from .orientation import (
+    NO_ORIENTED_PART, RingOrientation, SectorComparison, compare_sectors, constant_background_note, herman_decimals,
+    minor_texture, random_texture, ring_orientation, signed, two_direction_texture,
+)
 from .peaks import (
     AT_EDGE, BROAD_RELATIVE_WIDTH, DEFAULT_BACKGROUND_WINDOW, GAUSS_AREA, MAX_PEAKS, Peak, PeakSearch, caveat, find_peaks,
     reliable,
@@ -49,6 +52,7 @@ from .profiles import Profile, downsample, significant, snip_background
 from src.gimap.shared.crystallite_size import DEFAULT_SHAPE_FACTOR, CrystalliteSize, scherrer_size
 
 __all__ = [
+    "NO_ORIENTED_PART",
     "HalvesChoice",
     "Spacing",
     "choose_halves",
@@ -111,9 +115,13 @@ __all__ = [
     "incidence_from_notes",
     "pixel_size_from_notes",
     "reliable",
+    "constant_background_note",
+    "minor_texture",
+    "random_texture",
     "ring_orientation",
     "scherrer_size",
     "signed",
+    "two_direction_texture",
     "significant",
     "snip_background",
 ]

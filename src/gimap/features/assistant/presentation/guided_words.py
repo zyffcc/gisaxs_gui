@@ -16,7 +16,10 @@ from src.gimap.app.presentation.i18n import DEFAULT_LANGUAGE, current_language, 
 from src.gimap.shared import fit_names
 from src.gimap.shared.model_free_words import row_words
 from src.gimap.shared.numbers import FACTOR
-from src.gimap.shared.orientation_notes import COVERAGE_WARNING, NO_EXCESS
+from src.gimap.shared.orientation_notes import COVERAGE_WARNING, NO_EXCESS, TWO_SHARES
+
+from ..domain.orientation import (CONSTANT_F, FLAT_RING, MINOR_NORMAL, MINOR_PLANE, NO_ORIENTED_PART, PART_NORMAL,
+                                  PART_PLANE)
 
 from ..application.gisaxs_procedure import (MODEL_SPREAD, PRECISE_FIT, PRECISE_WHY, SYSTEMATIC_MISFIT,
                                             SYSTEMATIC_SIZE)
@@ -85,6 +88,14 @@ SENTENCES = (
     "inside it",
     "no single preferred orientation: maxima of similar height at |χ| ≈ {a}° and {b}°",
     "tilted: maximum at χ ≈ ±{chi}°",
+    NO_ORIENTED_PART,
+    FLAT_RING,
+    MINOR_NORMAL,
+    MINOR_PLANE,
+    PART_NORMAL,
+    PART_PLANE,
+    CONSTANT_F,
+    TWO_SHARES,
     "The radial background under the ring ({background} counts/pixel) was subtracted.",
     "The background under the ring changes with χ ({low}–{high} counts/pixel, measured beside the ring in q); it was "
     "subtracted at each χ.",

@@ -22,8 +22,8 @@ from PyQt5.QtCore import Qt, QTimer
 
 from src.gimap.app.presentation.components import RowGroups, show_toast, stage_color
 from src.gimap.app.presentation.i18n import tr, trf
-from src.gimap.app.presentation.stage_text import (axis_symbol, change_text, odd_reason, pace_text, stages_summary,
-                                                  steady_detail)
+from src.gimap.app.presentation.stage_text import (axis_symbol, change_text, curve_span, odd_reason, pace_text,
+                                                  stages_summary, steady_detail)
 
 from ...application import change_curve, odd_frame_refs, stages_of
 from ...application.indexing import reflection_names
@@ -309,7 +309,7 @@ class SeriesStagesMixin:
         steady = steady_detail(stages, lambda row: str(frame_number(series, row)))
         if steady:
             lines.append(steady)
-        span = f"{stages.q.min():.4g}–{stages.q.max():.4g}"
+        span = curve_span(series.x_label, stages.q.min(), stages.q.max())
         lines.append(trf("Compared: the shape of log I over {span} ({points} points). A change of the overall "
                          "intensity alone makes no stage: the trace Mean intensity under the map shows it.",
                          span=span, points=stages.q.size))

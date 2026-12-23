@@ -92,6 +92,9 @@ class SeriesDisplayMixin:
         self.series_axis_combo.activated.connect(lambda _index: self._series_axis_chosen())
         self.series_wide_button.toggled.connect(self._series_wide_toggled)
         self.series_curve_combo.currentIndexChanged.connect(lambda _index: self._series_mark_stale())
+        # (a choice outlives a frame without that curve; the box's own refills are blocked and choose nothing)
+        self.series_curve_combo.currentIndexChanged.connect(
+            lambda _index: setattr(self, "_series_curve_chosen", self.series_curve_combo.currentData()))
         self.series_map_view.view_box.sigYRangeChanged.connect(lambda *_args: self._series_ticks_in_view())
 
     # -- the map ---------------------------------------------------------------------------------------

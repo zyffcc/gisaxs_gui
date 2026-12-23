@@ -314,13 +314,18 @@ def common_course(traces: np.ndarray) -> np.ndarray:
     return left[:, 0] * values[0]
 
 
-def steady_across(x: np.ndarray, q: np.ndarray, edges: Sequence[int], index: int, kept: np.ndarray) -> bool:
+def steady_across(x: np.ndarray, q: np.ndarray, edges: Sequence[int], index: int, kept: np.ndarray,
+                  level: Optional[np.ndarray] = None) -> bool:
     """Whether the intensity changes at one steady rate across the boundary ``edges[index]``: at the
     ``2 · CHANGES_SHOWN`` bins that vary most over the kept frames of both stages (each averaged with
     ``STEADY_BINS`` neighbours on each side; the variation, not the difference of the stage means, so that a
     change that turns back is seen), neither their common course (``common_course``, gap ``STEADY_GAP``) nor one
     of them (gap ``TRACE_GAP``) changes course (``changes_course``). ``x``: log10 of the intensity (minus each
-    frame's mean level), so ``10 ** x`` is the intensity relative to its geometric mean."""
+    frame's mean level), so ``10 ** x`` is the intensity relative to its geometric mean. With ``level`` (each
+    frame's mean log10 intensity) the same test is also made on the absolute intensities when the frames' mean
+    intensity keeps one course itself (no jump of the beam): a ring that grows at a steady rate while a halo fades
+    changes the frames' level, and relative to it the ring's intensity bends although nothing in the sample changes
+    its course."""
     first, at, end = edges[index - 1], edges[index], edges[index + 1]
     rows = kept[(kept >= first) & (kept < end)]
     if rows.size < 6:
@@ -333,10 +338,33 @@ def steady_across(x: np.ndarray, q: np.ndarray, edges: Sequence[int], index: int
         shape = 10.0 ** x[rows]
     traces = np.column_stack([np.nanmean(shape[:, max(0, centre - STEADY_BINS):centre + STEADY_BINS + 1], axis=1)
                               for centre in bins])
+    if _keeps_course(rows, traces):
+        return True
+    levels = None if level is None else np.asarray(level, dtype=float)[rows]
+    if levels is None or not np.all(np.isfinite(levels)):
+        return False
+    with np.errstate(over="ignore", invalid="ignore"):
+        mean = np.nanmean(10.0 ** (x[rows] + levels[:, None]), axis=1)  # (each frame's mean intensity: linear in a mix)
+        if not np.all(np.isfinite(mean)) or changes_course(rows, mean, STEADY_GAP):
+            return False  # (a jump of the beam, or a change of pace of the whole curve)
+        return _keeps_course(rows, traces * 10.0 ** levels[:, None])
+
+
+def _keeps_course(rows: np.ndarray, traces: np.ndarray) -> bool:
+    """Neither one trace (gap ``TRACE_GAP``) nor their common course (``STEADY_GAP``) changes course."""
     if any(changes_course(rows, trace, TRACE_GAP) for trace in traces.T):
         return False
     finite = np.all(np.isfinite(traces), axis=1)
     return finite.sum() >= 6 and not changes_course(rows[finite], common_course(traces[finite]))
+
+
+def _scaled_level(level: np.ndarray, scale) -> np.ndarray:
+    """Each frame's mean log10 intensity, per unit exposure where ``scale`` (1 / exposure) is given."""
+    level = np.asarray(level, dtype=float)
+    if scale is None:
+        return level
+    with np.errstate(divide="ignore", invalid="ignore"):
+        return level + np.log10(np.asarray(scale, dtype=float))
 
 
 def _representatives(x: np.ndarray, edges: Sequence[int], kept: np.ndarray) -> tuple:
@@ -431,7 +459,8 @@ def find_stages(q, image, *, q_range: Optional[Sequence[float]] = None, shape_on
     steady = set()
     while suggested > 1:  # a boundary where the intensity keeps one steady rate is no stage
         edges = (0, *boundaries[suggested], image.shape[0])
-        flat = {edges[i] for i in range(1, len(edges) - 1) if steady_across(data.x, data.q, edges, i, kept)}
+        flat = {edges[i] for i in range(1, len(edges) - 1)
+                if steady_across(data.x, data.q, edges, i, kept, _scaled_level(data.level, scale))}
         if not flat:
             break
         steady |= flat

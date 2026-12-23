@@ -18,6 +18,15 @@ def axis_symbol(x_label: str) -> str:
     return str(x_label).split(" (")[0].split(" or ")[0].strip().strip("|") or "x"
 
 
+def curve_span(x_label: str, low: float, high: float) -> str:
+    """``low`` to ``high`` on the axis of ``x_label`` with its symbol and unit: “q = 0.1 to 2 Å⁻¹”, “χ = −86.5 to
+    86.5°”."""
+    unit = str(x_label).split(" (", 1)[1].rstrip(")") if " (" in str(x_label) else ""
+    def number(value: float) -> str:
+        return f"{float(value):.4g}".replace("-", "−")
+    return f"{axis_symbol(x_label)} = {number(low)} to {number(high)}{'' if unit in ('', '°') else ' '}{unit}"
+
+
 def odd_reason(frame, axis: str = "q") -> str:
     """Why a frame is odd; ``axis`` names the x of the series (“q”, “χ” …; ``frame.q`` is on it)."""
     if getattr(frame, "dim", None) is not None:
@@ -49,7 +58,7 @@ def change_text(change, axis: str = "q", names=None) -> str:
 
 
 STEADY_STAGE = "One stage: a steady change, without a jump, a delayed start or a change of pace by 1.5 times or more."
-STEADY_DETAIL = ("Near frame {frames} the curves bend in log I, but the intensity at the q that vary most keeps one "
+STEADY_DETAIL = ("Near frame {frames} the curves bend in log I, but the intensity where they vary most keeps one "
                  "steady rate there: no new stage.")
 NOT_LEVELLED = "Half of the change by frame {half}; still changing at the last frame (not levelled off)."
 
@@ -96,5 +105,5 @@ def pace_text(stages, frame: Callable[[int], str] = lambda row: str(row + 1)) ->
         half=frame(stages.half_row), ninety=frame(stages.ninety_row))
 
 
-__all__ = ["axis_symbol", "change_text", "odd_reason", "one_shape_stage", "pace_text", "stages_summary",
+__all__ = ["axis_symbol", "change_text", "curve_span", "odd_reason", "one_shape_stage", "pace_text", "stages_summary",
            "steady_detail"]

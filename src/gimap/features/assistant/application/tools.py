@@ -30,6 +30,10 @@ from ..domain import (
     compare_sectors,
     downsample,
     find_peaks,
+    constant_background_note,
+    minor_texture,
+    random_texture,
+    two_direction_texture,
     ring_orientation,
     scherrer_size,
     significant,
@@ -516,7 +520,10 @@ class ToolCatalog(CalibrationToolsMixin, OperationToolsMixin, GisaxsToolsMixin, 
                              texture="", reason=missing)
         else:
             result = replace(result, orientation_settings=settings, pole_figure=pole,
-                             herman_thick_film=self._thick_film_herman(result, background, settings))
+                             herman_thick_film=self._thick_film_herman(result, background, settings),
+                             texture=(random_texture(result, pole) or two_direction_texture(pole)
+                                      or minor_texture(result, pole) or result.texture))
+            result = replace(result, notes=constant_background_note(result, pole))
         self.results.rings.append(result)
         payload = clean(result)
         if peak is None:

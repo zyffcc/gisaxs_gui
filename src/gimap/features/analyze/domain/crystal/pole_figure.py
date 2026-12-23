@@ -27,6 +27,7 @@ from typing import Optional
 
 import numpy as np
 
+from .....shared.orientation_notes import CHI2_ABOVE, NOT_CONVERGED, NOT_IDENTIFIABLE
 from .....shared.ring_profile import HORIZON_FRACTION, fold_levels, fold_ring, measured_hermans
 from .pole_models import GAUSSIAN, MAIER_SAUPE, MODELS, binned, crystallites_per_radian, fwhm_deg, hermans, order_2d
 
@@ -155,14 +156,17 @@ class PoleFit:
     def quality_reasons(self) -> tuple[str, ...]:
         reasons = []
         if not self.ok or not self.converged:
-            reasons.append("fit did not converge")
+            reasons.append(NOT_CONVERGED)
         if self.chi2_red > 5.:
-            reasons.append("reduced χ² exceeds 5")
+            reasons.append(CHI2_ABOVE)
         if self.values.get("fwhm_deg", 0.) > 100.:
             reasons.append("FWHM exceeds 100°")
-        if self.ok and any(not math.isfinite(self.errors.get(name, 0.))
-                           for name in ("scale", "fraction_iso", "width", "chi0_deg")):
-            reasons.append("fit parameters are not identifiable")
+        # (an infinite error, or an isotropic fraction uncertain by more than its whole range [0, 1]: a fit of a few
+        # counts that takes a spike of noise for the oriented part)
+        if self.ok and (any(not math.isfinite(self.errors.get(name, 0.))
+                            for name in ("scale", "fraction_iso", "width", "chi0_deg"))
+                        or self.errors.get("fraction_iso", 0.) > 1.):
+            reasons.append(NOT_IDENTIFIABLE)
         labels = {"fraction_iso": "isotropic fraction at a bound", "width": "width at a bound",
                   "chi0_deg": "direction at a bound"}
         reasons.extend(labels[name] for name in self.at_bound if name in labels)

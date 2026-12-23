@@ -57,10 +57,11 @@ ASSISTANT_RUNTIME_ZH = {
     "The net intensity per pixel at this q in the out-of-plane sector (χ ≈ 0°, along the surface normal) compared "
     "with the in-plane sector (χ ≈ ±90°). OOP: mainly out-of-plane; IP: mainly in-plane; both: alike in the two; "
     "OOP* or IP*: only that sector could be measured (the other is shadowed or off the detector), so nothing is "
-    "compared; neither: seen in neither sector; n/a: not measured at this q, or the sectors cannot be compared.":
+    "compared; neither: seen in neither sector; n/a: not measured at this q, or the sectors cannot be compared; two "
+    "directions: the ring's pole fit finds two directions, whose shares the cell's tooltip gives.":
         "在这个 q 处，面外扇区（χ ≈ 0°，沿表面法线）与面内扇区（χ ≈ ±90°）每像素净强度的比较。OOP：主要在面外；IP：主要在面内；"
         "两者：两个扇区相近；OOP* 或 IP*：只有这个扇区测得到（另一个被遮挡或不在探测器上），无法比较；均未见：两个扇区都没看到；"
-        "未定：这个 q 处没有测到，或两个扇区无法比较。",
+        "未定：这个 q 处没有测到，或两个扇区无法比较；两个取向：该环的极图拟合找到两个取向，单元格的提示给出它们的份额。",
     "mainly out-of-plane": "主要在面外",
     "mainly in-plane": "主要在面内",
     "both sectors (no strong preference)": "两个扇区都有（无明显偏好）",
@@ -488,4 +489,26 @@ ASSISTANT_RUNTIME_ZH = {
         "环 q ≈ {q} Å⁻¹：{f} —— Hermans 取向因子 f 所加权的 χ 范围只测到了 {covered}。鼠标悬停可看详情。",
     "Ring q ≈ {q} Å⁻¹: {f} — only {covered} of the χ range Hermans f weighs is measured ({gaps}). Hover for details.":
         "环 q ≈ {q} Å⁻¹：{f} —— Hermans 取向因子 f 所加权的 χ 范围只测到了 {covered}（{gaps}）。鼠标悬停可看详情。",
+    "no preferred orientation: I(χ) is flat within its errors and f agrees with a random ring over the measured |χ|":
+        "没有择优取向：I(χ) 在误差内是平的，f 与在实测 |χ| 上随机取向的环一致",
+    "a minor part with these planes parallel to the substrate (χ ≈ 0°): {share} % of the ring, FWHM {fwhm}°; the rest is random, so f is close to that of a random ring":
+        "这组晶面平行于基底（χ ≈ 0°）的少量部分：占环的 {share} %，FWHM {fwhm}°；其余为无规取向，所以 f 接近无规取向环的值",
+    "a minor part with these planes perpendicular to the substrate (χ ≈ 90°): {share} % of the ring, FWHM {fwhm}°; the rest is random, so f is close to that of a random ring":
+        "这组晶面垂直于基底（χ ≈ 90°）的少量部分：占环的 {share} %，FWHM {fwhm}°；其余为无规取向，所以 f 接近无规取向环的值",
+    "an oriented part with these planes parallel to the substrate (χ ≈ 0°): {share} % of the ring, FWHM {fwhm}°; the rest is random, so f is close to that of a random ring":
+        "这组晶面平行于基底（χ ≈ 0°）的取向部分：占环的 {share} %，FWHM {fwhm}°；其余为无规取向，所以 f 接近无规取向环的值",
+    "an oriented part with these planes perpendicular to the substrate (χ ≈ 90°): {share} % of the ring, FWHM {fwhm}°; the rest is random, so f is close to that of a random ring":
+        "这组晶面垂直于基底（χ ≈ 90°）的取向部分：占环的 {share} %，FWHM {fwhm}°；其余为无规取向，所以 f 接近无规取向环的值",
+    "two directions: {normal} with these planes parallel to the substrate, {plane} perpendicular, {random} random":
+        "两个取向：{normal} 这组晶面平行于基底，{plane} 垂直于基底，{random} 无规",
+    "two directions":
+        "两个取向",
+    "{shares} (the ring's pole fit). The sectors compare the intensity per pixel ({sector}): crystallites with these planes parallel to the substrate put their intensity into a narrow cone at χ ≈ 0°, those perpendicular spread it round the sample plane, so the out-of-plane sector is brighter than their shares.":
+        "{shares}（该环的极图拟合）。扇区比较的是每个像素的强度（{sector}）：这组晶面平行于基底的晶粒把强度集中在 χ ≈ 0° 的窄锥内，垂直于基底的晶粒把强度分散在整个样品平面方向上，所以面外扇区比它们的份额所显示的更亮。",
+    "With a background constant in χ, f would be {value}.":
+        "背景取为不随 χ 变化的常数时，f 为 {value}。",
+    "no preferred orientation: the pole fit finds no oriented part ({detail}) and f agrees with a random ring over the measured |χ|":
+        "没有择优取向：极图拟合找不到取向部分（{detail}），f 与在实测 |χ| 上随机取向的环一致",
+    "no preferred orientation: f = {f}, as a random ring over the measured χ gives ({iso})":
+        "没有择优取向：f = {f}，与在实测 χ 上随机取向的环给出的值（{iso}）一致",
 }
