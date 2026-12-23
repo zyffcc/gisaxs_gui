@@ -662,6 +662,10 @@ ANALYZE_ZH = {
     "Cleared. Kept for the next frames: {kept}. Change it under Mask & corrections if the next sample differs.":
         "已清空。为接下来的帧保留：{kept}。若下一个样品不同，请在掩膜与校正中更改。",
     "the thickness {value} mm, which the absolute scale needs": "厚度 {value} mm（绝对强度需要它）",
+    "Move the window with the peak":
+        "窗口随峰移动",
+    "One peak on GISAXS frames: each frame's window is the window set up, scaled by the peak's q in the last frame it was fitted well in, so a peak that moves inward as the particles grow stays inside it with its flanks. The table gives each frame's window.":
+        "GISAXS 帧上只有一个峰时：每一帧的窗口是设定的窗口按峰在上一次拟合良好的帧中的 q 缩放而来，所以颗粒长大、峰向内移动时，峰和它的两翼仍留在窗口内。表格给出每一帧的窗口。",
 }
 
 __all__ = ["ANALYZE_ZH"]

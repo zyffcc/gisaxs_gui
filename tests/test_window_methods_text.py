@@ -25,8 +25,8 @@ def test_a_plain_fit_says_its_profiles_and_that_its_sizes_are_lower_bounds() -> 
                            "(weights 1/σ² of the points) with 2 pseudo-Voigt profiles sharing one mixing parameter η "
                            "on a straight-line background.")
     assert "without subtracting an instrumental width, so they are lower bounds" in text
-    assert text.endswith("scaled by max(1, χ²ᵣ); calibration uncertainties of the distance and the wavelength are "
-                         "not included.")
+    assert text.endswith("moved by 5 % of its width. Calibration uncertainties of the distance and the wavelength "
+                         "are not included.")
     assert "halo" not in text and "Xc" not in text
     # At grazing incidence the footprint is not removed either: said once, in the same sentence.
     grazing = window_methods_text({**_record(), "grazing": True})

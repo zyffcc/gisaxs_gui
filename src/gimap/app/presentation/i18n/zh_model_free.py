@@ -177,13 +177,10 @@ MODEL_FREE_ZH = {
     "{d} nm at a broad peak of the horizontal cut (|qy| = {q} Å⁻¹)": "{d} nm，在水平切线的宽峰处（|qy| = {q} Å⁻¹）",
     "{d} nm at a shoulder of the horizontal cut (|qy| = {q} Å⁻¹), no resolved peak":
         "{d} nm，在水平切线的肩部（|qy| = {q} Å⁻¹），没有分辨出的峰",
-    "2π/q* of the strongest side maximum of the horizontal cut, read as Run Automatic Analysis reads it: a length "
-    "scale, not necessarily the distance between particles. A form factor or the tail of the beam makes maxima and "
-    "shoulders too; a model fit gives the distance. The ± comes from the position of the fitted peak.":
-        "水平切线最强侧峰的 2π/q*，与自动分析的读法相同：这是一个长度尺度，不一定是颗粒间距。形状因子或光束拖尾"
-        "也会产生极大和肩部；间距要由模型拟合给出。± 来自拟合峰的位置。",
-    "2π/q* of the innermost broad maximum of the horizontal cut: the correlation peak of particles or domains, about their mean distance (for particles that do not overlap it lies inside the first side maximum of their form factor), or a maximum of their form factor. The form factor and the background under a broad peak move its maximum by more than its statistical error, so it has no ±; a model fit gives the distance with its interval.":
-        "水平切线上最内侧的宽极大的 2π/q*：颗粒或畴的关联峰（约为它们的平均间距；颗粒互不重叠时，它位于形状因子第一个旁极大之内），或它们形状因子的极大。形状因子和宽峰下方的背景使极大位置的移动超过其统计误差，所以不给 ±；间距及其区间要由模型拟合给出。",
+    "2π/q* of the strongest side maximum of the horizontal cut, read as Run Automatic Analysis reads it: a length scale, not necessarily the distance between particles. A form factor or the tail of the beam makes maxima and shoulders too, and a form factor that falls under the peak pulls it inward, so for particles the length is often larger than their centre distance; a model fit gives the distance. The ± comes from the position of the fitted peak.":
+        "水平切线最强侧峰的 2π/q*，与自动分析的读法相同：这是一个长度尺度，不一定是颗粒间距。形状因子或光束拖尾也会产生极大和肩部，在峰下方下降的形状因子还会把峰往内拉，所以对颗粒来说，这个长度常常大于它们的中心间距；间距要由模型拟合给出。± 来自拟合峰的位置。",
+    "2π/q* of the innermost broad maximum of the horizontal cut: the correlation peak of particles or domains, near their mean centre distance but typically larger, since the form factor falls under a broad peak and pulls its maximum inward (for particles that do not overlap it lies inside the first side maximum of their form factor), or a maximum of their form factor. The form factor and the background under a broad peak move its maximum by more than its statistical error, so it has no ±; a model fit gives the distance with its interval.":
+        "水平切线上最内侧的宽极大的 2π/q*：颗粒或畴的关联峰（接近它们的平均中心间距，但通常更大，因为形状因子在宽峰下方下降，把极大往内拉；颗粒互不重叠时，它位于形状因子第一个旁极大之内），或它们形状因子的极大。形状因子和宽峰下方的背景使极大位置的移动超过其统计误差，所以不给 ±；间距及其区间要由模型拟合给出。",
     "none: no side maximum or change of slope of the horizontal cut away from qy = 0":
         "无：水平切线在 qy = 0 以外既没有侧峰，也没有斜率变化",
     "αc = {critical}° (apparent), electron density {rho} e⁻/Å³: the brightest Yoneda band, of the film or the "

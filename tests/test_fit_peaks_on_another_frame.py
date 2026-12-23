@@ -58,10 +58,13 @@ def test_a_broad_peak_of_a_qy_cut_says_how_far_it_moves_with_the_window() -> Non
 
     curve = _cut(0.13, width=0.016)
     result = fit_peaks_in_window(curve, WindowSetup((0.095, 0.17), (0.13,)))
-    assert result.fit.ok and result.rows[0].window_spread is not None and result.rows[0].window_spread > 0
-    assert "q moves by up to" in result.rows[0].note and result.rows[0].window_spread > 2 * result.rows[0].q_err
+    row = result.rows[0]
+    assert result.fit.ok and row.window_spread is not None and row.window_spread > row.fit_q_err > 0
+    assert "how far q moves with each window edge 5 % in or out" in row.note  # (more than the fit's error)
+    assert row.q_err == pytest.approx(np.hypot(row.fit_q_err, row.window_spread))  # both in its ±
     narrow = fit_peaks_in_window(_cut(0.06, width=0.002), WindowSetup((0.035, 0.1), (0.06,)))  # FWHM 8 % of q
-    assert narrow.fit.ok and narrow.rows[0].window_spread is None
+    peak = narrow.rows[0]
+    assert narrow.fit.ok and peak.window_spread < peak.fit_q_err and "window" not in peak.note  # (said only if larger)
 
 
 def test_closed_on_one_frame_and_opened_on_another_it_finds_that_frames_starting_peak(page) -> None:  # noqa: F811

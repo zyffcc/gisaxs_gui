@@ -604,12 +604,16 @@ METHODS_ZH = {
     "Each peak was assigned by |q| alone to the nearest powder reflection of {phases} within "
     "max(3σ(q₀), FWHM/2).":
         "每个峰只按 |q| 指认为 {phases} 在 max(3σ(q₀), FWHM/2) 以内最近的粉末衍射。",
-    "The uncertainties are statistical, from the covariance of the fit scaled by max(1, χ²ᵣ); calibration "
-    "uncertainties of the distance and the wavelength are not included.":
-        "不确定度是统计误差，来自乘以 max(1, χ²ᵣ) 的拟合协方差；不包括距离和波长标定的不确定度。",
-    "The uncertainties are statistical, from the covariance of the fit scaled by the residual "
-    "variance; calibration uncertainties of the distance and the wavelength are not included.":
-        "不确定度是统计误差，来自乘以残差方差的拟合协方差；不包括距离和波长标定的不确定度。",
+    "The uncertainties are statistical, from the covariance of the fit scaled by max(1, χ²ᵣ); those of the peak "
+    "positions also include, in quadrature, the largest shift of each peak with one edge of the window moved by 5 % "
+    "of its width. Calibration uncertainties of the distance and the wavelength are not included.":
+        "不确定度是统计误差，来自乘以 max(1, χ²ᵣ) 的拟合协方差；峰位的不确定度还以平方和方式计入窗口一条边移动其宽度的 5 % 时"
+        "每个峰的最大移动量。不包括距离和波长标定的不确定度。",
+    "The uncertainties are statistical, from the covariance of the fit scaled by the residual variance; those of the "
+    "peak positions also include, in quadrature, the largest shift of each peak with one edge of the window moved by "
+    "5 % of its width. Calibration uncertainties of the distance and the wavelength are not included.":
+        "不确定度是统计误差，来自乘以残差方差的拟合协方差；峰位的不确定度还以平方和方式计入窗口一条边移动其宽度的 5 % 时"
+        "每个峰的最大移动量。不包括距离和波长标定的不确定度。",
     "No methods text: fit the window first.": "还没有方法段落：请先拟合这个窗口。",
     # Pole Figure ▸ Crystal orientation (from phase) ▸ Copy Methods Text (``shared/orientation_methods.py``)
     "The crystal orientation of {phase} was fitted jointly to the azimuthal profiles of its {n} assigned rings "
@@ -839,4 +843,6 @@ METHODS_ZH = {
     "gold (Au)": "金（Au）",
     "corundum (Al2O3)": "刚玉（Al2O3）",
     "chromium oxide (Cr2O3)": "氧化铬（Cr2O3）",
+    "In each frame the window was the one above scaled by q_k/q_1, with q_1 the position of the peak in the first frame it was fitted well in and q_k its position in the last earlier frame in which it stayed inside its limits, had an area of at least 3 times its error, moved by at most 25 % and changed its FWHM at most 2.5-fold; the window moved from {first} to {last} Å⁻¹.":
+        "每一帧的窗口是上述窗口乘以 q_k/q_1，其中 q_1 是峰在第一个拟合良好的帧中的位置，q_k 是此前最后一个满足以下条件的帧中的峰位：峰在限制以内、面积至少为误差的 3 倍、移动不超过 25 %、半高宽变化不超过 2.5 倍；窗口从 {first} 移到 {last} Å⁻¹。",
 }

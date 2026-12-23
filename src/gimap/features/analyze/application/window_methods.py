@@ -14,6 +14,8 @@ from typing import Any, Callable, Mapping, Optional, Sequence
 
 from src.gimap.shared.methods_text import SENTENCES, Listing, Phrase, render, value_range
 
+from .peak_window_follow import moved_windows
+
 FITTED = ("The peaks in q = {low}–{high} Å⁻¹ of the curve {curve} were fitted by {method} with {profiles} on a "
           "straight-line background.")
 FITTED_LATERAL = ("The peaks in q_y = {low}–{high} Å⁻¹ of the curve {curve} were fitted by {method} with {profiles} "
@@ -77,10 +79,13 @@ SECOND_PEAKS = ("At this incidence angle the substrate reflects about {weight} %
 ASSIGNED = "Each peak was assigned to the nearest powder reflection of {phases} within max(3σ(q₀), FWHM/2)."
 ASSIGNED_BY_Q = ("Each peak was assigned by |q| alone to the nearest powder reflection of {phases} within "
                  "max(3σ(q₀), FWHM/2).")
-ERRORS = ("The uncertainties are statistical, from the covariance of the fit scaled by max(1, χ²ᵣ); calibration "
-          "uncertainties of the distance and the wavelength are not included.")
+ERRORS = ("The uncertainties are statistical, from the covariance of the fit scaled by max(1, χ²ᵣ); those of the "
+          "peak positions also include, in quadrature, the largest shift of each peak with one edge of the window "
+          "moved by 5 % of its width. Calibration uncertainties of the distance and the wavelength are not included.")
 ERRORS_UNWEIGHTED = ("The uncertainties are statistical, from the covariance of the fit scaled by the residual "
-                     "variance; calibration uncertainties of the distance and the wavelength are not included.")
+                     "variance; those of the peak positions also include, in quadrature, the largest shift of each "
+                     "peak with one edge of the window moved by 5 % of its width. Calibration uncertainties of the "
+                     "distance and the wavelength are not included.")
 NO_FIT = "No methods text: fit the window first."
 
 
@@ -212,6 +217,10 @@ BATCH_FIRST = ("The same fit was made in each of the {n} frames: each started fr
                "set in the window when its fit did not, the better of the two kept.")
 BATCH_FRESH = "The same fit was made in each of the {n} frames, each frame started from the peaks set in the window."
 BATCH_STARTS = {"previous": BATCH_PREVIOUS, "first": BATCH_FIRST, "fresh": BATCH_FRESH}
+BATCH_MOVED = ("In each frame the window was the one above scaled by q_k/q_1, with q_1 the position of the peak in "
+               "the first frame it was fitted well in and q_k its position in the last earlier frame in which it "
+               "stayed inside its limits, had an area of at least 3 times its error, moved by at most 25 % and changed "
+               "its FWHM at most 2.5-fold; the window moved from {first} to {last} Å⁻¹.")
 BATCH_FAILED = "It failed in {failed} of them (named in the table)."
 BATCH_FAILED_ONE = "It failed in one of them (named in the table)."
 BATCH_TIME_STEP = "Frame n was placed at (n − 1) × {step} s, a constant interval entered for the run."
@@ -227,10 +236,15 @@ def batch_window_text(first_fit: Optional[Mapping[str, Any]], frames: Sequence[M
     failed = sum(1 for frame in frames if frame.get("state") != "ok")
     if not sentences or failed == len(frames):
         return ""
+    first, last = moved_windows(frames)
     if len(frames) > 1:
         sentences.insert(1, Phrase(BATCH_STARTS.get(start, BATCH_PREVIOUS), {"n": len(frames)}))
+        if first is not None:  # (one peak on GISAXS frames: the window moved with it)
+            sentences.insert(2, Phrase(BATCH_MOVED, {"first": f"{first[0]:.4g}–{first[1]:.4g}",
+                                                     "last": f"{last[0]:.4g}–{last[1]:.4g}"}))
     if failed:
-        sentences.insert(2, Phrase(BATCH_FAILED_ONE if failed == 1 else BATCH_FAILED, {"failed": failed}))
+        place = 3 if first is not None and len(frames) > 1 else 2
+        sentences.insert(place, Phrase(BATCH_FAILED_ONE if failed == 1 else BATCH_FAILED, {"failed": failed}))
     step = _number(time_step_s)
     if step is not None and step > 0:
         sentences.append(Phrase(BATCH_TIME_STEP, {"step": f"{step:g}"}))

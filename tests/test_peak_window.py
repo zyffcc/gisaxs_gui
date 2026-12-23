@@ -11,7 +11,7 @@ import pytest
 from src.gimap.features.analyze.application.peak_window import (
     seed_search,
     TABLE_COLUMNS, AmorphousCurve, WindowCurve, WindowSetup, find_seeds, fit_peaks_in_window, read_amorphous_curve,
-    relative_areas, table_rows,
+    chi2_note, relative_areas, table_rows,
 )
 from src.gimap.features.analyze.domain.peak_fit import shape
 from src.gimap.features.analyze.application.peak_window_footprint import AS_WIDE_SIZE, NOT_SIGNIFICANT_SIZE
@@ -134,7 +134,7 @@ def test_the_use_case_adds_d_sizes_and_a_record(tmp_path) -> None:
     assert "lower bound" in first.size_note
     record = result.record()
     assert record["crystallinity"]["Xc"] == pytest.approx(truth, abs=0.02) and record["setup"]["halo"] == "broad Gaussian"
-    assert len(table_rows(result)[0]) == len(TABLE_COLUMNS) == 16
+    assert len(table_rows(result)[0]) == len(TABLE_COLUMNS) == 17
     shares = relative_areas(result.rows)
     assert max(shares) == pytest.approx(100.0) and all(0 < share <= 100 for share in shares)
     assert [row[TABLE_COLUMNS.index("area (% of largest)")] for row in table_rows(result)] == pytest.approx(shares)
@@ -295,11 +295,11 @@ def test_a_peak_whose_width_is_not_determined_has_no_size_and_no_halo_verdict() 
     assert weak.size_note in (NOT_SIGNIFICANT_SIZE, AS_WIDE_SIZE) and "halo" not in weak.size_note
 
 
-def test_a_peak_the_shape_does_not_describe_says_how_far_it_moves_with_the_window():
-    """A strong asymmetric peak (a tail on its high-q side) fitted as one pseudo-Voigt: χ²ᵣ is far above 1 and the
-    scaled ± say little, so each peak's note gives how far q moves with the window 10 % narrower or wider at each
-    edge. A peak the shape describes has no such note. Invented counts."""
-    from src.gimap.features.analyze.application.peak_window import WINDOW_SPREAD
+def test_every_peak_has_its_window_spread_in_its_error():
+    """A strong asymmetric peak (a tail on its high-q side) fitted as one pseudo-Voigt: χ²ᵣ is far above 1, the ± are
+    scaled by √χ²ᵣ and combined with how far q moves with each window edge 5 % in or out; a peak the shape describes
+    has its spread measured as well. Neither moves by more than its fit's error, so no note says so. Invented
+    counts."""
 
     q = np.linspace(0.05, 0.17, 600)
     tail = np.where(q > 0.1075, np.exp(-(q - 0.1075) / 0.004), 0.0) * 0.4
@@ -311,18 +311,22 @@ def test_a_peak_the_shape_does_not_describe_says_how_far_it_moves_with_the_windo
     assert result.fit.chi2_red > 10
     (row,) = result.rows
     assert row.window_spread is not None and row.window_spread > 0
-    assert "with the window 10 % narrower or wider at each edge" in row.note
-    assert WINDOW_SPREAD.split("{")[0] in row.note  # “q moves by up to”
+    assert row.q_err == pytest.approx(math.hypot(row.fit_q_err, row.window_spread))
+    assert row.d_err == pytest.approx(row.d * row.q_err / row.q)
+    assert "include how far each peak moves with the window's edges" in chi2_note(result.fit.chi2_red)
     symmetric = 2e5 * np.exp(-0.5 * ((q - 0.1075) / 0.0015) ** 2) + 500.0
     plain = WindowCurve("radial", "Full ring", q, symmetric + np.random.default_rng(4).normal(0.0, np.sqrt(symmetric)),
                         np.sqrt(symmetric), "calibrant.edf")
     fitted = fit_peaks_in_window(plain, WindowSetup((0.092, 0.122), (0.1075,), profile="gaussian", curve="radial"))
-    assert fitted.fit.chi2_red < 2 and fitted.rows[0].window_spread is None and "window" not in fitted.rows[0].note
+    peak = fitted.rows[0]
+    assert fitted.fit.chi2_red < 2 and peak.window_spread is not None and "window" not in peak.note
+    assert peak.q_err == pytest.approx(peak.fit_q_err, rel=0.01)  # (the window moves it far less than its error)
 
 
 def test_the_window_spread_is_named_by_the_axis_and_not_measured_without_a_window_to_move():
-    """Along a q-box cut the note names the axis and 2π/|axis|; a window that spans the whole curve with a peak near
-    its edge has no window to move to, so no spread (not a spread of 0); a peak below its significance gets none."""
+    """Along a q-box cut the note names the axis and 2π/|axis|; a window that spans the whole curve with peaks near
+    both its edges has no window to move to, so no spread (not a spread of 0); a peak below its significance gets
+    none; a peak that moves by more than 15 % of its q is decided by the window."""
     from dataclasses import replace
 
     from src.gimap.features.analyze.application.peak_window import _window_spread, _with_window_spread
@@ -333,11 +337,25 @@ def test_the_window_spread_is_named_by_the_axis_and_not_measured_without_a_windo
     result = fit_peaks_in_window(curve, WindowSetup((0.092, 0.122), (0.1075,), curve="radial"))
     row = result.rows[0]
     (along,) = _with_window_spread(result.rows, [2e-5], "qz")
-    assert along.note.endswith("qz moves by up to 2e-05 Å⁻¹ (2π/|qz| by " + f"{row.d * 2e-5 / row.q:.2g}"
-                               + " Å) with the window 10 % narrower or wider at each edge")
+    stat = f"{row.q_err:.2g}"
+    assert along.note.endswith(f"the ± combines the fit's ±{stat} Å⁻¹ with ±2e-05 Å⁻¹, how far qz moves with each "
+                               f"window edge 5 % in or out (2π/|qz| by {row.d * 2e-5 / row.q:.2g} Å)")
+    assert along.fit_q_err == row.q_err and along.q_err == pytest.approx(math.hypot(row.q_err, 2e-5))
     (no_spacing,) = _with_window_spread((replace(row, d=math.nan),), [2e-5])
-    assert no_spacing.note.endswith("q moves by up to 2e-05 Å⁻¹ with the window 10 % narrower or wider at each edge")
-    (absent,) = _with_window_spread((replace(row, note=NOT_SIGNIFICANT),), [2e-5])
+    assert no_spacing.note.endswith("±2e-05 Å⁻¹, how far q moves with each window edge 5 % in or out")
+    (absent,) = _with_window_spread((replace(row, note=NOT_SIGNIFICANT, window_spread=None),), [2e-5])
     assert absent.note == NOT_SIGNIFICANT and absent.window_spread is None
-    whole = WindowSetup((float(q[0]), float(q[-1])), (float(q[3]),), curve="radial")
+    (decided,) = _with_window_spread(result.rows, [0.2 * row.q])
+    assert "the window decides this position: q moves by 20 %" in decided.note
+    # every refit failed: said, not left as a small ±; a centre at the window's edge gets nothing (no position)
+    (failed,) = _with_window_spread(result.rows, [])
+    assert failed.note.endswith("how far q moves with the window's edges is not known (the fits with an edge moved "
+                                "5 % failed): the ± is the fit's statistical error only")
+    assert failed.q_err == row.q_err
+    from src.gimap.features.analyze.domain.peak_window import AT_EDGE
+
+    at_edge = replace(row, note=AT_EDGE)
+    (edge,) = _with_window_spread((at_edge,), [2e-5])
+    assert edge == at_edge
+    whole = WindowSetup((float(q[0]), float(q[-1])), (float(q[3]), float(q[-4])), curve="radial")
     assert _window_spread(curve, whole, result.fit, lambda window: result.fit) is None

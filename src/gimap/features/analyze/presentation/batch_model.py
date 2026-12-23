@@ -74,6 +74,7 @@ from ..application import (
     written_kinds,
 )
 from ..application.batch_fit import START_FRESH, ChainedStarts, chain_frame
+from ..application.peak_window_follow import WindowFollower, followed_line, with_window
 from ..application.batch_report import SHARES_PANEL
 from ..application.fit_trend import STANDS_OUT
 from ..application.batch_orientation import (
@@ -325,6 +326,7 @@ class BatchModelMixin:
             if self.peak_window_setup is None:
                 raise ValueError("Set up the window first: Curves ▸ Fit Peaks in a Window…, then Use in Batch Export.")
             run.window_setup = self.peak_window_setup
+            run.window_follower = WindowFollower.start(run.window_setup) if choices.fit_follow else None
             chain = self.chained_starts  # (kept for a resumed batch or more frames of the same setup and rule)
             if chain is None or not chain.matches(run.window_setup, choices.fit_start):
                 self.chained_starts = ChainedStarts(run.window_setup, choices.fit_start)
@@ -488,30 +490,45 @@ class BatchModelMixin:
     def _window_outcome(self, outcome: FrameOutcome, run: "BatchRun") -> list[Path]:
         """The window of one frame fitted from the previous (or first) frame's values; its row, preview and curve."""
         setup, label, written = run.window_setup, outcome.label, []
-        result, reason = None, ""
+        result, reason, moved = None, "", []
+        curve = outcome.window_curve
+        follower = run.window_follower if curve is not None and curve.small_angle else None
+        if follower is not None:  # (GISAXS, one peak: the window moves with it)
+            frame_setup, moved = follower.setup_for(outcome.window_curve)
+            if frame_setup is None:
+                reason = moved.pop()
+            setup = frame_setup or setup
         if outcome.window_curve is None:
             reason = NO_WINDOW_CURVE.format(curve=setup.curve_title or setup.curve)
-        else:
+        elif not reason:  # (a reason: the moved window holds too few points)
             chain = self.chained_starts
-            if chain is not None and chain.matches(setup, run.starts.start):  # (this frame's start, for a trial)
+            if chain is not None and chain.matches(run.window_setup, run.starts.start):  # (its start, for a trial)
                 source, index = outcome_ref(outcome)
                 chain.remember(chain_frame(source, index, outcome.metadata.get("summed_frames")), run.starts)
             result = with_saturation(fit_peaks_in_window(outcome.window_curve, setup,
                                                          start=run.starts.for_key(WINDOW_KEY),
                                                          sectors=getattr(outcome, "window_sectors", None)),
                                      getattr(outcome, "window_saturated", ()), outcome.window_curve.q)
+            rejected = follower.update(result) if follower is not None else []  # (a jump: another peak)
+            moved += rejected
             begin = clean_start(result)
-            if begin is not None:  # the next frame starts from the last clean fit (``clean``)
+            if begin is not None and not rejected:  # the next frame starts from the last clean fit (``clean``)
                 run.starts.remember(WINDOW_KEY, begin)
             if not result.ok:
                 reason = result.fit.message
-        values = window_row(label, setup, result, reason)
+        small = bool(outcome.window_curve.small_angle) if outcome.window_curve is not None else is_gisaxs(run)
+        values = window_row(label, setup, result, reason, small_angle=small)  # (GISAXS: 2π/q in nm)
+        if follower is not None:
+            values = with_window(values, setup.window, moved)
         run.fit_table.add(values, outcome.number, outcome_ref(outcome))
         self._remember_batch_preview(run, window_preview(outcome, result, values))
         fitted = result is not None and result.ok
         if fitted and run.window_first_fit is None:  # (how every frame was fitted, for the README's paragraph)
             run.window_first_fit = result.record()
-        run.fit_frames.append({"frame": label, "state": "ok" if fitted else "failed", "reason": reason,
+        chi2 = float(result.fit.chi2_red) if fitted and result.fit.weighted else None
+        run.fit_frames.append({"frame": label, "number": outcome.number, "state": "ok" if fitted else "failed",
+                               "window": tuple(setup.window) if follower is not None else None,
+                               "reason": reason, "chi2": chi2 if chi2 is not None and math.isfinite(chi2) else None,
                                "xc_determined": bool(fitted and math.isfinite(values["Xc"])) if "Xc" in values else None,
                                "texture": result.texture.summary() if fitted and result.texture is not None else {},
                                "substrate": bool(fitted and result.substrate_note),
@@ -693,7 +710,8 @@ class BatchModelMixin:
         # The halves a fit takes of the cut: of a batch of GISAXS frames only (an I(q) has none).
         halves = choices.fit_halves if is_gisaxs(run) else None
         if run.fit_table is not None and run.fit_table.rows:
-            comments = window_comments(run.window_setup, choices.fit_start, run.fit_frames) if choices.fit == FIT_WINDOW else (
+            comments = [*window_comments(run.window_setup, choices.fit_start, run.fit_frames),
+                        *filter(None, [followed_line(run.fit_frames)])] if choices.fit == FIT_WINDOW else (
                 numbers_comments(run.fit_table.rows, run.fit_frames) if choices.fit == FIT_NUMBERS else None) or (
                 orientation_comments(run.orientation_setup, run.fit_table.rows,
                                      exposure_divided=all(frame.get("exposure_divided") for frame in run.fit_frames),

@@ -973,6 +973,23 @@ the end of this version before you update.
   determined (no significant peak; the fit ended at …)*). A width at its limit reads *not determined (limit …)*, without a ±. The saved
   table, the Batch Export tables and the record leave these values empty and say where the fit stopped; such a peak
   is not indexed and does not enter the peak positions or the calibration line check.
+- **The window spread is in every ±.** Fit Peaks in a Window repeats each fit with every edge of the window moved 5 %
+  of its width in or out, and combines the largest shift of each peak with the fit's error in the ± of q and d (a
+  `q window spread` column gives the shift). A peak's note gives both parts when the window moves it more than the fit's
+  error, and says that the window decides the position when it moves by more than 15 % of q.
+- **Lengths of a GISAXS frame in nm.** Fit Peaks in a Window, its batch tables and the Series trace give the length
+  2π/q of a peak on a GISAXS frame in nm (**2π/q (nm)**, `2pi/q (nm)`, **Peak length 2π/q (nm)**), as the results
+  give every other length there; the frames of GIWAXS and transmission keep d in Å.
+- **Frames the window fit does not follow are named.** A batch fit of peaks in a window names the frames whose χ²ᵣ
+  exceeds 10, at the end of the run and in a CHECK line of the README, with the advice to narrow the window around
+  the peak.
+- **The batch window moves with a GISAXS peak.** On GISAXS frames with one peak and no halo, Batch Export scales the
+  window by the peak's q in the last frame it was fitted well in (**Move the window with the peak**, on by default),
+  so the correlation peak of growing islands stays inside it as it moves inward and narrows. The table gives each
+  frame's window; a peak that jumps by more than 25 % keeps the window, with a note.
+- **Why 2π/q\* exceeds the centre distance.** The tooltip of the in-plane length says that for particles it is often
+  larger than their centre distance, since a form factor that falls under a broad peak pulls its maximum inward;
+  Physics and Methods 8.4 derives the shift and its limits.
 - **2π/q\* reads the innermost broad maximum.** Of several broad maxima of the horizontal cut, the innermost gives
   the in-plane length (the correlation peak of particles that do not overlap lies inside the first side maximum of
   their form factor); a more significant maximum farther out is named after it with its own 2π/q, as another length
@@ -986,8 +1003,8 @@ the end of this version before you update.
   peak that moved gets its starting peak where it now is, a frame without a peak in the window gets none. Without a halo, a broad maximum that fills the window (the
   correlation peak of particles on a cut along qy) gets a starting peak when it stands 5σ above the line through the
   window's ends. On a cut along qy a broad peak's note speaks of the spread of the particles' distances and of
-  2π/FWHM as the length over which their positions stay correlated, not of crystallites or amorphous order. Such a
-  broad peak also says how far its q moves with the window 10 % narrower or wider at each edge, at any χ²ᵣ.
+  2π/FWHM as the length over which their positions stay correlated, not of crystallites or amorphous order. How far
+  such a broad peak moves with the window is part of its ±.
 - **The Measure dialog says when a band-based αi comes out low.** The αi the Yoneda band gives for each material
   comes with the note that particles pull the band's brightest row below the critical angle as they grow, so on a
   late frame of a growth these values are low; the reflected beam and the shadow edge do not depend on the band.
@@ -1250,9 +1267,9 @@ the end of this version before you update.
   defaults taken are under Decisions.
 - **Fit Peaks in a Window.** A peak added where there is none shows where it ended without digits it does not have;
   the series line says that L₀ (integral breadths, K = 1) and the per-peak L (FWHM, K = 0.9) are compared only with
-  their own kind. The old lamellar ratio hint is gone: orders of one spacing follow only the Layer period rule. When
-  χ²ᵣ is above 10, each peak's note says how far q (and d) moves with the window 10 % narrower or wider at each edge;
-  give the larger of that and the ± (neither includes a bias from the peak's shape or the calibration). The note on
+  their own kind. The old lamellar ratio hint is gone: orders of one spacing follow only the Layer period rule. The
+  ± of q and d include how far each peak moves with the window's edges (neither part includes a bias from the
+  peak's shape or the calibration). The note on
   the ± says that the calibration's beam centre and tilt move each ring differently, on the standard by as much as
   its line check finds. When the geometry is a calibration made in GIMaP and unchanged, a line gives that check
   (*within 0.077 % of their q* on the public silver behenate frame, with the q range of the standard's lines), also
@@ -2222,6 +2239,9 @@ the end of this version before you update.
 
 ### Automatic analysis and AI
 
+- **An open radius says how to settle it.** On the GISAXS result, the row of a radius the cut does not determine ends
+  with the next step when no shape was given: choose the particle shape you know under Particle shape (GISAXS) and
+  run again.
 - **Shape misfits on a calibrant are no point to check.** On a standard's frame whose rings lie on its lines, peaks
   flagged only as shape misfits make the Peaks row read *with a shape misfit, usual on the strong rings of a
   calibrant* instead of a point to check; another flag, or rings off the lines, still asks for a look.
@@ -2491,6 +2511,8 @@ the end of this version before you update.
 
 ### Analyze: series
 
+- **Stages that change with a new map are said.** When a new map of the same frames gives other stages (a Batch
+  Export builds the map again with the cut it followed), a message names the stages before and now.
 - **Frames that slipped together.** Three or more frames in a row whose αi, measured in each frame, lies on the same
   side of the angle entered are named together when their mean differs, with that mean and its error (*Frames 9–12
   give αi = 0.3795 ± 0.0031° together …*), also when each frame alone differs by less than 0.03°.

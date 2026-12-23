@@ -88,7 +88,7 @@ def test_a_cut_along_qz_far_from_q_names_its_columns_and_gives_no_size() -> None
         assert row.size_nm is None and not row.size_lower_bound
         assert row.size_note == ACROSS_SIZE.format(value=f"{2.0 * math.pi * setup.shape_factor / row.fwhm / 10.0:.3g}")
     columns = table_columns(result)
-    assert columns[1:5] == ["qz (1/A)", "qz err (1/A)", "2pi/|qz| (A)", "2pi/|qz| err (A)"]
+    assert columns[1:6] == ["qz (1/A)", "qz err (1/A)", "qz window spread (1/A)", "2pi/|qz| (A)", "2pi/|qz| err (A)"]
     assert "L along qz (nm)" in columns and "d (A)" not in columns
     comments = "\n".join(table_comments(result))
     assert "window: qz = 0.2 to 0.6 1/A" in comments and "q box: q∥ = 1 to 1.2 1/A, qz = 0.2 to 0.6 1/A" in comments
@@ -171,7 +171,7 @@ def test_a_cut_along_negative_q_parallel_gives_a_positive_spacing_and_none_at_ze
     far, zero = result.rows
     assert far.q == pytest.approx(-1.0, abs=0.003) and far.d == pytest.approx(2.0 * math.pi / abs(far.q))
     assert math.isnan(zero.d) and math.isnan(zero.d_err)
-    assert table_columns(result)[3] == "2pi/|qpar| (A)"
+    assert table_columns(result)[4] == "2pi/|qpar| (A)"
     # a range with a negative end reads "−1.2 to 0.2", not "-1.2–0.2" (a novice could not read "-0.140–-0.060")
     text = window_methods_text(result.record())
     assert "q∥ = −1.2 to 0.2 Å⁻¹ of a cut along q∥ through the q box q∥ = −1.2 to 0.2 Å⁻¹, q_z = 0–0.05 Å⁻¹" in text
@@ -196,7 +196,7 @@ def test_the_q_box_i_of_q_keeps_d_and_its_columns_and_no_curve_of_a_box_has_a_ha
     result = fit_peaks_in_window(curve, WindowSetup((1.0, 2.0), (1.5,), halo=HALO_GAUSSIAN, curve="box_q"))
     assert result.ok and not result.axis and result.fit.halo is None and result.setup.halo == "none"
     assert result.rows[0].d == pytest.approx(2.0 * math.pi / result.rows[0].q)
-    assert table_columns(result)[1:4] == ["q (1/A)", "q err (1/A)", "d (A)"]
+    assert table_columns(result)[1:5] == ["q (1/A)", "q err (1/A)", "q window spread (1/A)", "d (A)"]
     assert "q box: q∥ = 0 to 0.3 1/A" in "\n".join(table_comments(result))
 
 

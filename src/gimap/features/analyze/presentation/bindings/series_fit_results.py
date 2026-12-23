@@ -20,7 +20,8 @@ from src.gimap.shared.numbers import format_number
 
 from ...application import FIT_NONE, FIT_NUMBERS, FrameFitPreview
 from ...application.batch_gisaxs_numbers import found_numbers, numbers_state
-from ...application.fit_trend import is_change, peak_name, stands_out_in, trend_keys, trend_values, weak_rows
+from ...application.fit_trend import (is_change, is_spacing, peak_name, spacing_error_name, spacing_unit, stands_out_in,
+                                      trend_keys, trend_values, weak_rows)
 from ...domain import GISAXS, GIWAXS
 from ..batch_texts import model_value_text, spacing_text
 from ..series_texts import grazing_note, grazing_text
@@ -95,7 +96,7 @@ def parameter_label(column: str) -> str:
         return tr(COLUMN_WORDS[column])
     if is_change(column):
         return f"{peak_name(column)} Δd/d₀ (%)"
-    text = column.replace("(1/A)", "(Å⁻¹)").replace(" (A)", " (Å)")
+    text = column.replace("(1/A)", "(Å⁻¹)").replace(" (A)", " (Å)").replace("2pi/q", "2π/q")
     if column.split()[-1:] and column.split()[-1] in ("R", "D", "h"):
         text += " (nm)"
     if PEAK_NUMBER.match(column) and (column.endswith(" area") or column.endswith(" area in window")):
@@ -154,8 +155,8 @@ def _cell_text(column, value, row, interval=None) -> str:
         return model_value_text(value, interval)
     if column.endswith(" err"):
         error = value
-    elif column.endswith(" d (A)"):
-        target = column.removesuffix(" d (A)")
+    elif is_spacing(column):
+        target = peak_name(column)
         return spacing_text(value, row.get(target + " q (1/A)"), row.get(target + " q err"), value_only=True)
     else:
         error = row.get(column.removesuffix(" (1/A)") + " err")
@@ -474,7 +475,7 @@ class SeriesFitResultsMixin:
             lines.append(tr(ERROR_NOTE))
         if shown_weak.any():
             lines.append(trf(WEAK_NOTE, n=int(shown_weak.sum())))
-        if is_change(key) or str(key).endswith(" d (A)") or str(key).endswith(" q (1/A)"):
+        if is_change(key) or is_spacing(key) or str(key).endswith(" q (1/A)"):
             lines.extend(self._series_fit_spacing_caveat())
         self.series_fit_trend_note.setText("\n".join(lines))
         self.series_fit_trend_note.setVisible(bool(lines))
@@ -534,8 +535,8 @@ class SeriesFitResultsMixin:
         along, axis = self._series_fit_axis(entries), self._batch_frame_axis()
         found = trend_values([entry.values if entry.ok else None for entry in entries], key)
         name = f"{peak_name(key)} dd/d0 (%)" if is_change(key) else str(key)
-        error_name = (f"{peak_name(key)} dd/d0 err (%)" if is_change(key) else f"{peak_name(key)} d err"
-                      if str(key).endswith(" d (A)") else found.error_column)  # (as in the batch's peak table)
+        error_name = (f"{peak_name(key)} dd/d0 err (%)" if is_change(key) else spacing_error_name(key)
+                      if is_spacing(key) else found.error_column)  # (as in the batch's peak table)
         extra = [column for column in (("f sys low", "f sys high") if key == "f measured" else ())
                  if any(column in entry.values for entry in entries)]
         x_column = axis.column if along is not None and axis is not None else "x"
@@ -563,11 +564,13 @@ class SeriesFitResultsMixin:
             reference = entries[found.reference]
             known = found.d0_error is not None and math.isfinite(found.d0_error)
             comments.append(f"dd/d0 = 100 (d/d0 - 1) against frame {reference.label}, the first fitted: d0 = "
-                            f"{found.d0:.6g}" + (f" +- {found.d0_error:.2g}" if known else "") + " A" +
+                            f"{found.d0:.6g}" + (f" +- {found.d0_error:.2g}" if known else "")
+                            + f" {spacing_unit(str(key).removeprefix('change:'))}" +
                             ("; its err combines the 1-sigma errors of d and d0 (Physics and Methods 11.20)"
                              if found.errors is not None else ""))
-        elif str(key).endswith(" d (A)") and found.errors is not None:
-            comments.append("d err = d * q err / q (1 sigma)")
+        elif is_spacing(key) and found.errors is not None:
+            comments.append("d err = d * q err / q (1 sigma)" if spacing_unit(key) == "A"
+                            else "2pi/q err = (2pi/q) * q err / q (1 sigma)")
         if along is not None:
             comments.append(f"{x_column}: the frame axis of the Series map" + (f" ({axis.line})" if axis else ""))
         if "f sys low" in extra:

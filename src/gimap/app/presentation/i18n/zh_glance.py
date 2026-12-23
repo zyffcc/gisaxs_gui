@@ -146,4 +146,6 @@ GLANCE_ZH = {
         "找到 {n} 个 · {k} 个峰形不符，这在标样的强环上很常见",
     "With many counts a slight asymmetry of a ring shows as a shape misfit (χ²_r above 10). The positions are approximate, their ± scaled by √χ²_r, and the Calibration standard row found them on the standard's lines; the peak table marks each one.":
         "计数很多时，环的轻微不对称就会显示为峰形不符（χ²_r 大于 10）。峰位是近似的，± 已按 √χ²_r 放大；“标定标样”一行已确认它们落在标样的谱线上；峰表逐个标出了它们。",
+    "if you know the particle shape (SEM, TEM), choose it under Particle shape (GISAXS) and press Run Again with These Answers":
+        "如果你知道颗粒形状（SEM、TEM），在颗粒形状（GISAXS）中选择它，再按用这些答案再运行一次",
 }

@@ -191,7 +191,7 @@ def test_a_cut_along_qy_has_no_halo_no_footprint_and_a_lateral_size(page) -> Non
     assert dialog.crystallinity_label.isHidden()
     assert "hexagonally packed cylinders" in dialog.details_label.text()
     assert "in-plane spacings only" in dialog.details_label.text()
-    assert "statistical only" in dialog.details_label.text()  # what the ± leave out
+    assert "none includes the calibration" in dialog.details_label.text()  # what the ± leave out
     size = dialog.peak_table.item(0, 5)
     assert size.text().startswith("≥") and size.toolTip().startswith("≥: a lower bound")
 

@@ -3250,16 +3250,25 @@ peaks of the window. A_k is the integrated intensity of peak k. The halo is a un
 measured amorphous curve I_ref interpolated linearly onto the points and scaled by s, not shifted. The fit is weighted
 least squares with the curve's σ as in §7.4; the covariance is scaled by max(1, χ²ᵣ). A curve without σ is fitted
 unweighted, and the covariance is scaled by χ²ᵣ, which is then the residual variance; the notes on χ²ᵣ below are not
-given for it. Above χ²ᵣ = 10 the scaled errors still assume the model's shape, and on a cut along q_y a peak broader
-than 15 % of its q (a correlation peak, often as wide as its window) trades off against the straight background, so
-in both cases the window is refitted with each
-edge moved inward and outward by 10 % of its width (from the first fit; an inward window that would leave out a
-starting position is skipped), and each peak's note gives the largest |Δq| (and d·|Δq|/q) over the windows that keep
-the same peaks. The spread measures how much the window and the background under it move a peak, not the bias of
+given for it. The statistical error assumes that the window and the straight background under it are right: a
+curved background, a neighbour's tail or, on a cut along q_y, a peak broader than 15 % of its q (a correlation peak,
+often as wide as its window) move the peak with the window even at χ²ᵣ ≈ 1. So every fit is refitted with each edge
+of the window moved alone inward and outward by 5 % of its width (from the first fit; an edge moved inward past a
+starting position is skipped), and the largest |Δq| of each peak over the windows that keep the same peaks, its
+window spread s_w, enters its error:
+
+```text
+σ_q = √( σ_fit² + s_w² ),   σ_d = d σ_q / q                                                      (7.53a)
+```
+
+σ_fit is the statistical error above. A peak's note gives both parts when s_w exceeds σ_fit, and says that the window
+decides the position when s_w exceeds 15 % of q. When every refit with a moved edge fails, the note says so and the ±
+is σ_fit alone; a peak whose centre stopped at an edge of the window has no position, and gets no s_w. The saved table and the batch tables give s_w in its own column
+(`q window spread`). The spread measures how much the window and the background under it move a peak, not the bias of
 its shape. Neither contains the calibration: on the public silver-behenate frame (pseudo-Voigt, windows of
-±0.012 Å⁻¹) the first order gives d = 58.437 ± 0.011 Å and moves by 0.0077 Å with the window, but lies 0.073 % from
-the spacing of the second and third orders, about four times its scaled σ and as large as the largest |Δq/q| of the
-calibration's line check (0.077 %).
+±0.012 Å⁻¹) the first order gives d = 58.437 Å with σ_fit = 0.011 Å (scaled by √χ²ᵣ), but lies 0.073 % from the spacing
+of the second and third orders, about four times σ_fit and as large as the largest |Δq/q| of the calibration's line
+check (0.077 %).
 
 Each c_k stays between the midpoints to its neighbours' starting positions (two peaks cannot swap) and inside the
 window; starting positions closer than one point step to the one before are fitted as one peak, and the result names
@@ -3269,8 +3278,8 @@ w_h runs from max(halo_min_fwhm, 3 × the widest
 starting peak width, 4 point steps) to twice the window, with halo_min_fwhm = 0.25 Å⁻¹ by default (the amorphous halo
 of a polymer or a glass is about 0.3–0.6 Å⁻¹ wide). With a halo, b_lo and b_hi are ≥ 0: a broad halo and a background
 that falls below zero would otherwise trade off. The starting widths and areas of the peaks are measured on the curve
-above its lower envelope (a grey opening, smoothed), which follows a halo. The errors are statistical (σ of the points, scaled by √χ²ᵣ above 1);
-the calibration moves q and d too and is not in them: its distance and λ every peak alike, its beam centre and tilt
+above its lower envelope (a grey opening, smoothed), which follows a halo. The errors of FWHM, area and L are statistical (σ of the points, scaled by √χ²ᵣ above
+1), those of q and d add the window spread (7.53a); the calibration moves q and d too and is in none of them: its distance and λ every peak alike, its beam centre and tilt
 each line differently: on the standard by as much as its line check (3.4) finds, on a partial arc or beyond the
 standard's lines possibly more. When the frame's geometry is still a fitted calibration with a line check (3.5), the
 dialog, the table's `#` lines and the record (`calibration_line_check`) give its largest |Δq/q| and the q range of the
@@ -3303,6 +3312,26 @@ whose fit was clean: fitted, Xc determined, and no peak at a limit of its width 
 When the fit from that start is not clean, the frame is also fitted afresh and the clean fit, else the one of lower
 χ²ᵣ, is kept. A peak stands out in a frame when its area is at least 3 × its error; the batch gives the first frame in
 which each peak does, and names a peak that does in no frame.
+
+On GISAXS frames with one starting peak and no halo, a batch moves the window with the peak
+(Batch Export ▸ *Move the window with the peak*, on by default). The correlation peak of growing islands moves inward (q ≈ 2π/D) and narrows
+with its q, so a window set on one frame cuts the peak off in later frames, or holds the central tail. Frame k is
+fitted in
+
+```text
+s_k = q_t / q_1,   a_k = max(q_min, s_k a_1),   b_k = min(q_max, s_k b_1)                       (7.53b)
+```
+
+with [a_1, b_1] the window set up, q_1 the peak's position in the first frame whose fit is trusted (until then
+s_k = 1: a starting peak placed by eye is no reference), q_t its position in the last earlier frame whose fit is
+trusted, and q_min, q_max the lowest and highest measured q_y > 0 of the frame's cut; the starting
+peak is scaled alike. The scale is always taken from the window set up, never multiplied frame by frame. A fit is
+trusted when it converged and its peak is at no limit, narrower than half the window, at least 3 × its error in area,
+and moved by at most 25 % and changed its FWHM at most 2.5-fold from the last trusted frame; a larger step is taken
+as another peak entering the window, so the window stays, the next frame keeps its start values, and the note says
+so. A window clipped at an end of the cut
+is said; one that holds fewer than 8 measured points is not fitted. The table gives each frame's window
+(`window from (1/A)`, `window to (1/A)`), the record its first and last.
 
 The apparent crystallinity:
 
@@ -3437,7 +3466,8 @@ w_k at the shorter footprint). The variance-equivalent FWHM of the kernel at eac
 around the ring. FWHM_instr, measured on a standard, holds the rest: the beam's width and divergence, the pixel
 size and the binning.
 
-**Widths against the order.** When three or more usable peaks of a fit (no note, no saturated pixel under them) are
+**Widths against the order.** When three or more usable peaks of a fit (no note but the window spread, no saturated
+pixel under them) are
 the orders q_h = h q₁ of one spacing d = 2π/q₁, a strict series as in 7.4 "Layer period" (h ≤ 10, the lowest
 order 1 or 2; every |q_h − h q₁| within 2 % of q₁ or three errors, at most 5 % of q₁),
 their own widths tell size from strain or disorder (Williamson & Hall, 1953; Hosemann & Bagchi, 1962). The own
@@ -3726,6 +3756,23 @@ records keep its value under the key `spacing.distance_nm` and what it was read 
 solution describes without a paracrystal, converged, with χ²ᵣ ≤ 10 and no competing model, is read again as *a
 maximum of the particles' own form factor, not a spacing* (`spacing.reading`: `form factor`): dilute upright cylinders
 of R = 6 nm give one at 2π/q* ≈ 7.6 nm, their second lobe.
+
+**Why D\* is usually larger than the centre distance.** For I(q) = P(q) S(q), with a correlation peak
+S(q) = 1 + A exp(−(q − q_0)² / (2σ_q²)) and the local slope s = d ln P / d ln q of the form factor at q_0, the maximum
+q* lies where d ln I / dq = 0:
+
+```text
+(q* − q_0) / q_0  ≈  s · ((1 + A) / A) · (σ_q / q_0)²                                        (8.4a)
+```
+
+A form factor that falls under the peak (s < 0) moves the maximum inward, so 2π/q* exceeds 2π/q_0, the more the
+broader and the weaker the peak. On an invented cut (spheres of radius 0.25 D with a 20 % spread of radii,
+A = 1.6, σ_q = 0.22 q_0, s = −1.53 at q_0) the maximum lies at 2π/q* = 1.125 D (11.25 nm for D = 10 nm, 20.25 nm for
+18 nm), and (8.4a) gives 1.136 D. The equation is not used for a correction: A and s cannot be read from the cut
+without a model (the background and the beam tail add to P, a fitted straight background takes part of its slope
+away), it holds while the peak is narrower than about 0.2 q_0, and on a rising part of the form factor (s > 0) the
+shift is outward. The tooltip of the in-plane length says that for particles it is often larger than their centre
+distance, and the model fit (§8.5) gives D.
 
 **Ordered films.** The same maxima — at least 10 bins from q_y = 0, without the flags spike, broad or fit_failed, each
 position known to half a bin — are compared with the reflection ratios of section 6.12 (lamellae, hexagonally packed
@@ -6832,7 +6879,9 @@ shares σ_d₀, their bars are correlated: to compare two later frames use d and
 slope with each frame's own error and leaves out the fitted frames in which the peak does not stand out, which are
 drawn hollow and without their bar. The batch peak table has
 `<name> d err` beside `<name> d (A)`; the table of the trend writes `dd/d0 (%)` and `dd/d0 err (%)`, with d₀, its error
-and its frame in a `#` line.
+and its frame in a `#` line. On a GISAXS frame the same value is the length 2π/q in nm, as every length of a GISAXS
+frame: the trace **Peak length 2π/q (nm)**, and in Fit Peaks in a Window and its batch tables the column
+`2pi/q (nm)` with `2pi/q err` (11.76–11.78 hold in either unit; Δd/d₀ does not depend on it).
 
 **What else moves a peak at grazing incidence.** The beam meets the sample where the sample's surface crosses it. A
 sample that rises or sinks by Δz moves that point along the beam by Δz / tan αi, and the sample–detector distance L by

@@ -176,3 +176,11 @@ def test_the_line_in_chinese_has_no_unit_after_not_determined() -> None:
     finally:
         apply_language("en", [])
     assert "未确定" in line and "未确定 nm" not in line and "Widths" not in line
+
+
+def test_how_far_the_window_moves_a_peak_does_not_take_it_out_of_the_orders() -> None:
+    from src.gimap.features.analyze.application.peak_window import WINDOW_SPREAD, doubts
+    from src.gimap.features.analyze.domain.peak_window import AT_EDGE
+
+    spread = WINDOW_SPREAD.format(axis="q", stat="0.00019", dq="0.00019", spacing="d", dd="0.12 Å")
+    assert doubts(spread) == [] and doubts(f"{AT_EDGE}; {spread}") == [AT_EDGE] and doubts("") == []

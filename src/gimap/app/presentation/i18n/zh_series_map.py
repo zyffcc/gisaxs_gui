@@ -666,9 +666,9 @@ SERIES_MAP_ZH = {
         "掠入射时，样品高度的变化（例如加热台的膨胀）也会使所有峰移动，约为 Δz / (L tan αi)。用一个不变的峰（基底、内标）"
         "可以消除：批量导出中的原位校正（参考峰）。",
     "d = 2π/q needs a map along q; this one is along {axis}.": "d = 2π/q 需要沿 q 的热图；这张热图沿 {axis}。",
-    "Δd/d₀ against frame {frame}, the first with a peak in the window (d₀ = {d0} Å). Centroids have no error bar: Fit "
+    "Δd/d₀ against frame {frame}, the first with a peak in the window (d₀ = {d0}). Centroids have no error bar: Fit "
     "Peak… fits the peak in every frame, with the errors of d and Δd/d₀.":
-        "Δd/d₀ 以窗口中第一个有峰的帧 {frame} 为参考（d₀ = {d0} Å）。质心没有误差棒：拟合峰…会在每一帧拟合这个峰，给出 d 和 Δd/d₀ 的误差。",
+        "Δd/d₀ 以窗口中第一个有峰的帧 {frame} 为参考（d₀ = {d0}）。质心没有误差棒：拟合峰…会在每一帧拟合这个峰，给出 d 和 Δd/d₀ 的误差。",
     "The detector distance of every frame was aligned to the reference peak at {q} Å⁻¹: a change of the sample's height "
     "is corrected. The reference's own thermal expansion enters Δd/d₀ with the opposite sign (Si 111: +0.026 % per "
     "100 K to add).":
@@ -740,6 +740,9 @@ SERIES_MAP_ZH = {
     "area (intensity × Å⁻¹)": "面积 (强度 × Å⁻¹)",
     "area in window (intensity × Å⁻¹)": "窗口内的面积 (强度 × Å⁻¹)",
     "Stage {n}: frames {a}–{b} ({span}; typical: frame {t})": "阶段 {n}：帧 {a}–{b}（{span}；典型：帧 {t}）",
+    "The stages changed with the new map of the same frames: {now} (before: {before}). A map of other curves, such as another cut or the cut a batch followed, can move a boundary.":
+        "同一组帧的新热图给出了不同的阶段：{now}（之前：{before}）。用别的曲线做的热图，例如换了切线或用批量处理时跟随的切线，可能移动阶段边界。",
+    "Peak length 2π/q (nm)": "峰的长度 2π/q（nm）",
 }
 
 __all__ = ["SERIES_MAP_ZH"]

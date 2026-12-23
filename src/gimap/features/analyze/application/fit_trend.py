@@ -23,6 +23,28 @@ from ..domain.trend_fit import LINE, TrendFit, fit_trend
 CHANGE_KEY = "change:"
 """Prefix of a trend key that is the change of the spacing column after it (``change:<name> d (A)``)."""
 SPACING_SUFFIX = " d (A)"
+NM_SUFFIX = " 2pi/q (nm)"
+"""A spacing column of a fit on GISAXS frames: 2π/q in nm (``peak_window.BATCH_NM``)."""
+
+
+def spacing_suffix(key: str) -> str:
+    """The spacing suffix ``key`` (or its change key) ends with: ``SPACING_SUFFIX`` (d in Å), ``NM_SUFFIX`` (2π/q in
+    nm) or ``""``."""
+    return next((suffix for suffix in (SPACING_SUFFIX, NM_SUFFIX) if str(key).endswith(suffix)), "")
+
+
+def is_spacing(key: str) -> bool:
+    return bool(spacing_suffix(key)) and not is_change(key)
+
+
+def spacing_unit(key: str) -> str:
+    """``nm`` for a 2π/q column, else ``A`` (the unit of the ASCII tables)."""
+    return "nm" if spacing_suffix(key) == NM_SUFFIX else "A"
+
+
+def spacing_error_name(key: str) -> str:
+    """The error column of the spacing ``key``: ``<name> d err`` or ``<name> 2pi/q err``."""
+    return f"{peak_name(key)} {'2pi/q err' if spacing_suffix(key) == NM_SUFFIX else 'd err'}"
 
 
 def change_key(column: str) -> str:
@@ -34,8 +56,9 @@ def is_change(key: str) -> bool:
 
 
 def peak_name(key: str) -> str:
-    """``<name>`` of ``<name> d (A)`` or of its change key."""
-    return str(key).removeprefix(CHANGE_KEY).removesuffix(SPACING_SUFFIX)
+    """``<name>`` of ``<name> d (A)``, of ``<name> 2pi/q (nm)`` or of their change key."""
+    column = str(key).removeprefix(CHANGE_KEY)
+    return column.removesuffix(spacing_suffix(column))
 
 
 def trend_keys(columns: Sequence[str]) -> list[str]:
@@ -43,7 +66,7 @@ def trend_keys(columns: Sequence[str]) -> list[str]:
     keys = []
     for column in columns:
         keys.append(column)
-        if str(column).endswith(SPACING_SUFFIX):
+        if is_spacing(column):
             keys.append(change_key(column))
     return keys
 
@@ -109,12 +132,14 @@ def error_column(rows: Sequence[Optional[dict]], key: str) -> str:
 
 
 def spacing_errors(rows: Sequence[Optional[dict]], column: str) -> Optional[np.ndarray]:
-    """σ_d of the spacing ``column``: its own error column, else from the centre's (σ_d = d σ_q / q)."""
+    """σ_d of the spacing ``column``: its own error column, else from the centre's (σ_d = d σ_q / q), in the
+    column's unit."""
     name = peak_name(column)
-    if _has(rows, f"{name} d err"):
-        return _column(rows, f"{name} d err")
+    if _has(rows, spacing_error_name(column)):
+        return _column(rows, spacing_error_name(column))
     if _has(rows, f"{name} q err") and _has(rows, f"{name} q (1/A)"):
-        return spacing_error(_column(rows, f"{name} q (1/A)"), _column(rows, f"{name} q err"))
+        scale = 0.1 if spacing_unit(column) == "nm" else 1.0
+        return scale * spacing_error(_column(rows, f"{name} q (1/A)"), _column(rows, f"{name} q err"))
     return None
 
 
@@ -127,7 +152,7 @@ def trend_values(rows: Sequence[Optional[dict]], key: str) -> TrendValues:
                                 None if weak is None else ~weak)
         return TrendValues(change.percent, change.error, "", change.reference, change.d0, change.d0_error, weak)
     values = _column(rows, key)
-    if str(key).endswith(SPACING_SUFFIX):
+    if is_spacing(key):
         return TrendValues(values, spacing_errors(rows, key), weak=weak)
     name = error_column(rows, key)
     return TrendValues(values, _column(rows, name) if name else None, name, weak=weak)
@@ -184,5 +209,6 @@ def thermal_expansion(fit: TrendFit, values: TrendValues) -> tuple[float, float]
 
 __all__ = ["CHANGE_KEY", "STANDS_OUT", "TEMPERATURE_UNITS", "TrendValues", "stands_out_in", "weak_rows", "change_key",
            "fit_parameter_trend", "fit_values", "is_temperature", "is_time", "TIME_UNITS",
-           "thermal_expansion", "error_column", "is_change", "peak_name", "spacing_errors",
+           "thermal_expansion", "error_column", "is_change", "peak_name", "spacing_errors", "NM_SUFFIX",
+           "SPACING_SUFFIX", "is_spacing", "spacing_error_name", "spacing_suffix", "spacing_unit",
            "trend_keys", "trend_values"]

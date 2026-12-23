@@ -21,12 +21,14 @@ from src.gimap.app.presentation.theme import set_role
 from ...application import PeakTrack, track_peak
 from ...application.peak_window import WindowSetup
 from ...application.series_stages import STAGES_LEAST_FRAMES
+from ...domain.models import GISAXS
 from ...domain.series_map import rows_without_peak, saturated_rows
 from ...domain.spacing_change import spacing, spacing_change
 from ..series_texts import (
     FIRST_PEAK_KINDS, FRAME_NAME, PEAK_LABELS, PEAK_MISSED, PEAK_NAMES, PEAK_WINDOW_DEFAULT, PEAK_WINDOW_FIRST, READOUT,
     SATURATED_TRACE, SATURATED_TRACE_ONE, SPACING_ALIGNED, SPACING_KINDS, SPACING_NEEDS_Q, STRAIN_REFERENCE, frame_runs,
     TRACE_INTENSITY, TRACE_NEAREST, TRACE_NO_POINT, TRACE_PEAK, TRACE_PEAK_FIRST, TRACE_PEAK_LATE, TRACE_WORDS,
+    SPACING_ITEM, SPACING_ITEM_NM, SPACING_LABEL_NM, SPACING_NAME_NM, SPACING_WORDS_NM,
     frame_title, grazing_note, row_fact, sum_note,
 )
 from ..views.series_view import CHANGE_EMPTY, CHANGE_FEW, PeakWindowView
@@ -49,6 +51,13 @@ def distance_now(page) -> Optional[float]:
     analysis = getattr(getattr(getattr(page, "view_model", None), "state", None), "analysis", None)
     geometry = getattr(analysis, "geometry", None)
     return getattr(geometry, "distance_m", None)
+
+
+def small_angle_now(page) -> bool:
+    """The frame on screen is a GISAXS frame: the length 2π/q of a peak is given in nm, as every length of a GISAXS
+    frame (else d in Å)."""
+    analysis = getattr(getattr(getattr(page, "view_model", None), "state", None), "analysis", None)
+    return getattr(getattr(analysis, "reduction", None), "kind", None) == GISAXS
 
 
 def along_q(x_label: str) -> bool:
@@ -320,7 +329,9 @@ class SeriesPickMixin:
             return self._series_ratio_values()
         low, high = self._series_q
         kind = self.series_trace_combo.currentData() or "intensity"
-        words = TRACE_WORDS.get(kind, "").format(low=f"{low:.6g}", high=f"{high:.6g}", unit=unit_of(series.x_label))
+        small = small_angle_now(self)  # (GISAXS: 2π/q in nm)
+        words = (SPACING_WORDS_NM if kind == "spacing" and small else TRACE_WORDS.get(kind, "")).format(
+            low=f"{low:.6g}", high=f"{high:.6g}", unit=unit_of(series.x_label))
         if kind in TIMELINE_KINDS:
             return self._series_timeline_values(kind)
         if kind == "change":
@@ -340,7 +351,7 @@ class SeriesPickMixin:
         if kind in SPACING_KINDS:
             d = spacing(position) if along_q(series.x_label) else np.full(series.rows, np.nan)
             if kind == "spacing":
-                return kind, d, words
+                return kind, d / 10.0 if small else d, words
             return kind, spacing_change(d).percent, words
         if kind == "fwhm":
             return kind, np.where(np.isfinite(position), track.fwhm, np.nan), words
@@ -384,6 +395,10 @@ class SeriesPickMixin:
         low, high = self._series_q
         centre, half = 0.5 * (low + high), 0.5 * (high - low)
         kind = self.series_trace_combo.currentData() or "intensity"
+        small = small_angle_now(self)
+        spacing_item = self.series_trace_combo.findData("spacing")  # named in the unit of the frames' lengths
+        if spacing_item >= 0:
+            self.series_trace_combo.setItemText(spacing_item, tr(SPACING_ITEM_NM if small else SPACING_ITEM))
         self.series_peak_window_button.setVisible(kind in PEAK_NAMES or kind == "intensity")  # (the x window's traces)
         self.series_fit_peak_button.setVisible(kind in PEAK_NAMES and along_q(series.x_label))  # (a window in Å⁻¹)
         default = kind in PEAK_NAMES and not getattr(self, "_series_q_chosen", False)
@@ -438,7 +453,8 @@ class SeriesPickMixin:
             title = trf(template, low=f"{low:.4g}", high=f"{high:.4g}", n=int(np.isfinite(values).sum()),
                         total=series.rows)
             self.series_trace_plot.set_title(title)
-            self.series_trace_plot.set_labels(frame_axis, PEAK_LABELS[kind].format(unit=unit_of(series.x_label)).strip())
+            label = SPACING_LABEL_NM if kind == "spacing" and small else PEAK_LABELS[kind]
+            self.series_trace_plot.set_labels(frame_axis, label.format(unit=unit_of(series.x_label)).strip())
             empty = self._peak_empty_text(self._series_track)
             if empty:
                 self.series_trace_plot.set_empty_text(empty)
@@ -447,7 +463,7 @@ class SeriesPickMixin:
             self.series_trace_plot.title_label.setToolTip(trf(
                 "Straight background through the mean of {n} usable points at each end. "
                 "Edges on a peak can reduce its measured height.", n=self._series_track.edge_points))
-            legend = PEAK_NAMES[kind]
+            legend = SPACING_NAME_NM if kind == "spacing" and small else PEAK_NAMES[kind]
             self._series_say_missed(series, lines)
         if how == "none":  # nothing measured in the window: no curve (nor a legend of one), the sentence says why
             self.series_trace_plot.set_curves([])
@@ -481,7 +497,8 @@ class SeriesPickMixin:
         if self.series_trace_combo.currentData() == "strain":
             change = spacing_change(spacing(self._series_peak_position(series, self._series_track)))
             if change.reference >= 0:
-                lines.append(trf(STRAIN_REFERENCE, frame=series.numbers[change.reference], d0=f"{change.d0:.5g}"))
+                d0 = f"{change.d0 / 10.0:.5g} nm" if small_angle_now(self) else f"{change.d0:.5g} Å"
+                lines.append(trf(STRAIN_REFERENCE, frame=series.numbers[change.reference], d0=d0))
         correction = getattr(getattr(self, "_series_run", None), "series", None)
         if correction is not None and getattr(correction, "align_distance", False):  # (the height: corrected)
             return lines + [trf(SPACING_ALIGNED, q=f"{correction.reference_q:.4f}")]

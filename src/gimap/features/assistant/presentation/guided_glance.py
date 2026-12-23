@@ -31,8 +31,8 @@ from src.gimap.shared.orientation_notes import background_above, range_ends, wid
 from ..application import chosen_solution, rivals
 from ..application.giwaxs_summary import one_peak_phases, review_count
 from ..application.powder_procedure import STRUCTURE_WHY, structure_said, width_range
-from ..application.gisaxs_choice import (GIVEN_SHAPE_RADIUS_ERROR, NEGLIGIBLE_SHARE, component_estimate, interval,
-                                         main_population, misfit,
+from ..application.gisaxs_choice import (GIVEN_SHAPE_RADIUS_ERROR, NEGLIGIBLE_SHARE, component_estimate,
+                                         interval, main_population, misfit,
                                          model_probability, model_spread, poor_fit, radius_error, second_search_values,
                                          undecided_values, weight_text)
 from ..application.peak_status import no_detection, search_problem
@@ -111,6 +111,9 @@ SEE_LENGTH = "see the length scale 2π/q* = {d} nm above: not necessarily the sp
 """A D whose population's R is not determined: no number on the row (the one fitted holds only for the radius it
 assumed; in the tooltip), and the model-free length beside it — not called the spacing."""
 THIS_FIT_D = "This fit gives D = {value} nm, for the radius it assumed."
+SHAPE_NEXT = ("if you know the particle shape (SEM, TEM), choose it under Particle shape (GISAXS) and press Run Again "
+              "with These Answers")
+"""The next step on the row of a radius the curve does not determine, when the run was given no shape."""
 WITH_SPACING = "(S): with a structure factor — the distance D between neighbours is fitted with the particles."
 SPACING_WORDS = "(S, with a distance D between neighbours)"
 """The Model row says once in words what the letter of the model's name means (the table and files keep ``(S)``)."""
@@ -187,7 +190,7 @@ def _unsettled(fact: dict, count: int) -> bool:
     return not _left_aside(fact, count) and bool(fact["competing"] or fact["undetermined"])
 
 
-def _radius(fact: dict, count: int, spread: dict | None = None) -> Row:
+def _radius(fact: dict, count: int, spread: dict | None = None, shape_known: bool = False) -> Row:
     """The R row; ``spread`` (``model_spread``, for the main population): the range over the probable models, said
     after the value and its model and before any reason. A radius with no error stated, no interval and no such
     range gets no ✓ (as the D row)."""
@@ -213,6 +216,8 @@ def _radius(fact: dict, count: int, spread: dict | None = None) -> Row:
     reasons += fact["others"]
     if not within and not spread and not open_:  # a number without its uncertainty is no ✓
         reasons.append(tr(NO_INTERVAL))
+    if open_ and not shape_known:  # the way forward: a shape the person knows
+        reasons.append(tr(SHAPE_NEXT))
     if fact["competing"]:
         lead = trf(UNDECIDED, value=fact["radius"], values=fact["competing"])
     elif fact["undetermined"]:
@@ -344,7 +349,8 @@ def gisaxs_rows(report: dict) -> list[Row]:
                        "\n".join(part for part in (tr(WITH_SPACING), rows[-1].tip) if part))
     spread, main = model_spread(solutions, best), main_population(best)
     for fact in facts:
-        rows.append(_doubted(_radius(fact, len(facts), spread if fact["index"] == main else None), best))
+        rows.append(_doubted(_radius(fact, len(facts), spread if fact["index"] == main else None,
+                                     shape_known=bool(fit.get("shape"))), best))
     spacing_spread = model_spread(solutions, best, "D")
     for fact in facts:
         row = _distance(best, fact, len(facts), spacing, spacing_spread if fact["index"] == main else None)

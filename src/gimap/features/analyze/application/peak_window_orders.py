@@ -1,7 +1,8 @@
 """The widths of a series of orders in Fit Peaks in a Window (``domain/peak_orders.py``): which peaks of a fit are
 the orders of one spacing, their own widths, and what the two lines give.
 
-A peak counts when its fit leaves it usable on its own (significant, resolved, not at a limit: no note) and no
+A peak counts when its fit leaves it usable on its own (significant, resolved, not at a limit: no note but how far
+the window moves it, ``peak_window.doubts``) and no
 saturated pixel lies under it. Its own width is the fitted FWHM when the footprint (and the instrument) were removed
 by convolution, else the FWHM with the instrument's width taken off in quadrature, as for its Scherrer size; without
 the instrument's width L₀ is a lower bound. On a curve across the rings of a grazing-incidence frame the footprint
@@ -51,11 +52,13 @@ def order_series(result) -> OrderSeries:
     turn as they go along the cut, so they are no orders n·q₁ of one set of planes."""
     if result is None or not result.ok or getattr(result, "across_deg", None) is not None:
         return OrderSeries()
+    from .peak_window import doubts  # (peak_window imports this module)
+
     convolved = getattr(result, "convolved", "")
     instrument = 0.0 if "instrument" in convolved else max(0.0, float(result.setup.instrument_fwhm or 0.0))
     usable = []
     for row in result.rows:
-        if row.note or getattr(row, "saturated", 0) or not (math.isfinite(row.fwhm) and row.fwhm > instrument):
+        if doubts(row.note) or getattr(row, "saturated", 0) or not (math.isfinite(row.fwhm) and row.fwhm > instrument):
             continue
         own = math.sqrt(row.fwhm ** 2 - instrument ** 2)
         error = row.fwhm * row.fwhm_err / own if math.isfinite(row.fwhm_err) else math.nan

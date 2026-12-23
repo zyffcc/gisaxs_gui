@@ -20,7 +20,7 @@ from typing import Callable, Optional
 import numpy as np
 from PyQt5.QtCore import Qt, QTimer
 
-from src.gimap.app.presentation.components import RowGroups, stage_color
+from src.gimap.app.presentation.components import RowGroups, show_toast, stage_color
 from src.gimap.app.presentation.i18n import tr, trf
 from src.gimap.app.presentation.stage_text import (axis_symbol, change_text, odd_reason, pace_text, stages_summary,
                                                   steady_detail)
@@ -37,6 +37,11 @@ from ..views.series_view import CHANGE_TITLE
 CHANGE_AXIS = "Change (main component, {share} %)"
 """The trace's y axis: the main component of the change along the series and its share of the change."""
 
+STAGES_CHANGED = ("The stages changed with the new map of the same frames: {now} (before: {before}). A map of other "
+                  "curves, such as another cut or the cut a batch followed, can move a boundary.")
+"""Said when the stages found on a map of the same frames and x range differ from those shown before (a Batch
+Export that built the map again with the cut it followed moved a boundary by a frame, unseen)."""
+
 ZOOM_SETTLES_MS = 700
 """The stages of “the x range shown” are found again this long after the map's view last moved."""
 
@@ -45,6 +50,11 @@ def frame_number(series, row: int) -> int:
     """The frame of a map row as its frame axis counts it (the row from 1 for a map that has no numbers)."""
     number = getattr(series, "number", None)
     return int(number(row)) if callable(number) else int(row) + 1
+
+
+def ranges_text(series, stages) -> str:
+    """The frames of every stage, “1–5, 6–12”, by the map's frame axis."""
+    return ", ".join(f"{frame_number(series, a)}–{frame_number(series, b)}" for a, b in stages.ranges())
 
 
 def stage_reflections(phases, grid, changes):
@@ -204,6 +214,7 @@ class SeriesStagesMixin:
             return
         self._series_stages, self._stages_failure = stages, None
         self._stages_x_range = x_range
+        self._say_stages_changed(series, stages, x_range)
         self.series_export_stages_action.setEnabled(True)
         self.series_stages_combo.blockSignals(True)
         self.series_stages_combo.clear()
@@ -212,6 +223,16 @@ class SeriesStagesMixin:
             self.series_stages_combo.addItem(str(count), count)
         self.series_stages_combo.blockSignals(False)
         self._show_stages()
+
+    def _say_stages_changed(self, series, stages, x_range) -> None:
+        """A toast when the same frames (and x range) now give other stages than those last found (``STAGES_CHANGED``);
+        the stages as found (the suggested count), not a count chosen."""
+        now = ranges_text(series, stages)
+        seen = (tuple(series.refs), None if x_range is None else tuple(x_range))
+        before = getattr(self, "_stages_seen", None)
+        self._stages_seen = (seen, now)
+        if before is not None and before[0] == seen and seen[0] and before[1] != now:
+            show_toast(self.window(), trf(STAGES_CHANGED, now=now, before=before[1]), level="info")
 
     def _stages_count_chosen(self, index: int) -> None:
         stages = self._series_stages

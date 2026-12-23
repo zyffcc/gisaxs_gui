@@ -51,6 +51,8 @@ from .batch_folder import RECORD_FORMAT
 from .batch_gisaxs_numbers import numbers_plot_text, numbers_record, yoneda_lines
 from .export_record import provenance_lines
 from .geometry_checks import check_record, conflict_lines
+from .peak_window_follow import followed_line, moved_windows
+from .peak_window import SCATTERED_CHI2
 from .peak_window_texture import texture_change_line
 from .window_methods import batch_window_text
 
@@ -211,6 +213,8 @@ class BatchRun:
     window_setup: Any = None
     """What a window fit fits in every frame (``peak_window.WindowSetup``; ``FIT_WINDOW``)."""
     window_first_fit: Optional[dict] = None
+    window_follower: Any = None
+    """The window that moves with the peak (``peak_window_follow.WindowFollower``), or ``None``: one fixed window."""
     """The record of the first frame whose window fit succeeded (``WindowResult.record``): the README's paragraph."""
     orientation_setup: Any = None
     """The ring and pole model of an orientation fit (``batch_orientation.OrientationSetup``; ``FIT_ORIENTATION``)."""
@@ -295,7 +299,8 @@ _MEANING = {
     "window_fit": "the peaks of one q window fitted in every frame, one row per frame: with an amorphous halo Xc "
                   "(the apparent crystallinity, the peaks' share of the area inside the window) and its error, then "
                   "q, d, FWHM, area and the Scherrer size L of every peak, eta, the reduced chi2 and a note; NaN: "
-                  "not determined (the note says why); its header gives the window, the model and how to read Xc and L",
+                  "not determined (the note says why); its header gives the window, the model and how to read Xc "
+                  "and L; a window that moved with its peak gives each frame's window",
     "window_curves": "per frame: q (1/A), the data, the fit and each part of it (each peak and the halo without the "
                      "background, then the background) inside the window",
     "orientation_fit": "the orientation of the I(chi) ring in every frame, one row per frame: f measured (the "
@@ -427,6 +432,39 @@ def sum_lines(run: BatchRun) -> list[str]:
     return [line]
 
 
+SCATTERED_LINE = ("CHECK: the peak shape and the straight background do not follow the cut closely in {k} of {n} "
+                  "fitted frames ({frames}; reduced chi2 above {limit:g}, up to {top:.0f}): their errors are scaled by "
+                  "sqrt(chi2) and include how far each peak moves with the window's edges. Narrow the window around "
+                  "the peak, or fit the series in Fitting (Analyze > Send Series to Fitting...).")
+"""A window fit whose points scatter about it far more than their σ in some frames (``peak_window.SCATTERED``)."""
+
+
+def number_ranges(numbers: Sequence[int]) -> str:
+    """“1, 3–5, 9”: the frame numbers, runs of consecutive numbers joined."""
+    found = sorted({int(number) for number in numbers})
+    parts, start = [], None
+    for index, number in enumerate(found):
+        start = number if start is None else start
+        if index + 1 == len(found) or found[index + 1] != number + 1:
+            parts.append(str(start) if start == number else f"{start}–{number}")
+            start = None
+    return ", ".join(parts)
+
+
+def scattered_frames(frames: Sequence[Mapping[str, Any]]) -> Optional[dict[str, Any]]:
+    """The window-fitted frames whose reduced χ² is above ``SCATTERED_CHI2``: ``k`` of ``n`` fitted, their
+    ``frames`` (numbers, or labels without numbers), the highest χ²ᵣ ``top``; ``None`` when there are none."""
+    fitted = [frame for frame in frames if frame.get("state") == "ok"]
+    high = [frame for frame in fitted if (frame.get("chi2") or 0.0) > SCATTERED_CHI2]
+    if not high:
+        return None
+    numbers = [frame.get("number") for frame in high]
+    named = (number_ranges(numbers) if all(isinstance(number, int) for number in numbers)
+             else ", ".join(str(frame.get("frame")) for frame in high[:5]) + (" …" if len(high) > 5 else ""))
+    return {"k": len(high), "n": len(fitted), "frames": named, "limit": SCATTERED_CHI2,
+            "top": max(float(frame["chi2"]) for frame in high)}
+
+
 def result_lines(run: BatchRun, names: Mapping[str, str]) -> list[str]:
     """How the batch went: frames exported, a stop, the frames that failed and why, fits that gave nothing."""
     requested = run.requested or len(run.frames) + len(run.failed)
@@ -457,6 +495,12 @@ def result_lines(run: BatchRun, names: Mapping[str, str]) -> list[str]:
         lines.append(f"CHECK: in {below} of {len(run.fit_frames)} frames the brightest diffuse row lies at or below the "
                      f"sample horizon: alpha_i or the beam centre is likely off, so the exit angles and d_perp of those "
                      f"frames are in doubt. Check them (Geometry > Measure from frame) and export again.")
+    scattered = scattered_frames(run.fit_frames)
+    if scattered:  # (peaks in a window: χ²ᵣ above 10 in some frames)
+        lines.append(SCATTERED_LINE.format(**scattered))
+    followed = followed_line(run.fit_frames)
+    if followed:  # (peaks in a window: the window moved with the one peak)
+        lines.append(followed[0].upper() + followed[1:] + ".")
     texture = texture_change_line([frame.get("texture") for frame in run.fit_frames])
     if texture:  # (peaks in a window: Xc of the full ring follows a texture that changes)
         lines.append(texture)
@@ -641,6 +685,10 @@ def batch_record(run: BatchRun, files: Sequence[Path]) -> dict[str, Any]:
         record["earlier_export"] = dict(run.earlier)
     if run.window_setup is not None and choices.fit == FIT_WINDOW:
         record["window_fit"] = run.window_setup.record()
+        first, last = moved_windows(run.fit_frames)
+        if first is not None:  # (GISAXS, one peak: each frame's window is in the table)
+            record["window_fit"]["moved_with_peak"] = {"first_window_q_A^-1": list(first),
+                                                       "last_window_q_A^-1": list(last)}
     if run.orientation_setup is not None and choices.fit == FIT_ORIENTATION:
         record["orientation_fit"] = run.orientation_setup.record()
     if run.fit_frames:  # what every frame's model fit was made of, and the frames it failed on with the reason

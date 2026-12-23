@@ -21,6 +21,8 @@ from src.gimap.shared.numbers import format_number
 from src.gimap.shared.signed_cut import MISSING_HALF
 
 from ..application import FIT_NUMBERS, FIT_ORIENTATION, FIT_WINDOW, NO_INTENSITY, poor_frames
+from ..application.batch_report import scattered_frames
+from ..application.peak_window_follow import moved_windows
 from ..application.batch_gisaxs_numbers import numbers_end_text_values
 from ..application.batch_preview import component_intervals
 from ..application.batch_fit import column_prefix
@@ -186,6 +188,13 @@ FIRST_STANDS_OUT = "{peak} first stands out (area at least {times} × its error)
 NEVER_STANDS_OUT = "{peak} stands out in no frame (area below {times} × its error)"
 
 
+SCATTERED_FRAMES = ("in {k} frame(s) ({frames}; χ²ᵣ up to {top}) the peak and the straight background do not follow "
+                    "the cut closely: narrow the window around the peak (CHECK in the README)")
+
+
+WINDOW_MOVED = "the window moved with the peak from {first} to {last} Å⁻¹ (the table gives each frame's)"
+
+
 def _window_end_text(frames) -> str:
     """The window fits of a batch in one sentence: how many frames were fitted, why the others were not, in how
     many of the fitted Xc was not determined (with a halo), and the frame a peak first stands out in when that is
@@ -194,6 +203,12 @@ def _window_end_text(frames) -> str:
     fitted = len(frames) - sum(reasons.values())
     said = [trf("{n} frame(s): {reason}", n=count, reason=fit_reason_text(reason))
             for reason, count in reasons.most_common(REASONS_SHOWN)]
+    scattered = scattered_frames(frames)
+    if scattered:  # (the points scatter about the fit far more than their σ: said with the frames, CHECK in the README)
+        said.append(trf(SCATTERED_FRAMES, k=scattered["k"], frames=scattered["frames"], top=f"{scattered['top']:.0f}"))
+    first, last = moved_windows(frames)
+    if first is not None:  # (one peak on GISAXS frames: the window followed it)
+        said.append(trf(WINDOW_MOVED, first=f"{first[0]:.4g}–{first[1]:.4g}", last=f"{last[0]:.4g}–{last[1]:.4g}"))
     no_xc = sum(1 for frame in frames if frame.get("state") == "ok" and frame.get("xc_determined") is False)
     if no_xc:
         said.append(trf("Xc not determined in {n} frame(s): the note column says why", n=no_xc))
@@ -511,8 +526,9 @@ def batch_end_text(run, *, seconds: float, tables_error: str = "") -> tuple[str,
 
 
 __all__ = [
+    "WINDOW_MOVED",
     "HALVES_FITTED", "HALVES_KEPT", "HALVES_NOTES", "HALVES_TEXTS", "HALVES_UNUSED", "MODEL_LINES", "ONE_HALF_REASONS",
-    "POOR_FITS",
+    "POOR_FITS", "SCATTERED_FRAMES",
     "CURVE_FIT_REASONS", "FAILED_SHOWN", "SENT_GIWAXS", "SENT_TO_FITTING", "TRY_OTHER_HALVES", "batch_end_text", "end_title",
     "end_toast_text", "failed_line", "failed_lines", "failure_reason", "fit_end_text", "fit_reason_text",
     "fit_toast_text", "fits_failed", "halves_text", "latest_fit_text", "made_of_text", "short_folder", "try_failed_text",

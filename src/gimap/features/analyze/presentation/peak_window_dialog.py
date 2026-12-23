@@ -119,6 +119,11 @@ FITTED_EDGE = ("Fitted, but peak {numbers} stopped at an edge of the window, so 
 FITTED_EDGES = ("Fitted, but peaks {numbers} stopped at an edge of the window, so their positions are not determined: "
                 "move or widen the window, or remove those starting peaks.")
 EDGE_POSITION = "not determined (window edge {value})"
+POSITION_TIP = ("{axis} ± the fit's statistical error combined with how far the peak moves when one edge of the "
+                "window moves 5 % in or out; when the window moves it more than the fit's error, its note gives both")
+LENGTH_NM = ("2π/q of the fitted peak centre, in nm as every length of a GISAXS frame; with the straight background "
+             "removed in the window, it differs a little from the in-plane length 2π/q* of Results, read at the cut's "
+             "maximum")
 NO_PEAK_POSITION = "not determined (no significant peak; the fit ended at {value})"
 LIMIT_WIDTH = "not determined (limit {value})"
 FITTED_NOTE = "Fitted; {note}. Check the residual: a pattern in it means a peak is missing or the window is too wide."
@@ -409,14 +414,17 @@ class PeakWindowDialog(ResolutionMixin, QDialog, PeakWindowView):
         name = "qy" if lateral else AXIS_NAMES.get(axis, "q")
         self.fit_plot.set_labels(f"{name} (Å⁻¹)", "I")
         self.residual_plot.set_labels(f"{name} (Å⁻¹)", "(I − fit) / σ")
+        small = bool(curve is not None and curve.small_angle)  # (a GISAXS frame: 2π/q in nm, Physics and Methods 7)
+        spacing = ("2π/q (nm)", tr(LENGTH_NM)) if small else ("d (Å)", "")
         if lateral:
-            headers = {1: ("qy (Å⁻¹)", ""), 2: ("d (Å)", ""), 5: ("L∥ (nm)", tr(LATERAL_SIZE))}
+            headers = {1: ("qy (Å⁻¹)", ""), 2: spacing, 5: ("L∥ (nm)", tr(LATERAL_SIZE))}
         elif axis:
             headers = {1: (f"{name} (Å⁻¹)", ""), 2: (f"2π/|{name}| (Å)", trf(SPACING_IS, axis=name)),
                        5: (trf(L_ALONG_HEADER, axis=name), trf(L_ALONG_TIP, axis=name))}
         else:
-            headers = {1: ("q (Å⁻¹)", ""), 2: ("d (Å)", ""), 5: ("L (nm)", "")}  # (symbols and units)
+            headers = {1: ("q (Å⁻¹)", ""), 2: spacing, 5: ("L (nm)", "")}  # (symbols and units)
         headers[AREA_COLUMN] = (tr("Area") + " (I·Å⁻¹)", trf(AREA_TIP, axis=name))  # (I: the curve's intensity)
+        headers[1] = (headers[1][0], trf(POSITION_TIP, axis=name))
         for column, (text, tip) in headers.items():
             item = self.peak_table.horizontalHeaderItem(column)
             if item is not None:
@@ -627,6 +635,7 @@ class PeakWindowDialog(ResolutionMixin, QDialog, PeakWindowView):
         result = self._result
         fit = result.fit
         reflected = result.reflections.get("peaks", [])
+        scale = 0.1 if result.small_angle and not result.axis else 1.0  # (a GISAXS frame: 2π/q in nm)
         shares = relative_areas(result.rows)
         strongest = max(range(len(shares)), key=lambda i: -1.0 if shares[i] is None else shares[i], default=None)
         several = sum(share is not None for share in shares) >= 2  # (a lone peak is no "strongest")
@@ -652,10 +661,12 @@ class PeakWindowDialog(ResolutionMixin, QDialog, PeakWindowView):
             elif NOT_SIGNIFICANT in row.note.split("; "):  # no peak there: where the fit ended, no d, ± or width
                 position = (trf(NO_PEAK_POSITION, value=format_number(row.q, digits=4)), "—", "—")
             elif AS_WIDE in row.note.split("; "):  # the width ended at its limit: not determined, no ±
-                position = (_with_error(row.q, row.q_err, compact=True), _with_error(row.d, row.d_err, compact=True),
+                position = (_with_error(row.q, row.q_err, compact=True),
+                            _with_error(scale * row.d, scale * row.d_err, compact=True),
                             trf(LIMIT_WIDTH, value=format_number(row.fwhm, digits=3)))
             else:
-                position = (_with_error(row.q, row.q_err, compact=True), _with_error(row.d, row.d_err, compact=True),
+                position = (_with_error(row.q, row.q_err, compact=True),
+                            _with_error(scale * row.d, scale * row.d_err, compact=True),
                             _with_error(row.fwhm, row.fwhm_err, compact=True))
             cells = (str(row.number), *position,
                      _with_error(row.area, row.area_err) + _share_text(shares[index] if several else None),

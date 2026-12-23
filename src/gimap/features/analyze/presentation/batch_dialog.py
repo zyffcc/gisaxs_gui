@@ -122,6 +122,7 @@ class BatchExportDialog(FolderSettingsMixin, BatchFolderMixin, QDialog, BatchExp
         no_geometry: bool = False,
         folder_sources=None,
         window_text: str = "",
+        window_follows: bool = False,
         orientation_text: str = "",
         reference_check: Optional[ReferenceCheck] = None,
         parent=None,
@@ -154,6 +155,7 @@ class BatchExportDialog(FolderSettingsMixin, BatchFolderMixin, QDialog, BatchExp
         self._fit_targets = list(fit_targets)
         self._fit_keys = list(fit_keys)
         self._window_text = window_text
+        self._window_follows = window_follows
         self._orientation_text = orientation_text
         self._curve_titles: dict[str, str] = {}
         self.setWindowTitle(tr("Send Series to Fitting" if for_fitting else "Batch Export"))
@@ -233,6 +235,7 @@ class BatchExportDialog(FolderSettingsMixin, BatchFolderMixin, QDialog, BatchExp
         for radio in self.fit_start_radios.values():
             radio.toggled.connect(self._sync)
         self.fit_curves_check.toggled.connect(self._sync)
+        self.fit_follow_check.toggled.connect(self._sync)
         self.fit_try_button.clicked.connect(self._try)
         self.fit_try_button.setVisible(try_fit is not None)
         # the cut of every frame, the folder and the rest (``batch_summary.py``)
@@ -307,6 +310,7 @@ class BatchExportDialog(FolderSettingsMixin, BatchFolderMixin, QDialog, BatchExp
          FIT_NUMBERS: self.fit_numbers_radio}[kind].setChecked(True)
         self.fit_start_radios.get(choices.fit_start, self.fit_start_radios["previous"]).setChecked(True)
         self.fit_curves_check.setChecked(choices.fit_curves)
+        self.fit_follow_check.setChecked(choices.fit_follow)
 
     def _fit_kind(self) -> str:
         if self.fit_peaks_radio.isChecked() and self.fit_peaks_radio.isEnabled():
@@ -339,6 +343,7 @@ class BatchExportDialog(FolderSettingsMixin, BatchFolderMixin, QDialog, BatchExp
             frame_format=self.frame_format_combo.currentData(), fit=self._fit_kind(),
             fit_profile=self.fit_profile_combo.currentData(), fit_start=start,
             fit_model=self.fit_model_combo.currentData(), fit_curves=self.fit_curves_check.isChecked(),
+            fit_follow=self.fit_follow_check.isChecked(),
             fit_halves=self.halves(), speed=self._speed(), image_scale=self.image_scale_combo.currentData() or "auto",
             **{key: self.output_checks[key].isChecked() and not self.output_checks[key].isHidden()
                for key, _text, _tip in OUTPUTS},
@@ -510,6 +515,7 @@ class BatchExportDialog(FolderSettingsMixin, BatchFolderMixin, QDialog, BatchExp
             widget.setVisible(kind == FIT_MODEL)
         for widget in (self.fit_start_caption, *self.fit_start_radios.values()):  # Predict parameters needs no start
             widget.setVisible(kind in (FIT_PEAKS, FIT_WINDOW))
+        self.fit_follow_check.setVisible(kind == FIT_WINDOW and self._gisaxs and self._window_follows)  # (one peak)
         for widget in (self.fit_curves_check, self.fit_curves_file):  # (the numbers fit no curve)
             widget.setVisible(kind != FIT_NUMBERS)
         if kind == FIT_NUMBERS:

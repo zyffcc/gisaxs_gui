@@ -121,18 +121,11 @@ PEAK_WINDOW_ZH = {
     "≥: a lower bound. The width the instrument adds is not removed: give Instrument FWHM (from a standard) under "
     "Crystallite size.":
         "≥：下限。仪器带来的展宽没有扣除：请在“晶粒尺寸（Scherrer）”下给出仪器半高宽（由标样得到）。",
-    "± are statistical only: the calibration moves q and d too, its distance and λ every peak alike, its beam centre "
-    "and tilt each ring differently (on the standard, as much as its line check finds)":
-        "± 只含统计误差：标定也会移动 q 和 d，其距离和 λ 使所有峰一起移动，其光束中心和倾斜使各环移动不同（在标样上，幅度与其谱线检查所得相当）",
     "χ²ᵣ = {chi2}: the points scatter about the fit far more than their σ (another peak shape, a missing peak, a "
-    "sloping background; for a strong peak the σ of its counts are small); the ± are scaled by √χ²ᵣ, and each peak's "
-    "note says how far it moves with the window":
+    "sloping background; for a strong peak the σ of its counts are small); the ± are scaled by √χ²ᵣ and include how "
+    "far each peak moves with the window's edges":
         "χ²ᵣ = {chi2}：数据点围绕拟合的离散远大于它们的 σ（峰形不同、少了一个峰、背景倾斜；强峰计数的 σ 很小）；"
-        "± 已乘以 √χ²ᵣ，每个峰的备注给出它随窗口移动多少",
-    "{axis} moves by up to {dq} Å⁻¹ ({spacing} by {dd} Å) with the window 10 % narrower or wider at each edge":
-        "窗口每边收窄或放宽 10 % 时，{axis} 最多移动 {dq} Å⁻¹（{spacing} 移动 {dd} Å）",
-    "{axis} moves by up to {dq} Å⁻¹ with the window 10 % narrower or wider at each edge":
-        "窗口每边收窄或放宽 10 % 时，{axis} 最多移动 {dq} Å⁻¹",
+        "± 已乘以 √χ²ᵣ，并包含窗口边界使每个峰移动的量",
     "calibration: this geometry places the {lines} lines of its standard (q = {low}–{high} Å⁻¹) within {largest} % of "
     "their q, so no q or d here is known better than that, and another peak shape, fit window or sample position adds "
     "to it; a shift between frames with this geometry is not limited by it":
@@ -440,4 +433,34 @@ PEAK_WINDOW_ZH = {
         "已拟合，但第 {numbers} 个峰停在窗口边缘，位置未确定：请移动或加宽窗口，或移除这些起始峰。",
     "not determined (no significant peak; the fit ended at {value})":
         "未确定（没有显著的峰；拟合停在 {value}）",
+    "in {k} frame(s) ({frames}; χ²ᵣ up to {top}) the peak and the straight background do not follow the cut closely: narrow the window around the peak (CHECK in the README)":
+        "{k} 帧（{frames}；χ²ᵣ 最高 {top}）中峰和直线背景与切线符合得不好：请把窗口收窄到峰的周围（见 README 中的 CHECK）",
+    "2π/q of the fitted peak centre, in nm as every length of a GISAXS frame; with the straight background removed in the window, it differs a little from the in-plane length 2π/q* of Results, read at the cut's maximum":
+        "拟合峰中心的 2π/q，与 GISAXS 帧的所有长度一样以 nm 给出；它在窗口内减去了直线背景，所以与结果中在切线极大处读出的面内长度 2π/q* 略有不同",
+    "Peak {number}: q = {q} Å⁻¹ (2π/q = {d} nm), FWHM {w} Å⁻¹, area {a}":
+        "峰 {number}：q = {q} Å⁻¹（2π/q = {d} nm），半高宽 {w} Å⁻¹，面积 {a}",
+    "{axis} ± the fit's statistical error combined with how far the peak moves when one edge of the window moves 5 % in or out; when the window moves it more than the fit's error, its note gives both":
+        "{axis} 的 ± 是拟合的统计误差与窗口一条边向内或向外移动 5 % 时峰的移动量的合成；窗口使峰移动得比拟合误差多时，它的说明给出两者",
+    "the ± combines the fit's ±{stat} Å⁻¹ with ±{dq} Å⁻¹, how far {axis} moves with each window edge 5 % in or out ({spacing} by {dd})":
+        "± 由拟合的 ±{stat} Å⁻¹ 与 ±{dq} Å⁻¹ 合成，后者是窗口每条边向内或向外移动 5 % 时 {axis} 的移动量（{spacing} 移动 {dd}）",
+    "the ± combines the fit's ±{stat} Å⁻¹ with ±{dq} Å⁻¹, how far {axis} moves with each window edge 5 % in or out":
+        "± 由拟合的 ±{stat} Å⁻¹ 与 ±{dq} Å⁻¹ 合成，后者是窗口每条边向内或向外移动 5 % 时 {axis} 的移动量",
+    "the window decides this position: {axis} moves by {share} % with one edge 5 % in or out; take a window that holds the peak and its flanks, or fit the curve in Fitting":
+        "这个位置由窗口决定：窗口一条边向内或向外移动 5 % 时 {axis} 移动 {share} %；请选一个包含峰及其两翼的窗口，或在拟合工作区拟合这条曲线",
+    "the ± of q and d combine the fit's statistical error with how far each peak moves with the window's edges, the other ± are statistical; none includes the calibration, which moves q and d too: its distance and λ every peak alike, its beam centre and tilt each ring differently (on the standard, as much as its line check finds)":
+        "q 和 d 的 ± 合成了拟合的统计误差和窗口边界使每个峰移动的量，其他 ± 只含统计误差；它们都不含标定的误差，而标定也会移动 q 和 d：其距离和 λ 使所有峰一起移动，其光束中心和倾斜使各环移动不同（在标样上，幅度与其谱线检查所得相当）",
+    "the window moved with the peak from {first} to {last} Å⁻¹ (the table gives each frame's)":
+        "窗口随峰从 {first} 移到 {last} Å⁻¹（表格给出每一帧的窗口）",
+    "the moving window was clipped at the lowest measured q of the cut ({edge} Å⁻¹)":
+        "随峰移动的窗口在切线最低的测量 q 处被截断（{edge} Å⁻¹）",
+    "the moving window was clipped at the highest measured q of the cut ({edge} Å⁻¹)":
+        "随峰移动的窗口在切线最高的测量 q 处被截断（{edge} Å⁻¹）",
+    "not fitted: the moving window, {low}–{high} Å⁻¹, holds {n} measured points (at least 8 needed)":
+        "未拟合：随峰移动的窗口 {low}–{high} Å⁻¹ 中只有 {n} 个测量点（至少需要 8 个）",
+    "the window stayed: the peak moved by {share} % from the last frame it was followed in (at most 25 %); check whether another peak entered the window":
+        "窗口未移动：峰相对上一次跟随的帧移动了 {share} %（最多 25 %）；请检查是否有另一个峰进入了窗口",
+    "the window stayed: the peak's FWHM changed {factor}-fold from the last frame it was followed in (at most 2.5-fold)":
+        "窗口未移动：峰的半高宽相对上一次跟随的帧变化了 {factor} 倍（最多 2.5 倍）",
+    "how far {axis} moves with the window's edges is not known (the fits with an edge moved 5 % failed): the ± is the fit's statistical error only":
+        "{axis} 随窗口边缘移动多少未知（窗口一边移动 5 % 后的拟合都失败了）：± 只是拟合的统计误差",
 }

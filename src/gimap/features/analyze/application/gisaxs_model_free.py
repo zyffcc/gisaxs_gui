@@ -67,13 +67,15 @@ BROAD_VALUE = "{d} nm at a broad peak of the horizontal cut (|qy| = {q} Å⁻¹)
 SHOULDER_VALUE = "{d} nm at a shoulder of the horizontal cut (|qy| = {q} Å⁻¹), no resolved peak"
 IN_PLANE_TIP = ("2π/q* of the strongest side maximum of the horizontal cut, read as Run Automatic Analysis reads it: a "
                 "length scale, not necessarily the distance between particles. A form factor or the tail of the beam "
-                "makes maxima and shoulders too; a model fit gives the distance. The ± comes from the position of "
-                "the fitted peak.")
+                "makes maxima and shoulders too, and a form factor that falls under the peak pulls it inward, so for "
+                "particles the length is often larger than their centre distance; a model fit gives the distance. "
+                "The ± comes from the position of the fitted peak.")
 BROAD_TIP = ("2π/q* of the innermost broad maximum of the horizontal cut: the correlation peak of particles or "
-             "domains, about their mean distance (for particles that do not overlap it lies inside the first side "
-             "maximum of their form factor), or a maximum of their form factor. The form factor and the background "
-             "under a broad peak move its maximum by more than its statistical error, so it has no ±; a model fit "
-             "gives the distance with its interval.")
+             "domains, near their mean centre distance but typically larger, since the form factor falls under a "
+             "broad peak and pulls its maximum inward (for particles that do not overlap it lies inside the first "
+             "side maximum of their form factor), or a maximum of their form factor. "
+             "The form factor and the background under a broad peak move its maximum by more than its statistical "
+             "error, so it has no ±; a model fit gives the distance with its interval.")
 OUTER_NOTE = ("a more significant maximum lies farther out, at |qy| = {q} Å⁻¹ (2π/q {d} nm): another length of the "
               "sample, a maximum of the form factor or a second order; a model fit tells which")
 """Said after a 2π/q* that the cut's innermost maximum gives, when one farther out is more significant

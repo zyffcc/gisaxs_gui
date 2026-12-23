@@ -235,8 +235,8 @@ compositions that were tried. In the run shown, the sampling of the posterior di
 are weighted by BIC, which counts a model error of 5 % of the intensity on every point; the χ²ᵣ column does not, so
 a solution with a higher χ²ᵣ can come first (the line under the table says so). The leading model is spheres with
 a paracrystal plus a second population of spheres, *sphere (S, with a distance D between neighbours) + sphere*,
-marked tentative: R of the first population is 2.94 nm, R of the second reads *not determined* (this fit 5.2 nm),
-and D reads *not determined* (this fit 55.7 nm). Upright cylinders plus spheres with a paracrystal follow, with BIC
+marked tentative: R of the first population is 2.94 nm, R of the second reads *not determined* (this fit 5.2 nm)
+and asks you to choose the particle shape if you know it, and D reads *not determined* (this fit 55.7 nm). Upright cylinders plus spheres with a paracrystal follow, with BIC
 weights near 0.01. One cut of particles with a broad size distribution fits several such descriptions. Two points
 are left to check, each with its next step under it: values that ended at a bound of their range, and R (2), which
 this cut alone does not determine; give the particle shape. Which solutions the fit finds, which comes first and whether it weighs them by
@@ -2417,7 +2417,7 @@ the file, αi and the columns and rows of the two cuts.
 | Row | What it is | When it is not determined |
 |---|---|---|
 | **Thickness or height d⊥** | From evenly spaced fringes along the vertical cut, as a film with correlated interfaces or a layer of objects of one height gives them. One value with the film's critical angle (**Mask & corrections ▸ Corrections ▸ Refraction in the film, αc**), with the αc it was read at and how much it falls for an αc 0.01° higher (the ± leaves out the error of αc); without it a range between αc = 0 and the exit angle of the Yoneda band (or the largest critical angle of common films at the wavelength), whose **Next:** line opens the αc setting | No fringes: the row reads *none*, a result (the cut shows no layer of one thickness), not a missing value; fewer than three, or unevenly spaced (objects of several heights: fit the vertical cut with **Analyze ▸ Send Both Cuts to Fitting**); too few points above twice the critical angle (move or widen the vertical cut) |
-| **In-plane length 2π/q*** | The side maximum of the horizontal cut, read as Run Automatic Analysis reads it: a length scale, not necessarily the distance between particles. A resolved peak has the ± of its position; a broad peak (the correlation peak of particles usually is one) and a shoulder (the slope of the falling cut flattens, no peak) are marked ≈, without ±; an ordered film names its structure. Of several broad maxima the innermost gives the length (the correlation peak of particles lies inside the first maximum of their form factor); a more significant one farther out is named after it, with its own 2π/q. When the frame's Yoneda band lies outside the horizontal cut (a cut held for every frame, or set by hand), the length says so: it is read at another exit angle and can differ from the band's | No side maximum or change of slope away from qy = 0 (the bend of a central peak is none). **Next:** Send to Fitting fits particles and the distance between them. When the cut rises to the end of the measured range, a peak the detector cuts off: a bound, *2π/q\* is at most … nm* (scattering near the edge of the detector rises too: the image shows which). **Next:** a shorter sample–detector distance, or the frames in which the peak has moved inside |
+| **In-plane length 2π/q*** | The side maximum of the horizontal cut, read as Run Automatic Analysis reads it: a length scale, not necessarily the distance between particles. A resolved peak has the ± of its position; a broad peak (the correlation peak of particles usually is one) and a shoulder (the slope of the falling cut flattens, no peak) are marked ≈, without ±; an ordered film names its structure. For particles the length is often larger than their centre distance: a form factor that falls under a broad peak pulls its maximum inward (by 12 % on an invented cut; Physics and Methods 8.4). Of several broad maxima the innermost gives the length (the correlation peak of particles lies inside the first maximum of their form factor); a more significant one farther out is named after it, with its own 2π/q. When the frame's Yoneda band lies outside the horizontal cut (a cut held for every frame, or set by hand), the length says so: it is read at another exit angle and can differ from the band's | No side maximum or change of slope away from qy = 0 (the bend of a central peak is none). **Next:** Send to Fitting fits particles and the distance between them. When the cut rises to the end of the measured range, a peak the detector cuts off: a bound, *2π/q\* is at most … nm* (scattering near the edge of the detector rises too: the image shows which). **Next:** a shorter sample–detector distance, or the frames in which the peak has moved inside |
 | **Yoneda band** | Its exit angle. With αi measured on the frame from the specular reflection or the sample horizon (**Geometry ▸ Measure from frame**), or set and agreeing with that measurement (the tooltip gives both), the critical angle αc (apparent) and the electron density of the layer that makes the band, with those of Si, SiO₂ and glass at the beam's energy beside it and which it matches within 2σ: below all three, a less dense layer on the substrate (or a polymer substrate such as Kapton) makes it, and the row gives the layer's δ for **Top layer ▸ Typed δ, β** in Fitting; between them, the substrate, unless 2σ exceeds 10 % of the density (then too uncertain to tell); above all three, a denser substrate, or check αi and the beam centre | No band between the horizon and αf = 1.5° (also when the brightest row lies at the end of that range or at the top of the frame: the intensity still rises there), or the brightest row at or below the horizon or above the critical angle of any material (0.44° per Å of wavelength; check the beam centre, whose y counts from the top edge of the image, and αi); no αi |
 
 **Plots** shows the vertical cut against αf with its maxima and minima, the fringes' k′z against their order with the
@@ -2483,7 +2483,8 @@ semicrystalline polymer, a perovskite or another film with a broad amorphous hum
 
 ![Two overlapping peaks on a broad amorphous halo of a synthetic film, fitted in one window](manual_images/en/07f_peak_window.png)
 
-The table gives every peak's q, d = 2π/q, FWHM and area with their errors (the area also in % of the largest in
+The table gives every peak's q, d = 2π/q, FWHM and area with their errors (on a GISAXS frame 2π/q in nm, as every
+length there, headed **2π/q (nm)** and saved as `2pi/q (nm)`; elsewhere d in Å; the area also in % of the largest in
 the window; the strongest peak is in bold, and the saved table has the column `area (% of largest)`; intensities
 are as reduced, so the corrections of Mask & corrections change them; when the peaks lie on reflections of two or
 more phases, a line under the plot says that their areas are not the phases' amounts), and its Scherrer size L
@@ -2505,13 +2506,16 @@ the public silver behenate frame), and says so when a peak lies beyond the stand
 full ring. The next line gives how much a sample that does not sit where the standard did moves every q and d: up
 to 100/D % per millimetre for a distance D in mm (*a sample 1 mm nearer to or farther from the detector than the
 standard was moves every q and d by up to 0.5 % (distance 200 mm)*). At a short distance this is often larger than
-the line check, so make sure the sample sits where the standard did, or report it. When χ²ᵣ
+the line check, so make sure the sample sits where the standard did, or report it. The ± of q and d also hold how
+far each peak moves with the window: every fit is repeated with each edge of the window moved 5 % of its width in or
+out, and the largest shift is combined with the fit's error (√(σ_fit² + shift²); the saved table gives the shift as
+`q window spread`). When the shift is larger than the fit's error, the peak's note gives both (*the ± combines the
+fit's ±6.1e-05 Å⁻¹ with ±0.00022 Å⁻¹ …* on the third order of the public silver behenate frame with its .poni
+geometry); when it exceeds 15 % of q, the note says that the window decides the position:
+take a window that holds the peak and its flanks. A curved background or a broad correlation peak of a cut along qy
+moves with the window most. Neither part includes a bias from the peak's shape or the calibration. When χ²ᵣ
 is above 10 the line under the plot says so: the points scatter about the fit far more than their σ (for a strong
-peak the σ of its counts are small), the ± are scaled by √χ²ᵣ, and each peak's note says how far q (and d) moves
-with the window 10 % narrower or wider at each edge (*q moves by up to 1.4e-05 Å⁻¹ (d by 0.0077 Å) …* on the first
-order of the public silver behenate frame); give the larger of that and the ±. A broad peak of a cut along qy (wider
-than 15 % of its q, a correlation peak) gets the same note at any χ²ᵣ: its position depends on the window. Neither
-includes a bias from the peak's shape or the calibration. Below 0.2 it says the opposite: the
+peak the σ of its counts are small), and the ± are scaled by √χ²ᵣ. Below 0.2 it says the opposite: the
 points scatter much less than their σ (neighbouring bins share pixels, or a summed or smoothed curve has too large
 σ), and the ± are larger than the scatter alone would give. In GIWAXS the lit length of the sample
 broadens every peak too (a 10 mm footprint 300 mm from the detector broadens a peak about as much as 30 nm
@@ -3360,7 +3364,8 @@ in frame 2 because it averages a fixed q window that the moving peak passes thro
    frames have different exposure times and the intensity is not divided by them, a line says so: their colours
    differ by that too. Clicking the entry again while it draws stops it.
 4. Drag the vertical band to pick a q window: further below, against frame, the **Mean intensity** or
-   the peak in the window — **Peak position**, **Peak spacing d (Å)**, **Spacing change Δd/d₀ (%)**, **Peak width
+   the peak in the window — **Peak position**, **Peak spacing d (Å)** (on a GISAXS frame **Peak length 2π/q (nm)**),
+   **Spacing change Δd/d₀ (%)**, **Peak width
    (2.355 σ)**, **Peak area**, **Peak height** (centroid, d = 2π/q of the centroid and its change from the first frame
    with a peak in the window, 2.355 σ, area and height after a straight background; they carry no uncertainty — a
    fitted position, d, Δd/d₀ and FWHM with their errors come from **Fit Peak…** beside the trace, which opens Batch
@@ -3607,7 +3612,8 @@ record them (section 5.3).
   lies within the frames' times, it says to check the clocks (the files' times come from the computer that wrote
   them). The exports list the events with their frames (`events`).
 - **Stages compare**: **The whole x axis**, or **The x range shown in the map** (zoom the map and the
-  stages follow).
+  stages follow). When a new map of the same frames gives other stages, for example after a Batch Export built the
+  map again with the cut it followed, a message names the stages before and now.
 - **Show the picked frame's image**: picking a row also shows that frame in Analyze.
 
 The map is an image like the detector: Log, colour map and Levels work there too. The readout shows
@@ -3849,9 +3855,16 @@ scan, without `_m01`.
 - **Peaks in a window** (GIWAXS and GISAXS): the peaks and the halo set up in **Fit Peaks in a Window** (section
   5.4, **Use in Batch Export**), fitted in the same curve and window of every frame. The line under the choice
   says the set-up. One row per frame: with a halo `Xc` and `Xc err` (and the Gaussian halo's q and FWHM), then
-  for every peak q, d, FWHM and area with errors and the Scherrer size `L (nm)`, η, χ²ᵣ and a note. A value
-  that was not determined is NaN, and the note says why (*Xc not determined: …*, a frame without the curve);
-  the end of the batch says in how many frames it happened. The trend plot shows Xc and the peaks against frame
+  for every peak q, d (of GISAXS frames `2pi/q (nm)`), FWHM and area with errors and the Scherrer size `L (nm)`, η,
+  χ²ᵣ and a note. A value that was not determined is NaN, and the note says why (*Xc not determined: …*, a frame
+  without the curve); the end of the batch says in how many frames it happened. Frames with χ²ᵣ above 10, in which
+  the peaks and the straight background do not follow the cut closely, are named at the end of the batch and in the
+  README (**CHECK**): narrow the window around the peak. On GISAXS frames with one peak and no halo, **Move the
+  window with the peak** (on by default) scales the window by the peak's q in the last frame it was fitted well in,
+  so the correlation peak of growing islands, which moves inward and narrows, stays inside the window with its flanks
+  (Physics and Methods 7.14). The table then gives each frame's window (`window from (1/A)`, `window to (1/A)`), and
+  the end of the batch says where it went. A peak that jumps by more than 25 % keeps the window, and the note asks
+  whether another peak entered it; untick the choice to fit one fixed window. The trend plot shows Xc and the peaks against frame
   (or the Frame axis of the Series map): the peaks carry the phase and hkl Fit Peaks assigned them (*PbI2 001*; the
   columns keep `peak 1`, and a `#` line of the table gives each name), the area is in the curve's intensity × Å⁻¹,
   and with several peaks the positions are drawn as the change of d (axis Δd/d₀ (%)), each peak from its own d₀ in the first

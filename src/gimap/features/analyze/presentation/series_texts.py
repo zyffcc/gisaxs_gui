@@ -161,8 +161,13 @@ TRACE_WORDS = {
 SPACING_KINDS = ("spacing", "strain")
 """The traces of d = 2π/q of the peak in the window (a map along q only)."""
 SPACING_NEEDS_Q = "d = 2π/q needs a map along q; this one is along {axis}."
-STRAIN_REFERENCE = ("Δd/d₀ against frame {frame}, the first with a peak in the window (d₀ = {d0} Å). Centroids have no "
+STRAIN_REFERENCE = ("Δd/d₀ against frame {frame}, the first with a peak in the window (d₀ = {d0}). Centroids have no "
                     "error bar: Fit Peak… fits the peak in every frame, with the errors of d and Δd/d₀.")
+SPACING_ITEM, SPACING_ITEM_NM = "Peak spacing d (Å)", "Peak length 2π/q (nm)"
+"""The trace item of 2π/q of the centroid: d in Å, or of GISAXS frames 2π/q in nm (every length of a GISAXS frame)."""
+SPACING_LABEL_NM, SPACING_NAME_NM = "2π/q (nm)", "2π/q"
+SPACING_WORDS_NM = ("2 pi / q (nm) of the centroid of the intensity above a straight background in the window {low} - "
+                    "{high} {unit}")
 SPACING_ALIGNED = ("The detector distance of every frame was aligned to the reference peak at {q} Å⁻¹: a change of the "
                    "sample's height is corrected. The reference's own thermal expansion enters Δd/d₀ with the "
                    "opposite sign (Si 111: +0.026 % per 100 K to add).")
@@ -310,6 +315,7 @@ def offsets_text(offsets) -> str:
 
 
 __all__ = [
+    "SPACING_ITEM", "SPACING_ITEM_NM", "SPACING_LABEL_NM", "SPACING_NAME_NM", "SPACING_WORDS_NM",
     "AXIS_LABELS", "CUT_OF_SERIES", "FRAME_NAME", "FRAME_OF_TITLE", "FRAME_TITLE", "HOW_TO", "HOW_TO_SUMS",
     "LISTED_FILES", "LISTED_FRAMES", "LISTED_SUMS", "LISTED_SUMS_SHORT", "MAP_DONE_SUMS", "MAP_DONE_SUMS_FAILED",
     "MAP_FRAMES", "MAP_FRAMES_OF", "MAP_ROWS", "MAP_SUMS", "MAP_SUMS_SHORT", "MAP_TIME", "MAP_TITLE", "MAP_TITLE_SUMS",

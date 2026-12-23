@@ -77,7 +77,8 @@ ANGLE_FIRST = ("αi is not known: Batch Export would compute every frame at 0°,
 from ..texts import curve_title, message_text, note_text
 from ..peak_window_dialog import XC_NONE
 from ...application.export_record import frame_name
-from ...application.peak_window import no_peak_note
+from ...application.peak_window import doubts, no_peak_note
+from ...application.peak_window_follow import can_follow
 from ...application.peak_window_texture import sector_line
 from ..batch_orientation_texts import batch_orientation_setup, orientation_setup_text, orientation_summary
 from .settings_import import SETTINGS_FILTER, SettingsImportMixin
@@ -234,6 +235,7 @@ class BatchExportMixin(SettingsImportMixin):
             cut_text=self._batch_cut_text if said is not None and self._batch_cut_text() else None,
             pin_cuts=None if pinned is None else bool(pinned), set_pin_cuts=set_pin,
             window_text=window_setup_text(model.peak_window_setup),
+            window_follows=can_follow(model.peak_window_setup),
             reference_check=self._batch_reference_check(analysis),
             orientation_text=orientation_setup_text(orientation),
             cost=self._batch_cost, beside=beside, carried=carried,
@@ -703,6 +705,8 @@ WINDOW_SETUP_ONE = "{curve}, q = {low} to {high} Å⁻¹, 1 peak, {halo}"
 WINDOW_FOOTPRINT = "the footprint removed at each frame's αi"
 WINDOW_NOT_FITTED = "Not fitted — {why}"
 WINDOW_PEAK = "Peak {number}: q = {q} Å⁻¹ (d = {d} Å), FWHM {w} Å⁻¹, area {a}"
+WINDOW_PEAK_NM = "Peak {number}: q = {q} Å⁻¹ (2π/q = {d} nm), FWHM {w} Å⁻¹, area {a}"
+"""A peak of the trial fit; of a GISAXS frame with 2π/q in nm."""
 TRIED_ON = "Frame on screen: {frame}"
 
 
@@ -732,12 +736,15 @@ def _window_summary(result) -> tuple[str, str]:
         else:
             level = "warning"
             lines.append(trf(XC_NONE, reason="; ".join(message_text(part) for part in fit.crystallinity_note.split("; "))))
+    small = bool(getattr(result, "small_angle", False)) and not getattr(result, "axis", "")
     for row in result.rows:
-        line = trf(WINDOW_PEAK, number=row.number, q=format_number(row.q, row.q_err),
-                   d=format_number(row.d, row.d_err), w=format_number(row.fwhm, row.fwhm_err),
+        scale = 0.1 if small else 1.0
+        line = trf(WINDOW_PEAK_NM if small else WINDOW_PEAK, number=row.number, q=format_number(row.q, row.q_err),
+                   d=format_number(scale * row.d, scale * row.d_err), w=format_number(row.fwhm, row.fwhm_err),
                    a=format_number(row.area, row.area_err))
         if row.note:  # (not significant, at the edge of its range …: as the batch's note column says)
-            line, level = f"{line} — {note_text(row.note)}", "warning"
+            line = f"{line} — {note_text(row.note)}"
+            level = "warning" if doubts(row.note) else level  # (how far the window moves it is in its ±)
         lines.append(line)
     lines.append("χ²ᵣ " + format_number(fit.chi2_red))
     return "\n".join(lines), level

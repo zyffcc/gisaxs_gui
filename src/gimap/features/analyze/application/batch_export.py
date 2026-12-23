@@ -110,6 +110,8 @@ class BatchChoices:
     fit_halves: str = "mean"
     """What a fit takes of the signed GISAXS cut (``FIT_HALVES``): the model fit, and the fit inputs say it."""
     fit_curves: bool = False
+    fit_follow: bool = True
+    """A window fit with one starting peak on GISAXS frames moves its window with the peak (``peak_window_follow``)."""
     speed: str = BALANCED
     image_scale: str = SCALE_AUTO
 
