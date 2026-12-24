@@ -96,20 +96,12 @@ from ..application.batch_gisaxs_numbers import (
 from ..application.gisaxs_model_free import gisaxs_model_free_report
 from ..application.batch_names import source_suffixes
 from ..application.series_monitor import job_request
-from ..application.peak_window import (
-    NO_WINDOW_CURVE,
-    WINDOW_KEY,
-    clean_start,
-    fit_peaks_in_window,
-    window_comments,
-    peak_names,
-    seen_peaks,
-    with_saturation,
-    window_curve_of,
-    window_fit_curve,
-    window_row,
-    window_sectors,
+from ..application.peak_window import clean_start, fit_peaks_in_window
+from ..application.peak_window_batch import (
+    NO_WINDOW_CURVE, WINDOW_KEY, window_comments, peak_names, seen_peaks, window_curve_of, window_fit_curve,
+    window_row, window_sectors,
 )
+from ..application.peak_window_table import with_saturation
 from ..application.peak_reproduction import fit_recorded_peaks
 
 BATCH_SECTION = "analyze_batch"

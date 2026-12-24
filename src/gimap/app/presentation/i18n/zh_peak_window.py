@@ -447,6 +447,22 @@ PEAK_WINDOW_ZH = {
         "± 由拟合的 ±{stat} Å⁻¹ 与 ±{dq} Å⁻¹ 合成，后者是窗口每条边向内或向外移动 5 % 时 {axis} 的移动量",
     "the window decides this position: {axis} moves by {share} % with one edge 5 % in or out; take a window that holds the peak and its flanks, or fit the curve in Fitting":
         "这个位置由窗口决定：窗口一条边向内或向外移动 5 % 时 {axis} 移动 {share} %；请选一个包含峰及其两翼的窗口，或在拟合工作区拟合这条曲线",
+    "the window decides the width":
+        "宽度由窗口决定",
+    "FWHM {fwhm} Å⁻¹ in this window, {narrow} Å⁻¹ in {low} to {high} Å⁻¹ (the peaks ± {reach} FWHM, χ²ᵣ = {chi2}): the window holds more than the peak, so narrow it before quoting FWHM or L":
+        "此窗口内 FWHM 为 {fwhm} Å⁻¹，在 {low} 至 {high} Å⁻¹（峰 ± {reach} FWHM，χ²ᵣ = {chi2}）内为 {narrow} Å⁻¹：窗口包含的不只是峰，请先收窄窗口，再报告 FWHM 或 L",
+    "no size: the window decides the width":
+        "无尺寸：宽度由窗口决定",
+    "on an amorphous halo, fit the halo under the peak instead (Halo)":
+        "峰若位于非晶峰上，请改为把峰下的非晶峰一起拟合（非晶峰）",
+    "Narrow Window":
+        "收窄窗口",
+    "Set the window to the peaks ± 2.5 FWHM and fit again":
+        "把窗口设为峰 ± 2.5 FWHM，并重新拟合",
+    "not determined (depends on the window)":
+        "未确定（取决于窗口）",
+    "Fitted, but the window holds more than the peaks: the width of peak {numbers} depends on it, so its FWHM and L are not determined. Narrow Window fits again in {low} to {high} Å⁻¹.":
+        "已拟合，但窗口包含的不只是峰：峰 {numbers} 的宽度随窗口而变，因此它的 FWHM 和 L 未确定。收窄窗口会在 {low} 至 {high} Å⁻¹ 内重新拟合。",
     "the ± of q and d combine the fit's statistical error with how far each peak moves with the window's edges, the other ± are statistical; none includes the calibration, which moves q and d too: its distance and λ every peak alike, its beam centre and tilt each ring differently (on the standard, as much as its line check finds)":
         "q 和 d 的 ± 合成了拟合的统计误差和窗口边界使每个峰移动的量，其他 ± 只含统计误差；它们都不含标定的误差，而标定也会移动 q 和 d：其距离和 λ 使所有峰一起移动，其光束中心和倾斜使各环移动不同（在标样上，幅度与其谱线检查所得相当）",
     "the window moved with the peak from {first} to {last} Å⁻¹ (the table gives each frame's)":

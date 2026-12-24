@@ -11,13 +11,8 @@ import numpy as np
 import pytest
 
 from src.gimap.features.analyze.application import FIT_WINDOW, BatchChoices
-from src.gimap.features.analyze.application.peak_window import (
-    WindowCurve,
-    WindowSetup,
-    fit_peaks_in_window,
-    window_comments,
-    window_row,
-)
+from src.gimap.features.analyze.application.peak_window import WindowCurve, WindowSetup, fit_peaks_in_window
+from src.gimap.features.analyze.application.peak_window_batch import window_comments, window_row
 from src.gimap.app.presentation.i18n import apply_language
 from src.gimap.features.analyze.application.peak_window_texture import (
     TEXTURE_COLUMNS,

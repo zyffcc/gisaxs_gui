@@ -3356,7 +3356,27 @@ give how much a sample that does not sit where the standard did moves every peak
 normal to the beam, a change ΔD of the distance moves q by Δq/q = −cos²θ·cos 2θ·ΔD/D, at most ΔD/D, which they give
 for ΔD = 1 mm (0.5 % at D = 200 mm, 0.067 % at D = 1500 mm). Above χ²ᵣ = 10 the dialog and the table
 say that the scatter about the fit, not σ, makes the errors; below χ²ᵣ = 0.2 they say that the points scatter much
-less than σ, so the errors, not scaled down, are conservative. **Find Peaks** starts a peak on every local
+less than σ, so the errors, not scaled down, are conservative.
+
+A window much wider than its peaks can also decide their widths: a form-factor lobe, a curved background or another
+feature beyond a peak is not the straight background (7.53), and the fit takes part of it into the widths. So a
+weighted fit without a halo with χ²ᵣ > 10, whose window reaches more than 4 FWHM beyond its outer peaks on either
+side, is fitted again in the outer peaks ± 2.5 FWHM (inside the window and holding the starting positions; a second
+time from the widths of the first refit; at least 8 points per peak). When that fit is better, with χ²ᵣ at most 10
+or half that of the whole window, a peak whose FWHM there differs by more than 15 % from the fit in the whole window
+has its width decided by the window: its FWHM and L are not determined, its note gives both widths and the narrower
+window (on a wide-angle curve also that a halo under the peak can be fitted instead), and the dialog offers
+**Narrow Window**, which fits again in it. A misfit of the peak's own shape (asymmetry, a profile between those of
+§7.4) does not drop in the narrower window, so its width is not blamed on the window: on invented peaks of 10⁵
+counts in windows of ±8.75 FWHM (a Pearson VII of exponent 1.5, a Lorentzian with sides of FWHM 0.0012 and 0.0022 Å⁻¹, a
+narrow Gaussian on a broad one), the FWHM moved by 0.3–7 % in the narrower window. Its position stays, with the window
+spread in its ±. A halo needs a wide window and is not tested this way; neither are peaks at a limit, unresolved
+from a neighbour or not significant. The saved table says in a `#` line when the narrower window was tried and what
+it gave. On an invented cut (a Lorentzian of FWHM 0.0016 Å⁻¹ at 0.02 Å⁻¹ on a decay and a form-factor lobe 0.01 Å⁻¹
+above it, Poisson noise, six noise draws), the window 0.012–0.07 Å⁻¹ gives χ²ᵣ ≈ 350 and a FWHM 1.35–1.37 times the
+true one; the narrower window, about 0.016–0.024 Å⁻¹, gives χ²ᵣ 0.7–1.9 and the FWHM to within 2.3 %.
+
+**Find Peaks** starts a peak on every local
 maximum that stands at least 5σ above the envelope and at least 1 % as prominent as the most prominent one (the
 weak higher reflections of an ordered film are 1–2 % of its first), the 8 most prominent of them; a maximum closer
 to a more prominent one than half its FWHM (and at least 3 bins) is its flank and gets none. Its envelope opens over
@@ -3577,7 +3597,8 @@ counted only when a level is known (the upper limit of the valid raw range, or t
 single frame); pixels outside the valid range are not averaged, so they are not counted.
 
 Implementation: `src/gimap/features/analyze/domain/peak_window.py` (`fit_window`),
-`src/gimap/features/analyze/application/peak_window.py` (`fit_peaks_in_window`, `window_curves`, `window_row`),
+`src/gimap/features/analyze/application/peak_window.py` (`fit_peaks_in_window`, `window_curves`),
+`src/gimap/features/analyze/application/peak_window_batch.py` (`window_row`),
 `src/gimap/features/analyze/application/peak_window_footprint.py`, `src/gimap/shared/crystallite_size.py`
 (`broadening_kernel`), `src/gimap/features/analyze/application/peak_pixels.py` (`saturated_bins`),
 `src/gimap/features/analyze/domain/peak_orders.py` (`analyse_orders`),
@@ -3768,7 +3789,13 @@ side maximum of their form factor (about 5.76/R for spheres), which can be the m
 of the cut beyond 1.15 q* that is more significant than every maximum at or inside q*, and than the reading itself
 (its SNR), is named beside the length: *a
 more significant maximum lies farther out, at |qy| = … Å⁻¹ (2π/q … nm): another length of the sample, a maximum of
-the form factor or a second order; a model fit tells which* (key `spacing.outer_maximum`). The peak search looks at
+the form factor or a second order; a model fit tells which* (key `spacing.outer_maximum`). When no maximum of the
+cut stands at √3, 2, √7 or 3 × q* (the next reflections of hexagonal order and of lamellae, within the tolerance of
+6.12), the length says that the cut does not tell the arrangement, and names those positions that fall in a gap of
+the cut (measured points more than 3 steps apart) or beyond its end: a minimum of the particles' form factor can hide
+the reflections, and particles without long-range order give the first maximum alone. A first maximum that
+continues as a ring rather than a rod (*Rods or rings* below) gets no such note, since the ratios of an in-plane lattice do not apply
+to it. The peak search looks at
 the cut minus a background, in
 which a change of slope looks like a peak too, and a broad peak — the correlation peak of particles is wider than the
 0.15 q_0 "broad" limit of GIWAXS — is partly taken for background or missed; this rule asks the measured cut. A local

@@ -28,9 +28,9 @@ def _setup():
 
 
 def test_a_gisaxs_window_fit_gives_two_pi_over_q_in_nm_in_its_tables() -> None:
-    from src.gimap.features.analyze.application.peak_window import (
-        fit_peaks_in_window, table_columns, table_rows, window_row,
-    )
+    from src.gimap.features.analyze.application.peak_window import fit_peaks_in_window
+    from src.gimap.features.analyze.application.peak_window_batch import window_row
+    from src.gimap.features.analyze.application.peak_window_table import table_columns, table_rows
 
     result = fit_peaks_in_window(_cut(), _setup())
     assert result.small_angle and result.rows
@@ -45,7 +45,9 @@ def test_a_gisaxs_window_fit_gives_two_pi_over_q_in_nm_in_its_tables() -> None:
 
 
 def test_a_frame_that_is_not_gisaxs_keeps_d_in_angstrom() -> None:
-    from src.gimap.features.analyze.application.peak_window import fit_peaks_in_window, table_columns, window_row
+    from src.gimap.features.analyze.application.peak_window import fit_peaks_in_window
+    from src.gimap.features.analyze.application.peak_window_batch import window_row
+    from src.gimap.features.analyze.application.peak_window_table import table_columns
 
     result = fit_peaks_in_window(_cut(small_angle=False), _setup())
     assert not result.small_angle and "d (A)" in table_columns(result)

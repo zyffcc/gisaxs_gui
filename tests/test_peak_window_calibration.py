@@ -9,9 +9,8 @@ from types import SimpleNamespace
 
 import numpy as np
 
-from src.gimap.features.analyze.application.peak_window import (
-    WindowCurve, WindowSetup, fit_peaks_in_window, table_comments,
-)
+from src.gimap.features.analyze.application.peak_window import WindowCurve, WindowSetup, fit_peaks_in_window
+from src.gimap.features.analyze.application.peak_window_table import table_comments
 from src.gimap.features.analyze.application.peak_window_calibration import calibration_of
 from src.gimap.features.analyze.domain.peak_window import NOT_SIGNIFICANT
 from src.gimap.shared.geometry import DetectorGeometry, InstrumentProfile

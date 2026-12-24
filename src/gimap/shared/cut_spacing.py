@@ -47,6 +47,8 @@ FLATTENING_MIN = 0.25
 OUTER_RATIO = 1.15
 """A maximum farther out than this × q* is another maximum of the cut, not the one 2π/q* is read at."""
 NOT_REFLECTIONS = frozenset({"spike", "broad", "fit_failed"})
+GAP_STEPS = 3.0
+"""Measured points of a cut more than this many median steps apart leave a gap (a module gap, the beam stop)."""
 """Maxima that are no Bragg reflection of an ordered film: a spike, a halo (wider than ``BROAD_RELATIVE_WIDTH`` of its
 q: the correlation peak of particles, a form factor), a maximum whose fit failed."""
 
@@ -78,13 +80,17 @@ class Spacing:
         return 2.0 * math.pi * self.q_err / self.q ** 2 / 10.0
 
 
+def reflections(peaks, q_min: float) -> list:
+    """The maxima of ``peaks`` that can be reflections: beyond ``q_min``, sharp, not a spike and fitted."""
+    return [peak for peak in peaks if abs(peak.q) >= q_min and not NOT_REFLECTIONS.intersection(peak.flags)]
+
+
 def ordered_structure(peaks, *, q_min: float, step: float) -> Optional[Structure]:
     """The ordered structure the sharp side maxima of I(qy) beyond ``q_min`` are consistent with (``shared.mesophase``:
     the ratios of their positions, δ half a bin), or None when they name none. When not all of them fit one
     structure, its prominent maxima are judged (their significance as their strength): a weak maximum between the
     reflections, such as a lobe of the particles' form factor, then does not hide the lattice."""
-    kept = sorted((abs(float(peak.q)), float(peak.snr)) for peak in peaks
-                  if abs(peak.q) >= q_min and not NOT_REFLECTIONS.intersection(peak.flags))
+    kept = sorted((abs(float(peak.q)), float(peak.snr)) for peak in reflections(peaks, q_min))
     positions, delta = [q for q, _snr in kept], 0.5 * float(step or 0.0)
     found = structure(positions, delta)
     if not found.ok:
@@ -532,6 +538,10 @@ class CutSpacing:
     """Without a side maximum: the cut rising to the end of its range (``rise_to_end``), else None."""
     step: float = 0.0
     """The cut's median q step (Å⁻¹): a maximum's position is uncertain by half of it."""
+    gaps: tuple[tuple[float, float], ...] = ()
+    """The |q_y| ranges (Å⁻¹) between measured points more than ``GAP_STEPS`` steps apart: no maximum is seen there."""
+    q_end: float = math.nan
+    """The largest measured |q_y| (Å⁻¹) of the half or mean taken."""
 
 
 def cut_spacing(q, intensity, sigma, pixels, side: Optional[str] = None, *, min_points: int = SPACING_MIN_POINTS,
@@ -555,10 +565,15 @@ def cut_spacing(q, intensity, sigma, pixels, side: Optional[str] = None, *, min_
             spacing = None
         else:
             rise = None
-    return CutSpacing(spacing, structure, tuple(search.peaks), side, prepared.note, q_min, rise, step)
+    measured = np.sort(np.asarray(prepared.q, dtype=float)[np.isfinite(prepared.q)])
+    gaps = tuple((float(low), float(high)) for low, high in zip(measured[:-1], measured[1:])
+                 if step > 0 and high - low > GAP_STEPS * step)
+    return CutSpacing(spacing, structure, tuple(search.peaks), side, prepared.note, q_min, rise, step, gaps,
+                      float(measured[-1]) if measured.size else math.nan)
 
 
-__all__ = ["CutSpacing", "FLATTENING_MIN", "FLATTENING_Z", "MAXIMUM_DEPTH", "MAXIMUM_Z", "NOT_REFLECTIONS",
+__all__ = ["CutSpacing", "FLATTENING_MIN", "GAP_STEPS", "reflections", "FLATTENING_Z", "MAXIMUM_DEPTH", "MAXIMUM_Z",
+           "NOT_REFLECTIONS",
            "OUTER_RATIO", "SHOULDER_MIN_SNR", "SLOPE_WINDOW", "SPACING_MIN_POINTS", "SPACING_WINDOW", "Spacing",
            "broad_maxima", "broad_maximum", "cut_spacing", "first_reflection", "first_reflection_error",
            "ordered_structure", "ring_q1", "FITTED_MIN", "FITTED_MIN_CUBIC", "FittedRings", "ring_structure_fitted",

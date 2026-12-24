@@ -39,7 +39,7 @@ from .batch_orientation import OrientationSetup, frame_orientation
 from .geometry_checks import geometry_checks
 from .models import AnalysisRequest, FrameAnalysis
 from .peak_pixels import saturated_bins
-from .peak_window import window_curve_of, window_sectors
+from .peak_window_batch import window_curve_of, window_sectors
 from .ports import FigureWriter
 from .series import CorrectSeriesFrame
 from .export_record import frame_cuts, frame_name

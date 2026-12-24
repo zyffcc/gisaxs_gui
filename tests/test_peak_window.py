@@ -9,9 +9,11 @@ import numpy as np
 import pytest
 
 from src.gimap.features.analyze.application.peak_window import (
-    seed_search,
-    TABLE_COLUMNS, AmorphousCurve, WindowCurve, WindowSetup, find_seeds, fit_peaks_in_window, read_amorphous_curve,
-    chi2_note, relative_areas, table_rows,
+    AmorphousCurve, WindowCurve, WindowSetup, fit_peaks_in_window, read_amorphous_curve,
+)
+from src.gimap.features.analyze.application.peak_window_seeds import seed_search, find_seeds
+from src.gimap.features.analyze.application.peak_window_table import (
+    TABLE_COLUMNS, chi2_note, relative_areas, table_rows,
 )
 from src.gimap.features.analyze.domain.peak_fit import shape
 from src.gimap.features.analyze.application.peak_window_footprint import AS_WIDE_SIZE, NOT_SIGNIFICANT_SIZE
@@ -152,7 +154,7 @@ def test_the_use_case_adds_d_sizes_and_a_record(tmp_path) -> None:
 def test_a_cut_along_qy_opens_past_its_central_peak_and_weak_reflections_get_a_starting_peak() -> None:
     """Standing cylinders (invented): the specular and beam tail at qy = 0 are left out of the window, and the weak √3
     and 2 reflections (1.5 % and 1 % of the first) are found as well as the first and the √7."""
-    from src.gimap.features.analyze.application.peak_window import default_window
+    from src.gimap.features.analyze.application.peak_window_seeds import default_window
 
     q1 = 0.0242
     qy = np.linspace(-0.09, 0.09, 501)
@@ -187,7 +189,7 @@ def test_a_shoulder_on_the_flank_of_a_strong_peak_gets_no_starting_peak_but_a_re
 def test_a_chi2_far_from_one_says_what_the_errors_rest_on() -> None:
     """Above 10 the scatter makes the errors; below 0.2 the points scatter much less than their σ (bins sharing
     pixels, a summed or smoothed curve), so the ± kept from σ are larger than the scatter gives."""
-    from src.gimap.features.analyze.application.peak_window import chi2_note, table_comments
+    from src.gimap.features.analyze.application.peak_window_table import chi2_note, table_comments
 
     assert chi2_note(1.0) == "" and chi2_note(float("nan")) == ""
     assert chi2_note(25.0).startswith("χ²ᵣ = 25: the points scatter about the fit far more")
@@ -201,7 +203,8 @@ def test_a_chi2_far_from_one_says_what_the_errors_rest_on() -> None:
 def test_xc_at_grazing_incidence_names_the_substrate_unless_a_background_frame_was_subtracted() -> None:
     """The halo of a film on glass or SiO₂ holds the substrate's scattering too: a frame at grazing incidence without
     a frame of the bare substrate subtracted says so beside Xc, in the record and in the table header."""
-    from src.gimap.features.analyze.application.peak_window import XC_SUBSTRATE, table_comments
+    from src.gimap.features.analyze.application.peak_window import XC_SUBSTRATE
+    from src.gimap.features.analyze.application.peak_window_table import table_comments
 
     q, y, sigma, _, _ = _curve()
     setup = WindowSetup(WINDOW, (1.50, 1.54), halo=HALO_GAUSSIAN, curve="radial")
@@ -212,7 +215,7 @@ def test_xc_at_grazing_incidence_names_the_substrate_unless_a_background_frame_w
                   WindowCurve("radial", "Full ring", q, y, sigma, "powder.tif")):
         result = fit_peaks_in_window(curve, setup)
         assert not result.substrate_note and result.record()["crystallinity"]["substrate"] is None
-    from src.gimap.features.analyze.application.peak_window import window_comments
+    from src.gimap.features.analyze.application.peak_window_batch import window_comments
 
     assert XC_SUBSTRATE in window_comments(setup, "fresh", [{"substrate": True}])
     assert XC_SUBSTRATE not in window_comments(setup, "fresh", [{"substrate": False}])

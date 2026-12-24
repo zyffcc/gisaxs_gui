@@ -23,9 +23,10 @@ from typing import Optional
 
 import numpy as np
 
-from ....shared.cut_spacing import CutSpacing, cut_spacing, first_reflection, first_reflection_error
+from ....shared.cut_spacing import CutSpacing, cut_spacing, first_reflection, first_reflection_error, reflections
 from ....shared.geometry.incidence_support import adopted_from_frame
 from ....shared.material_optics import optical_constants
+from ....shared.mesophase import RATIO_TOLERANCE
 from ....shared.mesophase_text import NEXT_STRUCTURE, structure_values, unseen_text
 from ....shared.numbers import format_number, significant
 from ....shared.refraction_notes import assumed_critical, highest_critical
@@ -92,6 +93,17 @@ OUTER_NOTE = ("a more significant maximum lies farther out, at |qy| = {q} Å⁻�
               "sample, a maximum of the form factor or a second order; a model fit tells which")
 """Said after a 2π/q* that the cut's innermost maximum gives, when one farther out is more significant
 (``Spacing.outer``)."""
+LONE_NOTE = ("no other maximum of the cut stands where hexagonal order (√3, 2, √7 × q*) or lamellae (2, 3 × q*) have "
+             "their next reflections, so the cut does not tell the arrangement: a minimum of the particles' form "
+             "factor can hide those reflections, and particles without long-range order give the first maximum "
+             "alone")
+LONE_GAP_NOTE = "a gap of the cut, from {low} to {high} Å⁻¹, hides {ratios} × q* ({where} Å⁻¹)"
+LONE_END_NOTE = "the cut ends at {end} Å⁻¹, below {ratios} × q*"
+"""Said after a 2π/q* when no maximum stands at the next reflections of a lattice: what the lattices would add, and
+where the cut cannot show it."""
+LONE_TEMPLATES = (LONE_NOTE, LONE_GAP_NOTE, LONE_END_NOTE)
+LONE_RATIOS = (("√3", math.sqrt(3.0)), ("2", 2.0), ("√7", math.sqrt(7.0)), ("3", 3.0))
+"""The next reflections of hexagonal order (√3, 2, √7) and of lamellae (2, 3), relative to the first."""
 OFF_BAND_NOTE = ("this frame's Yoneda band lies at row {row} (αf {angle}°), outside the horizontal cut (rows "
                  "{low}–{high}): 2π/q* is read at another exit angle and can differ from the band's; Auto Cuts (Cuts) "
                  "puts the cut on the band")
@@ -368,7 +380,32 @@ def _in_plane_row(found: Optional[CutSpacing]) -> Row:
         return Row("in_plane", IN_PLANE, PARTIAL, BROAD_VALUE, values, BROAD_TIP, tip_values, NEXT_SHOULDER,
                    notes=notes)
     values["d"] = _n(spacing.distance_nm, spacing.distance_err_nm)
-    return Row("in_plane", IN_PLANE, OK, IN_PLANE_VALUE, values, IN_PLANE_TIP, tip_values, notes=notes)
+    return Row("in_plane", IN_PLANE, OK, IN_PLANE_VALUE, values, IN_PLANE_TIP, tip_values,
+               notes=notes + _lone_notes(found))
+
+
+def _lone_notes(found: CutSpacing) -> tuple:
+    """``LONE_NOTE`` when no maximum of the cut stands at √3, 2, √7 or 3 × q* (within the tolerance of
+    ``shared.mesophase``), with those positions that fall in a gap of the cut or beyond its end (``LONE_GAP_NOTE``,
+    ``LONE_END_NOTE``)."""
+    q1 = found.spacing.q
+    delta = 0.5 * float(getattr(found, "step", 0.0) or 0.0)
+    seen = [abs(float(peak.q)) / q1 for peak in reflections(found.peaks, found.q_min)]
+    if any(abs(ratio - wanted) <= max(RATIO_TOLERANCE * wanted, (1.0 + wanted) * delta / q1)
+           for _label, wanted in LONE_RATIOS for ratio in seen):
+        return ()
+    notes = [(LONE_NOTE, {})]
+    for low, high in getattr(found, "gaps", ()):
+        inside = [(label, ratio * q1) for label, ratio in LONE_RATIOS if low < ratio * q1 < high]
+        if inside:
+            notes.append((LONE_GAP_NOTE, {"ratios": ", ".join(label for label, _q in inside), "low": f"{low:.4g}",
+                                          "where": ", ".join(f"{q:.4g}" for _label, q in inside),
+                                          "high": f"{high:.4g}"}))
+    end = getattr(found, "q_end", math.nan)
+    beyond = [label for label, ratio in LONE_RATIOS if math.isfinite(end) and ratio * q1 > end]
+    if beyond:
+        notes.append((LONE_END_NOTE, {"ratios": ", ".join(beyond), "end": f"{end:.4g}"}))
+    return tuple(notes)
 
 
 def _rings_row(rings: RingLattice, found: CutSpacing) -> Row:
@@ -807,8 +844,9 @@ def gisaxs_model_free_report(analysis) -> Optional[GisaxsModelFreeReport]:
         else:
             in_plane = Row("in_plane", IN_PLANE, NONE, RINGS_PENDING, values, RINGS_PENDING_TIP, notes=notes)
     elif rod_ring.get("verdict") == "not_rod" and in_plane.mark != NONE:  # (no rod: likely no spacing of the plane)
+        kept = tuple(note for note in in_plane.notes if note[0] not in LONE_TEMPLATES)  # (in-plane ratios: no rings')
         in_plane = replace(in_plane, mark=CHECK if in_plane.mark == OK else in_plane.mark,
-                           notes=(*in_plane.notes, (FOR_RINGS_NOTE, {})))
+                           notes=(*kept, (FOR_RINGS_NOTE, {})))
     orientation = _orientation_row(rod_ring)
     thickness = _thickness_row(fringes, why, from_band)
     if seen is not None and fringes is not None and fringes.ok:  # (crossings not shown, but the rings are there)

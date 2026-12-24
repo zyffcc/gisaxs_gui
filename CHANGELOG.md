@@ -977,6 +977,11 @@ the end of this version before you update.
   of its width in or out, and combines the largest shift of each peak with the fit's error in the ± of q and d (a
   `q window spread` column gives the shift). A peak's note gives both parts when the window moves it more than the fit's
   error, and says that the window decides the position when it moves by more than 15 % of q.
+- **Fit Peaks: a window that decides the width.** A poor fit (χ²ᵣ above 10, no halo) in a window that reaches more
+  than 4 FWHM beyond its outer peaks is fitted again within ± 2.5 FWHM of them. When that fit is better, a peak whose
+  FWHM changes there by more than 15 % has no FWHM or L from the wide window (*not determined (depends on the
+  window)*); its note gives both widths, and **Narrow Window** fits again in the narrower window. The saved table says in a `#` line what the narrower window
+  gave.
 - **Lengths of a GISAXS frame in nm.** Fit Peaks in a Window, its batch tables and the Series trace give the length
   2π/q of a peak on a GISAXS frame in nm (**2π/q (nm)**, `2pi/q (nm)`, **Peak length 2π/q (nm)**), as the results
   give every other length there; the frames of GIWAXS and transmission keep d in Å.
@@ -1669,6 +1674,9 @@ the end of this version before you update.
 - **Lattice starts from the cut's maximum when the cut names no structure.** d₁ is then 2π/q* of that maximum, and
   nothing is drawn until you choose the structure: the window no longer shows the marks of a structure the frame
   does not name.
+- **One maximum does not tell the lattice.** When no maximum of the horizontal cut stands where hexagonal order
+  (√3, 2, √7 × q*) or lamellae (2, 3 × q*) have their next reflections, the in-plane length says that the cut does not
+  tell the arrangement, and which of those positions a gap of the cut or its end hides.
 - **Send to Fitting writes to the export folder.** Send to Fitting, Send Both Cuts and the save dialogs start in the
   folder Export writes to: `gimap_analysis` beside the data unless you chose another (User Manual 5.8).
 - **Fit Peaks in a Window says when other reflections lie under a peak.** When another reflection of the phases shown

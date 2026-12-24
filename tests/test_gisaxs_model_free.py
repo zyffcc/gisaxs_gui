@@ -693,7 +693,8 @@ def test_a_horizontal_cut_away_from_the_frames_yoneda_band_says_so_beside_the_le
     analysis = _frame()  # the band at row 800, the cut over rows 797.5–802.5: on the band
     report = gisaxs_model_free_report(analysis)
     in_plane = next(row for row in report.rows if row.key == "in_plane")
-    assert not in_plane.notes and "outside_horizontal_cut" not in report.record()["yoneda"]
+    assert OFF_BAND_NOTE not in {template for template, _values in in_plane.notes}  # (the cut's one maximum: LONE_NOTE)
+    assert "outside_horizontal_cut" not in report.record()["yoneda"]
     held = replace(analysis.reduction, markers={**analysis.reduction.markers, "horizontal_band": (847.5, 852.5)})
     report = gisaxs_model_free_report(SimpleNamespace(**{**vars(analysis), "reduction": held}))
     in_plane = next(row for row in report.rows if row.key == "in_plane")

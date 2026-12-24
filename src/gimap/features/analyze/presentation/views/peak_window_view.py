@@ -10,6 +10,8 @@ from src.gimap.app.presentation.components import AdvancedSection, OptionalDoubl
 from src.gimap.app.presentation.components.curve_plot import CurvePlot
 from src.gimap.app.presentation.i18n import DATA_VALUES
 
+NARROW_TIP = "Set the window to the peaks ± 2.5 FWHM and fit again"
+
 PEAK_COLUMNS = ("Peak", "q (Å⁻¹)", "d (Å)", "FWHM (Å⁻¹)", "Area (I·Å⁻¹)", "L (nm)", "Reflection", "Note")
 REFLECTION_COLUMN = PEAK_COLUMNS.index("Reflection")
 AREA_COLUMN = PEAK_COLUMNS.index("Area (I·Å⁻¹)")
@@ -118,6 +120,10 @@ class PeakWindowView:
         self.feedback.setTextFormat(Qt.PlainText)
         self.feedback.setTextInteractionFlags(Qt.TextSelectableByMouse)
         footer.addWidget(self.feedback, 1)
+        self.narrow_button = QPushButton("Narrow Window", self)  # (shown when the window decides a peak's width)
+        self.narrow_button.setToolTip(NARROW_TIP)
+        self.narrow_button.hide()
+        footer.addWidget(self.narrow_button)
         self.buttons = QDialogButtonBox(self)
         self.fit_button = self.buttons.addButton("Fit", QDialogButtonBox.ActionRole)
         self.fit_button.setProperty("gimapRole", "primary")

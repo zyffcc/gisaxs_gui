@@ -9,12 +9,8 @@ import math
 import numpy as np
 import pytest
 
-from src.gimap.features.analyze.application.peak_window import (
-    WindowCurve,
-    WindowSetup,
-    fit_peaks_in_window,
-    window_row,
-)
+from src.gimap.features.analyze.application.peak_window import WindowCurve, WindowSetup, fit_peaks_in_window
+from src.gimap.features.analyze.application.peak_window_batch import window_row
 from src.gimap.features.analyze.application.peak_window_footprint import FOOTPRINT_HIDES, NO_INCIDENCE, NOT_GRAZING
 from src.gimap.features.analyze.domain import reduce_giwaxs
 from src.gimap.features.analyze.domain.giwaxs import giwaxs_maps

@@ -49,7 +49,7 @@ def test_the_methods_paragraph_of_a_broad_peak() -> None:
 
 def test_a_centre_at_the_edge_has_no_position_also_when_it_overlaps_another_peak() -> None:
     from src.gimap.features.analyze.application.peak_window import WindowCurve, WindowSetup, fit_peaks_in_window
-    from src.gimap.features.analyze.application.peak_window import relative_areas
+    from src.gimap.features.analyze.application.peak_window_table import relative_areas
     from src.gimap.features.analyze.domain.peak_window import AT_EDGE
 
     q = np.linspace(0.02, 0.17, 300)  # (an invented cut: spheres of R = 2.5 nm, 20 % spread, 10 nm apart)
@@ -74,7 +74,7 @@ def test_a_gisaxs_misfit_points_to_fitting_and_a_lone_peak_has_no_share() -> Non
     from types import SimpleNamespace
 
     from src.gimap.features.analyze.application.batch_report import scattered_frames
-    from src.gimap.features.analyze.application.peak_window import relative_areas
+    from src.gimap.features.analyze.application.peak_window_table import relative_areas
     from src.gimap.features.analyze.domain.peak_window import AT_EDGE
     from src.gimap.features.analyze.presentation.batch_texts import _window_end_text
 

@@ -7,7 +7,7 @@ from __future__ import annotations
 from pathlib import Path
 from types import SimpleNamespace
 
-from src.gimap.features.analyze.application.peak_window import write_window_table
+from src.gimap.features.analyze.application.peak_window_table import write_window_table
 from src.gimap.features.analyze.application.peak_window_provenance import cut_line, cut_of, frame_lines
 
 
@@ -36,7 +36,7 @@ class _Writer:
 
 
 def test_the_frame_lines_come_after_the_source_and_the_record_keeps_the_frame(monkeypatch) -> None:
-    from src.gimap.features.analyze.application import peak_window
+    from src.gimap.features.analyze.application import peak_window_table as peak_window
 
     frame = {"input_sha256": [{"file": "film.tif", "sha256": "0" * 64}], "frame": "1 of 1",
              "geometry": {"distance_m": 0.2, "beam_center_x_px": 10.0, "beam_center_y_px": 20.0,

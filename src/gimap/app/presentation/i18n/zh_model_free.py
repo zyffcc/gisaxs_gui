@@ -355,6 +355,12 @@ MODEL_FREE_ZH = {
          "与之一致。αc 的 ± 是谱带位置的误差加上测得的 αi 的误差。"),
     "a more significant maximum lies farther out, at |qy| = {q} Å⁻¹ (2π/q {d} nm): another length of the sample, a maximum of the form factor or a second order; a model fit tells which":
         "更外侧的 |qy| = {q} Å⁻¹ 处还有一个更显著的极大（2π/q 为 {d} nm）：是样品的另一个长度、形状因子的极大还是二级峰，由模型拟合判断",
+    "no other maximum of the cut stands where hexagonal order (√3, 2, √7 × q*) or lamellae (2, 3 × q*) have their next reflections, so the cut does not tell the arrangement: a minimum of the particles' form factor can hide those reflections, and particles without long-range order give the first maximum alone":
+        "切线在六方有序（√3、2、√7 × q*）或层状（2、3 × q*）的后续反射位置上都没有别的极大，因此切线定不了排列方式：颗粒形状因子的极小可能把这些反射遮住，而没有长程有序的颗粒只给出第一个极大",
+    "a gap of the cut, from {low} to {high} Å⁻¹, hides {ratios} × q* ({where} Å⁻¹)":
+        "切线在 {low} 至 {high} Å⁻¹ 之间的空缺遮住了 {ratios} × q*（{where} Å⁻¹）",
+    "the cut ends at {end} Å⁻¹, below {ratios} × q*":
+        "切线止于 {end} Å⁻¹，低于 {ratios} × q*",
     "this frame's Yoneda band lies at row {row} (αf {angle}°), outside the horizontal cut (rows {low}–{high}): 2π/q* is read at another exit angle and can differ from the band's; Auto Cuts (Cuts) puts the cut on the band":
         "这一帧的 Yoneda 带在第 {row} 行（αf {angle}°），不在水平切线（第 {low}–{high} 行）之内：2π/q* 是在另一个出射角读出的，可能与带上的不同；“自动切线”（切线步骤）会把切线放到带上",
 }

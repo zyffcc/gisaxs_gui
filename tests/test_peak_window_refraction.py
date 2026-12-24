@@ -15,13 +15,9 @@ import numpy as np
 import pytest
 
 from src.gimap.features.analyze.application import AnalysisRequest, AnalyzeFrame
-from src.gimap.features.analyze.application.peak_window import (
-    WindowSetup,
-    fit_peaks_in_window,
-    table_comments,
-    window_curve_of,
-    window_row,
-)
+from src.gimap.features.analyze.application.peak_window import WindowSetup, fit_peaks_in_window
+from src.gimap.features.analyze.application.peak_window_batch import window_curve_of, window_row
+from src.gimap.features.analyze.application.peak_window_table import table_comments
 from src.gimap.features.analyze.domain.corrections import Corrections
 from src.gimap.features.analyze.domain.giwaxs import giwaxs_maps
 from src.gimap.integrations.state.instrument_profiles import InMemoryInstrumentProfileRepository

@@ -219,7 +219,7 @@ def test_a_frame_whose_peak_jumped_keeps_the_start_of_the_next_frame(tmp_path) -
     from src.gimap.features.analyze.application import FIT_WINDOW, BatchChoices, FitStarts, FitTable
     from src.gimap.features.analyze.application.batch_job import FrameOutcome
     from src.gimap.features.analyze.application.batch_report import BatchRun
-    from src.gimap.features.analyze.application.peak_window import WINDOW_KEY
+    from src.gimap.features.analyze.application.peak_window_batch import WINDOW_KEY
     from src.gimap.features.analyze.application.peak_window_follow import WindowFollower
     from src.gimap.features.analyze.presentation.batch_model import BatchModelMixin
 

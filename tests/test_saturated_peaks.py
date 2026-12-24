@@ -46,9 +46,9 @@ def _page(paths):
 
 def test_a_fitted_peak_says_how_many_saturated_pixels_lie_under_it(tmp_path: Path) -> None:
     from src.gimap.features.analyze.application.peak_pixels import saturated_bins
-    from src.gimap.features.analyze.application.peak_window import (
-        WindowSetup, curve_named, fit_peaks_in_window, window_curves, with_saturation,
-    )
+    from src.gimap.features.analyze.application.peak_window import WindowSetup, fit_peaks_in_window, window_curves
+    from src.gimap.features.analyze.application.peak_window_batch import curve_named
+    from src.gimap.features.analyze.application.peak_window_table import with_saturation
 
     path = _save_edf(tmp_path / "cut.edf", _ring(2e5, 1), {"count_time": "1"})
     page = _page([path])
@@ -126,7 +126,8 @@ def test_a_map_drawn_on_absolute_qy_finds_saturated_pixels_on_either_side() -> N
 def test_a_fitted_peak_reaches_its_width_on_the_detector() -> None:
     import dataclasses
 
-    from src.gimap.features.analyze.application.peak_window import PeakRow, with_saturation
+    from src.gimap.features.analyze.application.peak_window import PeakRow
+    from src.gimap.features.analyze.application.peak_window_table import with_saturation
 
     row = PeakRow(1, 1.0, 0.001, 6.28, 0.01, 0.01, 0.001, 1.0, 0.1, 1.0, 1.0, None, None, False, "", "",
                   broadening=0.04)

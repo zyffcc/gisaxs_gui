@@ -40,7 +40,7 @@ def test_another_frame_keeps_the_window_and_finds_its_own_starting_peak(page) ->
 
 
 def test_a_broad_peak_that_fills_the_window_gets_a_starting_peak_and_reads_as_a_correlation_peak() -> None:
-    from src.gimap.features.analyze.application.peak_window import seed_search
+    from src.gimap.features.analyze.application.peak_window_seeds import seed_search
     from src.gimap.shared.crystallite_size import LATERAL_HALO, scherrer_size
 
     curve = _cut(0.13, width=0.016)
@@ -91,7 +91,8 @@ def test_closed_on_one_frame_and_opened_on_another_it_finds_that_frames_starting
 
 
 def test_a_peak_whose_centre_stops_at_the_window_edge_has_no_position_no_size_and_no_share(page) -> None:  # noqa: F811
-    from src.gimap.features.analyze.application.peak_window import fit_peaks_in_window, relative_areas
+    from src.gimap.features.analyze.application.peak_window import fit_peaks_in_window
+    from src.gimap.features.analyze.application.peak_window_table import relative_areas
     from src.gimap.features.analyze.domain.peak_window import AT_EDGE
 
     curve = _cut(0.06, height=0.0)  # only the falling tail of the beam: no peak near 0.06
@@ -110,7 +111,8 @@ def test_a_peak_whose_centre_stops_at_the_window_edge_has_no_position_no_size_an
 
 
 def test_a_falling_guinier_curve_gets_no_starting_peak_and_a_peak_on_the_minus_qy_side_is_read_as_one() -> None:
-    from src.gimap.features.analyze.application.peak_window import WindowCurve, seed_search
+    from src.gimap.features.analyze.application.peak_window import WindowCurve
+    from src.gimap.features.analyze.application.peak_window_seeds import seed_search
     from src.gimap.shared.crystallite_size import scherrer_size
 
     q = np.abs(QY)
@@ -126,8 +128,9 @@ def test_a_falling_guinier_curve_gets_no_starting_peak_and_a_peak_on_the_minus_q
 def test_the_tables_and_the_record_leave_a_peak_at_the_window_edge_without_position_or_width() -> None:
     import math
 
-    from src.gimap.features.analyze.application.peak_window import (
-        WindowSetup, fit_peaks_in_window, table_rows, window_row)
+    from src.gimap.features.analyze.application.peak_window import WindowSetup, fit_peaks_in_window
+    from src.gimap.features.analyze.application.peak_window_batch import window_row
+    from src.gimap.features.analyze.application.peak_window_table import table_rows
     from src.gimap.features.analyze.domain.peak_window import AS_WIDE, AT_EDGE, not_determined
 
     setup = WindowSetup((0.035, 0.1), (0.06,))

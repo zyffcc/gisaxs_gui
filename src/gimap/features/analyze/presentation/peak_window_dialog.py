@@ -24,37 +24,18 @@ from src.gimap.app.presentation.components.curve_plot_parts import CURVE_COLORS
 
 from ..application.peak_pixels import saturated_bins
 from ..domain import GIWAXS
-from ..domain.peak_window import AS_WIDE, AT_EDGE, NOT_SIGNIFICANT
+from ..domain.peak_window import AS_WIDE, AT_EDGE, NOT_SIGNIFICANT, WIDTH_BY_WINDOW
 from ..application.peak_window_footprint import FOOTPRINT_RANGE, NO_INSTRUMENT
 from src.gimap.shared.mesophase_text import IN_PLANE, fill, structure_text
 from ..application.peak_window import (
-    ACROSS_NOTE,
-    AXIS_NAMES,
-    SPACING_IS,
-    split_values,
-    AmorphousCurve,
-    HALO_MIN_FWHM,
-    NO_CURVES,
-    WindowSetup,
-    XC_MEANING,
-    SCATTERED,
-    SCATTERED_CHI2,
-    TIGHT,
-    TIGHT_CHI2,
-    STATISTICAL,
-    curve_named,
-    default_window,
-    fit_peaks_in_window,
-    no_peak_note,
-    read_amorphous_curve,
-    refraction_values,
-    relative_areas,
-    window_curves,
-    window_sectors,
-    with_saturation,
+    ACROSS_NOTE, AXIS_NAMES, SPACING_IS, split_values, AmorphousCurve, HALO_MIN_FWHM, NO_CURVES, WindowSetup,
+    XC_MEANING, fit_peaks_in_window, no_peak_note, read_amorphous_curve, refraction_values, window_curves,
     XC_SATURATED,
-    saturated_pixels,
-    seed_search,
+)
+from ..application.peak_window_batch import curve_named, window_sectors
+from ..application.peak_window_seeds import default_window, seed_search
+from ..application.peak_window_table import (
+    SCATTERED, SCATTERED_CHI2, TIGHT, TIGHT_CHI2, STATISTICAL, relative_areas, with_saturation, saturated_pixels,
 )
 from ..application.peak_window_texture import sector_line
 from ..application.window_methods import NO_FIT, window_methods_text
@@ -127,6 +108,9 @@ LENGTH_NM = ("2π/q of the fitted peak centre, in nm as every length of a GISAXS
              "maximum")
 NO_PEAK_POSITION = "not determined (no significant peak; the fit ended at {value})"
 LIMIT_WIDTH = "not determined (limit {value})"
+WINDOW_WIDTH = "not determined (depends on the window)"
+FITTED_WIDE = ("Fitted, but the window holds more than the peaks: the width of peak {numbers} depends on it, so its "
+               "FWHM and L are not determined. Narrow Window fits again in {low} to {high} Å⁻¹.")
 FITTED_NOTE = "Fitted; {note}. Check the residual: a pattern in it means a peak is missing or the window is too wide."
 NEAR_SEED = ("A starting peak is already at {value} Å⁻¹, within one point of the curve: two peaks there cannot be told "
              "apart. Drag its line to move it.")
@@ -249,6 +233,7 @@ class PeakWindowDialog(ResolutionMixin, QDialog, PeakWindowView):
         self.methods_chinese.triggered.connect(lambda: self.copy_methods_text("zh"))
         self.batch_button.clicked.connect(self.use_in_batch)
         self.ring_button.clicked.connect(self.along_ring)
+        self.narrow_button.clicked.connect(self.narrow_window)
         self.close_button.clicked.connect(self.close)
         QShortcut(QKeySequence("Ctrl+Return"), self, activated=self.fit)
         self.finished.connect(lambda _: self._page.tasks.cancel(self._key))
@@ -610,8 +595,13 @@ class PeakWindowDialog(ResolutionMixin, QDialog, PeakWindowView):
         self.batch_button.setEnabled(True)
         self.ring_button.setEnabled(self._along_ring_possible())
         edge = [str(row.number) for row in result.rows if AT_EDGE in row.note.split("; ")]
+        wide = [str(row.number) for row in result.rows if WIDTH_BY_WINDOW in row.note.split("; ")]
+        self.narrow_button.setVisible(bool(wide))
         if edge:
             self._say(FITTED_EDGE if len(edge) == 1 else FITTED_EDGES, numbers=", ".join(edge))
+        elif wide:  # (the narrower window: peak_window_narrow)
+            low, high = result.narrow["window"]
+            self._say(FITTED_WIDE, numbers=", ".join(wide), low=f"{low:.4g}", high=f"{high:.4g}")
         elif result.fit.message:  # (starting peaks fitted as one)
             self._say(FITTED_NOTE, note=message_text(result.fit.message))
         else:
@@ -619,12 +609,22 @@ class PeakWindowDialog(ResolutionMixin, QDialog, PeakWindowView):
         self._show_result()
         self._draw()
 
+    def narrow_window(self) -> None:
+        """The window of the narrower refit (``peak_window_narrow``), fitted again."""
+        if self._result is None or not self._result.narrow:
+            return
+        low, high = self._result.narrow["window"]
+        self._set_window(low, high)
+        self._window_typed()  # (drawn, zoomed to, and the result of the wide window cleared)
+        self.fit()
+
     def _clear_result(self, message: str) -> None:
         self._result = None
         self.save_button.setEnabled(False)
         self.methods_button.setEnabled(False)
         self.batch_button.setEnabled(False)
         self.ring_button.setEnabled(False)
+        self.narrow_button.hide()
         self.peak_table.setRowCount(0)
         self.peak_table.setColumnHidden(REFLECTION_COLUMN, True)
         self.crystallinity_label.hide()
@@ -661,6 +661,9 @@ class PeakWindowDialog(ResolutionMixin, QDialog, PeakWindowView):
                 position = (trf(EDGE_POSITION, value=format_number(row.q, digits=4)), "—", "—")
             elif NOT_SIGNIFICANT in row.note.split("; "):  # no peak there: where the fit ended, no d, ± or width
                 position = (trf(NO_PEAK_POSITION, value=format_number(row.q, digits=4)), "—", "—")
+            elif WIDTH_BY_WINDOW in row.note.split("; "):  # a narrower window gives another width: its note says
+                position = (_with_error(row.q, row.q_err, compact=True),
+                            _with_error(scale * row.d, scale * row.d_err, compact=True), tr(WINDOW_WIDTH))
             elif AS_WIDE in row.note.split("; "):  # the width ended at its limit: not determined, no ±
                 position = (_with_error(row.q, row.q_err, compact=True),
                             _with_error(scale * row.d, scale * row.d_err, compact=True),

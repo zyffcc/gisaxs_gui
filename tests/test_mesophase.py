@@ -129,13 +129,9 @@ def test_random_maxima_are_seldom_named_a_structure() -> None:
 def test_the_peaks_of_a_window_fit_name_the_structure_in_the_dialog_the_table_and_the_batch_row() -> None:
     """Four cylinder reflections fitted in one window: their centres give the structure; the record, the saved
     table's header and the batch row's note carry it."""
-    from src.gimap.features.analyze.application.peak_window import (
-        WindowCurve,
-        WindowSetup,
-        fit_peaks_in_window,
-        table_comments,
-        window_row,
-    )
+    from src.gimap.features.analyze.application.peak_window import WindowCurve, WindowSetup, fit_peaks_in_window
+    from src.gimap.features.analyze.application.peak_window_batch import window_row
+    from src.gimap.features.analyze.application.peak_window_table import table_comments
     from src.gimap.features.analyze.domain.peak_fit import shape
 
     q = np.linspace(0.02, 0.15, 900)
@@ -181,12 +177,9 @@ def test_a_gisaxs_cut_along_qy_names_standing_cylinders_with_no_halo_and_no_foot
     from types import SimpleNamespace
 
     from src.gimap.features.analyze.application.peak_window import (
-        IN_PLANE,
-        WindowSetup,
-        fit_peaks_in_window,
-        window_curves,
-        window_row,
+        IN_PLANE, WindowSetup, fit_peaks_in_window, window_curves,
     )
+    from src.gimap.features.analyze.application.peak_window_batch import window_row
     from src.gimap.features.analyze.application.peak_window_footprint import ALONG_QY
     from src.gimap.features.analyze.domain import GISAXS
     from src.gimap.features.analyze.domain.models import Curve, Reduction

@@ -380,10 +380,14 @@ def test_rings_that_index_no_lattice_leave_no_tick_on_a_length_or_a_thickness(fr
     shown = model_free._vertical_fringes(analysis)
     monkeypatch.setattr(model_free, "_vertical_fringes", lambda _analysis: (fringes, *shown[1:]))
     monkeypatch.setattr(model_free, "_on_rings", lambda *_args: False)  # (crossings not shown: the rings still there)
+    plain = model_free._in_plane_row
+    monkeypatch.setattr(model_free, "_in_plane_row", lambda found: replace(  # (as if the cut had one maximum)
+        plain(found), notes=(*plain(found).notes, (model_free.LONE_NOTE, {}))))
     report = model_free.gisaxs_model_free_report(analysis)
     rows = {row.key: row for row in report.rows}
     assert report.rod_ring["verdict"] == "not_rod" and "rings" not in report.rod_ring
     assert rows["in_plane"].mark == "check" and (model_free.FOR_RINGS_NOTE, {}) in rows["in_plane"].notes
+    assert not {template for template, _values in rows["in_plane"].notes} & set(model_free.LONE_TEMPLATES)  # (rings)
     assert rows["thickness"].mark == "check" and (model_free.RINGS_CROSS_NOTE, {}) in rows["thickness"].notes
     radii, critical = seen_rings(analysis, report.spacing, report.rod_ring)
     assert critical == CRITICAL and len(radii) >= 3 and radii[0] > 0.9 * 2 * math.pi / (10 * D10)  # (from q₁₀ on)

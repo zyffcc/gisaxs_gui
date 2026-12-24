@@ -415,7 +415,8 @@ def test_the_fit_trend_is_drawn_against_the_frame_with_errors_and_without_empty_
     assert [label.get_text() for label in named.get_xticklabels()] == ["f1", "f3", "f5"]
     # A window fit names its peaks as Fit Peaks assigned them; two peaks far apart in q show their shifts on one axis
     # as the change of d from the first frame (each from its own d₀), and a time axis has round ticks.
-    from src.gimap.features.analyze.application.peak_window import WindowSetup, window_comments
+    from src.gimap.features.analyze.application.peak_window import WindowSetup
+    from src.gimap.features.analyze.application.peak_window_batch import window_comments
 
     window = FitTable("window")
     for number, (low, high) in enumerate(((0.4521, 0.9972), (0.4520, 0.99641), (0.4519, 0.9956)), 1):

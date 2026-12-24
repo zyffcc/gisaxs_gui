@@ -26,7 +26,7 @@ from ..application.peak_window_follow import moved_windows
 from ..application.batch_gisaxs_numbers import numbers_end_text_values
 from ..application.batch_preview import component_intervals
 from ..application.batch_fit import column_prefix
-from ..application.peak_window import first_seen
+from ..application.peak_window_batch import first_seen
 from ..application.peak_window_texture import texture_change_line
 from ..domain.peak_fit import SIGNIFICANCE
 from .texts import message_text

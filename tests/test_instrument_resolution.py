@@ -58,7 +58,7 @@ def test_the_set_up_values_that_differ_are_listed_as_a_sentence() -> None:
 
 
 def test_fit_peaks_in_a_window_takes_the_instrument_fwhm_from_a_calibrant_of_the_same_set_up(page) -> None:  # noqa: F811
-    from src.gimap.features.analyze.application.peak_window import table_comments
+    from src.gimap.features.analyze.application.peak_window_table import table_comments
 
     page.fit_peaks_button.click()
     dialog = page._peak_window_dialog

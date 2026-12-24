@@ -15,17 +15,10 @@ import pytest
 from tests.test_peak_window_dialog import page  # noqa: F401  (the Analyze page with a GIWAXS frame)
 
 from src.gimap.features.analyze.application.peak_window import (
-    ACROSS_NOTE,
-    SPLIT_ALONG_QZ,
-    WindowCurve,
-    WindowSetup,
-    fit_peaks_in_window,
-    table_columns,
-    table_comments,
-    window_comments,
-    window_curves,
-    window_row,
+    ACROSS_NOTE, SPLIT_ALONG_QZ, WindowCurve, WindowSetup, fit_peaks_in_window, window_curves,
 )
+from src.gimap.features.analyze.application.peak_window_batch import window_comments, window_row
+from src.gimap.features.analyze.application.peak_window_table import table_columns, table_comments
 from src.gimap.features.analyze.application.peak_window_footprint import ACROSS_Q, ACROSS_SIZE, ring_slope
 from src.gimap.features.analyze.application.window_methods import window_methods_text
 from src.gimap.features.analyze.domain import GIWAXS

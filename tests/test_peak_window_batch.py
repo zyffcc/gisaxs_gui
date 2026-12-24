@@ -11,14 +11,9 @@ import pytest
 
 from src.gimap.features.analyze.application import FIT_WINDOW, BatchChoices, FitStarts, FitTable, SeriesCorrection
 from src.gimap.features.analyze.application.peak_window import (
-    NO_WINDOW_CURVE,
-    WINDOW_KEY,
-    WindowCurve,
-    WindowSetup,
-    clean_start,
-    fit_peaks_in_window,
-    window_row,
+    WindowCurve, WindowSetup, clean_start, fit_peaks_in_window,
 )
+from src.gimap.features.analyze.application.peak_window_batch import NO_WINDOW_CURVE, WINDOW_KEY, window_row
 from src.gimap.features.analyze.domain.peak_fit import PSEUDO_VOIGT, shape
 from src.gimap.features.analyze.domain.peak_window import HALO_GAUSSIAN
 from tests.test_batch_export import batch_page  # noqa: F401  (the fixture)

@@ -36,8 +36,9 @@ from ..application.series_quantity import NO_CLOCK, NO_QUANTITY, NO_SAMPLES
 from ..domain.peak_window import TEMPLATES as PEAK_WINDOW_TEMPLATES
 from ..application.peak_window import SPREAD_UNKNOWN, WINDOW_DECIDES, WINDOW_SPREAD, WINDOW_SPREAD_ONLY
 from ..application.peak_window_follow import FOLLOW_TEMPLATES
+from ..application.peak_window_narrow import TEMPLATES as NARROW_TEMPLATES
 from ..application.peak_window_calibration import TEMPLATES as PEAK_WINDOW_CALIBRATION
-from ..application.peak_window import NO_WINDOW_CURVE
+from ..application.peak_window_batch import NO_WINDOW_CURVE
 from ..application.qmap_gallery import NO_Q_MAP
 from ..application.batch_orientation import TEMPLATES as ORIENTATION_TEMPLATES
 from ..application.peak_window_footprint import TEMPLATES as FOOTPRINT_TEMPLATES
@@ -162,6 +163,7 @@ TEMPLATES: tuple[tuple[str, dict[str, Callable[[str], str]]], ...] = (
     (NO_SAMPLES, {}),
     *((template, {}) for template in PEAK_WINDOW_TEMPLATES),  # Fit Peaks in a Window: why not, and each note
     (WINDOW_SPREAD, {}), (WINDOW_SPREAD_ONLY, {}), (WINDOW_DECIDES, {}), (SPREAD_UNKNOWN, {}),  # the window's edges
+    *((template, {}) for template in NARROW_TEMPLATES),  # a peak whose width a narrower window changes
     *((template, {}) for template in FOLLOW_TEMPLATES),  # a batch window that moved with its peak
     *((template, {}) for template in PEAK_WINDOW_CALIBRATION),  # how far the calibration lets a q be trusted
     (NO_WINDOW_CURVE, {}),  # a frame of a batch without the curve of the window

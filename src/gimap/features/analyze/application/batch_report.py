@@ -53,7 +53,7 @@ from .batch_orientation_methods import orientation_methods
 from .export_record import provenance_lines
 from .geometry_checks import check_record, conflict_lines
 from .peak_window_follow import followed_line, moved_windows
-from .peak_window import SCATTERED_CHI2
+from .peak_window_table import SCATTERED_CHI2
 from .peak_window_texture import texture_change_line
 from .window_methods import batch_window_text
 
