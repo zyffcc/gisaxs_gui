@@ -52,6 +52,8 @@ RATIO_TITLE = "Peak area in A ({a}) / in B ({b})"
 RATIO_LABEL = "area A / area B"
 RATIO_NO_B = "Set window B: drag the pink band on the map, or use Window B…"
 RATIO_EMPTY = "No ratio: no peak above the background in window A or in window B. Move each band over one peak."
+NO_PEAK_IN = ("Window {window} holds no peak in any frame, so this ratio is of a flank or of noise: move the band over "
+              "one peak.")
 SURFACE_TEXT = ("A / B falls from {first} at αi {a0}° to {last} at {a1}°{depths}: the peak in window A comes more "
                 "from near the surface than the peak in window B.")
 DEEPER_TEXT = ("A / B rises from {first} at αi {a0}° to {last} at {a1}°{depths}: the peak in window A comes more "
@@ -191,10 +193,11 @@ class SeriesDepthMixin:
         else:
             values = dict(delta=f"{film.delta * 1e6:.3g}", beta=f"{film.beta * 1e6:.3g}",
                           alpha_c=f"{film.critical_angle_deg:.3f}", source=film.detail)
+            sourced = film.source in ("cif", "composition")  # (the CIF or formula it came from, not αc or typing)
             if film.beta_assumed:
-                template = FILM_CIF_ASSUMED if film.source == "cif" else FILM_ASSUMED
+                template = FILM_CIF_ASSUMED if sourced else FILM_ASSUMED
             else:
-                template = FILM_SET if film.source == "cif" else FILM_TYPED
+                template = FILM_SET if sourced else FILM_TYPED
             text = trf(template, **values)
         self.series_film_label.setText(text)
 
@@ -417,6 +420,9 @@ class SeriesDepthMixin:
 
     def _series_ratio_sentence(self, table: RatioTable) -> str:
         trend = table.trend
+        empty = table.empty_windows
+        if empty:  # (no verdict on the depth: the areas are not those of peaks)
+            return _joined(*(trf(NO_PEAK_IN, window=name) for name in empty))
         missing = self._series_missing_b(table)
         if trend.verdict is None:
             return _joined(missing, self._series_ratio_uncorrected(table), tr(NOT_AMOUNTS))

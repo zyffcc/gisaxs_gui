@@ -20,8 +20,8 @@ sectors the constant b is kept.
 
 A ring with Lorentzian tails (a pseudo-Voigt line) still adds to the side bands, in proportion to its own intensity in
 each sector: a strongly textured ring would make the bands look like a background that changes with χ. The line shape
-of the whole ring is therefore fitted (pseudo-Voigt on a straight baseline over the bands), and each sector's slices
-lose the tail that its own net ring intensity puts there before the straight line is drawn.
+of the whole ring (the pseudo-Voigt of the background fit, else one fitted over the bands) therefore gives each
+sector's slices the tail that its own net ring intensity puts there, taken off before the straight line is drawn.
 """
 
 from __future__ import annotations
@@ -46,8 +46,10 @@ BAND_STEPS = 4
 SLICES = 4
 """Slices in q of each side band; the line through their means gives the level, its residuals show a feature."""
 MIN_BAND_PIXELS = 20
-"""Pixels a sector needs in each slice; a sector with fewer is joined with its neighbour, up to
-``MAX_JOINED_DEG``."""
+"""Pixels a sector needs in each side band and in the window …"""
+MIN_SLICE_PIXELS = 4
+"""… and in each slice of a band; a sector with fewer is joined with its neighbour, up to ``MAX_JOINED_DEG``. Next to
+the sample horizon a low-q ring has a few pixels per slice in 5°, and the background there changes within 5°."""
 MAX_JOINED_DEG = 30.0
 GATE_P = 1e-3
 """The sector levels are used when their χ² about their mean has a probability below this …"""
@@ -123,17 +125,25 @@ def _slices(q, chi, signal, errors, ranges, sectors):
 
 
 def _join(pixels, sectors):
-    """Groups of neighbouring sectors (index lists) whose slices all reach ``MIN_BAND_PIXELS``."""
+    """Groups of neighbouring sectors (index lists) with ``MIN_SLICE_PIXELS`` in every slice and ``MIN_BAND_PIXELS``
+    in each side band and the window. ``pixels``: the slices of the lower band, those of the upper band, the window.
+    Sectors left at the end (next to the horizon at χ = +90°) join the group before them, as those at χ = −90° join
+    the group after them, while the two together span at most ``MAX_JOINED_DEG``."""
     groups, current = [], []
     width = float(sectors[1] - sectors[0])
     for index in range(pixels.shape[1]):
         current.append(index)
-        enough = np.nan_to_num(pixels[:, current].sum(axis=1)).min() >= MIN_BAND_PIXELS
+        counts = np.nan_to_num(pixels[:, current].sum(axis=1))
+        bands = (counts[:SLICES].sum(), counts[SLICES:2 * SLICES].sum(), counts[2 * SLICES:].min())
+        enough = counts.min() >= MIN_SLICE_PIXELS and min(bands) >= MIN_BAND_PIXELS
         if enough:
             groups.append(current)
             current = []
         elif len(current) * width >= MAX_JOINED_DEG:
             current = []
+    if (current and groups and current[0] == groups[-1][-1] + 1 and np.nan_to_num(pixels[:, current]).sum() > 0
+            and (current[-1] - groups[-1][0] + 1) * width <= MAX_JOINED_DEG):
+        groups[-1] = groups[-1] + current
     return groups
 
 
@@ -182,6 +192,17 @@ def _tail_shape(q, signal, errors, low, high, ranges):
     if not mean > 0:
         return None
     return lambda at: shape(np.asarray(at, dtype=float), fit.center, fit.fwhm, fit.eta, PSEUDO_VOIGT) / mean
+
+
+def _fitted_tail(low, high, centre, fwhm, eta):
+    """The tail shape of ``_tail_shape`` from a line already fitted (``None`` when it is not within the window)."""
+    if not (centre is not None and fwhm is not None and eta is not None and math.isfinite(centre)
+            and math.isfinite(fwhm) and fwhm > 0 and math.isfinite(eta) and low <= centre <= high):
+        return None
+    mean = float(np.mean(shape(np.linspace(low, high, 101), centre, fwhm, eta, PSEUDO_VOIGT)))
+    if not mean > 0:
+        return None
+    return lambda at: shape(np.asarray(at, dtype=float), centre, fwhm, eta, PSEUDO_VOIGT) / mean
 
 
 def _level(mean, sigma, band_q, window, tail, q0):
@@ -263,12 +284,15 @@ def _bands_disagree(lower, lower_sigma, upper, upper_sigma, limit):
 
 
 def chi_background(q, chi, signal, errors, low: float, high: float, *, background: float, centre=None,
-                   fwhm=None, ring_chi=None, step=None) -> ChiBackground:
+                   fwhm=None, ring_chi=None, step=None, eta=None, anchor_chi=None,
+                   anchor_weights=None) -> ChiBackground:
     """Sector levels of the background under the ring ``low``–``high`` from the pixels beside it (module docstring).
 
     ``q``, ``chi`` (signed, degrees) and ``signal`` are the pixels of the frame in the same intensity units as b, with
-    their ``errors``; ``centre`` and ``fwhm`` are those of the ring's Gaussian in I(q) when it was fitted. The levels
-    are shifted so that their mean over ``ring_chi`` (the χ of the ring's pixels; else the side bands' pixels) is b.
+    their ``errors``; ``centre``, ``fwhm`` and ``eta`` are those of the ring's pseudo-Voigt in I(q) when it was
+    fitted (without ``eta`` the tails come from a fit over the side bands). The levels are shifted so that their mean
+    with ``anchor_weights`` at ``anchor_chi`` (the χ sectors whose weighted I(q) gave b, ``ring_background``) is b;
+    without them, their mean over ``ring_chi`` (the χ of the ring's pixels; else the side bands' pixels).
     ``step``: the radial step of the frame (Å⁻¹), the side bands' least width over ``BAND_STEPS``."""
     from scipy.stats import chi2 as chi2_distribution
 
@@ -282,7 +306,9 @@ def chi_background(q, chi, signal, errors, low: float, high: float, *, backgroun
     groups = _join(np.vstack([pixels, window_pixels]), sectors)
     if len(groups) < 3:
         return ChiBackground(False, note="fewer than three χ sectors have enough pixels beside the ring")
-    tail = _tail_shape(q, signal, errors, low, high, ranges)
+    tail = _fitted_tail(low, high, centre, fwhm, eta)
+    if tail is None:
+        tail = _tail_shape(q, signal, errors, low, high, ranges)
     whole = [i for g in groups for i in g]
     whole_mean, whole_sigma, whole_q, _ = _combine(means, sigmas, pixels, qs, whole)
     whole_window = _window_mean(window_means, window_pixels, whole)
@@ -357,10 +383,13 @@ def chi_background(q, chi, signal, errors, low: float, high: float, *, backgroun
     if max(each) >= BAND_P:
         return ChiBackground(False, test=test, note="only one side band changes around the ring: another "
                                                      "reflection lies beside it")
-    # Shift the sectors together so that their mean over the ring's pixels is b (the curvature the scalar fit found).
+    # Shift the sectors together so that their mean, as b averages χ, is b (the curvature the scalar fit found).
     # The anchor is each sector's share of that mean: one standard error of a sector moves b(χ) by σ_s (w_s − w̄_s).
     found = ChiBackground(True, tuple(edges_deg), tuple(float(v) for v in levels), tuple(float(v) for v in errors_s))
-    if ring_chi is not None and np.size(ring_chi):
+    weights = np.asarray(anchor_weights if anchor_weights is not None else (), dtype=float)
+    if weights.size and weights.size == np.size(anchor_chi) and weights.sum() > 0:
+        anchor = found.weights(np.asarray(anchor_chi, dtype=float)) @ (weights / weights.sum())
+    elif ring_chi is not None and np.size(ring_chi):
         anchor = found.weights(np.asarray(ring_chi, dtype=float)).mean(axis=1)
     else:
         anchor = np.full(levels.size, 1.0 / levels.size)

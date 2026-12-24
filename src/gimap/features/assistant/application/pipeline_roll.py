@@ -193,12 +193,18 @@ def incidence_reason(record):
     return text
 
 
+HEADER_STATES = {"within_tolerance": "the same within the tolerance", "conflict": "different (check the log)",
+                 "unverified": "not compared"}
+"""The words for ``header_incidence_status`` in the report."""
+
+
 def incidence_lines(report):
     lines = []
     header_angle = report.get("header_incidence_deg")
     if header_angle is not None:
-        state = report.get("header_incidence_status", "unverified")
-        lines.append(f"- recorded αi {header_angle:.9g}° compared with the angle used: {state}")
+        state = str(report.get("header_incidence_status") or "unverified")
+        lines.append(f"- recorded αi {header_angle:.9g}° compared with the angle used: "
+                     f"{HEADER_STATES.get(state, state.replace('_', ' '))}")
     record = report.get("incidence_measurement")
     if not record:
         return lines

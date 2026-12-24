@@ -106,14 +106,15 @@ def orientation_systematics(profiles, background, *, background_sigma=None, nomi
 
     ``varying``: the sector levels of a background that changes around the ring (``ring_side_bands``); the shifts
     of b then move them all together. ``fill_fit``: the model with two directions when the ring has them
-    (``pole_two_directions.TwoDirections``, with ``wedge_estimate(profile, chi_max)``), which then fills the wedge in
-    place of the nominal fit."""
+    (``pole_two_directions.TwoDirections``, with ``wedge_estimate(profile, chi_max)`` and ``refit``), which then fills
+    the wedge in place of the nominal fit; its shares are refitted on every selection too (``share_ranges``)."""
     fitted = background_sigma is not None and math.isfinite(background_sigma) and background_sigma >= 0
     step = float(background_sigma) if fitted else 0.2 * abs(float(background))
     scenarios, limits = [], []
     incomplete = not {0.5, 1.0, 2.0}.issubset(profiles)
     allow_model = not nominal_fit.quality_reasons or fill_fit is not None
     nominal_range = None
+    shares = _Shares(fill_fit, chi_max)
     for multiplier, curve in profiles.items():
         horizon = (horizon_angles or {}).get(multiplier)
         fractions = (HORIZON_FRACTION, 0., 2 * HORIZON_FRACTION) if horizon is not None else (0.,)
@@ -133,6 +134,7 @@ def orientation_systematics(profiles, background, *, background_sigma=None, nomi
                             "measured": measured, "weighted_coverage": profile.weighted_coverage,
                             "coverage_factors": {}, "model_fill": None, "wedge_sigma": None, "quality_reasons": []}
                 scenarios.append(scenario)
+                shares.add(profile)
                 nominal = multiplier == 1. and b == background
                 if nominal and fraction == HORIZON_FRACTION:
                     nominal_range = profile.horizon_excluded_deg
@@ -174,5 +176,55 @@ def orientation_systematics(profiles, background, *, background_sigma=None, nomi
         "horizon_excluded_deg": nominal_range, "model_fill_allowed": allow_model,
         "wedge_fill_model": "two directions" if fill_fit is not None else (
             "one direction" if not nominal_fit.quality_reasons else None),
-        "scenarios": scenarios, "incomplete": incomplete,
+        "scenarios": scenarios, "incomplete": incomplete, **shares.record(),
     }
+
+
+SHARES = ("along_normal", "in_plane", "random")
+
+
+class _Shares:
+    """The shares of a ring with two directions refitted, from the nominal values, on each selection of the
+    systematic range (exit-angle cut, background): each share's range ``share_ranges`` from the least value − 1σ to the
+    greatest + 1σ of the nominal fit and the refits that describe their profile, as the fitted wedge enters the range
+    of f with its 1σ; ``share_shifts`` how far the values themselves move and ``share_errors`` the nominal 1σ (a range
+    is given only where they move by more: ``orientation_notes.given_share_ranges``); ``share_refits_failed`` counts
+    the refits that do not."""
+
+    def __init__(self, two, chi_max):
+        self.two, self.chi_max = two, chi_max
+        self.values = {name: [] for name in SHARES} if two is not None else {}
+        self.centres = {name: [] for name in SHARES} if two is not None else {}
+        self.seen, self.failed = set(), 0
+        if two is not None:
+            self._keep(two)
+            self.errors = {name: (self.values[name][1] - self.values[name][0]) / 2.0 for name in SHARES}
+
+    def _keep(self, fit) -> None:
+        for name in SHARES:
+            value, error = float(fit.values[name]), fit.errors.get(name, math.nan)
+            error = float(error) if error is not None and math.isfinite(error) else 0.0
+            self.values[name] += [value - error, value + error]
+            self.centres[name].append(value)
+
+    def add(self, profile) -> None:
+        if self.two is None:
+            return
+        key = (profile.measured.tobytes(), np.nan_to_num(profile.value).tobytes())
+        if key in self.seen:
+            return
+        self.seen.add(key)
+        refit = self.two.refit(profile, self.chi_max)
+        if refit.fit_reasons or not all(math.isfinite(refit.values.get(name, math.nan)) for name in SHARES):
+            self.failed += 1
+            return
+        self._keep(refit)
+
+    def record(self) -> dict:
+        if self.two is None:
+            return {}
+        return {"share_ranges": {name: [max(0.0, min(found)), min(1.0, max(found))]
+                                 for name, found in self.values.items()},
+                "share_shifts": {name: max(found) - min(found) for name, found in self.centres.items()},
+                "share_errors": dict(self.errors),
+                "share_refits": len(self.seen), "share_refits_failed": self.failed}

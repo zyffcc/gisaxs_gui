@@ -194,6 +194,12 @@ REFRACTED = ("q_z was calculated inside the film, with a critical angle of {crit
              "exit beams.")
 REFRACTED_FROM = ("q_z was calculated inside the film, with a critical angle of {critical}° {source}, for the "
                   "refracted incident and exit beams.")
+REFRACTED_EXIT = ("q_z was calculated inside the film, with a critical angle of {critical}°, for the refracted exit "
+                  "beam: at αi = {incidence}° the incident wave is evanescent in the film (1/e intensity depth about "
+                  "{depth} nm) and adds no q_z.")
+REFRACTED_EXIT_FROM = ("q_z was calculated inside the film, with a critical angle of {critical}° {source}, for the "
+                       "refracted exit beam: at αi = {incidence}° the incident wave is evanescent in the film (1/e "
+                       "intensity depth about {depth} nm) and adds no q_z.")
 CRITICAL_COMPOSITION = "computed from the composition {formula} at {density} g/cm³"
 CRITICAL_MIXTURE = ("computed for a mixture of {first_percent} vol% {first} at {first_density} g/cm³ and "
                     "{second_percent} vol% {second} at {second_density} g/cm³")
@@ -697,6 +703,15 @@ def _refraction(record: Mapping[str, Any]) -> list:
     critical = _number(geometry.get("critical_angle_deg")) or 0.0
     if critical > 0:
         source = _critical_source(str((record.get("corrections") or {}).get("critical_angle_source") or ""))
+        incidence = _number(geometry.get("incidence_deg")) or 0.0
+        wavelength = _number(geometry.get("wavelength_angstrom")) or 0.0
+        if 0.0 < incidence < critical and wavelength > 0.0:  # (an evanescent incident wave: the exit term alone)
+            root = math.sqrt(math.sin(math.radians(critical)) ** 2 - math.sin(math.radians(incidence)) ** 2)
+            values = {"critical": _g(critical, 3), "incidence": _g(incidence, 3),
+                      "depth": _g(wavelength / (4.0 * math.pi * root) / 10.0, 2)}
+            if source is not None:
+                return [Phrase(REFRACTED_EXIT_FROM, {**values, "source": source})]
+            return [Phrase(REFRACTED_EXIT, values)]
         if source is not None:
             return [Phrase(REFRACTED_FROM, {"critical": _g(critical, 3), "source": source})]
         return [Phrase(REFRACTED, {"critical": _g(critical, 3)})]

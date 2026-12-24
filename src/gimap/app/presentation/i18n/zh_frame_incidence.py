@@ -80,6 +80,7 @@ FRAME_INCIDENCE_ZH = {
     # Batch Export: the settings line says where an αi nobody typed came from
     "αi {value}° ({source})": "αi {value}°（{source}）",
     "αi not known (0° previewed)": "αi 未知（以 0° 预览）",
+    "αi {low}–{high}° from the file names, each frame its own": "αi {low}–{high}°，取自文件名，每帧各用自己的角度",
     "measured on the frame": "在当前帧上测得",
     "set; the frame's measurement agrees": "设定值，与当前帧上的测量一致",
     "from the frame": "取自帧",

@@ -211,6 +211,7 @@ PEAK_WINDOW_ZH = {
     "Find Peaks found no peak above the background of this window. A peak needs background on both sides: "
     "widen the window, or click the plot at the peak.":
         "“找峰”在这个窗口里没有找到高于背景的峰。峰的两侧都需要有背景：请加宽窗口，或在图上点击峰的位置。",
+    "Find Peaks again: the broad maximum is then fitted as the halo.": "请再次点击“找峰”：宽的极大随后会作为非晶峰拟合。",
     "The maximum at q = {values} Å⁻¹ is as broad as an amorphous halo: choose Amorphous halo ▸ Broad "
     "Gaussian (or Measured amorphous curve) and Find Peaks again, so that it is fitted as the halo.":
         "q = {values} Å⁻¹ 处的极大和非晶峰一样宽：请选择“非晶峰 ▸ 宽高斯峰”（或“实测非晶曲线”）后再点“找峰”，"

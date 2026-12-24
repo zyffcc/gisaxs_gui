@@ -66,6 +66,7 @@ from ...application.batch_gisaxs_numbers import row_lines
 from ...application.gisaxs_model_free import incidence_source
 from ...application.model_free import OK
 from ...application.batch_names import with_suffix
+from ...application.name_values import named_angles
 from ..batch_dialog import ORIENTATION_FIRST, BatchExportDialog
 from ..batch_model import TRIAL_CHAINED, TRIAL_OWN
 from ..batch_texts import made_of_text, model_parameters_text, spacing_text, try_failed_text
@@ -92,6 +93,8 @@ BATCH_RANGE_FRAMES = "Frames {first}–{last} of the list ({n} frames)"
 """The dialog names at most this many sources that are not whole."""
 CAKE_CELLS = 160_000
 """The cells of an unwrapped χ–q map (for the size of its table, before one is made)."""
+FROM_NAMES_RANGE = "αi {low}–{high}° from the file names, each frame its own"
+"""The settings line while the file names give the frames different angles (not the frame on screen's alone)."""
 
 
 class BatchExportMixin(SettingsImportMixin):
@@ -553,11 +556,7 @@ class BatchExportMixin(SettingsImportMixin):
         if not by_folder and state.incidence_deg is not None:
             parts.append(f"αi {state.incidence_deg:g}°")
         elif not by_folder and analysis is not None and analysis.geometry is not None and analysis.kind in (GISAXS, GIWAXS):
-            # an αi nobody typed is said with where it came from (a profile's may be another experiment's)
-            source = incidence_source(analysis)
-            parts.append(tr("αi not known (0° previewed)") if analysis.incidence_preview else
-                         trf("αi {value}° ({source})", value=f"{analysis.geometry.incidence_deg:g}", source=tr(source))
-                         if source else f"αi {analysis.geometry.incidence_deg:g}°")
+            parts.append(self._incidence_summary(analysis))
         regions = len(state.giwaxs.regions)
         if regions and state.mode != GISAXS:
             parts.append(tr("{n} cut regions").format(n=regions))
@@ -584,6 +583,19 @@ class BatchExportMixin(SettingsImportMixin):
         if self.view_model.sum_count > 1:
             parts.append(tr("sum of {n} frames").format(n=self.view_model.sum_count))
         return " · ".join(parts)
+
+    def _incidence_summary(self, analysis) -> str:
+        """αi nobody typed, with where it came from (a profile's may be another experiment's): the range of the file
+        names when they give each frame its own angle, else the frame on screen's."""
+        state = self.view_model.state
+        angles = named_angles(state.files).angles if state.incidence_from_names else ()
+        if len(angles) > 1:
+            return trf(FROM_NAMES_RANGE, low=f"{angles[0]:g}", high=f"{angles[-1]:g}")
+        if analysis.incidence_preview:
+            return tr("αi not known (0° previewed)")
+        source = incidence_source(analysis)
+        value = f"{analysis.geometry.incidence_deg:g}"
+        return trf("αi {value}° ({source})", value=value, source=tr(source)) if source else f"αi {value}°"
 
     def _sync_settings_widgets(self) -> None:
         """Every control shows the state again (after a settings file, a project or Undo/Redo was applied)."""

@@ -17,7 +17,7 @@ from typing import Any, Optional, Sequence
 
 import numpy as np
 
-from ....shared.orientation_notes import outside_physical_range
+from ....shared.orientation_notes import given_share_ranges, outside_physical_range
 from ..domain.crystal import GAUSSIAN
 from ..domain.crystal.pole_figure import CHI_MAX
 from ..domain.ring_background import SECTOR_DEG
@@ -35,8 +35,10 @@ COLUMNS = (
     "f measured", "f measured err", "f sys low", "f sys high", "f_iso", "rDoC", "rDoC err", "rDoC filled",
     "filled share", "unmeasured chi (deg)", "f pole model", "oriented fraction", "oriented fraction err",
     "FWHM (deg)", "FWHM err", "direction (deg)", "direction err", "chi2_red", "fraction parallel",
-    "fraction parallel err", "fraction perpendicular", "fraction perpendicular err", "fraction random",
-    "fraction random err", "background", "alpha_i (deg)", "exposure (s)", "saturated pixels",
+    "fraction parallel err", "fraction parallel sys low", "fraction parallel sys high", "fraction perpendicular",
+    "fraction perpendicular err", "fraction perpendicular sys low", "fraction perpendicular sys high",
+    "fraction random", "fraction random err", "fraction random sys low", "fraction random sys high", "background",
+    "alpha_i (deg)", "exposure (s)", "saturated pixels",
 )
 """The columns of a row after ``frame`` and before ``background source`` and ``note`` (the CSV writes them in this
 order; a value that was not determined is NaN, and the note says why)."""
@@ -73,8 +75,8 @@ class OrientationSetup:
             "q_window_A^-1": [low, high], "model": self.model,
             "direction_deg": "fitted" if self.direction is None else float(self.direction),
             "fitted_up_to_chi_deg": float(self.chi_max),
-            "background": "per frame: the baseline of a Gaussian fitted to I(q) at the ring (straight, or quadratic "
-                          "where that fits better), else the mean of I(q) beside the window",
+            "background": "per frame: the baseline of a Gaussian or pseudo-Voigt line fitted to I(q) at the ring "
+                          "(straight, or quadratic where that fits better), else the mean of I(q) beside the window",
             "ring_present_when": f"rDoC > {RING_STANDS:g} x its error and I(q) in the window > {RING_STANDS:g} "
                                  f"standard errors above I(q) beside it, over all chi or in {SECTOR_DEG:g} deg of chi",
         }
@@ -193,8 +195,11 @@ def orientation_row(label: str, result: Optional[PoleFigure] = None, *, error: s
         notes.append(INCOMPLETE)
     two = result.two_directions if result.two_directions is not None and result.two_directions.found else None
     if two is not None:  # the shares, f and χ²_red of the model with two directions, which describes the ring
+        ranges = given_share_ranges(systematics)
         for column, name in TWO_COLUMNS.items():
             row[column], row[column + " err"] = _number(two.values.get(name)), _number(two.errors.get(name))
+            limits = ranges.get(name) or (None, None)
+            row[column + " sys low"], row[column + " sys high"] = _number(limits[0]), _number(limits[1])
         row["f pole model"], row["chi2_red"] = _number(two.values.get("herman")), _number(two.chi2_red)
         row["rDoC filled"], row["filled share"] = (_number(crystallinity.get("filled")),
                                                    _number(crystallinity.get("filled_share")))
@@ -250,13 +255,15 @@ def orientation_comments(setup: OrientationSetup, rows: Sequence[dict], *, expos
         f"f is NaN, and rDoC kept, where the ring does not stand above the background: rDoC <= {RING_STANDS:g} x "
         f"rDoC err, or I(q) in the window not {RING_STANDS:g} standard errors above I(q) beside it in any "
         f"{SECTOR_DEG:g} deg of chi; and where the moment is outside [-0.5, 1]. The note says which",
-        "background: in each frame, the baseline of a Gaussian fitted to I(q) at the ring (straight, or quadratic "
-        "where that fits better), else the mean of I(q) beside the window; background source says which, and where "
-        "the background changed around the ring the range of its levels, subtracted at each chi",
+        "background: in each frame, the baseline of a Gaussian or pseudo-Voigt line fitted to I(q) at the ring "
+        "(straight, or quadratic where that fits better), else the mean of I(q) beside the window; background source "
+        "says which, and where the background changed around the ring the range of its levels, subtracted at each chi",
         "fraction parallel / perpendicular / random: where two directions describe the ring (Physics and Methods "
         "7.11), the shares of the crystallites with these planes parallel to the substrate (chi near 0), "
-        "perpendicular to it (chi near 90 deg) and random, each with its 1 sigma; f pole model, chi2_red and rDoC filled "
-        "are then those of that model. Empty unless the ring has two directions",
+        "perpendicular to it (chi near 90 deg) and random, each with its 1 sigma; sys low/high give a share's "
+        "systematic range where the model refitted with the exit-angle cut halved and doubled and the background "
+        "+- 1 sigma moves it by more than its 1 sigma (those fits with their 1 sigma), else they are empty; f pole "
+        "model, chi2_red and rDoC filled are then those of that model. Empty unless the ring has two directions",
     ]
     corrections = corrections or {}
     polarization = _number(corrections.get("polarization"))

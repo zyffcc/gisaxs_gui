@@ -7,17 +7,24 @@ from PyQt5.QtGui import QDoubleValidator
 from PyQt5.QtWidgets import (QCheckBox, QComboBox, QDoubleSpinBox, QFileDialog, QFormLayout,
                              QHBoxLayout, QLabel, QLineEdit, QToolButton, QVBoxLayout, QWidget)
 
-from src.gimap.app.presentation.i18n import tr
+from src.gimap.app.presentation.i18n import tr, trf
 
 from .command_bar import ElidedLabel
 
+CONSTANTS_HINT = "Enter both optical constants to apply the correction."
+LENGTHS_HINT = "Enter the film's thickness and attenuation length to apply the correction."
+THICKNESS_HINT = "Enter the film's thickness to apply the correction, or tick Thick film limit."
+CIF_HINT = "Choose the film's CIF to apply the correction."
 
-def _length(parent, name, minimum, step, unit, decimals):
+
+def _length(parent, name, step, unit, decimals):
+    """A length the person enters: it starts as “required” (0), never as a value of another film."""
     spin = QDoubleSpinBox(parent)
     spin.setObjectName(name)
     spin.setDecimals(decimals)
-    spin.setRange(minimum, 1e6)
-    spin.setValue(100.)
+    spin.setRange(0., 1e6)
+    spin.setSpecialValueText("required")
+    spin.setValue(0.)
     spin.setSingleStep(step)
     spin.setSuffix(unit)
     spin.setKeyboardTracking(False)
@@ -50,8 +57,8 @@ class FilmControls(QWidget):
         self.thick = QCheckBox("Thick film limit", self)
         self.thick.setChecked(True)
         form.addRow(self.thick)
-        self.thickness = _length(self, "analyzeFilmThickness", .1, 10., " nm", 1)
-        self.attenuation = _length(self, "analyzeAttenuationLength", .001, 1., " µm", 3)
+        self.thickness = _length(self, "analyzeFilmThickness", 10., " nm", 1)
+        self.attenuation = _length(self, "analyzeAttenuationLength", 1., " µm", 3)
         self.attenuation.setToolTip("Attenuation length 1/µ of the film at this energy (tables such as CXRO or NIST)")
         form.addRow("Thickness", self.thickness)
         form.addRow("Attenuation length", self.attenuation)
@@ -85,7 +92,8 @@ class FilmControls(QWidget):
         row.addWidget(self.file_name, 1)
         form.addRow(self.cif)
         self.cif_path = None
-        self.hint = QLabel("Enter both optical constants to apply the correction.", self)
+        self._beta_why = None  # (template, values): why From composition… left β empty
+        self.hint = QLabel(CONSTANTS_HINT, self)
         self.hint.setWordWrap(True)
         self.hint.setProperty("gimapRole", "muted")
         form.addRow(self.hint)
@@ -93,8 +101,8 @@ class FilmControls(QWidget):
         self.check.toggled.connect(self._changed)
         self.model.currentIndexChanged.connect(self._changed)
         self.thick.toggled.connect(self._changed)
-        self.thickness.valueChanged.connect(self.changed)
-        self.attenuation.valueChanged.connect(self.changed)
+        self.thickness.valueChanged.connect(self._changed)
+        self.attenuation.valueChanged.connect(self._changed)
         self._update()
 
     def _choose(self):
@@ -118,7 +126,23 @@ class FilmControls(QWidget):
         self.composition_button.setVisible(mode == "typed")
         self.file_name.setText(Path(self.cif_path).name if self.cif_path else "")
         self.file_name.setToolTip(self.cif_path or "")
-        self.hint.setVisible(mode == "typed" and not self._constants())
+        missing = self._missing()
+        if missing == CONSTANTS_HINT and self._beta_why is not None and self.delta.hasAcceptableInput():
+            self.hint.setText(trf(self._beta_why[0], **self._beta_why[1]))
+        elif missing:
+            self.hint.setText(tr(missing))
+        self.hint.setVisible(bool(missing))
+
+    def _missing(self) -> str:
+        """What the correction still waits for (``""``: nothing)."""
+        mode = self.model.currentData()
+        if mode == "length":
+            return "" if self.thickness.value() > 0 and self.attenuation.value() > 0 else LENGTHS_HINT
+        if mode == "typed" and not self._constants():
+            return CONSTANTS_HINT
+        if mode == "cif" and not self.cif_path:
+            return CIF_HINT
+        return THICKNESS_HINT if not self.thick.isChecked() and not self.thickness.value() > 0 else ""
 
     def _changed(self, *_args):
         self._update()
@@ -129,9 +153,10 @@ class FilmControls(QWidget):
             return tuple(float(edit.text()) * 1e-6 for edit in (self.delta, self.beta))
         return None
 
-    def set_constants(self, delta: float, beta) -> None:
+    def set_constants(self, delta: float, beta, why=None) -> None:
         """Enter δ and β (as From composition… gives them) and use them; ``beta`` ``None``: β left empty to type (the
-        correction waits for it)."""
+        correction waits for it), the line under the fields saying ``why`` (a template and its values)."""
+        self._beta_why = why if beta is None else None
         with QSignalBlocker(self):
             self.model.setCurrentIndex(self.model.findData("typed"))
             self.check.setChecked(True)
@@ -142,17 +167,24 @@ class FilmControls(QWidget):
     def values(self):
         mode = self.model.currentData()
         thickness = length = delta = beta = cif_path = None
-        if self.check.isChecked():
+        if self.check.isChecked() and not self._missing():  # (a length still “required”: no correction yet)
             if mode == "length":
                 thickness, length = self.thickness.value(), self.attenuation.value()
-            elif mode == "typed" and self._constants():
+            elif mode == "typed":
                 delta, beta = self._constants()
             elif mode == "cif":
                 cif_path = self.cif_path
-            if (delta is not None or cif_path) and not self.thick.isChecked():
+            if mode != "length" and not self.thick.isChecked():
                 thickness = self.thickness.value()
         return dict(film_thickness_nm=thickness, attenuation_length_um=length, film_cif_path=cif_path,
                     film_delta=delta, film_beta=beta)
+
+    def forget_lengths(self) -> None:
+        """Thickness and attenuation length back to “required” (a new data set: another film)."""
+        for spin in (self.thickness, self.attenuation):
+            with QSignalBlocker(spin):
+                spin.setValue(0.)
+        self._update()
 
     def restore(self, corrections):
         """Restore the panel after loading settings or undoing an edit."""
@@ -169,4 +201,5 @@ class FilmControls(QWidget):
             for edit, value in ((self.delta, corrections.film_delta), (self.beta, corrections.film_beta)):
                 edit.setText("" if value is None else format(value * 1e6, ".15g"))
             self.cif_path = corrections.film_cif_path
+            self._beta_why = None
             self._update()

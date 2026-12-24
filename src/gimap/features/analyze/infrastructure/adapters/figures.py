@@ -92,7 +92,9 @@ class MatplotlibFigureWriter:
         ``(low, high)`` as a shaded band behind them (a systematic range), the
         values are written in full on the axis (no offset in a corner that hides which q a peak is at), and x has
         whole-number ticks for frame numbers, round steps (1, 2, 2.5, 5 × 10ⁿ) for a time or a logged value.
-        Panels that all hold the one same series (a single peak) have no legend: its name is the title.
+        Panels that all hold the one same series (a single peak) have no legend: its name is the title. Otherwise
+        every panel names its series (unless it is called as its axis), and a series keeps one colour in every panel
+        (a peak's area is not drawn in the colour of the halo of the panel above).
         ``x_names``: ``(x, name)`` of a few frames (samples): the names stand under the ticks, so that a trend of
         three samples says which is which."""
         drawn, options = [], []
@@ -107,12 +109,15 @@ class MatplotlibFigureWriter:
 
         figure = publication_figure(COLUMN_WIDTH_CM, COLUMN_WIDTH_CM * (0.3 + 0.32 * len(drawn)))
         axes_list = figure.subplots(len(drawn), 1, sharex=True, squeeze=False)[:, 0]
+        series = list(dict.fromkeys(str(curve[0]) for _label, curves in drawn for curve in curves))
+        colors = {name: CURVE_COLORS[index % len(CURVE_COLORS)] for index, name in enumerate(series)}
+        one_series = len(series) == 1  # (its name is the title, below)
         for axes, (y_label, curves), option in zip(axes_list, drawn, options):
             hollow = False  # (points that are no measurement: the legend says what they are, one curve or not)
-            for index, (name, x, y, *rest) in enumerate(curves):
+            for name, x, y, *rest in curves:
                 x, y = np.asarray(x, dtype=float), np.asarray(y, dtype=float)
                 error = np.asarray(rest[0], dtype=float) if rest and rest[0] is not None else None
-                color = CURVE_COLORS[index % len(CURVE_COLORS)]
+                color = colors[str(name)]
                 poor = np.asarray(option.get("poor", np.zeros(x.shape, dtype=bool)), dtype=bool)
                 if poor.shape == x.shape and poor.any():
                     shown = poor & np.isfinite(y)
@@ -155,7 +160,8 @@ class MatplotlibFigureWriter:
             low, high = axes.get_ylim()
             if 1e-3 <= max(abs(low), abs(high)) < 1e5:  # beyond these a power of ten on the axis is the clearer way
                 axes.yaxis.set_major_formatter(formatter)
-            if len(curves) > 1 or hollow:
+            named = any(str(curve[0]) != y_label for curve in curves)  # (a series called as its axis needs no name)
+            if len(curves) > 1 or hollow or (named and not one_series):
                 axes.legend(fontsize=6, frameon=False)
         frames = not x_label or x_label.lower().startswith("frame")  # (a time or a logged value: round steps)
         axes_list[-1].xaxis.set_major_locator(MaxNLocator(integer=frames, steps=[1, 2, 2.5, 5, 10]))

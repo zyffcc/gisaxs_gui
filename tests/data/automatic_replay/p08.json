@@ -216,13 +216,13 @@
         ],
         "populations": [
           {
-            "fwhm_deg": 27.113313052693155,
-            "fwhm_err_deg": 1.8009217500245025,
-            "fraction": 0.04935814171765023,
-            "fraction_err": 0.005018422996234151,
-            "delta_bic_vs_isotropic_replacement": 319.0943322371081,
-            "replacement_delta_chi2_per_bin": 0.45394247713801994,
-            "fraction_isotropic_correlation": -0.9458953536292285,
+            "fwhm_deg": 27.006539029957473,
+            "fwhm_err_deg": 1.7982135264523764,
+            "fraction": 0.04880748896341159,
+            "fraction_err": 0.004962965255834749,
+            "delta_bic_vs_isotropic_replacement": 314.84285124753524,
+            "replacement_delta_chi2_per_bin": 0.4481344429992592,
+            "fraction_isotropic_correlation": -0.9448381898376267,
             "axis": [
               0,
               0,
@@ -230,13 +230,13 @@
             ]
           },
           {
-            "fwhm_deg": 8.826320419086795,
-            "fwhm_err_deg": 0.5014631378845184,
-            "fraction": 0.020326696865369753,
-            "fraction_err": 0.002402389200148111,
-            "delta_bic_vs_isotropic_replacement": 319.0943322371081,
-            "replacement_delta_chi2_per_bin": 0.45394247713801994,
-            "fraction_isotropic_correlation": -0.735247253727277,
+            "fwhm_deg": 8.817227571038327,
+            "fwhm_err_deg": 0.5007656580150658,
+            "fraction": 0.02029010468470714,
+            "fraction_err": 0.0024003598117651255,
+            "delta_bic_vs_isotropic_replacement": 314.84285124753524,
+            "replacement_delta_chi2_per_bin": 0.4481344429992592,
+            "fraction_isotropic_correlation": -0.7357861780753079,
             "axis": [
               0,
               0,
@@ -245,10 +245,10 @@
           }
         ],
         "near_random": [],
-        "fraction_iso": 0.93031516141698,
-        "fraction_iso_err": 0.006513253056476923,
-        "oriented_fraction": 0.06968483858301999,
-        "reduced_chi2": 2.271157605128172
+        "fraction_iso": 0.9309024063518813,
+        "fraction_iso_err": 0.006455350680454166,
+        "oriented_fraction": 0.06909759364811874,
+        "reduced_chi2": 2.2559061012656283
       },
       {
         "phase": "PbI2",
@@ -268,13 +268,13 @@
         ],
         "populations": [
           {
-            "fwhm_deg": 42.13987765834956,
-            "fwhm_err_deg": 3.85517315962681,
-            "fraction": 0.2908446589877342,
-            "fraction_err": 0.038837394226114555,
-            "delta_bic_vs_isotropic_replacement": 40.76231956361998,
-            "replacement_delta_chi2_per_bin": 0.5907613471584119,
-            "fraction_isotropic_correlation": -0.9638576694944392,
+            "fwhm_deg": 42.06251902107632,
+            "fwhm_err_deg": 3.890570800679453,
+            "fraction": 0.2299663952135296,
+            "fraction_err": 0.029435168996427726,
+            "delta_bic_vs_isotropic_replacement": 41.348619775318014,
+            "replacement_delta_chi2_per_bin": 0.5977411115833885,
+            "fraction_isotropic_correlation": -0.9605355141671222,
             "axis": [
               0,
               0,
@@ -282,26 +282,25 @@
             ]
           },
           {
-            "fwhm_deg": 13.304751111939092,
-            "fwhm_err_deg": 1.898714214848709,
-            "fraction": 0.03355784925982369,
-            "fraction_err": 0.011885638230545836,
-            "delta_bic_vs_isotropic_replacement": 40.76231956361998,
-            "replacement_delta_chi2_per_bin": 0.5907613471584119,
-            "fraction_isotropic_correlation": -0.4920908311369362,
+            "fwhm_deg": 13.21631334804445,
+            "fwhm_err_deg": 1.7598299421523678,
+            "fraction": 0.028592016083370902,
+            "fraction_err": 0.009365333075306508,
+            "delta_bic_vs_isotropic_replacement": 41.348619775318014,
+            "replacement_delta_chi2_per_bin": 0.5977411115833885,
+            "fraction_isotropic_correlation": -0.4854823475897786,
             "axis": [
               0,
               0,
               1
-            ],
-            "share_determined": false
+            ]
           }
         ],
         "near_random": [],
-        "fraction_iso": 0.6755974917524421,
-        "fraction_iso_err": 0.043282533883481814,
-        "oriented_fraction": 0.3244025082475579,
-        "reduced_chi2": 1.0680375503829647
+        "fraction_iso": 0.7414415887030995,
+        "fraction_iso_err": 0.03282022907393985,
+        "oriented_fraction": 0.2585584112969005,
+        "reduced_chi2": 0.9692922760057108
       }
     ],
     "cells": [

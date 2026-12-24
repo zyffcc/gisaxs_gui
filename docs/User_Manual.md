@@ -164,7 +164,7 @@ using the width or the size derived from it.
   result*, and the ring's row reads *width not determined*: f stands, because it comes from the measured bins. When
   too little of the χ range was measured for one value, the row gives the range f lies in, with the share measured
   (*f between 0.05 and 0.33 (77 % of the χ range measured)*), as **Pole Figure** does. A
-  measured f outside −0.5 to 1 (net ring intensity near zero) is marked as no orientation. Rings that no given phase
+  measured f outside −0.5 to 1 (the background subtracted exceeds the ring at some χ) is marked as no orientation. Rings that no given phase
   explains are summarised in one line, grouped by answer; a ring whose pole fit resolves an oriented part gives it
   beside its range of f. For this frame it reads *Rings without a phase — 0.9972 Å⁻¹ ·
   f between 0.07 and 0.15 (systematic range) / 1.9902 Å⁻¹ · f between 0.03 and 0.08 (systematic range) / 2.2255 Å⁻¹ ·
@@ -2177,7 +2177,7 @@ a proposed 0.99 becomes 0 for a frame at a laboratory Kα line and back, with a 
 |---|---|
 | **Solid angle of each pixel (cos³2θ)** | — |
 | **Polarisation, factor** | f (proposed 0.99, or 0 at a laboratory Kα wavelength): 0.95–0.99 at a synchrotron (horizontal), 0 for an unpolarised laboratory source, −1 vertical |
-| **Absorption in the film** | Select a **Film model**. For refracted waves use **Enter δ and β** or **Film CIF**; with **Enter δ and β**, **From composition…** fills δ and β from the film's formula and density (only δ when an element has no absorption factor in GIMaP's table, such as S: then type β). Clear **Thick film limit** to enter a measured **Thickness** in nm. |
+| **Absorption in the film** | Select a **Film model**. For refracted waves use **Enter δ and β** or **Film CIF**; with **Enter δ and β**, **From composition…** fills δ and β from the film's formula and density (only δ when an element has no absorption factor in GIMaP's table, such as S: then type β). Clear **Thick film limit** to enter a measured **Thickness** in nm. **Thickness** and **Attenuation length** start as *required*: the correction applies once they are entered, and the line under the fields says what it still waits for. |
 | **Lorentz factor for peak areas** | **Incidence-plane half-width** in horizontal detector pixels (default 2) |
 
 Near the horizon, use **Choose CIF…** to supply the film composition, or enter δ and β at the frame wavelength in units of 10⁻⁶. Both choices account for the shallow
@@ -2204,7 +2204,9 @@ set the frame parameter to match your source; clear the ring option to leave pol
 the frame. On a tilted detector (a `.poni` with rot1 or rot2) the ring profile also divides out how the pixel
 solid angle changes around the ring, unless **Solid angle of each pixel (cos³2θ)** is ticked; the report says so.
 **Orientation minimum αf** excludes pixels by their exit angle. **Automatic** uses twice the film critical
-angle when supplied, otherwise twice the incidence angle. Enter a threshold in degrees to override it.
+angle when supplied, otherwise twice the incidence angle, but not less than twice the critical angle of the least dense
+common films (0.10° per Å of wavelength; 0.21° at 12 keV), where the Yoneda band can raise the in-plane part of a ring.
+Enter a threshold in degrees to override it.
 **Correct I(χ) for how each bin samples the ring** (on by default) divides each χ bin of a narrow ring by how its
 pixels sample the ring across q, so that bins at a detector edge or gap compare with the others (Physics and
 Methods 7.7); off, each bin is the plain mean of its pixels.
@@ -2930,8 +2932,9 @@ decimals (*f lies between 0.07 and 0.16*), with a ≈ in its row; a range that i
 is not excluded, unless the pole fit resolves an oriented part: the report then gives that part and its χ0 instead
 (and, for planes tilted 50–60° from the substrate, that such crystallites give f ≈ 0 however many are oriented). A ring that two directions describe — crystallites with these planes parallel to the substrate and
 others with them perpendicular to it, as edge-on and face-on crystallites of a conjugated polymer — gives instead the
-three shares, parallel, perpendicular and random, each with its ±: f averages the two directions and can be near 0
-though no crystallite is random. The same pattern can be two reflections of one texture in one ring, such as (002) and
+three shares, parallel, perpendicular and random, each with its ±, or as its range (*63–78 %*) when halving or
+doubling the exit-angle cut or moving the background by 1σ changes it by more than its ±: f averages the two
+directions and can be near 0 though no crystallite is random. The same pattern can be two reflections of one texture in one ring, such as (002) and
 (110) of perovskite; **Crystal orientation (from phase)** tells them apart. **Decisions** records each such range and each pole fit that is not determined, with where to fit
 the width (**Phases ▸ Pole Figure** with another model, or **Crystal orientation (from phase)**). The command-line `azimuthal_last_ring.csv`
 header records the factors and limits of the analysed ring of that curve.
@@ -3486,7 +3489,10 @@ more incidence angles — a scan of αi, or **All angles** in the **αi** list �
 link **Plot against αi**; **Frame axis** also offers **Incidence angle αi (°)** and **Penetration depth Λ (nm)**, and
 the options show **Film**. Choose **Ratio of two peak areas
 (A / B)** in the drop-down of the plot under the map: the cyan band is window A (**Window A…**), the pink band window B
-(drag it, or **Window B…**; it starts as wide as A on the highest other point of the mean curve). Each point is the peak area in
+(drag it, or **Window B…**). Unless you have set window A, it starts on the most prominent peak of the mean curve, and
+window B on the next one; each is three widths of its peak wide, so that the straight background under it runs beside
+the peak. A window that holds no peak in any frame is said under the plot instead of a conclusion: move it over one
+peak. Each point is the peak area in
 A divided by the one in B, with its error from the noise of the frame; against αi a dashed line marks αc once the
 film is set. The beam, the footprint and the transmission at the surface cancel in the ratio, so it changes with αi
 only when the two reflections come from different depths. The sentence under the plot says, for example, *A / B
@@ -3947,7 +3953,8 @@ scan, without `_m01`.
   One row per frame: the measured Hermans `f measured` with its error and systematic range (`f sys low`, `f sys high`),
   `f_iso` of an isotropic ring over the same χ, `rDoC` with its error (and `rDoC filled` with the fitted wedge), the
   pole model's f, oriented fraction, FWHM and direction, the shares of a ring with two directions (`fraction parallel`,
-  `fraction perpendicular`, `fraction random`, each with its error; empty unless the ring has two directions), the
+  `fraction perpendicular`, `fraction random`, each with its error, and its systematic range `sys low`/`sys high`
+  where other settings move it by more than that error; empty unless the ring has two directions), the
   background and its source (with the range of its levels where it changed around the ring and was subtracted at
   each χ), αi, the exposure and the saturated pixels in the ring. A frame whose ring does not stand above the background (an amorphous or molten film)
   keeps its rDoC, near 0, and has no f; neither has an f outside [−0.5, 1]. The note says why, and also when the
@@ -4070,7 +4077,9 @@ the folder **Export Curves** writes to. After **Run Automatic Analysis**, the Ex
 page, the same as **Save Report…** writes, into the same folder (`<stem>_report.html`), with analysed rings also
 their orientation table (`<stem>_ring_orientation.csv`: per ring the measured f with its statistical error and
 systematic range, f_iso, the pole fit — oriented fraction, χ0 and whether it was set, FWHM, χ²_red — or why it is not
-determined, the three shares of a ring with two directions, rDoC, the background and the polarisation factor), and
+determined, the three shares of a ring with two directions with their errors and, where other settings move them by
+more, their systematic ranges, rDoC, the background and the
+polarisation factor), and
 the completion message counts and names them. When the results shown belong to another frame, the box cannot be ticked and the
 line under it says why; without results it is hidden. A full export includes the following files.
 
@@ -4280,8 +4289,8 @@ reflection.
 
 **Pole Figure.** Move the purple band over I(q) onto the ring, then choose **Fit Pole Figure**. The fit folds
 the background-subtracted pixel means to |χ| and uses N(χ) ∝ [I(χ) − b] sin χ. **Automatic** obtains b from a
-Gaussian peak on a local baseline in the radial pixel means, straight or curved where I(q) bends under the ring,
-falling back to the adjacent bins.
+Gaussian or pseudo-Voigt line (whichever describes the ring's tails) on a local baseline in the radial pixel means,
+straight or curved where I(q) bends under the ring, falling back to the adjacent bins.
 You can also type b. When the band holds no ring above the background (rDoC not above three times its error, or I(q)
 in the band not above I(q) beside it in any 15° of χ), the result gives rDoC and says *f not determined* with the
 reason instead of a measured f (with a b you typed: *the ring does not stand above the background you gave*), and no

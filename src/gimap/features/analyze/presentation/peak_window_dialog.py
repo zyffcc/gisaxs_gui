@@ -53,6 +53,7 @@ NONE_FOUND = ("Find Peaks found no peak above the background of this window. A p
               "widen the window, or click the plot at the peak.")
 BROAD_FOUND = ("The maximum at q = {values} Å⁻¹ is as broad as an amorphous halo: choose Amorphous halo ▸ Broad "
                "Gaussian (or Measured amorphous curve) and Find Peaks again, so that it is fitted as the halo.")
+HALO_CHOSEN = "Find Peaks again: the broad maximum is then fitted as the halo."
 HALO_ONLY = ("Find Peaks found only the halo, at q = {values} Å⁻¹, and no peak standing 5σ above the curve beside it: "
              "click the plot at a peak to add one.")
 PEAKS_LIST = "{count} starting peaks at {axis} = {values} Å⁻¹"
@@ -504,6 +505,11 @@ class PeakWindowDialog(ResolutionMixin, QDialog, PeakWindowView):
         self.halo_width_spin.setVisible(halo == "gaussian")
         self.amorphous_row.setVisible(halo == "reference")
         self._say_amorphous()
+        said = self._feedback[0]  # (advice of the last Find Peaks about the halo no longer holds)
+        if said == BROAD_FOUND and halo not in (None, "none"):
+            self._say(HALO_CHOSEN)
+        elif said in (HALO_ONLY, HALO_CHOSEN) and halo in (None, "none"):
+            self._say("")
         self._setup_changed()
 
     def _say_amorphous(self):

@@ -20,6 +20,7 @@ from src.gimap.app.presentation.theme import set_role
 
 from ...application import PeakTrack, track_peak
 from ...application.peak_window import WindowSetup
+from ...application.series_depth import peak_window
 from ...application.series_stages import STAGES_LEAST_FRAMES
 from ...domain.models import GISAXS
 from ...domain.series_map import rows_without_peak, saturated_rows
@@ -308,10 +309,14 @@ class SeriesPickMixin:
 
     def _series_default_q(self, series) -> tuple[float, float]:
         """The default x window: on the strongest peak of the first frames for a trace of its position, d, Δd/d₀ or
-        width (``_series_q_early``: it was there); else, and when the first frames have none, where the last frames
-        change most."""
-        early = series.early_peak_window() if (self.series_trace_combo.currentData() or "") in FIRST_PEAK_KINDS else None
+        width (``_series_q_early``: it was there); for the ratio of two peaks, three widths of the most prominent
+        peak of all frames (``peak_window``: a ratio of areas needs the whole peak and background beside it); else,
+        and when there is no such peak, where the last frames change most."""
+        kind = self.series_trace_combo.currentData() or ""
+        early = series.early_peak_window() if kind in FIRST_PEAK_KINDS else None
         self._series_q_early = early is not None
+        if kind == "ratio":
+            early = peak_window(series)
         return early or series.default_window()
 
     def _series_window(self) -> tuple[np.ndarray, str]:

@@ -25,6 +25,11 @@ CRYSTAL = ("The density of the crystal in the CIF: a porous or mixed film is les
            "formula and density when you know them.")
 CUSTOM = "Custom"
 PRESET = "{name}: {formula}, {density} g/cm³"
+RESULT_NO_BETA = "δ = {delta} × 10⁻⁶, αc = {alpha_c}°"
+NO_BETA_LIGHT = (" (GIMaP's table has no row for {elements}: f₁ is taken as the atomic number, within 3 % for these "
+                 "light elements; β is not known and is left empty for you to type)")
+NO_BETA_ELEMENT = (" (GIMaP holds no absorption factor f₂ of an element of this composition: β is left empty for "
+                   "you to type)")
 MIXED = ("Mixed by volume: δ and β of the two materials (αc {first}° and {second}° alone) weighted by their volumes, "
          "and αc = √(2δ) of the mixture.")
 
@@ -36,12 +41,14 @@ def _preset_text(key: str) -> str:
 
 class FilmCompositionDialog(QDialog, FilmCompositionView):
     def __init__(self, parent, *, wavelength_angstrom: Optional[float], formula: str = "", density: str = "",
-                 phases=(), phase: str = "", mixture: tuple = ("", "")):
+                 phases=(), phase: str = "", mixture: tuple = ("", ""), absorption: bool = False):
         """``phases``: the ``PhaseSpec`` of Phases; ``phase``: the one chosen before (none, with a formula typed: the
         formula; else the first phase); ``mixture``: the second material (a key of ``MATERIALS``, ``""``: none) and
-        the volume fraction of the first chosen before."""
+        the volume fraction of the first chosen before; ``absorption``: for the absorption correction, which takes
+        no assumed β (one not known is shown as left to type)."""
         super().__init__(parent)
         self.film: Optional[DepthFilm] = None
+        self._absorption = bool(absorption)
         self._wavelength = wavelength_angstrom
         self._phases = tuple(phases)
         self.setup_film_composition()
@@ -160,7 +167,13 @@ class FilmCompositionDialog(QDialog, FilmCompositionView):
                 self.film = film
         except ValueError as exc:
             text = tr("Enter numbers.") if "could not convert" in str(exc) else message_text(exc)
-        if self.film is not None:
+        if self.film is not None and self._absorption and self.film.beta_assumed:
+            text = RESULT_NO_BETA.format(delta=f"{self.film.delta * 1e6:.4g}",
+                                         alpha_c=f"{self.film.critical_angle_deg:.4g}") + trf(
+                AT_WAVELENGTH, value=f"{self._wavelength:.6g}")
+            text += (trf(NO_BETA_LIGHT, elements=", ".join(self.film.f1_as_z)) if self.film.f1_as_z
+                     else tr(NO_BETA_ELEMENT))
+        elif self.film is not None:
             text = RESULT.format(delta=f"{self.film.delta * 1e6:.4g}", beta=f"{self.film.beta * 1e6:.4g}",
                                  alpha_c=f"{self.film.critical_angle_deg:.4g}") + trf(
                 AT_WAVELENGTH, value=f"{self._wavelength:.6g}")
@@ -175,4 +188,4 @@ class FilmCompositionDialog(QDialog, FilmCompositionView):
         fit_height(self)
 
 
-__all__ = ["FilmCompositionDialog"]
+__all__ = ["FilmCompositionDialog", "NO_BETA_ELEMENT", "NO_BETA_LIGHT"]

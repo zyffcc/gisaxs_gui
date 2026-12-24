@@ -1,9 +1,9 @@
 """Use case: the pole figure of the ring in Analyze's I(χ) window and the fit of its orientation distribution.
 
 The ring is the I(χ) window of the frame (the purple band over I(q); ``set_chi_window``). The background under it is
-the one given or the baseline of a Gaussian fitted to radial pixel means with the orientation corrections and
-exit-angle threshold: straight, or quadratic where that fits better (``domain/ring_background.py``). The flank mean
-is the fallback. Profiles and fit errors are defined in
+the one given or the baseline of a Gaussian or pseudo-Voigt line fitted to radial pixel means with the orientation
+corrections and exit-angle threshold: straight, or quadratic where that fits better (``domain/ring_background.py``).
+The flank mean is the fallback. Profiles and fit errors are defined in
 ``domain/crystal/pole_figure.py``; the sensitivity to the threshold, baseline and wedge is in ``pole_systematics.py``.
 """
 
@@ -17,13 +17,14 @@ from typing import Optional
 import numpy as np
 
 from ....shared.orientation_notes import (NO_EXCESS, NO_RING, NO_RING_BELOW, NO_RING_GIVEN, RING_STANDS,
-                                          crystallinity_text, measured_f_text, orientation_notes)
+                                          crystallinity_text, given_share_ranges, measured_f_text,
+                                          orientation_notes)
 from ..domain.crystal import GAUSSIAN, MAIER_SAUPE, MODELS, PoleFit, fit_pole_figure, fold_profile
 from ..domain.crystal.pole_figure import CHI_MAX, automatic_direction, crystallinity, over_band
 from ..domain.crystal.pole_systematics import orientation_systematics
 from ..domain.crystal.pole_two_directions import TwoDirections, fit_two_directions
 from ..domain.giwaxs import q_from_two_theta
-from ..domain.ring_background import BACKGROUND_CURVED, BACKGROUND_FLANKS, BACKGROUND_NONE, BACKGROUND_PEAK
+from ..domain.ring_background import BACKGROUND_FLANKS, BACKGROUND_NONE, RING_FITS
 from ..domain.ring_background import SECTOR_DEG, local_background
 from ....shared.ring_sectors import ChiBackground
 from .models import FrameAnalysis
@@ -36,7 +37,7 @@ BACKGROUND_GIVEN = "given"
 statistical error and the mean pixel of the window stands this many standard errors above the bands beside it in q,
 over all χ or in one sector of |χ| (``ring_background.ring_excess``); otherwise the measured f and the pole fit are
 not determined and rDoC is kept (Physics and Methods 7.7, 11.19)."""
-BACKGROUND_SOURCES = (BACKGROUND_PEAK, BACKGROUND_CURVED, BACKGROUND_FLANKS, BACKGROUND_NONE, BACKGROUND_GIVEN)
+BACKGROUND_SOURCES = (*RING_FITS, BACKGROUND_FLANKS, BACKGROUND_NONE, BACKGROUND_GIVEN)
 
 
 @dataclass(frozen=True)
@@ -224,7 +225,8 @@ def pole_figure(analysis: Optional[FrameAnalysis], *, model: str = GAUSSIAN, chi
     systematic = orientation_systematics(profiles, value, background_sigma=background_sigma, nominal_fit=fit,
                                          chi_max=chi_max, horizon_angles=horizons, varying=varying, fill_fit=fill)
     if two is not None:  # (every report reads f with its systematics: the mixture of two directions goes with them)
-        systematic["two_directions"] = two_directions_summary(two)
+        systematic["two_directions"] = two_directions_summary(
+            two, given_share_ranges(systematic), systematic.get("share_refits"), systematic.get("share_refits_failed"))
     return PoleFigure(fit, window, value, source, False, chi0_deg, float(chi_max),
                       settings.get("min_exit_deg"), settings.get("exit_angle_source", ""),
                       settings.get("polarization"), background_sigma, systematic,
@@ -236,12 +238,18 @@ def pole_figure(analysis: Optional[FrameAnalysis], *, model: str = GAUSSIAN, chi
                       herman_constant_background=constant, two_directions=two, direction_from_bins=automatic)
 
 
-def two_directions_summary(two: TwoDirections) -> dict:
-    """What a report says of a ring with two directions: the three shares and f with their 1σ, and whether found."""
+def two_directions_summary(two: TwoDirections, ranges: Optional[dict] = None, refits: Optional[int] = None,
+                           refits_failed: Optional[int] = None) -> dict:
+    """What a report says of a ring with two directions: the three shares and f with their 1σ, and whether found;
+    ``ranges``: the shares given as their range over the selections of the systematic range
+    (``orientation_notes.given_share_ranges``); ``refits`` and ``refits_failed``: how many of those selections were
+    refitted, and how many did not fit."""
     names = ("along_normal", "in_plane", "random", "herman", "fwhm_normal", "fwhm_plane")
     return {"found": two.found, **{name: two.values.get(name) for name in names},
             **{f"{name}_err": two.errors.get(name) for name in names}, "bic_gain": two.bic_gain,
-            "reduced_chi2": two.chi2_red, "reasons": list(two.reasons)}
+            "reduced_chi2": two.chi2_red, "reasons": list(two.reasons),
+            **{f"{name}_range": (ranges or {}).get(name) for name in ("along_normal", "in_plane", "random")},
+            "refits": refits, "refits_failed": refits_failed}
 
 
 def pole_figure_csv(result: PoleFigure, header: Optional[dict] = None) -> str:

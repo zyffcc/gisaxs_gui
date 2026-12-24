@@ -77,6 +77,8 @@ AREA_UNIT = " (intensity × Å⁻¹)"
 """A peak's area: its height in the units of I(q) times its width in Å⁻¹."""
 
 
+SHARE_COLUMNS = ("fraction parallel", "fraction perpendicular", "fraction random")
+"""The shares of a ring with two directions, whose systematic range the trend's table adds as f's."""
 COLUMN_WORDS = {
     "f measured": "Hermans f, measured", "f sys low": "Hermans f, lowest with other settings",
     "f sys high": "Hermans f, highest with other settings", "f_iso": "Hermans f of an isotropic ring",
@@ -86,6 +88,12 @@ COLUMN_WORDS = {
     "FWHM (deg)": "spread of the orientation, FWHM (°)", "direction (deg)": "direction of the orientation, χ₀ (°)",
     "chi2_red": "reduced χ²", "fraction parallel": "share oriented along the normal",
     "fraction perpendicular": "share oriented in the plane", "fraction random": "share without orientation",
+    "fraction parallel sys low": "share oriented along the normal, lowest with other settings",
+    "fraction parallel sys high": "share oriented along the normal, highest with other settings",
+    "fraction perpendicular sys low": "share oriented in the plane, lowest with other settings",
+    "fraction perpendicular sys high": "share oriented in the plane, highest with other settings",
+    "fraction random sys low": "share without orientation, lowest with other settings",
+    "fraction random sys high": "share without orientation, highest with other settings",
     "alpha_i (deg)": "incidence angle αi (°)", "exposure (s)": "exposure time (s)",
 }
 """The columns of a batch fit (the orientation of a ring, the GISAXS numbers) in words, as the parameter list, the
@@ -542,8 +550,9 @@ class SeriesFitResultsMixin:
         name = f"{peak_name(key)} dd/d0 (%)" if is_change(key) else str(key)
         error_name = (f"{peak_name(key)} dd/d0 err (%)" if is_change(key) else spacing_error_name(key)
                       if is_spacing(key) else found.error_column)  # (as in the batch's peak table)
-        extra = [column for column in (("f sys low", "f sys high") if key == "f measured" else ())
-                 if any(column in entry.values for entry in entries)]
+        ranged = (("f sys low", "f sys high") if key == "f measured" else
+                  (f"{key} sys low", f"{key} sys high") if key in SHARE_COLUMNS else ())
+        extra = [column for column in ranged if any(column in entry.values for entry in entries)]
         x_column = axis.column if along is not None and axis is not None else "x"
         fitted = self._trend_fit_column(x)  # Fit trend's model at each frame in its range
         columns = ["frame", "frame number", *([x_column] if along is not None else []), name,
@@ -581,6 +590,10 @@ class SeriesFitResultsMixin:
         if "f sys low" in extra:
             comments.append("f measured err: statistical; f sys low/high: its systematic range (background, "
                             "exit-angle cut, missing wedge)")
+        elif extra:
+            comments.append(f"{key} err: statistical; sys low/high: its systematic range where the exit-angle cut "
+                            "halved and doubled or the background +- 1 sigma move it by more than its 1 sigma (those "
+                            "fits with their 1 sigma), else empty")
         comments.extend(self._trend_fit_comments())
         comments.append("the batch folder holds the whole table of the fit (<batch>_<kind>_fits.csv) and its record")
         try:

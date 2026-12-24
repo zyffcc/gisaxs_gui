@@ -281,7 +281,7 @@ def test_the_plot_zooms_to_the_window_and_remove_peak_takes_the_selected_or_the_
 
 def test_find_peaks_on_a_tall_halo_asks_for_the_halo_and_then_leaves_its_top_to_it(page, monkeypatch) -> None:
     from src.gimap.features.analyze.application.peak_window import WindowCurve
-    from src.gimap.features.analyze.presentation.peak_window_dialog import BROAD_FOUND, HALO_ONLY
+    from src.gimap.features.analyze.presentation.peak_window_dialog import BROAD_FOUND, HALO_CHOSEN, HALO_ONLY
 
     q = np.linspace(0.5, 2.0, 300)
     model = 100.0 + 1000.0 * np.exp(-4 * np.log(2) * ((q - 1.1) / 0.6) ** 2)
@@ -294,6 +294,7 @@ def test_find_peaks_on_a_tall_halo_asks_for_the_halo_and_then_leaves_its_top_to_
     assert dialog._feedback[0] == BROAD_FOUND and dialog._seeds  # the top is a starting peak, and the person is told
     dialog.clear_peaks()
     dialog.halo_combo.setCurrentIndex(dialog.halo_combo.findData("gaussian"))
+    assert dialog._feedback[0] == HALO_CHOSEN  # (the advice to choose the halo is not left standing)
     dialog.find_peaks()
     assert dialog._feedback[0] == HALO_ONLY and not dialog._seeds
 

@@ -251,6 +251,9 @@ def test_film_controls_apply_only_complete_inputs_and_restore_them(qt_applicatio
 
     widget = FilmControls()
     widget.check.setChecked(True)
+    assert widget.values()["attenuation_length_um"] is None  # (both lengths start as "required")
+    widget.thickness.setValue(100.)
+    widget.attenuation.setValue(100.)
     assert widget.values()["attenuation_length_um"] == 100.
     widget.model.setCurrentIndex(widget.model.findData("typed"))
     widget.delta.setText("2.25")

@@ -44,7 +44,9 @@ EXIT_HORIZON = "from every exit angle above the sample horizon"
 EXIT_LIMIT = "from exit angles of at least {limit}° ({source})"
 EXIT_LIMIT_BARE = "from exit angles of at least {limit}°"
 EXIT_SOURCES = {"2 × αc": "twice the critical angle", "2 × αi": "twice the incidence angle",
-                "user setting": "set by hand"}
+                "user setting": "set by hand",
+                "2 × αc of the least dense films": "twice the critical angle of the least dense common films, 0.10° "
+                                                   "per Å of wavelength, as no critical angle was given"}
 OPTICS = ("The model includes the transmission of the exit wave through the film surface and the absorption along "
           "the refracted paths, with δ = {delta} and β = {beta} from the composition in the CIF at λ = {wavelength} "
           "Å ({depth}), and χ is the polar angle inside the film.")

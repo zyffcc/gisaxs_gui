@@ -400,7 +400,8 @@ def test_detector_fibre_ring_recovers_analytic_f_with_either_lorentz_setting(tmp
         frame = analyze(replace(request, corrections=Corrections(bad_pixels=False, lorentz=lorentz)))
         curve = frame.reduction.curve("azimuthal")
         assert min(abs(curve.x)) > 2.0  # the actual missing wedge
-        assert curve.region["min_exit_deg"] == 2 * geometry.incidence_deg
+        # (not 2 αi = 0.02°: without a film αc the floor is 2 × αc of the least dense films, 0.20° at 1 Å)
+        assert curve.region["min_exit_deg"] == pytest.approx(0.2)
         assert curve.region["polarization"] == 0.99
         result = ring_orientation(Profile.of(curve.x, curve.intensity, curve.sigma, curve.pixels),
                                   q_window=window, background=3)

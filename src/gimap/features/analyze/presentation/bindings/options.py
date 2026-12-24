@@ -240,9 +240,9 @@ class OptionsMixin(NormalisationMixin, ReductionErrorsMixin, CorrectionSpreadMix
             except RuntimeError:  # (closed and deleted already)
                 pass
 
-    def _film_from_composition(self):
+    def _film_from_composition(self, absorption: bool = False):
         """The film of From composition… (``None``: cancelled), at the wavelength of the frame on screen: from the
-        formula typed or a phase of Phases."""
+        formula typed or a phase of Phases (``absorption``: for the absorption correction, no assumed β)."""
         from ..film_composition_dialog import FilmCompositionDialog
 
         analysis = self.view_model.state.analysis
@@ -251,7 +251,8 @@ class OptionsMixin(NormalisationMixin, ReductionErrorsMixin, CorrectionSpreadMix
         phases = tuple(spec for spec in getattr(getattr(self, "indexing", None), "phases", ())
                        if spec.visible and spec.source)  # shown, and from a CIF (a typed cell has no composition)
         dialog = FilmCompositionDialog(self, wavelength_angstrom=wavelength, formula=formula, density=density,
-                                       phases=phases, phase=phase, mixture=getattr(self, "_film_mixture", ("", "")))
+                                       phases=phases, phase=phase, mixture=getattr(self, "_film_mixture", ("", "")),
+                                       absorption=absorption)
         try:
             if dialog.exec_() != QDialog.Accepted or dialog.film is None:
                 return None
@@ -274,11 +275,10 @@ class OptionsMixin(NormalisationMixin, ReductionErrorsMixin, CorrectionSpreadMix
 
     def film_constants_from_composition(self) -> None:
         """Intensity corrections ▸ Absorption in the film: δ and β from the film's formula and density."""
-        film = self._film_from_composition()
+        film = self._film_from_composition(absorption=True)
         if film is not None and film.beta_assumed:  # (an assumed β would set the absorption: left to type)
-            self.film_controls.set_constants(film.delta, None)
-            show_toast(self.window(), trf(NO_BETA, elements=", ".join(film.f1_as_z)) if film.f1_as_z
-                       else tr(NO_BETA_FILM), level="warning", timeout_ms=20000)
+            why = (NO_BETA, {"elements": ", ".join(film.f1_as_z)}) if film.f1_as_z else (NO_BETA_FILM, {})
+            self.film_controls.set_constants(film.delta, None, why=why)
         elif film is not None:
             self.film_controls.set_constants(film.delta, film.beta)
 
@@ -330,6 +330,7 @@ class OptionsMixin(NormalisationMixin, ReductionErrorsMixin, CorrectionSpreadMix
         self.film_controls.restore(replace(self.view_model.state.corrections, film_thickness_nm=None,
                                            attenuation_length_um=None, film_cif_path=None, film_delta=None,
                                            film_beta=None))
+        self.film_controls.forget_lengths()
         self.polarization_spin.setEnabled(False)
         self._polarization_proposed = False
         self.orientation_polar_check.setEnabled(True)

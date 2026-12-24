@@ -652,6 +652,10 @@ ANALYZE_ZH = {
     "Fitting receives the qy > 0 half alone (for example when the other half is shadowed).":
         "拟合只收到 qy > 0 的一半（例如另一半被遮挡时）。",
     # Intensity corrections ▸ Polarisation: the proposed factor follows the source of a new frame (bindings/options.py)
+    " (GIMaP's table has no row for {elements}: f₁ is taken as the atomic number, within 3 % for these light elements; β is not known and is left empty for you to type)":
+        "（GIMaP 的表中没有 {elements}：f₁ 取原子序数（这些轻元素误差在 3 % 以内）；β 未知，留空待您输入）",
+    " (GIMaP holds no absorption factor f₂ of an element of this composition: β is left empty for you to type)":
+        "（GIMaP 没有该组成中某个元素的吸收因子 f₂：β 留空待您输入）",
     "β is left empty: GIMaP holds no absorption factor f₂ of {elements}. Enter the film's β to apply the absorption correction.":
         "β 留空：GIMaP 没有 {elements} 的吸收因子 f₂。请输入薄膜的 β，以应用吸收校正。",
     "β is left empty: GIMaP holds no absorption factor f₂ of an element of this film. Enter the film's β to apply the absorption correction.":

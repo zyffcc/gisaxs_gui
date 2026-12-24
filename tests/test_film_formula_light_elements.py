@@ -78,9 +78,12 @@ def test_absorption_in_the_film_leaves_beta_to_type(monkeypatch) -> None:
     from tests.test_analyze_workspace import _context, _done, _page
     from tests.test_review_analyze_run_and_clear import _frames, _profiles
 
+    previews = []
+
     def accept(dialog):
         dialog.formula_edit.setText("C10H14S")
         dialog.density_edit.setText("1.10")
+        previews.append(dialog.feedback.text())
         return QDialog.Accepted
 
     said = []
@@ -96,8 +99,13 @@ def test_absorption_in_the_film_leaves_beta_to_type(monkeypatch) -> None:
         values = page.film_controls.values()
         assert values["film_delta"] is None and values["film_beta"] is None  # (not applied without β)
         assert page.film_controls.delta.text() and not page.film_controls.beta.text()
-        assert said == [options.NO_BETA.format(elements="S")]
-        assert page.film_controls.hint.isVisibleTo(page.film_controls)  # ("Enter both optical constants …")
+        assert said == []  # (the line under the fields says it, as long as β is empty: no toast)
+        hint = page.film_controls.hint
+        assert hint.isVisibleTo(page.film_controls) and hint.text() == options.NO_BETA.format(elements="S")
+        assert "β =" not in previews[0] and "β is not known and is left empty for you to type" in previews[0]
+        page.film_controls.beta.setText("0.004")
+        assert page.film_controls.values()["film_beta"] == pytest.approx(4e-9) and not hint.isVisibleTo(
+            page.film_controls)
     finally:
         page.tasks.wait(30)
         page.dispose()

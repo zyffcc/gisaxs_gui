@@ -9,6 +9,7 @@ import numpy as np
 
 from src.gimap.shared.geometry.conventions import index_center_from_canonical
 from src.gimap.shared.geometry.q_mapping import exit_directions, lab_rays, refracted_qz
+from src.gimap.shared.refraction_notes import CRITICAL_DEG_PER_A
 from src.gimap.shared.ring_profile import HORIZON_FRACTION, fold_ring
 
 from .binning import BinnedMean
@@ -16,33 +17,45 @@ from .curve_errors import pixel_errors
 from .intensity import assumed_polarization, film_absorption_on, polarization_factor
 from .models import Curve
 from .refracted_film import internal_qz
-from .ring_background import BACKGROUND_FLANKS, BACKGROUND_PEAK, RingBackground, local_background, ring_excess
+from .ring_background import BACKGROUND_FLANKS, BACKGROUND_PEAK, RING_FITS, local_background, ring_excess, sector_radial
 from .ring_sampling import radial_sampling, resampled, sampling_record
 from .ring_side_bands import band_range, chi_background
 
+"""Background sources with a line fitted to the ring (its tails go to the side bands)."""
 THICK_FILM = "thick_film"
 """Key of the I(χ) a thick, strongly absorbing film would give (``measured_ring_profiles``): the absorption of the
 incident and exit paths, relative to αf = αi, divided out of the nominal ring. With no film absorption entered, the
 nominal I(χ) is the thin-film limit and this one the other end of the range f can take."""
 
 
+EXIT_FLOOR = "2 × αc of the least dense films"
+"""The source of the least automatic exit angle without an αc: twice the critical angle of the least dense common
+films (``refraction_notes.CRITICAL_DEG_PER_A``), at the frame's wavelength."""
+
+
 def minimum_exit(geometry, override):
+    """The least exit angle of the pixels a ring's orientation uses, and where it comes from. Within about 2 αc of the
+    sample horizon the exit wave's transmission through the film surface and the Yoneda band of the diffuse scattering
+    raise the intensity near χ = 90°; without an αc, twice the critical angle of the least dense common films keeps
+    them out at an αi below it."""
     if override is not None:
         return float(override), "user setting"
     if geometry.refraction:
         return 2 * geometry.critical_angle_deg, "2 × αc"
+    floor = 2 * CRITICAL_DEG_PER_A[0] * float(geometry.wavelength_angstrom)
+    if 2 * geometry.incidence_deg < floor:
+        return floor, EXIT_FLOOR
     return 2 * geometry.incidence_deg, "2 × αi"
 
 
-def _background(q, intensity, errors, low, high, step) -> RingBackground:
-    """The background at the ring from the radial means of these pixels over three window widths (``ring_background``)."""
+def _background(q, chi, intensity, errors, low, high, step):
+    """The background at the ring from the radial means of these pixels over three window widths, each χ sector with
+    one weight at all q (``ring_background``), and those sectors' χ and weights."""
     half = 0.5 * (high - low)
     left, right = low - 2*half, high + 2*half
     bins = min(3000, max(1, round((right-left) / max(step, 1e-10))))
-    radial = BinnedMean.linear(left, right, bins)
-    radial.add(q, intensity, errors=errors)
-    x, y, sigma, _ = radial.result(counts=errors)
-    return local_background(x, y, sigma, low, high)
+    radial = sector_radial(q, chi, intensity, errors, left, right, bins)
+    return local_background(radial.x, radial.y, radial.sigma, low, high), radial
 
 
 def ring_profiles(maps, image, valid, counts, geometry, window, step, corrections):
@@ -91,7 +104,7 @@ def measured_ring_profiles(maps, image, valid, counts, geometry, window, step, c
                              extra_variance=None if errors.extra_variance is None else errors.extra_variance / factor**2)
     threshold, source = minimum_exit(geometry, corrections.orientation_min_exit_deg)
     nominal = sin_exit >= math.sin(math.radians(min(90.0, threshold)))
-    found = _background(q[nominal], signal[nominal], errors.subset(nominal), low, high, step)
+    found, sectors = _background(q[nominal], chi[nominal], signal[nominal], errors.subset(nominal), low, high, step)
     background, method, error = found.value, found.source, found.sigma
     excess = ring_excess(q[nominal], np.abs(chi[nominal]), signal[nominal], errors.subset(nominal), low, high)
     centre = float(found.centre) if np.isfinite(found.centre) else None
@@ -99,19 +112,20 @@ def measured_ring_profiles(maps, image, valid, counts, geometry, window, step, c
     ring = (q >= low) & (q <= high) & (np.abs(chi) <= 90)
     around = chi_background(q[nominal], chi[nominal], signal[nominal], errors.subset(nominal), low, high,
                             background=background, centre=centre, fwhm=found.fwhm, ring_chi=chi[ring & nominal],
-                            step=step)
+                            step=step, eta=found.eta if found.source in RING_FITS else None,
+                            anchor_chi=sectors.sector_chi, anchor_weights=sectors.sector_weights)
     varying = around if around.active else None
     propagated = errors.scale is not None or errors.extra_variance is not None
     error_model = {"sigma": "sigma_frame", "scatter": "pixel_scatter",
                    "poisson": "scaled_poisson" if propagated else "poisson"}[errors.model]
     shadow = None
-    # (the Gaussian fitted to I(q) under the window: how each bin's pixels sample the ring across it, ring_sampling)
+    # (the line fitted to I(q) under the window: how each bin's pixels sample the ring across it, ring_sampling)
     radial = (float(found.centre), float(found.fwhm))
 
     def sampled(chosen, azimuth, means, sigma):
         if not corrections.orientation_radial_sampling:
             return means, sigma, None
-        factor = radial_sampling(q[chosen], chi[chosen], *radial, low, high, azimuth)
+        factor = radial_sampling(q[chosen], chi[chosen], *radial, low, high, azimuth, eta=found.eta)
         level = background if varying is None else varying.at(azimuth)
         return (*resampled(means, sigma, level, factor), sampling_record(factor))
 

@@ -16,6 +16,12 @@ ORIENTATION_REPORT_ZH = {
     "from a random or a weak orientation.":
         "两个取向：{normal} 的晶粒这组晶面平行于基底（χ ≈ 0°），{plane} 垂直于基底（χ ≈ 90°），{random} 无规取向。"
         "f 是两者的平均，分不出这种混合与无规取向或弱取向。",
+    "A range is given where halving or doubling the exit-angle cut or moving the background by 1σ moves a "
+    "share by more than its 1σ; it spans those fits with their 1σ.":
+        "出射角下限减半或加倍、背景移动 1σ 使某个份额的变化超过其 1σ 时，该份额以范围给出；范围涵盖这几次拟合及各自的 1σ。",
+    "The two directions did not fit with {failed} of the {refits} other settings of the exit-angle "
+    "cut and background, so the shares were not checked against those.":
+        "出射角下限和背景的其他 {refits} 种取法中，有 {failed} 种无法用两个取向拟合，因此份额未用这些取法核对。",
     "Either the film holds crystallites of both orientations, or two reflections of one texture lie in this ring "
     "(Phases tells which). For the lamellar (h00) ring of a conjugated polymer, parallel is edge-on and perpendicular "
     "face-on.":
@@ -56,6 +62,8 @@ ORIENTATION_REPORT_ZH = {
     "The measured f excludes the missing wedge (red dashed near qz), |χ| {where} Å⁻¹.": "实测 f 不含缺失楔（qz 附近的红色虚线），|χ| {where} Å⁻¹。",
     "Pole figure at q = {q} Å⁻¹": "q = {q} Å⁻¹ 处的极图",
     "Exclude pixels with αf < {angle}° ({source}). Polarisation: {factor}.": "排除 αf < {angle}° 的像素（{source}）。偏振：{factor}。",
+    "2 × αc of the least dense films": "最不致密的常见薄膜 αc 的 2 倍",
+    "user setting": "手动设置",
     "statistical ± and systematic range for f": "统计误差 ± 及 f 的系统变化范围",
     # Solid angle and polarisation left off (giwaxs_decisions.correction_spread_decision)
     "solid angle and polarisation not corrected": "未做立体角和偏振校正",

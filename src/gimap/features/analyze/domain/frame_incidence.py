@@ -95,6 +95,59 @@ def _arc_contrast(frame, valid, geometry, scattering_angle, radial_fwhm, angular
     return float(max(net[1:])/net[0])
 
 
+RING_AZIMUTHS_DEG = (20.0, 45.0)
+"""Azimuths, from the specular axis to either side, at which ``_on_ring`` looks for a ring at the spot's |q|. Were the
+spot the reflected beam, the cone at its scattering angle would meet the sample horizon at 60°."""
+RING_SIGMAS = 5.0
+RING_REACH = 0.2
+"""``_on_ring`` looks only when its samples beside the cone lie within this share of the scattering angle: closer to
+the direct beam the inner ones would meet the horizon well inside 45°."""
+
+
+def _on_ring(frame, valid, geometry, scattering_angle, radial_fwhm, angular_pixel) -> bool:
+    """Whether a ring stands at the candidate's scattering angle away from the specular axis: the median intensity on
+    the cone 20–45° to either side, at the candidate's radius, above the mean of the medians 1.25–1.75 radial widths
+    inside and outside it (each side measured, so that a falling background seen on one side only does not pass as a
+    ring) by ``RING_SIGMAS`` errors. Each pixel counts once; the spread is that of the side pixels about their medians,
+    or their standard deviation where most of them hold one count value, and in counts not below √max(level, 1), the
+    counting noise (a one-count step in a sparse frame is no ring). A textured film's reflection on the surface
+    normal (the (100) of edge-on layers) sits on the specular axis like the reflected beam, but its ring, however weak
+    its isotropic part, goes on around the detector; the reflected beam has no ring."""
+    width = max(radial_fwhm, 2 * angular_pixel)
+    if 1.75 * width > RING_REACH * scattering_angle:
+        return False
+    phi = np.radians(np.r_[np.linspace(-RING_AZIMUTHS_DEG[1], -RING_AZIMUTHS_DEG[0], 16),
+                           np.linspace(RING_AZIMUTHS_DEG[0], RING_AZIMUTHS_DEG[1], 16)])
+    offsets = np.array([-1.75, -1.5, -1.25, -.25, 0., .25, 1.25, 1.5, 1.75])
+    angles = (scattering_angle + offsets * width)[:, None]
+    across, up = roll_transverse(np.sin(angles) * np.sin(phi), np.sin(angles) * np.cos(phi), -geometry.sample_roll_rad)
+    x, y = positions_of_rays(geometry, np.array([np.broadcast_to(np.cos(angles), up.shape), across, up]))
+    keep = (x >= 0) & (x < frame.shape[1]) & (y >= 0) & (y < frame.shape[0])
+    i, j = np.where(keep, y, 0.).astype(int), np.where(keep, x, 0.).astype(int)
+    keep &= valid[i, j]
+
+    def pixels(rows):  # (each pixel once: the radial steps are finer than a pixel on a narrow ring)
+        chosen = keep[rows].ravel()
+        flat = np.unique(np.ravel_multi_index((i[rows].ravel()[chosen], j[rows].ravel()[chosen]), frame.shape))
+        found = np.asarray(frame, dtype=float).ravel()[flat]
+        return found[np.isfinite(found)]
+
+    ring, inner, outer = pixels(slice(3, 6)), pixels(slice(0, 3)), pixels(slice(6, 9))
+    if ring.size < 20 or inner.size < 20 or outer.size < 20:
+        return False
+    deviations = np.r_[inner - np.median(inner), outer - np.median(outer)]
+    spread = 1.4826 * float(np.median(np.abs(deviations)))
+    if not spread > 0:  # (most side pixels hold one count value)
+        spread = float(np.std(deviations))
+    level = 0.5 * (float(np.median(inner)) + float(np.median(outer)))
+    found = np.r_[ring, inner, outer]
+    if found.min() >= 0 and np.all(found == np.round(found)):  # counts: not below their counting noise
+        spread = max(spread, math.sqrt(max(level, 1.0)))
+    # (the error of a median is 1.2533 σ/√n; the sides enter as the mean of two medians)
+    error = 1.2533 * spread * math.sqrt(1.0 / ring.size + 0.25 / inner.size + 0.25 / outer.size)
+    return bool(error > 0 and float(np.median(ring)) - level > RING_SIGMAS * error)
+
+
 def _resolved_spot(patch, noise):
     """Whether a candidate has the extent of a reflected beam: resolved along the specular axis, present across it.
 
@@ -115,14 +168,15 @@ def _resolved_spot(patch, noise):
     return bool(core.any(axis=1).sum() >= 2 and support.any(axis=0).sum() >= 2 and peak <= .55*patch.sum())
 
 
-def _specular(frame, valid, g):
+def _specular(frame, valid, g, rings=True):
     """Look for an isolated peak on the calculated specular ray above both side strips.
 
     A candidate must have the extent of a reflected beam (``_resolved_spot``) and stand alone on the axis
     (``_in_fringes``), brighter than the nearest fringe found below it on the axis (``_fringe_below``: the top
     fringe of a series, alone in a stretch between detector gaps, has no neighbours there). A shadow below it (a
     beamstop that also covers the lower part of the spot) does not disqualify it: only its visible maximum is
-    located.
+    located. ``rings`` (GIWAXS): a candidate on a ring (``_on_ring``) is a film reflection; at small angles (GISAXS)
+    the cone of that test crosses the Yoneda band and the horizon, so it is not made there.
     """
     pitch = min(g.pixel_size_x_m, g.pixel_size_y_m) / g.distance_m
     # 0–3° incidence, with at most one sample per pixel and a bounded working array.
@@ -192,6 +246,8 @@ def _specular(frame, valid, g):
             arc_ratio = _arc_contrast(frame, valid, g, theta[index], width*theta[1], theta[1])
             if arc_ratio is None or arc_ratio >= .5:
                 continue  # the half-height contour extends around a diffraction arc
+            if rings and _on_ring(frame, valid, g, theta[index], width*theta[1], theta[1]):
+                continue  # a ring goes on at this |q| away from the axis: a film reflection, not the reflected beam
             candidates.append((float(prominence), index, width, arc_ratio))
     candidates = [candidate for candidate in candidates if candidate[0] > _fringe_below(fringes, candidate[1])]
     candidates.sort(reverse=True)
@@ -340,7 +396,7 @@ def measure_incidence(data, geometry, *, valid, technique="giwaxs", roll_deg=Non
                                     {"roll_deg": trace.roll.deg, "roll_error_deg": trace.roll.error_deg,
                                      "near_beam_deg": trace.near_beam_incidence_deg,
                                      "strip_edges_px": trace.strip_edges_px})
-    specular = _specular(frame, keep, g)
+    specular = _specular(frame, keep, g, rings=technique == "giwaxs")
     yoneda = on_band = options = None
     if technique == "gisaxs" and min(frame.shape) >= 32:
         band = locate_yoneda(frame, keep, g, search_max_deg=3.+critical, require_peak=True)

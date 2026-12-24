@@ -25,8 +25,17 @@ SPOT_ON_BAND = "(on the Yoneda band's row: the band's crest unless αi equals it
 """A specular-like spot kept at the band's row for want of an αc (``frame_incidence._on_band``)."""
 SOURCE_LABELS = {"entered": "Entered", "Analyze command bar": "Entered", "given": "Your answer", "the notes": "Notes",
                  "profile": "Instrument profile", FRAME_SOURCE: "Frame estimate, entered"}
-"""Where a nominal αi came from (Analyze's ``nominal_incidence``, the run's sources); any other source is the image
-header or its side file."""
+"""Where a nominal αi came from (Analyze's ``nominal_incidence``, the run's sources); a source starting “file name”
+is the frame's file name, any other the image header or its side file."""
+
+
+def source_label(source: str) -> str:
+    """The words for where a nominal αi came from (``SOURCE_LABELS``; ``""``: nominal)."""
+    if not source:
+        return tr("nominal")
+    if "file name" in str(source):  # (one frame's, or "all summed file names")
+        return tr("File name")
+    return tr(SOURCE_LABELS.get(source, "Image header"))
 IN_USE = {
     "disagreement": "frame estimate: two features each exclude the nominal αi",
     "measured": "frame estimate: no αi was given",
@@ -47,7 +56,7 @@ def nominal(record: dict) -> tuple[Optional[float], str]:
     source = record.get("override_source", record.get("reference_source")) or ""
     if value is None or value <= 0:
         return None, ""
-    return float(value), tr(SOURCE_LABELS.get(source, "Image header") if source else "nominal")
+    return float(value), source_label(source)
 
 
 def features_text(record: dict) -> str:
@@ -114,7 +123,7 @@ def comparison_lines(record: Optional[dict], used: Optional[float], given=(None,
     if adopted and record.get("replaced_deg") is not None:
         replaced = record.get("replaced_source") or ""
         lines.append(trf(REPLACED_LINE, value=f"{float(record['replaced_deg']):g}",
-                         source=tr(SOURCE_LABELS.get(replaced, "Image header") if replaced else "nominal")))
+                         source=source_label(replaced)))
     if not record:
         lines.append(tr("No frame estimate yet · Run Automatic Analysis, or Measure from frame in the Geometry step"))
     elif record.get("deg") is not None:

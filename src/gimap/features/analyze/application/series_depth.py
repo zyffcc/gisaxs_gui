@@ -4,6 +4,7 @@ computed in, and the incidence angle and penetration depth of every row as quant
 from __future__ import annotations
 
 import math
+import warnings
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
@@ -12,6 +13,7 @@ import numpy as np
 
 from src.gimap.shared.material_formula import formula_optics, without_f2
 from src.gimap.shared.quantity_log import FRAME, Matched, QuantityLog
+from src.gimap.shared.series_stages.peak_ridge import strongest_peak
 
 from ..domain.corrections import CRITICAL_ENTERED
 from ..domain.crystal.film_optics import film_optics
@@ -19,7 +21,7 @@ from ..domain.depth_scan import (
     DETECTED, LEAST_CHANGE, LEAST_RANK, LEAST_RANK_MANY, MIN_ANGLES, SIGMAS, DepthTrend, area_errors,
     critical_angle_deg, depth_trend, penetration_depth_nm, ratio,
 )
-from ..domain.series_map import track_peak
+from ..domain.series_map import peak_rows, track_peak
 from .indexing import phase_from_cif
 from .ports import CurveWriter
 from .series_map import _with_record, series_header
@@ -221,6 +223,15 @@ class RatioTable:
     angles: np.ndarray
     trend: DepthTrend
     edge_points: tuple[int, int]
+    peaks_a: Optional[np.ndarray] = None
+    """Per row, whether window A holds a peak (``peak_rows``); likewise ``peaks_b``."""
+    peaks_b: Optional[np.ndarray] = None
+
+    @property
+    def empty_windows(self) -> tuple[str, ...]:
+        """The windows ("A", "B") that hold a peak in no row: their area is that of a flank or of noise."""
+        return tuple(name for name, rows in (("A", self.peaks_a), ("B", self.peaks_b))
+                     if rows is not None and rows.size and not rows.any())
 
     @property
     def b_missing(self) -> np.ndarray:
@@ -250,6 +261,7 @@ class RatioTable:
                           + f", {LEAST_RANK_MANY:g} for more rows, with the same sign; at least {MIN_ANGLES} angles; "
                           f"a ratio only where area B exceeds {DETECTED:g} of its errors",
             "b_not_detected_rows": [int(row) for row in self.b_missing],
+            "windows_without_a_peak": list(self.empty_windows),
             "depth_verdict": trend.verdict, "angles": trend.angles,
             "change_shallow_to_deep": None if not math.isfinite(trend.change) else trend.change,
             "difference_in_errors": None if not math.isfinite(trend.sigmas) else trend.sigmas,
@@ -263,11 +275,50 @@ def ratio_table(series, window_a, window_b) -> RatioTable:
     value, sigma = ratio(first.area, sigma_a, second.area, sigma_b)
     angles = row_angles(series)
     return RatioTable(tuple(first.window), tuple(second.window), first.area, sigma_a, second.area, sigma_b, value,
-                      sigma, angles, depth_trend(angles, value, sigma), (first.edge_points, second.edge_points))
+                      sigma, angles, depth_trend(angles, value, sigma), (first.edge_points, second.edge_points),
+                      peak_rows(series, first), peak_rows(series, second))
+
+
+PEAK_WINDOW_WIDTHS = 3.0
+"""A default ratio window spans this many FWHM of its peak: a width of background on each side for the straight line
+under it (a window as narrow as the peak puts that line across the peak's flanks and keeps only its top)."""
+
+
+def peak_window(series, exclude=None, points: int = 11) -> Optional[tuple[float, float]]:
+    """A window ``PEAK_WINDOW_WIDTHS`` FWHM (at least ``points`` grid points) wide on the most prominent peak of the
+    mean curve of all rows (``strongest_peak``), outside ``exclude`` (the other window, which it then stops at), or
+    ``None`` when there is no such peak or no frame holds it (``peak_rows``: a maximum of the noise is none)."""
+    x = np.asarray(series.x, dtype=float)
+    half = max(2, points // 2)
+    if x.size < 2 * half + 1:
+        return None
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", RuntimeWarning)  # columns without data: NaN, left out
+        mean = np.nanmean(np.asarray(series.image, dtype=float), axis=0)
+    if exclude is not None:
+        low, high = sorted(exclude)
+        mean = np.where((x >= low) & (x <= high), np.nan, mean)
+    found = strongest_peak(mean, keep_from_ends=half)
+    if found is None:
+        return None
+    grid = np.arange(x.size, dtype=float)
+    reach = max(0.5 * PEAK_WINDOW_WIDTHS * found.width, float(half))
+    low, high = (float(np.interp(found.centre + side * reach, grid, x)) for side in (-1.0, 1.0))
+    if exclude is not None:
+        other_low, other_high = sorted(exclude)
+        centre = float(np.interp(found.centre, grid, x))
+        low, high = (max(low, other_high), high) if centre > other_high else (low, min(high, other_low))
+    if int(((x >= low) & (x <= high)).sum()) < points or not peak_rows(series, track_peak(series, low, high)).any():
+        return None
+    return low, high
 
 
 def default_window_b(series, window_a) -> Optional[tuple[float, float]]:
-    """A window as wide as ``window_a`` round the highest point of the mean curve outside it, or ``None``."""
+    """A window on the most prominent peak outside ``window_a`` (``peak_window``); without one, as wide as
+    ``window_a`` round the highest point of the mean curve outside it; ``None`` when there is neither."""
+    found = peak_window(series, exclude=window_a)
+    if found is not None:
+        return found
     low, high = sorted(window_a)
     width = high - low
     finite = np.isfinite(series.image)

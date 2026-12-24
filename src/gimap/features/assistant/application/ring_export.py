@@ -16,11 +16,14 @@ COLUMNS = (
     "q (1/A)", "q low (1/A)", "q high (1/A)", "f measured", "f measured err (stat)", "f range low", "f range high",
     "f_iso", "texture", "pole fit", "model", "oriented fraction", "oriented fraction err", "oriented part resolved",
     "chi0 (deg)", "chi0 err (deg)", "chi0 set", "FWHM (deg)", "FWHM err (deg)", "reduced chi2",
-    "fraction parallel", "fraction parallel err", "fraction perpendicular", "fraction perpendicular err",
-    "fraction random", "fraction random err", "rDoC", "rDoC err", "background (counts/pixel)", "polarization",
+    "fraction parallel", "fraction parallel err", "fraction parallel range low", "fraction parallel range high",
+    "fraction perpendicular", "fraction perpendicular err", "fraction perpendicular range low",
+    "fraction perpendicular range high", "fraction random", "fraction random err", "fraction random range low",
+    "fraction random range high", "rDoC", "rDoC err", "background (counts/pixel)", "polarization",
     "polarization source", "min exit angle (deg)", "chi coverage")
 """Fractions are of the ring's crystallites (0–1); f, rDoC and the fractions carry their statistical 1σ; the range of
-f is its systematic range over the measured selections and fills."""
+f is its systematic range over the measured selections and fills, that of a fraction over the exit-angle cut and the
+background, each fit with its 1σ, given only where those settings move the fraction by more than its 1σ."""
 
 
 def _number(value):
@@ -31,6 +34,14 @@ def _number(value):
     except (TypeError, ValueError):
         return ""
     return "" if not math.isfinite(value) else f"{value:.6g}"
+
+
+def _ends(limits) -> tuple:
+    try:
+        low, high = limits
+    except (TypeError, ValueError):
+        return "", ""
+    return _number(low), _number(high)
 
 
 def _row(ring: dict) -> list:
@@ -54,8 +65,8 @@ def _row(ring: dict) -> list:
         _number(pole.get("chi0_deg")), _number(pole.get("chi0_deg_err")),
         "yes" if "chi0_deg" in (pole.get("fixed") or ()) else "no", _number(pole.get("fwhm_deg")),
         _number(pole.get("fwhm_deg_err")), _number(pole.get("reduced_chi2")),
-        _number(shares.get("along_normal")), _number(shares.get("along_normal_err")), _number(shares.get("in_plane")),
-        _number(shares.get("in_plane_err")), _number(shares.get("random")), _number(shares.get("random_err")),
+        *(cell for name in ("along_normal", "in_plane", "random") for cell in (
+            _number(shares.get(name)), _number(shares.get(f"{name}_err")), *_ends(shares.get(f"{name}_range")))),
         _number(crystallinity.get("measured")), _number(crystallinity.get("measured_err")),
         _number(pole.get("background")), _number(pole.get("polarization")), pole.get("polarization_source") or "",
         _number(pole.get("min_exit_deg")), _number(ring.get("weighted_coverage")),
@@ -70,7 +81,8 @@ def ring_table_csv(report: dict) -> str:
         return ""
     output = io.StringIO(newline="")
     output.write("# GIMaP ring orientation (fractions of the ring's crystallites; errors are statistical 1 sigma; "
-                 "the f range is systematic)\n")
+                 "the ranges of f and of the fractions are systematic; a fraction's range is given where other "
+                 "settings move it by more than its 1 sigma)\n")
     for key in ("frame", "frames", "software_version", "created", "inputs", "geometry", "error_model"):
         if key in report:
             output.write(f"# {key}: {json.dumps(report[key], ensure_ascii=False, default=str)}\n")

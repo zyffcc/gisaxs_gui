@@ -11,7 +11,8 @@ from typing import Optional
 
 from src.gimap.shared.numbers import format_number
 from src.gimap.shared.orientation_notes import (
-    coverage_warning, crystallinity_text, measured_f_text, range_ends, share_text, two_directions_found, wide_range,
+    SHARE_RANGES, coverage_warning, crystallinity_text, measured_f_text, range_ends, refits_failed_text, share_range,
+    share_text, two_directions_found, wide_range,
 )
 from src.gimap.shared.radial_peaks import orientation_peak_rows
 
@@ -254,13 +255,19 @@ class PhaseStepsMixin:
             self._decide("orientation factor", f"q = {q:.4g} Å⁻¹: f between {low} and {high}", RANGE_RULE)
         two = (pole.get("systematics") or {}).get("two_directions") or {}
         if pole.get("ok") and two_directions_found(pole.get("systematics")):
-            shares = {name: share_text(two.get(name), two.get(f"{name}_err")) for name in ("along_normal", "in_plane",
-                                                                                            "random")}
+            names = ("along_normal", "in_plane", "random")
+            shares = {name: share_text(two.get(name), two.get(f"{name}_err"), two.get(f"{name}_range"))
+                      for name in names}
             gain = two.get("bic_gain")
-            self._decide("pole figure", TWO_DECIDED.format(
+            decided = TWO_DECIDED.format(
                 q=f"{q:.4g}", parallel=shares["along_normal"], perpendicular=shares["in_plane"],
-                random=shares["random"], gain="—" if gain is None or not math.isfinite(gain) else f"{gain:.0f}"),
-                TWO_RULE)
+                random=shares["random"], gain="—" if gain is None or not math.isfinite(gain) else f"{gain:.0f}")
+            if any(share_range(two.get(f"{name}_range")) for name in names):
+                decided += ". " + SHARE_RANGES
+            failed = refits_failed_text(two)
+            if failed:
+                decided += (". " if not decided.endswith(".") else " ") + failed
+            self._decide("pole figure", decided, TWO_RULE)
         elif reasons:  # its estimates are diagnostic and not reported, so nothing can be misread
             self._decide("pole figure", POLE_NOT_DETERMINED.format(q=f"{q:.4g}", reasons=", ".join(reasons)), POLE_NEXT)
 

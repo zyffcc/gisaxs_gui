@@ -39,8 +39,8 @@ def orientation_methods(setup: Any, frames: Sequence[dict]) -> Optional[str]:
                      f"polar angle of the scattering vector from the surface normal{pixels}.{curves}")
     varying = sum(1 for item in corrected if item.get("background_chi"))
     sampled = sum(1 for item in corrected if item.get("radial_sampling"))
-    background = ("The background under the ring (the baseline of a Gaussian fitted to I(q) at the ring, else the "
-                  "mean of I(q) beside the window) was subtracted")
+    background = ("The background under the ring (the baseline of a Gaussian or pseudo-Voigt line fitted to I(q) at "
+                  "the ring, else the mean of I(q) beside the window) was subtracted")
     if varying:
         background += (f"; in {varying} of {len(corrected)} frames it changed around the ring and was subtracted at "
                        "each χ")

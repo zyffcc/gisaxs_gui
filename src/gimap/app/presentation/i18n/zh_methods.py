@@ -152,6 +152,10 @@ METHODS_ZH = {
     "beams.": "q_z 按薄膜内折射后的入射束和出射束计算，临界角 {critical}°。",
     "q_z was calculated inside the film, with a critical angle of {critical}° {source}, for the refracted incident and "
     "exit beams.": "q_z 按薄膜内折射后的入射束和出射束计算，临界角 {critical}°（{source}）。",
+    "q_z was calculated inside the film, with a critical angle of {critical}°, for the refracted exit beam: at αi = {incidence}° the incident wave is evanescent in the film (1/e intensity depth about {depth} nm) and adds no q_z.":
+        "q_z 按薄膜内折射后的出射束计算，临界角 {critical}°：αi = {incidence}° 时入射波在薄膜中是倏逝波（强度 1/e 深度约 {depth} nm），不贡献 q_z。",
+    "q_z was calculated inside the film, with a critical angle of {critical}° {source}, for the refracted exit beam: at αi = {incidence}° the incident wave is evanescent in the film (1/e intensity depth about {depth} nm) and adds no q_z.":
+        "q_z 按薄膜内折射后的出射束计算，临界角 {critical}°（{source}）：αi = {incidence}° 时入射波在薄膜中是倏逝波（强度 1/e 深度约 {depth} nm），不贡献 q_z。",
     "computed from the composition {formula} at {density} g/cm³": "由组分 {formula}、密度 {density} g/cm³ 算出",
     "computed for a mixture of {first_percent} vol% {first} at {first_density} g/cm³ and {second_percent} vol% {second} at {second_density} g/cm³":
         "按 {first_percent} vol% 的 {first}（{first_density} g/cm³）与 {second_percent} vol% 的 {second}（{second_density} g/cm³）的混合物算出",
@@ -676,6 +680,8 @@ METHODS_ZH = {
     "from exit angles of at least {limit}°": "只用出射角至少 {limit}° 的数据",
     "twice the critical angle": "临界角的两倍",
     "twice the incidence angle": "入射角的两倍",
+    "twice the critical angle of the least dense common films, 0.10° per Å of wavelength, as no critical angle was given":
+        "常见薄膜中密度最低者临界角的两倍（每 Å 波长 0.10°），因为未给出临界角",
     "set by hand": "手动设定",
     ", after correction for polarisation": "，已做偏振校正",
     "The model includes the transmission of the exit wave through the film surface and the absorption along "

@@ -319,7 +319,8 @@ class IndexingView:
         self.background_check = QCheckBox("Automatic", tab)
         self.background_check.setChecked(True)
         self.background_check.setToolTip(
-            "The baseline of a Gaussian fitted to I(q) at the ring: straight, or curved where that fits better")
+            "The baseline of a Gaussian or pseudo-Voigt line fitted to I(q) at the ring: straight, or curved where "
+            "that fits better")
         self.background_spin = _spin(tab, -1e9, 1e9, 0.0, 4)
         self.background_spin.setEnabled(False)
         form.addWidget(QLabel("Model", tab), 0, 0)

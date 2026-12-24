@@ -139,11 +139,15 @@ class TwoDirections:
     def found(self) -> bool:
         return self.ok and self.compared and not self.reasons
 
+    def refit(self, profile: PoleProfile, chi_max: float = 90.0) -> "TwoDirections":
+        """This model refitted, from its own values, to ``profile`` (another selection of the same ring)."""
+        return fit_two_directions(profile, chi_max=chi_max, start_values=self.values)
+
     def wedge_estimate(self, profile: PoleProfile, chi_max: float = 90.0) -> tuple:
         """``(filled, sigma, reasons)``: ``herman_wedge_fill`` and its 1σ of this model refitted, from its own values, to
         ``profile`` (another selection of the same ring), or ``(None, None, reasons)`` when that refit does not describe
         it."""
-        refit = fit_two_directions(profile, chi_max=chi_max, start_values=self.values)
+        refit = self.refit(profile, chi_max)
         if refit.fit_reasons:
             return None, None, list(refit.fit_reasons)
         filled, sigma = refit.values.get("herman_wedge_fill", math.nan), refit.errors.get("herman_wedge_fill", math.nan)

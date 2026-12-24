@@ -4,13 +4,12 @@ A ring a few pixels wide in q is caught by a few tens of pixels per 1° bin near
 fall across its radial profile changes from bin to bin: one bin's pixels lie mostly at the ring's top, the next
 one's mostly on its flanks. The bin means then scatter about the orientation distribution by several per cent, more
 than the counting error of a strong ring, and a model that describes the ring fails its χ² test. The net intensity
-of each bin is divided by the mean, over its pixels, of the ring's radial shape (the Gaussian fitted to I(q) under
-the window, ``ring_background``) relative to the mean of that shape over the window. Bins whose pixels lie on the
-ring's tails (that mean below 1/``MOST`` of the window's) are left unmeasured: their mean depends on the shape of the
-ring's tails, which the Gaussian does not know. A bin of one or two pixels is corrected like any other: its error,
-scaled by the same factor, is large. The correction
-assumes the ring's centre and radial shape are the same at every χ. Without a Gaussian fitted to I(q) the profile
-stays as it is.
+of each bin is divided by the mean, over its pixels, of the ring's radial shape (the pseudo-Voigt fitted to I(q)
+under the window, ``ring_background``) relative to the mean of that shape over the window. Bins whose pixels lie on
+the ring's tails (that mean below 1/``MOST`` of the window's) are left unmeasured: their mean depends on how well the
+fitted line follows the ring's tails. A bin of one or two pixels is corrected like any other: its error, scaled by
+the same factor, is large. The correction assumes the ring's centre and radial shape are the same at every χ.
+Without a line fitted to I(q) the profile stays as it is.
 """
 
 from __future__ import annotations
@@ -19,6 +18,8 @@ import math
 from typing import Optional
 
 import numpy as np
+
+from .peak_fit import PSEUDO_VOIGT, shape as line_shape
 
 MOST = 4.0
 """The largest factor a bin's net intensity is multiplied by; a bin that needs more is unmeasured. Over a window of
@@ -29,17 +30,19 @@ window much wider than the ring can need more."""
 
 
 def radial_sampling(q, chi, centre: float, fwhm: float, low: float, high: float, azimuth,
-                    step: float = 1.0) -> Optional[np.ndarray]:
+                    step: float = 1.0, eta: float = 0.0) -> Optional[np.ndarray]:
     """The factor of each bin whose centre is in ``azimuth`` (bins of ``step`` degrees from −90°, as the azimuthal
-    reduction makes them): the window's mean of exp(−4 ln 2 (q − centre)² / FWHM²) over the mean of it at the bin's
-    pixels (``q``, ``chi``; those outside [``low``, ``high``] are not counted); NaN for a bin that would need more
-    than ``MOST``. ``None`` without a fitted Gaussian."""
+    reduction makes them): the window's mean of the pseudo-Voigt of ``centre``, ``fwhm`` and ``eta`` (0: a Gaussian)
+    over the mean of it at the bin's pixels (``q``, ``chi``; those outside [``low``, ``high``] are not counted); NaN
+    for a bin that would need more than ``MOST``. ``None`` without a fitted line."""
     if not (math.isfinite(centre) and math.isfinite(fwhm) and fwhm > 0.0 and high > low):
         return None
     q, chi = np.asarray(q, dtype=float), np.asarray(chi, dtype=float)
 
+    mixing = float(np.clip(eta, 0.0, 1.0)) if math.isfinite(eta) else 0.0
+
     def shape(x):
-        return np.exp(-4.0 * math.log(2.0) * ((x - centre) / fwhm) ** 2)
+        return line_shape(np.asarray(x, dtype=float), centre, fwhm, mixing, PSEUDO_VOIGT)
 
     window = float(np.mean(shape(np.linspace(low, high, 401))))
     edges = np.linspace(-90.0, 90.0, int(round(180.0 / step)) + 1)

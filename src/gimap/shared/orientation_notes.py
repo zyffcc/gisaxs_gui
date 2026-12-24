@@ -41,14 +41,14 @@ def polarization_text(settings, format_text=str.format, word=str) -> str:
     return format_text("{factor} ({why})", factor=f"{factor:g}", why=reason) if reason else f"{factor:g}"
 
 
-OUTSIDE_RANGE = ("outside −0.5 to 1, where an orientation factor lies: the net intensity of the ring is near zero, "
-                 "so this is no orientation")
+OUTSIDE_RANGE = ("outside −0.5 to 1, where an orientation factor lies: the background subtracted exceeds the ring at "
+                 "some χ (a background set too high there, or a ring too weak for it), so this is no orientation")
 """Said after a measured f that lies outside [−½, 1] by more than twice its error (Physics and Methods 7.7)."""
 
 
 def outside_physical_range(value, sigma=None) -> bool:
     """Whether a measured Hermans moment lies outside [−½, 1] by more than twice its statistical error: signed
-    background-subtracted bins with a total near zero (Physics and Methods (7.25))."""
+    background-subtracted bins, some below zero (Physics and Methods (7.25))."""
     margin = 2.0 * abs(float(sigma)) if sigma is not None else 0.0
     return value is not None and not -0.5 - margin <= float(value) <= 1.0 + margin
 
@@ -127,14 +127,26 @@ def range_ends(limits):
 TWO_DIRECTIONS = ("Two directions: {normal} of the crystallites lie with these planes parallel to the substrate "
                   "(χ ≈ 0°), {plane} with them perpendicular to it (χ ≈ 90°), {random} at random. f averages the two "
                   "and does not tell this mixture from a random or a weak orientation.")
-"""Said of a ring that two directions and a random part describe (``pole_two_directions``; Physics and Methods 7.12)."""
+"""Said of a ring that two directions and a random part describe (``pole_two_directions``; Physics and Methods 7.11)."""
 TWO_DIRECTIONS_WHICH = ("Either the film holds crystallites of both orientations, or two reflections of one texture lie "
                         "in this ring (Phases tells which). For the lamellar (h00) ring of a conjugated polymer, parallel "
                         "is edge-on and perpendicular face-on.")
 
 
-def share_text(value, error) -> str:
-    """A share in % with its 1σ: whole percent when σ is 1 % or more, one decimal below."""
+SHARE_RANGES = ("A range is given where halving or doubling the exit-angle cut or moving the background by 1σ moves a "
+                "share by more than its 1σ; it spans those fits with their 1σ.")
+"""Said once after the shares of a ring with two directions when one of them is given as a range."""
+SHARE_REFITS_FAILED = ("The two directions did not fit with {failed} of the {refits} other settings of the exit-angle "
+                       "cut and background, so the shares were not checked against those.")
+"""Said after the shares when refits of the systematic range failed (their range leaves those settings out)."""
+
+
+def share_text(value, error, limits=None) -> str:
+    """A share in % with its 1σ: whole percent when σ is 1 % or more, one decimal below; its systematic range
+    instead when one is given (``limits``: ``given_share_ranges`` says which shares have one)."""
+    if share_range(limits):
+        low, high = (100.0 * float(value) for value in limits)
+        return f"{low:.0f}–{high:.0f} %"
     value = 100.0 * float(value)
     error = 100.0 * float(error) if error is not None and math.isfinite(float(error)) else None
     if error is None:
@@ -142,6 +154,52 @@ def share_text(value, error) -> str:
     if error >= 1.0:
         return f"{value:.0f} ± {round(error):.0f} %"
     return f"{value:.1f} ± {max(error, 0.1):.1f} %"
+
+
+SHARE_SHIFT = 0.01
+"""Other settings that move a share by less than this (a point) leave it value ± σ, however small its σ: a range
+narrower than a point would round to one number."""
+
+
+def given_share_ranges(systematics) -> dict:
+    """The shares of a ring with two directions given as their systematic range (``pole_systematics``): those whose
+    value other settings move by more than its 1σ and ``SHARE_SHIFT`` (the systematic error is then the larger, and
+    value ± σ would understate it). A share with a wide σ alone keeps its value ± σ."""
+    systematics = systematics or {}
+    ranges, shifts, errors = (systematics.get(key) or {} for key in ("share_ranges", "share_shifts", "share_errors"))
+    given = {}
+    for name, limits in ranges.items():
+        shift, error = shifts.get(name), errors.get(name)
+        error = float(error) if error is not None and math.isfinite(float(error)) else 0.0
+        if shift is not None and math.isfinite(float(shift)) and float(shift) > max(error, SHARE_SHIFT):
+            given[name] = limits
+    return given
+
+
+def refits_failed_text(two, format_text=str.format) -> str:
+    """``SHARE_REFITS_FAILED`` when refits of the systematic range failed, else ""."""
+    failed, refits = two.get("refits_failed") or 0, two.get("refits") or 0
+    return format_text(SHARE_REFITS_FAILED, failed=failed, refits=refits) if failed and refits else ""
+
+
+def share_range(limits) -> bool:
+    """Whether a share has a systematic range to give in its place (the ranges handed on are only those that
+    ``given_share_ranges`` gives)."""
+    try:
+        low, high = (float(value) for value in limits)
+    except (TypeError, ValueError):
+        return False
+    return math.isfinite(low) and math.isfinite(high) and high > low
+
+
+def _shares(two) -> dict:
+    """The three shares of a ring with two directions in words, each its range when that is wide."""
+    return {name: share_text(two[name], two.get(f"{name}_err"), two.get(f"{name}_range"))
+            for name in ("along_normal", "in_plane", "random")}
+
+
+def _ranged(two) -> bool:
+    return any(share_range(two.get(f"{name}_range")) for name in ("along_normal", "in_plane", "random"))
 
 
 TWO_SHARES = ("two directions: {normal} with these planes parallel to the substrate, {plane} perpendicular, "
@@ -154,7 +212,7 @@ def two_shares(systematics, format_text=str.format) -> str:
     two = (systematics or {}).get("two_directions") or {}
     if not two.get("found") or two.get("reasons"):
         return ""
-    shares = {name: share_text(two[name], two.get(f"{name}_err")) for name in ("along_normal", "in_plane", "random")}
+    shares = _shares(two)
     return format_text(TWO_SHARES, normal=shares["along_normal"], plane=shares["in_plane"], random=shares["random"])
 
 
@@ -207,9 +265,12 @@ def two_directions_text(systematics, format_text=str.format) -> str:
     two = (systematics or {}).get("two_directions") or {}
     if not two.get("found"):
         return ""
-    shares = {name: share_text(two[name], two.get(f"{name}_err")) for name in ("along_normal", "in_plane", "random")}
-    return (format_text(TWO_DIRECTIONS, normal=shares["along_normal"], plane=shares["in_plane"],
-                        random=shares["random"]) + " " + format_text(TWO_DIRECTIONS_WHICH))
+    shares = _shares(two)
+    text = format_text(TWO_DIRECTIONS, normal=shares["along_normal"], plane=shares["in_plane"], random=shares["random"])
+    if _ranged(two):
+        text += " " + format_text(SHARE_RANGES)
+    failed = refits_failed_text(two, format_text)
+    return text + (" " + failed if failed else "") + " " + format_text(TWO_DIRECTIONS_WHICH)
 
 
 def resolved_part(pole):

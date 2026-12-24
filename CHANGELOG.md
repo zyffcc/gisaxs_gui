@@ -1597,6 +1597,28 @@ the end of this version before you update.
   or chlorinated molecules and phosphates now give δ and αc: f₁ of these elements is taken as their atomic number
   (αc within 0.3 % for P3HT). Their absorption is not tabulated, so the depth of an αi scan assumes β = δ / 100 and
   says so, and **Absorption in the film** gets δ alone and asks for β.
+- **The background under a ring follows the ring's line shape.** Ring orientation (f, the pole figure, rDoC) reads
+  the background under a ring from a pseudo-Voigt fit to I(q) when the ring has Lorentzian tails, and from a Gaussian
+  fit when it has none (whichever the corrected Akaike criterion prefers). The I(q) of this fit gives each 5° sector of
+  χ one weight at every q, so a strongly textured ring keeps its line shape on the pixel grid. A Gaussian baseline
+  rose under a ring with tails and took that intensity from every χ, which lowered the random share and could give f
+  above 1. Results can differ from earlier versions: on the public P08 frame the oriented share of PbI₂ (001) is
+  0.26 ± 0.03 instead of 0.32 ± 0.04 (*Physics and Methods* 7.7).
+- **The shares of a ring with two directions come with their systematic range.** The model is refitted with the
+  exit-angle cut halved and doubled and the background ± 1σ, as for the range of f; a share that these settings move by
+  more than its ± is given as its range (*63–78 %*) in Results, the report, the ring table and Batch Export
+  (`sys low`, `sys high`), and the result says when some of these refits did not fit. Next to the horizon the in-plane part meets the Yoneda band, which the exit-angle cut keeps
+  out only in part (*Physics and Methods* 7.11).
+- **The background beside a ring next to the horizon.** Sectors of χ are joined only when a side band or the window
+  has too few pixels, not when one slice of a band has, so a low-q ring keeps 5° sectors next to the horizon, where a
+  Yoneda band can raise the background within a few degrees.
+- **The automatic minimum exit angle without a critical angle.** Below an incidence of about 0.1° per Å of wavelength,
+  **Orientation minimum αf** (Automatic) is twice the critical angle of the least dense common films (0.21° at 12 keV)
+  instead of twice αi; give the film's αc for the in-plane share of a ring at such an angle.
+- **Film thickness and attenuation length start empty.** Under **Absorption in the film** both fields read *required*
+  until they are entered, instead of starting at 100 nm and 100 µm that applied a correction nobody chose; the line
+  under the fields says what the correction still waits for. **From composition…** without an absorption factor (S, F,
+  Cl …) fills δ and says there that β is to be typed.
 - **The window a Series trace starts on sits on the peak, not on its flank.** Where a line grows unevenly, the
   greatest change can lie on the side of a peak; the window is now centred on the peak nearby, so a peak area or a
   ratio A / B no longer depends on how far the window cuts into the flank (*Physics and Methods* 11.2). The note on
@@ -3585,6 +3607,24 @@ the end of this version before you update.
 
 ### Fixed
 
+- **A film reflection on the specular axis is not the reflected beam.** In GIWAXS the reflection of edge-on layers
+  along the surface normal (the (100) of a lamellar polymer) sits where the reflected beam would; a peak there whose
+  ring goes on around the detector no longer gives the incidence angle.
+- **Below the critical angle the Methods text says what the beam does.** At αi below the film's αc the refraction
+  sentence says that the incident wave is evanescent in the film, with its 1/e intensity depth, and adds no q_z.
+- **Smaller fixes of Run Automatic Analysis.** Cancelling the save dialog, or saving elsewhere, leaves no empty
+  `gimap_analysis` folder. The αi read from a file name is labelled *File name*, not *Image header*. The report says
+  whether the header's αi agrees in words (*the same within the tolerance*, *different (check the log)*, *not
+  compared*). The Series ▸ Film line says whether the film came from a CIF or composition or was typed. After a halo
+  is chosen in Fit Peaks in a Window the hint asks to find peaks again. A measured f outside −0.5 to 1 says that the
+  background subtracted exceeds the ring at some χ.
+- **The ratio of two peak areas starts on two peaks.** In a Series map, window A starts on the most prominent peak
+  of the mean curve and window B on the next one, each three widths of its peak wide, so the background line under it
+  runs beside the peak; before, window A could start between two peaks, or narrower than its peak. A window that
+  holds no peak in any frame is said under the plot instead of a conclusion about depth.
+- **Batch Export says which angles it used and what it drew.** While the file names give the frames different angles,
+  the settings line gives their range instead of the angle of the frame on screen. In the trend figure of a fit
+  (`<batch>_window_fits.png` and the others) each series keeps one colour in every panel, and a panel names its series.
 - **Smaller fixes in the window.** After a run with a calibration you chose, the Geometry step no longer reads
   *Previous geometry · Run again*. The Geometry step of a SAXS frame gives no αi. Hints no longer show command-line
   options such as `--calibration`, and the progress and notes of the crystal-orientation fit are translated.

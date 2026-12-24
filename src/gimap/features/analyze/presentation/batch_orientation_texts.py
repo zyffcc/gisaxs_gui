@@ -73,7 +73,8 @@ def orientation_summary(found: dict) -> tuple[str, str]:
                                                        isotropic=row.get("f_iso"), word=tr))
     lines.append("rDoC = " + format_number(row["rDoC"], row.get("rDoC err")))
     if math.isfinite(_number(row.get("fraction parallel"))):
-        shares = {key: share_text(row[f"fraction {key}"], row.get(f"fraction {key} err"))
+        shares = {key: share_text(row[f"fraction {key}"], row.get(f"fraction {key} err"),
+                                  (row.get(f"fraction {key} sys low"), row.get(f"fraction {key} sys high")))
                   for key in ("parallel", "perpendicular", "random")}
         lines.append(trf(ORIENTATION_TWO, **shares))
     if math.isfinite(_number(row.get("oriented fraction"))):
