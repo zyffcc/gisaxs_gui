@@ -28,6 +28,7 @@ from src.gimap.app.presentation.theme import theme_manager
 from src.gimap.shared.numbers import format_number
 
 from ...application.single_fit import FAMILIES
+from ...application.series_methods import frame_list
 from ...application.series_fit import (
     POOR_CHI2,
     file_name,
@@ -36,11 +37,12 @@ from ...application.series_fit import (
     parameter_columns,
     poor_fit,
     series_counts,
+    series_header,
     series_record,
     series_table,
 )
 from ..views.fit_series_view import RESULTS_WIDTH
-from .results import folder_action, start_folder, write_pair, write_plot, write_text_whole
+from .results import folder_action, record_path_of, start_folder, write_pair, write_plot, write_text_whole
 from .series_stages import CHI2
 from .series_trend import paired_choice, paired_label
 from .series_selection import CHOICE_TIPS, INTERVAL_NOTE, choice_cells, choice_headers, selection_summary
@@ -68,9 +70,10 @@ NAMED_FRAMES = 8
 
 
 def frame_numbers(indices) -> str:
-    """“3, 7, 11”: frame numbers for a sentence (the first few of many)."""
-    numbers = [str(index + 1) for index in sorted(indices)]
-    return ", ".join(numbers[:NAMED_FRAMES]) + (" …" if len(numbers) > NAMED_FRAMES else "")
+    """“3, 7, 11–14”: frame numbers for a sentence, a run of frames from its first to its last
+    (``series_methods.frame_list``: the last frame of a run is never left out); of many runs, the first few."""
+    runs = frame_list([index + 1 for index in indices]).split(", ") if indices else []
+    return ", ".join(runs[:NAMED_FRAMES]) + (" …" if len(runs) > NAMED_FRAMES else "")
 
 TO_SINGLE_TIP = ("Open the selected curve and its fitted model in Single analysis; that model is then the "
                  "one the next Start begins from (Undo there brings the previous one back)")
@@ -476,14 +479,18 @@ class FitSeriesResultsMixin:
         header, rows = series_table(frames, self._start_model, details=True, folder=self.folder, flags=True,
                                     predict_columns=self._settings.method == "predict" or self._settings.start == "chain")
 
+        record = self._series_record()
+        comments = series_header(record, record_path_of(Path(path)).name)
+
         def write(target) -> None:
             with open(target, "w", newline="", encoding="utf-8") as stream:
+                stream.write("".join(line + "\n" for line in comments))
                 writer = csv.writer(stream)
                 writer.writerow(header)
                 writer.writerows(rows)
 
         try:
-            write_pair(path, write, self._series_record())  # both, or neither
+            write_pair(path, write, record)  # both, or neither
         except OSError as exc:
             self._status(lambda error=str(exc): tr("Could not save: {error}").format(error=error), "error")
             return None

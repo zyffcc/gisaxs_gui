@@ -320,8 +320,8 @@ def test_a_gisaxs_preview_says_the_incidence_is_not_known_and_names_its_cuts():
 
 def test_a_beam_centre_set_for_the_analysis_is_said_with_the_profile_s():
     """A centre moved for the session (here by 5 px, as Run Automatic Analysis can on the symmetry of a cut) moves
-    every q: the paragraph gives the centre used and the profile's; a centre within 0.05 px, or the profile's own,
-    is not said."""
+    every q: the paragraph gives the centre used and the profile's; a centre within 0.05 px, one that reads the same
+    at the 0.1 px the sentence gives, or the profile's own, is not said."""
     record = copy.deepcopy(GISAXS)
     record["geometry"].update(beam_center_x_px=793.02, beam_center_y_px=1308.0)
     record["instrument_profile"] = {"geometry": {"beam_center_x_px": 798.0, "beam_center_y_px": 1308.0}}
@@ -331,6 +331,10 @@ def test_a_beam_centre_set_for_the_analysis_is_said_with_the_profile_s():
     assert said in methods_text(record)
     record["geometry"]["beam_center_x_px"] = 798.02
     assert "beam centre was set" not in methods_text(record)
+    record["geometry"]["beam_center_x_px"] = 798.12
+    record["instrument_profile"]["geometry"]["beam_center_x_px"] = 798.06  # 0.06 px apart, both "798.1"
+    assert "beam centre was set" not in methods_text(record)
+    record["instrument_profile"]["geometry"]["beam_center_x_px"] = 798.0
     record["geometry"]["beam_center_x_px"] = 793.02
     record["geometry_resolution"]["beam_center_source"] = "profile"
     assert "beam centre was set" not in methods_text(record)

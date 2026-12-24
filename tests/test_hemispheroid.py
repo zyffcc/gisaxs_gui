@@ -316,7 +316,11 @@ def test_the_model_step_offers_hemispheroids_and_says_what_their_height_needs():
 
         from src.gimap.features.fitting.presentation.single.method_hint import POOR_NEXT_MODEL
 
-        # After a poor fit: not Predict parameters, which does not propose hemispheroids
+        # After a poor fit: not Predict parameters, which does not propose hemispheroids; with S(q) and sizes that
+        # spread, the other coupling (test_fit_coupling_choice), else the model
+        line, action = page.poor_fit_next(SimpleNamespace(method="local"))
+        assert line.startswith("Next: the sizes spread") and action[0] == "Refine with DA"
+        page.set_model(page.session.model.with_values({(0, "sigma_R"): 0.02}))
         assert page.poor_fit_next(SimpleNamespace(method="local")) == (POOR_NEXT_MODEL, None)
     finally:
         page.dispose()

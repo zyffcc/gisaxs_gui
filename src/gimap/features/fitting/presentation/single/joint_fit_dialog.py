@@ -473,7 +473,9 @@ class JointFitDialog(JointInputs):
                              selected=format_number(row["selected_nm"], row["selected_sigma_nm"]),
                              alternate=format_number(row["alternate_nm"], row["alternate_sigma_nm"]),
                              multiple=f"{result.height_range_check.min_exit_angle_ac:g}"))
-        lines += height_lines(joint_island_heights(result))  # H = (H/R)·R of shared hemispheroids
+        poor = not result.converged or any(spec.kind == "horizontal" and horizontal_review(result, i)["status"]
+                                           == "poor" for i, spec in enumerate(self.result_specs))
+        lines += height_lines(joint_island_heights(result), poor)  # H = (H/R)·R of shared hemispheroids
         lengths = joint_rod_lengths(result)
         lines += length_lines(lengths) + spread_lines(result.models[0], lengths)  # lying cylinders whose L the curves do not show
         if any(s.kind == "vertical" for s in self.result_specs):

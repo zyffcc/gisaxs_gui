@@ -121,7 +121,7 @@ ROLL = "A sample roll of {roll}° about the beam was included in the conversion 
 CENTRE_SET = ("The beam centre was set to (x, y) = ({x}, {y}) px for this analysis, instead of ({x0}, {y0}) px of "
               "the instrument geometry.")
 """A session centre (by hand, by the symmetry of a cut, by Run Automatic Analysis) more than 0.05 px from the
-profile's: every q depends on it, and a reader of the profile alone would use the other."""
+profile's and different at 0.1 px: every q depends on it, and a reader of the profile alone would use the other."""
 SUMMED_EXPOSURE = "{frames} frames were summed (total exposure {seconds} s)."
 SUMMED = "{frames} frames were summed."
 EXPOSURE = "The exposure time was {seconds} s."
@@ -392,7 +392,8 @@ def _same(frame: Mapping[str, Any], profile: Mapping[str, Any], keys, tolerance:
 
 
 def _centre_set(record: Mapping[str, Any], geometry: Mapping[str, Any]) -> list:
-    """``CENTRE_SET`` when the record's centre is a session's and lies more than 0.05 px from its profile's."""
+    """``CENTRE_SET`` when the record's centre is a session's, lies more than 0.05 px from its profile's and
+    differs from it at the 0.1 px the sentence gives."""
     if (record.get("geometry_resolution") or {}).get("beam_center_source") != "session":
         return []
     profile = (record.get("instrument_profile") or {}).get("geometry") or {}
@@ -400,8 +401,10 @@ def _centre_set(record: Mapping[str, Any], geometry: Mapping[str, Any]) -> list:
     given = [_number(profile.get(key)) for key in ("beam_center_x_px", "beam_center_y_px")]
     if None in used or None in given or max(abs(a - b) for a, b in zip(used, given)) <= 0.05:
         return []
-    return [Phrase(CENTRE_SET, {"x": f"{used[0]:.1f}", "y": f"{used[1]:.1f}", "x0": f"{given[0]:.1f}",
-                                "y0": f"{given[1]:.1f}"})]
+    shown = [f"{value:.1f}" for value in (*used, *given)]
+    if shown[:2] == shown[2:]:  # (no difference a reader could see at 0.1 px)
+        return []
+    return [Phrase(CENTRE_SET, {"x": shown[0], "y": shown[1], "x0": shown[2], "y0": shown[3]})]
 
 
 def standard_in_sentence(standard: str) -> str:

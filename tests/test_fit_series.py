@@ -124,11 +124,15 @@ def test_a_series_is_fitted_frame_after_frame_from_the_previous_result(tmp_path)
     assert series.trend_plot.curve_count() == 2  # the bars are drawn again after the axis changes
     assert series.frame_list.item(4).text().startswith("✓")
     path = series.save_table(str(tmp_path / "series.csv"))
-    rows = list(csv.DictReader(open(path, encoding="utf-8")))
+    rows = list(csv.DictReader(line for line in open(path, encoding="utf-8") if not line.startswith("#")))
     assert len(rows) == 5 and float(rows[4]["1_Sphere_R_nm"]) == pytest.approx(6.6, rel=0.05)
     assert "1_Sphere_R_nm_error" in rows[0]
     assert [row["points"] for row in rows] == ["200"] * 5 and rows[0]["file"] == "run_00001_fit_input.dat"
     assert {row["halves_used"] for row in rows} == {"positive"}  # curves with one side: what there is
+    comments = [line for line in open(path, encoding="utf-8") if line.startswith("#")]
+    assert comments[0].startswith("# GIMaP fit of a series: 5 frames of ") and "series.json" in "".join(comments)
+    assert comments[1] == "# poor fits (chi2_reduced above 10 or a systematic misfit): none\n"
+    assert comments[-1].startswith("# software: GIMaP v")  # the table says where its numbers come from
     record = json.loads((tmp_path / "series.json").read_text(encoding="utf-8"))
     assert record["frames"] == 5 and record["settings"]["start"] == "previous" and record["failed"] == []
     assert record["q_unit_of_files"] == "angstrom" and record["settings"]["side"] == "mean"

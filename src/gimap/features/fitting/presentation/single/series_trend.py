@@ -11,7 +11,7 @@ from src.gimap.app.presentation.i18n import tr, trf
 CHI2 = "chi2"
 PAIR = "R+D"
 PAIR_NAME = "Radius and spacing (nm)"
-DOUBTFUL = "poor fit, not converged or flagged"
+DOUBTFUL = "poor fit, not converged, or this value not determined"
 LEAST_SQUARES_COLOR = "#777777"
 
 

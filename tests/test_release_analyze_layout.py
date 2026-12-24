@@ -122,11 +122,14 @@ def test_the_bar_computes_what_each_state_needs_from_its_widgets(tmp_path: Path)
             assert page.assistant_button.text() == ("AI…" if bar.shortened == len(bar._texts) else "Ask AI…")
             assert not page.previous_file_button.isHidden() and page.file_position_label.text() == "1 / 3"
 
-        _size(host, page, least + MARGINS + 40)  # not even with the short texts: the stepper and details go
+        stepped = bar.row_need(compact=True, steps=True)  # the compact row with the stepper of the three frames
+        assert stepped > least + 40
+        _size(host, page, stepped + MARGINS + 20)  # not even with the short texts: the details go, not the stepper
         assert (bar.short, bar.compact, bar.wrapped) == (True, True, False)
         assert state_needs() == needs
-        assert bar.layout().minimumSize().width() == least
-        assert page.run_pipeline_button.text() == "Run Analysis" and page.previous_file_button.isHidden()
+        assert bar.layout().minimumSize().width() == stepped and page.file_meta.isHidden()
+        assert page.run_pipeline_button.text() == "Run Analysis" and not page.previous_file_button.isHidden()
+        assert page.file_position_label.text() == "1 / 3" and not bar.steps_below()
 
         _size(host, page, least + MARGINS - 80)  # not even the compact row: the actions on a second row
         assert (bar.short, bar.compact, bar.wrapped) == (True, True, True)
@@ -142,9 +145,13 @@ def test_the_bar_computes_what_each_state_needs_from_its_widgets(tmp_path: Path)
         assert abs(_middle(page.previous_file_button) - _middle(page.fit_button)) <= 3
         assert page.previous_file_button.geometry().left() < page.run_pipeline_button.geometry().left()
 
-        _size(host, page, least + MARGINS + 40)  # one compact row again: the stepper goes
+        _size(host, page, least + MARGINS + 20)  # room for the compact row, not for its stepper: still two rows,
+        assert (bar.short, bar.compact, bar.wrapped) == (True, True, True)  # the stepper not left out
+        assert bar.steps_below() and not page.previous_file_button.isHidden()
+
+        _size(host, page, stepped + MARGINS + 20)  # one compact row again, the stepper in it
         assert (bar.short, bar.compact, bar.wrapped) == (True, True, False)
-        assert not bar.steps_below() and page.previous_file_button.isHidden()
+        assert not bar.steps_below() and not page.previous_file_button.isHidden()
 
         _size(host, page, 2200)
         assert (bar.short, bar.compact, bar.wrapped) == (False, False, False)
@@ -163,7 +170,8 @@ def test_frames_added_to_a_wrapped_bar_show_the_stepper_without_a_resize(tmp_pat
     try:
         bar = page.command_bar
         page.set_automatic_analysis(run=lambda: None, find_geometry=lambda: None)
-        _size(host, page, 1000)
+        # too narrow for the compact row, measured on the bar (the fonts' widths differ between systems)
+        _size(host, page, bar.row_need(compact=True) + MARGINS - 80)
         assert bar.wrapped and page.previous_file_button.isHidden()  # (no file: nothing to step through)
         page.add_paths([str(path) for path in _frames(tmp_path, 3)])
         _done(page)

@@ -28,7 +28,7 @@ from src.gimap.app.presentation.task_runner import TaskRunner
 from src.gimap.app.presentation.theme import theme_manager
 
 from ...application import LoadCurveRequest
-from ...application.series_fit import (SeriesSettings, file_name, flagged_fit, poor_fit, stages_of_curves,
+from ...application.series_fit import (SeriesSettings, file_name, flag_paths, poor_fit, stages_of_curves,
                                        unusable_curves)
 from ...application.single_fit import Curve
 from ..views.fit_series_view import TREND_EMPTY
@@ -386,13 +386,13 @@ class FitSeriesStagesMixin:
             self.trend_plot.set_curves([])
             self.least_squares_check.hide()
             return
+        pair = paired_choice(key)
         groups: dict[Optional[int], list] = {}
-        for frame in frames:
-            groups.setdefault(self.stage_of_frame(frame.index), []).append(frame)
+        for frame in frames:  # R and D of a pair are told apart by colour: their stages would look alike
+            groups.setdefault(None if pair else self.stage_of_frame(frame.index), []).append(frame)
         name = tr("χ²ᵣ") if key == CHI2 else self.trend_combo.currentText()
         coordinates, axis = self.trend_x([frame.index for frame in frames])
         positions = {frame.index: x for frame, x in zip(frames, coordinates)}
-        pair = paired_choice(key)
         keys = [(key[0], "R"), (key[0], "D")] if pair else [key]
         entries, posterior = [], False
         for parameter in keys:
@@ -402,8 +402,10 @@ class FitSeriesStagesMixin:
             entries.extend(lines)
             posterior = posterior or has_intervals
         self.least_squares_check.setVisible(posterior)
+        drawn = set(keys)  # a flag on another value (a beam tail at an edge) leaves these as they are
         doubtful = {positions[frame.index] for frame in frames
-                    if not frame.result.converged or poor_fit(frame) or flagged_fit(frame)}
+                    if not frame.result.converged or poor_fit(frame)
+                    or any(path in drawn for path, _why in flag_paths(frame))}
         marks = doubtful_marks(entries, doubtful)
         curves = [(label, x, y) for label, x, y, _color, _marker, _bounds in entries]
         legend = len(groups) > 1 or posterior or pair or marks is not None

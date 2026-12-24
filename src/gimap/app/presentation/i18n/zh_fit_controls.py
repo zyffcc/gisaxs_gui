@@ -18,6 +18,18 @@ FIT_CONTROLS_ZH = {
         "下一步：曲线在 q = {q} nm⁻¹ 附近（2π/q = {d} nm）有一个模型没有拟合到的峰：打开 S(q)（相邻颗粒之间的干涉）"
         "再精修；按钮按峰的位置设定距离的起点。",
     "Turn On S(q) and Refine": "打开 S(q) 并精修",
+    "Next: check the model (particle shape, structure factor) and the fitting range.":
+        "下一步：核对模型（粒子形状、结构因子）和拟合范围。",
+    "Next: the sizes spread, and the curve near and below the interference peak depends on how they sit among their neighbours (Model ▸ Coupling). This fit takes {current}; Refine with {other} and compare χ²ᵣ.":
+        "下一步：尺寸有分布，干涉峰附近及其以下的曲线取决于不同尺寸的颗粒在近邻中怎样排列（模型 ▸ 耦合）。这次拟合用的是 {current}；用 {other} 精修并比较 χ²ᵣ。",
+    "LMA (each size among neighbours of its own size)":
+        "LMA（每种尺寸的颗粒周围都是同样尺寸的近邻）",
+    "DA (sizes independent of positions)":
+        "DA（尺寸与位置无关）",
+    "Refine with {coupling}":
+        "用 {coupling} 精修",
+    "With {coupling} the same model fitted with χ²ᵣ {chi2} (Undo returns to that fit).":
+        "同一模型用 {coupling} 拟合时 χ²ᵣ 为 {chi2}（撤销可回到那次拟合）。",
     "Predict Parameters": "预测参数",
     "Substrate changed after Predict parameters: Fit refines the values in Model on it; Predict Parameters searches "
     "again with it.": "预测参数之后改了基底：“拟合”在新基底上精修模型中的数值；“预测参数”用新基底重新搜索。",

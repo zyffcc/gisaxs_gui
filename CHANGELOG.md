@@ -1108,6 +1108,8 @@ the end of this version before you update.
 - **A poor fit on a given substrate names a missing layer first**: a film, an oxide or a porous layer under the
   particles that the model leaves out, or another substrate; set **Substrate (GISAXS)** to *Not known* (or take the
   substrate out of the notes), run again and compare χ²ᵣ, and see the Yoneda band row.
+- **A poor or systematic GISAXS fit names the particle shape too**: particles of a shape other than the spheres
+  and upright cylinders that Predict parameters tries give such a misfit; the point names dome-shaped islands, which Fitting fits as **Hemispheroid**.
 - **The empty choice of Substrate (GISAXS) and Particle shape (GISAXS) says what it does**: *Not known (no substrate
   in the model)*, *Not known (the network chooses)*. The optional fields' heading asks to compare χ²ᵣ after giving
   them, instead of promising a more accurate result.
@@ -1649,6 +1651,11 @@ the end of this version before you update.
   **Find beam stop** does, once per folder and detector set-up; when it finds one, the step reads *Beam stop not masked?* instead
   of ✓ and offers **Preview beam stop**. Nothing is masked until you apply it (User Manual 5.2; *Physics and
   Methods* 4.5).
+- **A dim far field at grazing incidence is not taken for a beam stop.** Where the scattering falls to the level of
+  the sample's shadow (far out along q_y, and just above the horizon), dark runs along the rows wider than a tenth
+  of the frame are left out of the shadow: GISAXS stops are discs and rods across the rows; the arm of a stop held
+  from the side, a thin bar with scattering above and below it, is kept. **Cancel** under a mask preview says that
+  nothing was masked (*Physics and Methods* 4.5).
 - **Send to Fitting writes to the export folder.** Send to Fitting, Send Both Cuts and the save dialogs start in the
   folder Export writes to: `gimap_analysis` beside the data unless you chose another (User Manual 5.8).
 - **Fit Peaks in a Window says when other reflections lie under a peak.** When another reflection of the phases shown
@@ -1846,6 +1853,12 @@ the end of this version before you update.
   the displayed column mean and log-distance weighting so low-q structure keeps its influence. Masked pairs stay
   fixed during refinement. Only x changes; 0.0001 px is the numerical stopping tolerance, not a measured
   uncertainty.
+- **Symmetry axis on noisy cuts and with the beam near an edge.** On a noisy cut the axis found by Make Left and
+  Right Symmetric and Run Automatic Analysis is no longer pulled by up to a quarter pixel towards quarter-pixel
+  positions: each mirrored difference is divided by the noise its interpolation leaves. On synthetic frames with a
+  known axis the error fell from 0.15 to 0.06 px (root mean square). A beam near one edge of the frame, whose far
+  side runs into a long low tail, no longer makes the search fail (*Physics and Methods* 8.2). The Methods
+  paragraph names a centre set for the analysis only when it differs from the profile's at the 0.1 px it gives.
 - **Precision of the counts.** Frames with counts above 16,777,216 or stored as 64-bit floats are read and summed
   without rounding to single precision; integer samples outside ±2⁵³ are refused. Unsigned 32-bit TIFFs are read as
   unsigned, so counts above 2³¹ are no longer taken for negative gap codes; their largest value (0xFFFFFFFF) marks a
@@ -2885,6 +2898,8 @@ the end of this version before you update.
 - **Every table of all frames says where it came from.** The `<batch>_<curve>_frames` tables and the fit tables
   carry the GIMaP version and the batch record's name, the calibration and other files besides the frames with their
   SHA-256, the first frame's geometry, mask and intensity lines, and the quantities in which frames differ.
+- **The folder chosen in Export is where Batch Export and Send Series to Fitting start**, instead of `gimap_analysis/`
+  beside the data.
 - **README names the calibration file and the Yoneda band's move.** Its geometry line names the `.poni` the first
   frame used; with **Numbers without a model** it says whether the Yoneda band moved along the frames by more than 3
   times its error, from which exit angle to which.
@@ -2955,6 +2970,19 @@ the end of this version before you update.
 
 ### Fitting
 
+- **After a poor fit, the other coupling in one click.** With S(q) on and sizes that spread (σR/R ≥ 0.05), the line
+  under a poor fit offers **Refine with DA** (or **Refine with LMA**): the two couplings differ by tens of per cent
+  near and below the interference peak, and which one a sample follows is not known beforehand. After the refinement, the
+  result line gives the χ²ᵣ of the first coupling; **Undo** returns to that fit. After **Search the ranges** the
+  line no longer suggests it.
+- **The island height of a poor fit is not determined** (χ²ᵣ above 10, or not converged): Fitting and **Fit Several
+  Curves Together** give it as *not determined (poor fit)* with the fitted value in brackets, without ±.
+- **The table of every frame of a series starts with `#` lines**: the frames and their folder, the frames whose fit
+  is poor, what the errors are, the record beside it and the GIMaP version.
+- **The trend of a series**: a red ring marks the frames whose plotted value is in doubt (a poor fit, not converged,
+  or this value not determined), no longer every frame with a flag on another value; **Radius and spacing (nm)**
+  draws one R and one D curve in every stage; a series sent from Analyze is named by its series in titles; lists of
+  frames give runs (*frames 4–12*).
 - **A poor fit's Methods paragraph gives its values without errors** and says why: with χ²ᵣ above 10 they are not
   measurements.
 - After a poor fit of a solution from Analyze (**Show in Fitting**, **Refine with Log-normal Sizes**), the next step is

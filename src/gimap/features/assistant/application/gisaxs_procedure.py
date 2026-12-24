@@ -133,7 +133,9 @@ PRECISE_WHY = ("deviations of {limit} % of the intensity or less are the precisi
                "deviations as noise, so they may be too small")
 POOR_FIT_HINT = (
     "Look at the fit over the curve (the Results tab, fit_curve.csv): Bragg rings of a powder or a calibrant, a cut "
-    "off the Yoneda band or a second population give such a misfit. Refine a model you expect in Fitting."
+    "off the Yoneda band, a second population or particles of a shape other than the spheres and upright cylinders "
+    "Predict parameters tries (dome-shaped islands: Hemispheroid in Fitting) give such a misfit. Refine a model "
+    "you expect in Fitting."
 )
 """A converged reported solution with χ²ᵣ above ``POOR_CHI2`` (the limit of Fitting's poor fit)."""
 """``POOR_FIT_HINT`` of a fit given a substrate (the fourth level): the likeliest cause first."""
@@ -150,19 +152,28 @@ POOR_SUBSTRATE_HINTS = {
     SUBSTRATE_GIVEN: (
         "With a substrate given, the reflection off it shapes the whole cut: a film, an oxide or a porous layer"
         " under the particles that the model leaves out, or a substrate other than the one given, gives such a "
-        "misfit. Run again with Substrate (GISAXS) set to Not known and compare χ²ᵣ; the Yoneda band row of the"
-        " numbers without a model says whether a less dense layer makes the band. A layer you know goes into "
+        "misfit, and so do particles of a shape other than the spheres and upright cylinders Predict "
+        "parameters tries (dome-shaped islands: "
+        "Hemispheroid in Fitting). Run again with Substrate (GISAXS) set to Not known and compare χ²ᵣ; the Yoneda "
+        "band row of the numbers without a model says whether a less dense layer makes the band. A layer you know "
+        "goes into "
         "Fitting: Cut geometry and substrate… ▸ Top layer."),
     SUBSTRATE_IN_NOTES: (
         "With a substrate given, the reflection off it shapes the whole cut: a film, an oxide or a porous layer"
         " under the particles that the model leaves out, or a substrate other than the one given, gives such a "
-        "misfit. The substrate came from the notes: take it out of them, run again and compare χ²ᵣ; the Yoneda "
+        "misfit, and so do particles of a shape other than the spheres and upright cylinders Predict "
+        "parameters tries (dome-shaped islands: "
+        "Hemispheroid in Fitting). The substrate came from the notes: take it out of them, run again and compare "
+        "χ²ᵣ; the Yoneda "
         "band row of the numbers without a model says whether a less dense layer makes the band. A layer you "
         "know goes into Fitting: Cut geometry and substrate… ▸ Top layer."),
     SUBSTRATE_IN_FILE: (
         "With a substrate given, the reflection off it shapes the whole cut: a film, an oxide or a porous layer"
         " under the particles that the model leaves out, or a substrate other than the one given, gives such a "
-        "misfit. The substrate came from the file's header: compare χ²ᵣ with a fit without it in Fitting (Cut "
+        "misfit, and so do particles of a shape other than the spheres and upright cylinders Predict "
+        "parameters tries (dome-shaped islands: "
+        "Hemispheroid in Fitting). The substrate came from the file's header: compare χ²ᵣ with a fit without it in "
+        "Fitting (Cut "
         "geometry and substrate… ▸ Substrate: Unknown, then Predict parameters); the Yoneda band row of the "
         "numbers without a model says whether a less dense layer makes the band. A layer you know goes into "
         "Fitting: Cut geometry and substrate… ▸ Top layer."),

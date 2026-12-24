@@ -345,7 +345,8 @@ class BatchExportMixin(SettingsImportMixin):
         """``(choices, destination, subfolder, the folder next to the data, carried)`` for the dialog. The folder
         of the last batch is offered again for the same data, and for other data only when it is no folder of
         that batch's own data (a place for results) — then the dialog says that it was carried over. “Every
-        n-th” was chosen for one series: it is not carried to another."""
+        n-th” was chosen for one series: it is not carried to another. Otherwise, and instead of the folder next
+        to the data, the Export Folder chosen for these data (``export_target``)."""
         model = self.view_model
         choices, destination, subfolder = model.batch_preferences()
         if not choices.writes_anything:
@@ -361,8 +362,9 @@ class BatchExportMixin(SettingsImportMixin):
                 destination = ""  # the folder next to the other data: these data get their own
             else:
                 carried = True
-        if not destination:
-            destination = str(beside or self._last_folder or Path.home())
+        target = self.export_target() if hasattr(self, "export_target") else None
+        if not destination or (target is not None and beside is not None and Path(destination) == beside):
+            destination = str(target or beside or self._last_folder or Path.home())
         return choices, Path(destination), subfolder, beside, carried and Path(destination) != beside
 
     def _batch_cut_text(self) -> str:

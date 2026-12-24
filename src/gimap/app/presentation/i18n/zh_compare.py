@@ -148,8 +148,8 @@ COMPARE_ZH = {
     "Compare every q the series share": "比较所有序列共有的全部 q",
     "q range": "q 范围",
     "Start and end": "初态和终态",
-    "Average up to this many frames at each end, excluding odd frames: at most a fifth of the kept frames of the series with the fewest, the same for every series.":
-        "排除异常帧后，开头和结尾各取最多这么多帧求平均：最多取保留帧最少的那个序列的五分之一，每个序列取的帧数相同。",
+    "Average up to this many frames at each end, excluding odd frames: at most a fifth of each series' kept frames, at least one.":
+        "排除异常帧后，开头和结尾各取最多这么多帧求平均：最多取每个序列保留帧的五分之一，至少一帧。",
     "Still changing at the last frame: its strongest peak still moves.":
         "到最后一帧仍在变化：它最强的峰还在移动。",
     "strongest peak: moves steadily from about {start} to {end} {unit} ({widths} of its widths) without changing course; the stage boundaries may come from that move, not from a change of course in the sample.":

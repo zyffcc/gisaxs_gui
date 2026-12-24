@@ -99,9 +99,10 @@ class CommandBar(QFrame):
     * ``short`` — when the full row does not fit: the texts of ``set_compact_parts(texts=...)`` are made short, one
       after the other in their order, as few as make the row fit (``shortened`` of them);
     * ``compact`` — below ``COMPACT_WIDTH``, or when that does not fit either: the parts named in
-      ``set_compact_parts(hidden=...)`` are left out too;
-    * ``wrapped`` — when the compact row does not fit: the actions (``set_rows``) go to a second row, and the
-      ``steps`` of ``set_compact_parts`` (the stepping arrows and the position) at its start when they fit there.
+      ``set_compact_parts(hidden=...)`` are left out too, except its ``steps`` (the stepping arrows and the
+      position) while they are wanted: a series is stepped through often, so they are not left out silently;
+    * ``wrapped`` — when the compact row with the wanted steps does not fit: the actions (``set_rows``) go to a
+      second row, and the steps at its start when they fit there.
     """
 
     def __init__(self, parent: Optional[QWidget] = None):
@@ -155,8 +156,10 @@ class CommandBar(QFrame):
         return bool(self._step_slots)
 
     def shown(self, widget: QWidget, wanted: bool) -> bool:
-        """Whether a part of ``hidden`` that is ``wanted`` shows in the bar's state now."""
-        return bool(wanted) and (not self.compact or (widget in self._steps and self.steps_below()))
+        """Whether a part of ``hidden`` that is ``wanted`` shows in the bar's state now: the steps in the compact
+        row, or at the start of the second row when it has room for them."""
+        return bool(wanted) and (not self.compact or (widget in self._steps
+                                                      and (not self.wrapped or self.steps_below())))
 
     def resizeEvent(self, event) -> None:  # noqa: N802 - Qt API
         super().resizeEvent(event)
@@ -179,16 +182,17 @@ class CommandBar(QFrame):
         found = [layout.itemAt(index).widget() for layout in layouts for index in range(layout.count())]
         return [widget for widget in found if widget is not None]
 
-    def row_need(self, *, short=False, compact: bool = False) -> int:
+    def row_need(self, *, short=False, compact: bool = False, steps: bool = False) -> int:
         """The least width (px) of the bar as one row: with the full texts and every wanted part; with the
         ``short`` texts (``True``: all; a number: the first so many); or ``compact``, the short texts and without
-        the parts left out. Computed from the widgets in the same way whatever the bar's state is now, so a state
-        never changes what the next needs."""
+        the parts left out (with ``steps``: but with the wanted steps). Computed from the widgets in the same way
+        whatever the bar's state is now, so a state never changes what the next needs."""
         count = len(self._texts) if short is True or compact else int(short or 0)
         need = parts = 0
         for widget in self._parts():
             if widget in self._hidden:
-                shown = not compact and widget.property("gimapWanted") is not False
+                kept = not compact or (steps and widget in self._steps)
+                shown = kept and widget.property("gimapWanted") is not False
             else:  # (the separator of the actions is hidden only while they are on the second row)
                 shown = widget is self._separator or not widget.isHidden()
             if shown:
@@ -234,7 +238,7 @@ class CommandBar(QFrame):
             self._filler.setMinimumWidth(self._name_room(compact))
         self._apply(compact)
         self._shorten(count)
-        self._wrap(compact and lacks(self.row_need(compact=True), self.wrapped))
+        self._wrap(compact and lacks(self.row_need(compact=True, steps=True), self.wrapped))
         self._place_steps(room)
 
     def _second_need(self) -> int:

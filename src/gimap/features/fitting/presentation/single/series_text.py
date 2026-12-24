@@ -25,6 +25,8 @@ LONG_PREFIX = 8
 ANALYZE_FOLDER, FIT_INPUT_FOLDER = "gimap_analysis", "fit_input"
 """Where Analyze's Batch Export and Send Series write the curves of a series, below the folder the person
 chose there: ``<data>/gimap_analysis[/<batch export>]/fit_input``."""
+SEND_SUFFIX = "_fitting"
+"""Send Series to Fitting puts its curves in a folder named ``<series>_fitting`` (Analyze's ``batch_folder``)."""
 
 
 def series_name(folder) -> str:
@@ -33,15 +35,22 @@ def series_name(folder) -> str:
     holds ``gimap_analysis`` and, after “ · ”, the folders below it (a Batch Export) —
     ``…/sampleA/gimap_analysis/fit_input`` is “sampleA”, ``…/sampleA/gimap_analysis/run_2/fit_input``
     “sampleA · run_2”. Any other folder: its last two names (without a ``fit_input`` at the end), also joined by
-    “ · ”: a title names the series, it does not show a path."""
+    “ · ”: a title names the series, it does not show a path. A folder of Send Series to Fitting,
+    ``<series>_fitting``, is named by its series: ``…/out/anneal_fitting/fit_input`` is “anneal”, and
+    ``…/anneal/gimap_analysis/anneal_fitting/fit_input`` too, not “anneal · anneal_fitting”."""
     names = list(Path(folder).parts) if folder else []
     if names and Path(folder).anchor:
         names = names[1:]  # not the drive or the root
     kept = names[:-1] if names and names[-1].casefold() == FIT_INPUT_FOLDER else names
+    sent = ""
+    if kept and kept[-1].casefold().endswith(SEND_SUFFIX) and len(kept[-1]) > len(SEND_SUFFIX):
+        sent = kept[-1][:-len(SEND_SUFFIX)]
+        kept = kept[:-1] + [sent]
     at = max((place for place, name in enumerate(kept) if name.casefold() == ANALYZE_FOLDER), default=-1)
     if at > 0:
-        return " · ".join([kept[at - 1]] + (["/".join(kept[at + 1:])] if kept[at + 1:] else []))
-    return " · ".join((kept or names)[-2:])
+        below = kept[at + 1:]
+        return " · ".join([kept[at - 1]] + (["/".join(below)] if below and below != [kept[at - 1]] else []))
+    return sent or " · ".join((kept or names)[-2:])
 
 
 def _common_prefix(names: Sequence[str]) -> str:

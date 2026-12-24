@@ -474,7 +474,7 @@ class FitSeriesView:
         self.trend_axis_combo = QComboBox(self.trend_plot)
         self.trend_axis_combo.setObjectName("fitSeriesTrendAxis")
         self.trend_axis_combo.addItem("Frame", "frame")
-        self.trend_axis_combo.addItem("Time (s)", "time")
+        self.trend_axis_combo.addItem("Time", "time")  # in s, or min for a long run: the axis says which
         self.trend_axis_combo.setToolTip("Draw the trend against the frame, or against the time since the first fitted "
                                          "frame (when the curves say when their frames were measured)")
         self.trend_axis_combo.hide()  # shown once the curves carry a time

@@ -71,6 +71,22 @@ def _band_profile(image: np.ndarray, valid: np.ndarray, rows: tuple[int, int]) -
     return profile
 
 
+def _interpolated_noise(left: np.ndarray, right: np.ndarray) -> np.ndarray:
+    """The variance of T(left) − T(right) from linear interpolation, relative to that of two measured columns.
+
+    A value interpolated at the fraction t between two columns of equal, independent noise has (1 − t)² + t² of
+    their variance: half of it midway. Without this factor, the noise of the difference is smallest where both
+    mirrored positions fall between columns, which pulls the axis towards quarter-pixel positions by up to a
+    quarter of a pixel on noisy cuts. Dividing the residual by its square root makes the noise of the score the
+    same at every subpixel position; a noise-free mirror axis is unchanged (its residuals are zero).
+    """
+    def spread(position: np.ndarray) -> np.ndarray:
+        fraction = position - np.floor(position)
+        return (1.0 - fraction) ** 2 + fraction ** 2
+
+    return 0.5 * (spread(left) + spread(right))
+
+
 def _stable_offsets(profile: np.ndarray, offsets: np.ndarray, low: float, high: float) -> np.ndarray:
     """Use the same measured interpolation support throughout the search interval.
 
@@ -158,7 +174,7 @@ def symmetric_center_x(
         count = int(keep.sum())
         if count != offsets.size:
             return math.inf, count
-        residual = np.abs(left - right)
+        residual = np.abs(left - right) / np.sqrt(_interpolated_noise(center - offsets, center + offsets))
         loss = np.where(residual <= 1.0, 0.5 * residual**2, residual - 0.5)
         return float(np.dot(weights, loss) / weight_sum), count
 

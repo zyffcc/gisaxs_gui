@@ -42,6 +42,7 @@ MASK_TOOLS_ZH = {
         "光束处有一块暗区（占探测器的 {share} %）没有遮蔽：是束流挡块吗？",
     "Beam stop not masked?": "束流挡块未遮蔽？",
     "Preview beam stop": "预览束流挡块",
+    "Mask edit cancelled: nothing was masked.": "已取消掩膜编辑：没有遮掉任何像素。",
     "A dark region at the edge of the detector ({share} % of it, beginning at q = {q} Å⁻¹) is not masked: a shadow of "
     "the flight tube or a window? Left in, it pulls I(q) down above that q.":
         "探测器边缘有一片暗区（占 {share} %，从 q = {q} Å⁻¹ 开始）没有遮蔽：是飞行管或窗口的阴影吗？留在数据里，它会使该 q "

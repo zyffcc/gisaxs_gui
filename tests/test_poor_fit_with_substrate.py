@@ -68,3 +68,11 @@ def test_the_optional_fields_say_what_an_empty_answer_does(qt_application) -> No
     finally:
         apply_language(DEFAULT_LANGUAGE)
         form.deleteLater()
+
+
+def test_every_poor_fit_hint_names_a_shape_the_network_does_not_try() -> None:
+    """Dome-shaped islands (hemispheroids) fitted as spheres miss the cut by far; with or without a substrate the
+    point names that shape and where Fitting has it, in both languages."""
+    for hint in (POOR_FIT_HINT, *POOR_SUBSTRATE_HINTS.values()):
+        assert "other than the spheres and upright cylinders" in hint and "Hemispheroid in Fitting" in hint
+        assert "半椭球" in translate(hint, "zh")

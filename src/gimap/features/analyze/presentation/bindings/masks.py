@@ -30,6 +30,8 @@ HINTS = {
     "eraser": "Drag across the pixels to restore. Release to preview.",
 }
 
+PREVIEW_CANCELLED = "Mask edit cancelled: nothing was masked."
+
 
 class MaskToolsMixin(MaskFilesMixin, StopCheckMixin, ShadowCheckMixin):
     def _connect_masks(self) -> None:
@@ -44,7 +46,7 @@ class MaskToolsMixin(MaskFilesMixin, StopCheckMixin, ShadowCheckMixin):
         self.shape_layer.drawingChanged.connect(self._drawing_changed)
         self.mask_preview.clicked.connect(self._preview_rule)
         self.mask_apply.clicked.connect(self._apply_mask_edit)
-        self.mask_cancel.clicked.connect(self._cancel_mask_preview)
+        self.mask_cancel.clicked.connect(self._mask_preview_cancelled)
         self.view_combo.activated.connect(self._mask_inputs_changed)
         for _name, field, _kinds in self.mask_fields:
             changed = field.textEdited if isinstance(field, QLineEdit) else field.valueChanged
@@ -248,6 +250,11 @@ class MaskToolsMixin(MaskFilesMixin, StopCheckMixin, ShadowCheckMixin):
         self.mask_preview_label.hide()
         if redraw:
             self._refresh_shapes()
+
+    def _mask_preview_cancelled(self) -> None:
+        """Cancel pressed: the preview goes, and the status line, which asked to apply it, says nothing was masked."""
+        self._cancel_mask_preview()
+        self._status(tr(PREVIEW_CANCELLED))
 
     def _apply_mask_edit(self) -> None:
         if self._mask_candidate is not None:

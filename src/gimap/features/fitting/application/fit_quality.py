@@ -206,3 +206,27 @@ def with_structure_from_peak(model, peak: float):
                                   free=parameter.free or not parameter.tie)
         components.append(replace(component, structure=True, params=params))
     return replace(model, components=tuple(components))
+
+
+COUPLING_SPREAD = 0.05
+"""Smallest σR/R of a population with S(q) for which ``other_coupling`` offers the other coupling: with sizes this
+alike LMA and DA give nearly the same curve."""
+
+
+def other_coupling(model) -> Optional[str]:
+    """The coupling (``lma`` / ``da``) to try after a poor fit, else None: the other one than that of the first
+    population with S(q), when a population with S(q) has sizes that spread (σR/R ≥ ``COUPLING_SPREAD``). LMA puts
+    each size among neighbours of its own size, DA makes sizes independent of positions; near the interference peak
+    they differ by tens of per cent, and which one a sample follows is not known beforehand."""
+    structured = [c for c in model.components if c.structure and "sigma_R" in c.keys()]
+    if not any(c.value("sigma_R") >= COUPLING_SPREAD for c in structured):
+        return None
+    return "da" if structured[0].coupling == "lma" else "lma"
+
+
+def with_coupling(model, coupling: str):
+    """``model`` with ``coupling`` for every population with S(q); the values are kept."""
+    from dataclasses import replace
+
+    return replace(model, components=tuple(replace(c, coupling=coupling) if c.structure else c
+                                           for c in model.components))

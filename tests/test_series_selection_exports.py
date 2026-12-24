@@ -29,7 +29,7 @@ def test_save_menu_exports_the_path_probability_and_raw_rank(tmp_path, monkeypat
         table = tmp_path / "run.csv"
         assert series.save_table(table) == table
         with table.open(encoding="utf-8", newline="") as stream:
-            fitted, failed = csv.DictReader(stream)
+            fitted, failed = csv.DictReader(line for line in stream if not line.startswith("#"))
         assert [fitted[k] for k in ("predict_rank", "predict_probability", "predict_max_probability",
                                     "predict_rule", "predict_smoothed_probability")] == ["2", "0.4", "0.6", "HMM", "0.85"]
         assert failed["predict_rank"] == failed["predict_probability"] == ""

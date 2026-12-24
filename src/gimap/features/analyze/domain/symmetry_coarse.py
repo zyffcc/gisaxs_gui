@@ -62,18 +62,20 @@ def coarse_center(profile: np.ndarray, cancelled: Callable[[], bool] | None = No
         # Filling gaps with an artificial minimum would create false peaks
         # at their edges; no intensity is synthesized inside a gap.
         finite_columns = np.flatnonzero(np.isfinite(deviation))
-        peaks, _ = find_peaks(deviation[finite_columns])
+        peaks, shape = find_peaks(deviation[finite_columns], prominence=0.0)
         peaks = finite_columns[peaks]
-        peaks = peaks[(peaks >= MIN_PAIRED_SAMPLES + 3) & (peaks <= values.size - MIN_PAIRED_SAMPLES - 4)]
-        if not peaks.size:
+        interior = (peaks >= MIN_PAIRED_SAMPLES + 3) & (peaks <= values.size - MIN_PAIRED_SAMPLES - 4)
+        if not interior.any():
             continue
-        maximum = float(np.max(deviation[peaks]))
+        # How far the extremum stands out from the lower of its two sides: a low tail running into one edge of
+        # the frame (the beam near the other edge) deviates far from the median but stands out only by its noise.
+        maximum = float(np.max(shape["prominences"][interior]))
         prominence = float(np.percentile(nonzero, 75))
         energy = np.square(np.maximum(deviation - prominence, 0.0))
         if float(np.nansum(energy)) <= 1e-16:
             energy = np.square(deviation)
         energies.append((maximum, energy))
-    # Seed from the strongest interior peak or dip.  A monotonic tail whose
+    # Seed from the most prominent interior peak or dip.  A monotonic tail whose
     # extreme is at the frame boundary cannot establish a mirror axis.
     # Polarity is relative to the median, independent of stored value sign.
     if not energies:

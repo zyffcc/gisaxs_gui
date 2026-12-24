@@ -77,7 +77,7 @@ def test_imported_columns_fit_independently_and_export_real_sources(tmp_path, mo
         assert file_stamp(sources[0].token) == file_stamp(sources[1].token) == file_stamp(str(path))
         saved = series.save_table(str(tmp_path / "fitted.csv"))
         with open(saved, encoding="utf-8") as stream:
-            rows = list(csv.DictReader(stream))
+            rows = list(csv.DictReader(line for line in stream if not line.startswith("#")))  # (after the # lines)
         assert [row["source_file"] for row in rows] == [str(path)] * 2
         assert [row["intensity_column_1based"] for row in rows] == ["2", "3"]
         assert [row["q_column_1based"] for row in rows] == ["1", "1"]

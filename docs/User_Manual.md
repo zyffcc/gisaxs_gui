@@ -623,8 +623,9 @@ tooltips. Rest the pointer on the control or on the section title (the pointer s
 where a title has a tooltip).
 
 When Analyze's command bar is narrow, the long button texts are shortened (*Run Analysis*, *AI…*, *Export*,
-*Batch…*, *To Fitting*). When you narrow the window further, the actions move to a second row, with ‹ › and the
-frame position at its start. Hover over a button for details.
+*Batch…*, *To Fitting*) and the file details are left out; ‹ › and the frame position stay while more than one
+frame is listed. When you narrow the window further, the actions move to a second row, with ‹ › and the frame
+position at its start. Hover over a button for details.
 
 **Entering numbers.** Clicking a number field selects the whole value, so typing replaces it; click
 again to place the cursor, or double-click to select the whole value again. A decimal point and a decimal
@@ -1666,7 +1667,8 @@ The page has five parts (the picture in section 3.1 shows them with a GIWAXS fra
 | Status line | What is happening, a progress bar and **Cancel**. A note at the bottom right says when a file was written, with **Open Folder**. |
 
 On a narrow window the command bar shortens its long buttons (section 3.3) and, if needed, moves the
-actions to a second row, with ‹ › and the frame position at its start.
+actions to a second row, with ‹ › and the frame position at its start: ‹ › stay in view while more than one
+frame is listed.
 
 The mode: **Auto** reduces a frame as GIWAXS when the detector reaches beyond a scattering angle
 2θ = 20° or beyond q = 1.5 Å⁻¹ (spacings below 4.2 Å), otherwise as GISAXS. Auto decides again for every frame. Choose **GISAXS** or **GIWAXS**
@@ -3053,7 +3055,8 @@ checks of its fit lists them under **Checks of the results** and is *completed w
 answer, and running it again gives the same fit; a point that asks for the particle shape asks for input. The saved
 figure's
 title reads *Poor fit · check residuals*. The Bragg rings of a powder or a
-calibrant give such a misfit. With a substrate given, the point names first a layer under the particles that the
+calibrant give such a misfit, and so do particles of a shape other than the spheres and upright cylinders that
+Predict parameters tries: the point names dome-shaped islands, which Fitting fits as **Hemispheroid**. With a substrate given, the point names first a layer under the particles that the
 model leaves out (a film, an oxide, a porous layer) or another substrate: set **Substrate (GISAXS)** to *Not known*
 (or take the substrate out of the notes, when it came from them), run again and compare χ²ᵣ; the Yoneda band row of the numbers without a model says whether a less dense layer makes
 the band. With χ²ᵣ above 10, or a fit that did not converge, the Results step carries **!** and its line reads
@@ -3807,8 +3810,8 @@ a frame fails. Stopping keeps the frames completed.
 | **Curve for Fitting** (GISAXS) | **Halves of the cut**: **Mean of both halves**, **q > 0 half** or **q < 0 half** — what the model fit takes in every frame | (named in the curves for Fitting) |
 | **Fitting (optional)** | see below | `<name>_peak_fits.csv`, `<name>_gisaxs_numbers.csv`, `<name>_model_fits.csv`, `<name>_window_fits.csv` or `<name>_orientation_fits.csv`, with a `.png` |
 
-- Bottom: **Save to** (**Browse…**; the first time `gimap_analysis/` next to the data, then the last
-  folder used; **Next to the Data** goes back to the folder beside the files, and a folder used last for
+- Bottom: **Save to** (**Browse…**; the first time the folder Export writes to, `gimap_analysis/` next to the data
+  unless you chose another with **Export Folder: …**, then the last folder used; **Next to the Data** goes back to the folder beside the files, and a folder used last for
   other data is marked so) and **In a subfolder named “`<name>`”** (on by default). The line below says
   where the files go; **Export N Frames** starts the batch.
 
@@ -4955,7 +4958,11 @@ this curve with the model as it is, since Analyze's search can end in another fi
 it does not propose (core–shell spheres, hemispheroids, lying cylinders), the model (particle shape, structure factor), the fitting
 range or **Search the ranges**. When no particle has S(q) on and the curve has a peak the model misses, the line names
 its position and **Turn On S(q) and Refine** turns S(q) on, starts the distance from the peak (D = 2π/q for the 1D
-paracrystal) and refines (*Physics and Methods* 9.8).
+paracrystal) and refines (*Physics and Methods* 9.8). With S(q) on and sizes that spread (σR/R 0.05 or more), the line
+offers the other coupling, **Refine with DA** (or **Refine with LMA**): near and below the interference peak the two differ
+by tens of per cent, and which one a sample follows is not known beforehand. After that refinement the result line
+gives the χ²ᵣ of the first coupling, and **Undo** returns to that fit. After **Search the ranges** the line no
+longer suggests the search.
 
 **Restore fit and errors** returns from a prediction to the preceding fit on the same curve without a new
 calculation; **Undo** and **Redo** go one step at a time. The solutions of **Predict parameters** belong to the
@@ -5537,11 +5544,13 @@ counted as a failed fit. **Pause** lets the current frame finish first. Complete
   for Fitting that Analyze wrote from frames with a time stamp or from a file that states its frame period, or text
   curves whose header has a line such as
   `# time 80 s`, `# t = 1.5 min` or `# elapsed time: 12 s` — with its unit; exposure and counting times are not
-  read), the box beside the value plots it against **Time (s)** since the first fitted frame; a run of 10 min or
-  more is drawn in minutes. A red ring marks each frame whose value is not a plain result (poor fit, not converged or
-  flagged). A saved trend is titled with the model, the value and the series, as *Sphere: R (nm) · sampleA*.
-- Select **Radius and spacing (nm)** to plot R and D for the same particle on one axis. The legend names the
-  estimates and the error bars. **Save Trend…** writes the displayed trend. **Save Table…** writes all fitted
+  read), the box beside the value plots it against **Time** since the first fitted frame, in s; a run of 10 min or
+  more is drawn in minutes. A red ring marks each frame whose value is not a plain result (a poor fit, not converged,
+  or this value not determined; a flag on another value, such as a beam tail at an edge of its range, rings no
+  point). A saved trend is titled with the model, the value and the series, as *Sphere: R (nm) · sampleA*; a
+  series sent by **Send Series to Fitting** is named by its series, not by the folders it was saved in.
+- Select **Radius and spacing (nm)** to plot R and D for the same particle on one axis, R in blue and D in
+  orange, in every stage. The legend names the estimates and the error bars. **Save Trend…** writes the displayed trend. **Save Table…** writes all fitted
   parameters and their errors, and for every parameter with a Predict posterior its median and 68 % interval, the
   values the trend draws (`<name>_posterior_median`, `<name>_low68`, `<name>_high68`). When detector times are available on a common clock, the CSV includes
   `elapsed_time_s` relative to the earliest timed fitted frame. The JSON keeps the recorded detector times.

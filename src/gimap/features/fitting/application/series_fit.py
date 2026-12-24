@@ -566,6 +566,22 @@ def series_record(model: FitModel, settings: SeriesSettings, folder: str, patter
     return record
 
 
+def series_header(record: Mapping, record_name: str) -> list[str]:
+    """The ``#`` lines above the columns of the saved table of a series (``series_table``): the frames and where they
+    are, the frames whose fit is poor, what the errors are and the record beside it (the start model, the settings,
+    how each frame was fitted), and the version, so the table says where its numbers come from on its own."""
+    lines = [f"# GIMaP fit of a series: {record.get('frames')} frames of {record.get('folder')} "
+             f"({record.get('pattern')})"]
+    poor = (record.get("poor_fit") or {}).get("frames") or []
+    lines.append(f"# poor fits (chi2_reduced above {POOR_CHI2:g} or a systematic misfit): "
+                 + (", ".join(str(frame) for frame in poor) + "; their values are not measurements" if poor
+                    else "none"))
+    lines.append("# *_error: one standard deviation from the covariance of each fit, without the choice of model; "
+                 f"the start model, the settings and how each frame was fitted in {record_name}")
+    lines.append(f"# software: {record.get('software_version') or SOFTWARE}")
+    return lines
+
+
 def curve_source_record(token: str) -> dict:
     """Explicit table selections keep their real file and zero-based mapping, also when a fit failed."""
     source = InSituSourceFrame.from_token(token)
@@ -579,5 +595,6 @@ __all__ = [
     "FLAG_COLUMNS", "FrameFit", "FrameStages", "MADE_OF_COLUMNS", "POOR_CHI2", "STARTS", "STATES", "SeriesSettings",
     "TOO_FEW_POINTS", "UNREADABLE", "file_name", "fit_frame", "flag_names", "flag_paths", "flagged_fit",
     "next_start", "parameter_columns", "poor_fit", "prepare_frame", "series_counts", "series_record", "series_side",
+    "series_header",
     "series_table", "several_exits", "stages_of_curves", "systematic_fit", "unusable_curves",
 ]

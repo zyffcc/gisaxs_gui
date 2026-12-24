@@ -22,8 +22,13 @@ incidence the dark group must also be about as dark as the sample's own shadow b
 ``SHADE_NOISE`` times its spread) or far below the lit group (``SHADE_DEPTH``), both measured from that shadow, so that
 a pedestal or an offset cancels: behind a stop there is only background, while the weak scattering above the horizon
 (the band below the Yoneda band, a dip of the structure factor between correlation peaks) is well above that shadow and
-only a few times weaker than the lit pixels. The polygon is an ordinary user-mask edit: the same pixels in every frame
-of a series.
+only a few times weaker than the lit pixels. Where the scattering itself falls to that level (far out along q_y, and
+in a strip just above the horizon, where the transmission to the exit angle goes to zero), it is as dark as a stop;
+there the dark pixels run along the rows far wider than a stop: at grazing incidence the runs of dark pixels along a
+row longer than ``WIDE_SHARE`` of the frame's width (and ``WIDE_PX``) are left out, since GISAXS stops are discs and
+rods that cross the rows. A run along a bar at most ``ARM_PX`` thick, with lit pixels above and below it, is kept: the
+arm that holds a stop from the side, where the dim far field is a wide area that ends at the horizon. The polygon is
+an ordinary user-mask edit: the same pixels in every frame of a series.
 
 A holder of thin wires is darker than the threshold but narrower than the window, so the mean misses it. In
 transmission, where every ring is the same all round, a pixel belongs to a thin dark line when, measured from I₀, it
@@ -68,6 +73,14 @@ below the horizon: a dark group whose smoothed median ``D`` lies more than ``SHA
 1/``SHADE_DEPTH`` of the lit group's ``L − S`` above it is weak scattering, not the shadow of a stop (a stop that lets a
 few counts through over a sample shadow of none is still far below the scattering beside it)."""
 LARGE_SHARE = 0.15
+WIDE_SHARE = 0.1
+WIDE_PX = 60
+"""At grazing incidence, the longest run of dark pixels along a row kept in the shadow: ``WIDE_SHARE`` of the frame's
+width, at least ``WIDE_PX`` (a stop 8 mm across is 47 pixels of 172 µm)."""
+ARM_PX = 30
+ARM_SHARE = 0.8
+"""A longer run is kept when ``ARM_SHARE`` of its pixels lie in a dark bar at most ``ARM_PX`` thick (5 mm of 172 µm
+pixels) with lit pixels of the frame just above and below: a holder arm, not the dim far field."""
 HOLDER_SIDE_PX = 5
 HOLDER_DEPTH = 0.3
 HOLDER_SIGMA = 5.0
@@ -256,6 +269,8 @@ def beam_stop(data: np.ndarray, valid: np.ndarray, seeds: Sequence[Seed], thresh
         return BeamStop(reason=OFF_DETECTOR)
     smooth = _smoothed(data, valid)
     dark = valid & (smooth < float(threshold))
+    if allowed is not None:  # the scattering's own dark along the rows is no stop (the module's docstring)
+        dark = _without_wide_runs(dark, max(WIDE_SHARE * data.shape[1], WIDE_PX), valid)
     labels, _count = label(dark, structure=np.ones((3, 3), bool))
     touching = np.unique(labels[_disks(data.shape, seeds) & dark])
     touching = touching[touching > 0]
@@ -282,6 +297,38 @@ def beam_stop(data: np.ndarray, valid: np.ndarray, seeds: Sequence[Seed], thresh
         return BeamStop(reason=NOTHING_DARK)
     polygon = tuple((float(x) + 0.5 - pad, float(y) + 0.5 - pad) for x, y in simple)
     return BeamStop(polygon, *_counted(polygon, data.shape))
+
+
+def _without_wide_runs(dark: np.ndarray, longest: float, valid: Optional[np.ndarray] = None) -> np.ndarray:
+    """``dark`` without its runs of pixels along a row longer than ``longest``, except those along a thin bar between
+    lit pixels (``_in_arm``; ``valid``: the pixels measured, all when ``None``)."""
+    edges = np.diff(np.pad(dark, ((0, 0), (1, 1))).astype(np.int8), axis=1)
+    arm = _in_arm(dark, np.ones(dark.shape, bool) if valid is None else np.asarray(valid, bool))
+    kept = dark.copy()
+    for row in np.flatnonzero(dark.any(axis=1)):
+        for start, end in zip(np.flatnonzero(edges[row] == 1), np.flatnonzero(edges[row] == -1)):
+            if end - start > longest and np.mean(arm[row, start:end]) < ARM_SHARE:
+                kept[row, start:end] = False
+    return kept
+
+
+def _in_arm(dark: np.ndarray, valid: np.ndarray) -> np.ndarray:
+    """The dark pixels whose run along their column is at most ``ARM_PX`` long and has a measured, lit pixel at both
+    ends (not the frame's edge, and not the pixels left out, as the shadow below the horizon is)."""
+    rows = dark.shape[0]
+    up, down = np.zeros(dark.shape, np.int32), np.zeros(dark.shape, np.int32)
+    for row in range(rows):  # how many dark pixels in a row up to this one, and down from it
+        up[row] = np.where(dark[row], (up[row - 1] if row else 0) + 1, 0)
+        down[rows - 1 - row] = np.where(dark[rows - 1 - row], (down[rows - row] if row else 0) + 1, 0)
+    lit = valid & ~dark
+    above = np.zeros(dark.shape, bool)  # the pixel just above the run (its top - 1), lit
+    below = np.zeros(dark.shape, bool)
+    index = np.indices(dark.shape)
+    top, bottom = index[0] - up + 1, index[0] + down - 1
+    inside = dark & (top > 0) & (bottom < rows - 1)
+    above[inside] = lit[top[inside] - 1, index[1][inside]]
+    below[inside] = lit[bottom[inside] + 1, index[1][inside]]
+    return inside & (up + down - 1 <= ARM_PX) & above & below
 
 
 def _ring_statistics(data: np.ndarray, valid: np.ndarray, ring: np.ndarray) -> tuple[np.ndarray, np.ndarray]:

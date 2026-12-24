@@ -1031,8 +1031,9 @@ def test_the_answer_card_leads_an_undetermined_value_with_that_and_marks_a_kept_
     best["components"][0]["D"] = 120.0
     rows = {row.name: row for row in gisaxs_rows(report)}
     assert rows["R"].value.startswith("not determined (this fit ") and rows["R"].mark == "check"
+    # (the number fitted, for the radius it assumed, is in the tooltip)
     assert rows["D"].value == ("not determined: it needs R, which is not determined; see the length scale "
-                               "2π/q* = 55.6 nm above: not necessarily the spacing")  # (the number fitted, for the radius it assumed: tooltip)
+                               "2π/q* = 55.8 nm above: not necessarily the spacing")
     assert rows["D"].tip.startswith("This fit gives D = 120 nm")
     assert rows["D"].mark == "check"
     assert rows["Fit quality χ²ᵣ"].value.endswith(" — other models or values fit as well")

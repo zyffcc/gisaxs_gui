@@ -66,7 +66,7 @@ def test_a_chained_series_asks_predict_only_where_the_chain_breaks_and_saves_its
         (tmp_path / "out").mkdir()
         table = series.save_table(tmp_path / "out" / "fits.csv")
         with open(table, encoding="utf-8") as stream:
-            rows = list(csv.DictReader(stream))
+            rows = list(csv.DictReader(line for line in stream if not line.startswith("#")))
         assert rows[3]["start_from"] == "predict" and "chain broke" in rows[3]["flags"]
         assert rows[3]["predict_choice"].startswith("the closest to frame ") and rows[2]["start_frame"] in ("2", "4")
         assert {row["fit_pass"] for row in rows} <= {"forward", "backward"}
@@ -223,11 +223,17 @@ def test_the_trend_is_drawn_against_time_when_the_curves_say_when_they_were_meas
             np.testing.assert_allclose(bounds[0::2], curve[2] - errors)
             np.testing.assert_allclose(bounds[1::2], curve[2] + errors)
         assert len(series.trend_plot._items) == 4  # two estimates and their two sets of vertical bars
+        series.stage_of_frame = lambda index: 1 if index == 0 else 2  # two stages: R and D, told apart by colour,
+        series._draw_trend()  # stay one curve each (their stages would look alike and repeat in the legend)
+        assert [name for name, _x, _y in series.trend_plot._source] == [radius[0], distance[0]]
+        del series.stage_of_frame
+        series._draw_trend()
         assert series.quick_table_button.isVisible() and series.quick_trend_button.isEnabled()
         csv_path = tmp_path / "trend.csv"
         series.save_table(str(csv_path))
         with csv_path.open(encoding="utf-8") as stream:
-            assert [float(row["elapsed_time_s"]) for row in csv.DictReader(stream)] == [0.0, 10.0, 25.0]
+            rows = csv.DictReader(line for line in stream if not line.startswith("#"))
+            assert [float(row["elapsed_time_s"]) for row in rows] == [0.0, 10.0, 25.0]
         rows = json.loads(csv_path.with_suffix(".json").read_text(encoding="utf-8"))["per_frame"]
         assert [row["elapsed_time_s"] for row in rows] == [0.0, 10.0, 25.0]
         assert rows[0]["acquisition"]["timestamp"].endswith("+0100")

@@ -235,7 +235,8 @@ class FitPage(CurveDropMixin, SplitterMemoryMixin, QWidget, FitPageView, FitRunM
             misfit = current and self.solution_caution()
             self.step_rail.set_state("results", "ok" if current and not misfit else "warn",
                                      tr("Needs attention") if misfit else
-                                     trf("{solutions} to compare", solutions=count_solutions(len(solutions)))
+                                     (tr("1 solution") if len(solutions) == 1 else
+                                      trf("{solutions} to compare", solutions=count_solutions(len(solutions))))
                                      if current else stale)
         else:
             self.step_rail.set_state("results", "pending", tr("After a fit"))

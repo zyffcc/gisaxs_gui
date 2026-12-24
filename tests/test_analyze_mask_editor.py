@@ -187,6 +187,7 @@ def test_q_rule_preview_cancel_clear_and_redo(page):
     assert page.tasks.wait() and page._mask_count > 0
     page.mask_cancel.click()
     assert not page.mask_apply.isVisible() and state.corrections.mask_shapes == ()
+    assert page.status_text() == "Mask edit cancelled: nothing was masked."  # not the preview's "press Apply"
     page.mask_preview.click()
     assert page.tasks.wait()
     page.mask_apply.click()

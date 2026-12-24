@@ -106,7 +106,7 @@ def test_the_series_table_copies_and_its_headers_are_short_with_the_full_name_on
     text = _ctrl_c(table)
     assert text.splitlines()[0].split("\t")[:4] == header[:4] and len(text.splitlines()) == 6
     path = series.save_table(str(tmp_path / "series.csv"))
-    first = open(path, encoding="utf-8").readline()
+    first = next(line for line in open(path, encoding="utf-8") if not line.startswith("#"))
     assert "1_Sphere_R_nm" in first  # the saved table names every value in full
     _close(series, single)
 

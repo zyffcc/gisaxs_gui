@@ -485,7 +485,8 @@ def test_the_saved_table_and_record_name_the_files_of_subfolders_apart(tmp_path,
     series.start()
     _wait(series)
     path = series.save_table(str(tmp_path / "two_runs.csv"))
-    files = [row["file"] for row in csv.DictReader(open(path, encoding="utf-8"))]
+    files = [row["file"] for row in csv.DictReader(line for line in open(path, encoding="utf-8")
+                                                   if not line.startswith("#"))]
     assert files == ["run_A/fit_input/frame_00001_fit_input.dat", "run_A/fit_input/frame_00002_fit_input.dat",
                      "run_B/fit_input/frame_00001_fit_input.dat", "run_B/fit_input/frame_00002_fit_input.dat"]
     record = json.loads((tmp_path / "two_runs.json").read_text(encoding="utf-8"))
@@ -531,7 +532,8 @@ def test_frames_of_subfolders_stay_apart_when_the_folder_is_reached_through_a_li
     _wait(series)
     assert names[2] in series.results_table.item(2, 0).toolTip()
     path = series.save_table(str(tmp_path / "linked.csv"))
-    assert [row["file"] for row in csv.DictReader(open(path, encoding="utf-8"))] == names
+    assert [row["file"] for row in csv.DictReader(line for line in open(path, encoding="utf-8")
+                                                  if not line.startswith("#"))] == names
     record = json.loads((tmp_path / "linked.json").read_text(encoding="utf-8"))
     assert [item["file"] for item in record["per_frame"]] == names
     series.dispose()
@@ -600,6 +602,10 @@ def test_a_series_is_named_by_the_folder_that_holds_it() -> None:
     assert series_name("/data/beamtime/sampleA/fit_input") == "beamtime · sampleA"
     assert series_name("/gimap_analysis/fit_input") == "gimap_analysis"  # nothing above it to name it by
     assert series_name("curves") == "curves" and series_name("") == ""
+    # a folder of Send Series to Fitting is named by its series, not by the folders the person chose for it
+    assert series_name("/data/out/exports/anneal_fitting/fit_input") == "anneal"
+    assert series_name("/data/anneal/gimap_analysis/anneal_fitting/fit_input") == "anneal"
+    assert series_name("/data/sampleA/gimap_analysis/second_fitting/fit_input") == "sampleA · second"
 
 
 def test_the_page_and_a_saved_trend_name_the_series_of_analyze(tmp_path, monkeypatch) -> None:

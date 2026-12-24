@@ -25,7 +25,7 @@ from src.gimap.app.presentation.i18n import tr, trf
 
 from src.gimap.shared import fit_names
 from src.gimap.shared.numbers import format_number
-from ...application.fit_quality import MISFITS, caution, solution_caution
+from ...application.fit_quality import MISFITS, POOR_FIT, UNFINISHED_FIT, caution, solution_caution
 from ...application.fit_uncertainty import NO_ORDER, disordered_distances, island_heights, rod_lengths
 from ...application.solution_export import (at_bound_paths, intervals_by_path, posterior_by_path,
                                               second_search_paths, sizeless_paths, unconstrained_paths)
@@ -73,6 +73,9 @@ def _three(value: float) -> str:
 ISLAND_HEIGHT = "Island height H = (H/R)·R, its ± from R and H/R with their correlation: {values}"
 HEIGHT_OPEN = "not determined"
 HEIGHT_AT_BOUND = "not determined (R or H/R at a bound)"
+HEIGHT_POOR = "not determined (poor fit)"
+"""The height of a fit whose χ²ᵣ is above 10 or that did not converge: the value of this fit follows in brackets,
+without ± (as Single analysis gives such a fit's values)."""
 
 
 ROD_LENGTH_OPEN = ("Length L of particle {n}: not determined. A curve from q_min = {q} nm⁻¹ shows the length of rods "
@@ -172,12 +175,14 @@ def spread_lines(model, lengths) -> list[str]:
     return lines
 
 
-def height_lines(heights) -> list[str]:
-    """The line of the islands' heights (``fit_uncertainty.island_heights``); a value not determined says so first."""
+def height_lines(heights, poor: bool = False) -> list[str]:
+    """The line of the islands' heights (``fit_uncertainty.island_heights``); a value not determined says so first,
+    also every value of a ``poor`` fit (χ²ᵣ above 10, not converged)."""
     parts = []
     for index, height, sigma, bound in heights:
-        if bound or not math.isfinite(sigma):
-            parts.append(f"{index + 1}: " + tr(HEIGHT_AT_BOUND if bound else HEIGHT_OPEN) + f" ({height:.3g} nm)")
+        if poor or bound or not math.isfinite(sigma):
+            words = HEIGHT_POOR if poor else HEIGHT_AT_BOUND if bound else HEIGHT_OPEN
+            parts.append(f"{index + 1}: " + tr(words) + f" ({height:.3g} nm)")
         else:
             parts.append(f"{index + 1}: {height:.4g} ± {sigma:.2g} nm")
     return [trf(ISLAND_HEIGHT, values="; ".join(parts))] if parts else []
@@ -481,6 +486,8 @@ class FitResultsMixin:
             show_line(self.step_intro["results"], "")  # the box below and the rail's “After a fit” say it
         else:
             origin = refined_text(session.refined_from, session.solutions) if session.result_is_current() else ""
+            if session.result_is_current():  # after Refine with the other coupling: what the first one gave
+                origin = "\n".join(filter(None, (origin, self.coupling_compared_text(result))))
             self.quality_label.setText(tr(
                 "{quality}\nlog RMSE {rmse} · {evaluations} evaluations · {seconds} s · {method}"
             ).format(quality=self._quality_text(result), rmse=f"{result.log_rmse:.3g}", evaluations=result.evaluations,
@@ -614,7 +621,8 @@ class FitResultsMixin:
         not determine says so first."""
         if not self.session.result_is_current():
             return []
-        return height_lines(island_heights(self.session.model, result))
+        return height_lines(island_heights(self.session.model, result),
+                            poor=caution(result) in (POOR_FIT, UNFINISHED_FIT))
 
     def _rod_lengths(self, result) -> list:
         """``fit_uncertainty.rod_lengths`` of the current fit (Physics and Methods, section 9.14)."""

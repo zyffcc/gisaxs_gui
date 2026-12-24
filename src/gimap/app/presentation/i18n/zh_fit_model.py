@@ -94,6 +94,7 @@ FIT_MODEL_ZH = {
         "H/R：没有基底时，反射系数 |r|、arg r 也一起拟合，并承担了高度的一部分效应，H/R 因而定得不准。请在"
         "<a href=\"grazing\">掠入射与基底</a>中选择基底，或同时拟合一条垂直切线（拟合 ▸ 多条曲线联合拟合…）。",
     "H/R is fitted from this cut (its angles and the substrate).": "H/R 由这条切线拟合（用它的角度和基底）。",
+    "not determined (poor fit)": "未确定（拟合不佳）",
     "Island height H = (H/R)·R, its ± from R and H/R with their correlation: {values}":
         "岛高 H = (H/R)·R，± 由 R、H/R 及其相关性给出：{values}",
     "not determined (R or H/R at a bound)": "未确定（R 或 H/R 到达边界）",
