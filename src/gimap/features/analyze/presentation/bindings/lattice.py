@@ -16,9 +16,10 @@ from src.gimap.shared.geometry.q_inverse import q_of_positions
 
 from ...application import GISAXS
 from ...application.lattice_overlay import FROM_RINGS_FITTED, FROM_RINGS_FITTED_BAND
-from ...application.lattice_overlay import (FROM_RINGS, FROM_RINGS_TENTATIVE, FROM_RINGS_TENTATIVE_SET, NO_GEOMETRY,
-                                            LatticeOverlay, LatticeSetup, cut_marks, cut_spans, lattice_overlay,
-                                            setup_from_cut, setup_from_rings)
+from ...application.lattice_overlay import (FROM_CUT_MAXIMUM, FROM_RINGS, FROM_RINGS_TENTATIVE,
+                                            FROM_RINGS_TENTATIVE_SET, NO_GEOMETRY, LatticeOverlay, LatticeSetup,
+                                            cut_marks, cut_spans, lattice_overlay, setup_from_cut, setup_from_maximum,
+                                            setup_from_rings)
 from ...application.lattice_refine import LatticeFit, refine_lattice
 from ...domain.crystal import REFLECTED, TRANSMITTED
 from ...domain.mesophase_lattice import BY_KEY, RING, ROD
@@ -169,19 +170,27 @@ class LatticeMixin:
 
     def _lattice_start_from_cut(self, dialog) -> None:
         """At the first opening, with nothing chosen yet: the rings Results indexed on the frame, else the structure
-        and d₁ the frame's horizontal cut names."""
+        and d₁ the frame's horizontal cut names. A cut that names no structure gives d₁ from its maximum, and nothing
+        is drawn until the person chooses the structure (``LatticeDialog.await_choice``): the marks of a structure
+        the frame does not name would look like a finding."""
         analysis = self.view_model.state.analysis
         if self.lattice_setup != LatticeSetup() or analysis is None or analysis.kind != GISAXS:
             return
         report = self.model_free_panel.report_of(analysis) if hasattr(self, "model_free_panel") else None
         started = setup_from_rings((getattr(report, "rod_ring", None) or {}).get("rings"), self.lattice_setup)
+        reduction = getattr(analysis, "reduction", None)
+        horizontal = reduction.curve("horizontal") if reduction is not None else None
         if started is None:
-            reduction = getattr(analysis, "reduction", None)
-            started = setup_from_cut(reduction.curve("horizontal") if reduction is not None else None,
-                                     self.lattice_setup)
+            started = setup_from_cut(horizontal, self.lattice_setup)
         if started is not None:
             self.lattice_setup = started[0]
             dialog.start_from_cut(*started)
+            return
+        maximum = setup_from_maximum(horizontal, self.lattice_setup)
+        if maximum is not None:
+            self.lattice_setup = maximum[0]
+            dialog.start_from_cut(*maximum, FROM_CUT_MAXIMUM)
+        dialog.await_choice()
 
     def _lattice_follow_rings(self, analysis) -> None:
         """New numbers of the frame shown (the film's αc set, say): a window still on the rings it started from, or on
@@ -190,7 +199,7 @@ class LatticeMixin:
         if dialog is None or analysis is None or analysis is not self.view_model.state.analysis:
             return
         if (dialog.origin_banner() not in (FROM_RINGS, FROM_RINGS_TENTATIVE, FROM_RINGS_TENTATIVE_SET,
-                                           FROM_RINGS_FITTED, FROM_RINGS_FITTED_BAND)
+                                           FROM_RINGS_FITTED, FROM_RINGS_FITTED_BAND, FROM_CUT_MAXIMUM)
                 and dialog.setup() != LatticeSetup()):
             return
         report = self.model_free_panel.report_of(analysis)

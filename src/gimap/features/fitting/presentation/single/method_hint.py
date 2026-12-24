@@ -12,7 +12,7 @@ from typing import Optional
 from src.gimap.app.presentation.i18n import tr, trf
 
 from ...application.single_fit import ONE_CURVE_METHODS, TOO_FEW_FOR_FREE
-from ...application.fit_quality import missed_peak, other_coupling, with_coupling, with_structure_from_peak
+from ...application.fit_quality import lost_peak, missed_peak, other_coupling, with_coupling, with_structure_from_peak
 from ...application.single_predict import predict_knows
 from .predict import MISSING
 from ..views.step_widgets import show_line
@@ -75,6 +75,9 @@ POOR_NEXT_SEARCHED = "Next: check the model (particle shape, structure factor) a
 POOR_NEXT_PEAK = ("Next: the curve has a peak near q = {q} nm⁻¹ (2π/q = {d} nm) that the model misses: turn on S(q), "
                   "the interference between neighbours, and Refine; the button starts the distance from the peak.")
 TURN_ON_SQ = "Turn On S(q) and Refine"
+POOR_NEXT_LOST_PEAK = ("Next: the curve has a peak near q = {q} nm⁻¹ (2π/q = {d} nm) that the fitted S(q) does not "
+                       "reproduce: the distance started too far from it. Start the distance from the peak and Refine.")
+START_FROM_PEAK = "Start Distance from the Peak and Refine"
 POOR_NEXT_COUPLING = ("Next: the sizes spread, and the curve near and below the interference peak depends on how they "
                       "sit among their neighbours (Model ▸ Coupling). This fit takes {current}; Refine with {other} "
                       "and compare χ²ᵣ.")
@@ -84,7 +87,8 @@ REFINE_WITH = "Refine with {coupling}"
 COUPLING_COMPARED = "With {coupling} the same model fitted with χ²ᵣ {chi2} (Undo returns to that fit)."
 """What to try after a poor fit (``poor_fit_next``): a fit from the start values of Model (Refine, Search) is best
 followed by the network's proposals; after them (also a Refine of a proposal), a peak the model misses without S(q)
-(``fit_quality.missed_peak``), the other coupling of sizes that spread (``fit_quality.other_coupling``; once per
+(``fit_quality.missed_peak``) or with it (``fit_quality.lost_peak``: the distance restarted from the peak), the other
+coupling of sizes that spread (``fit_quality.other_coupling``; once per
 model: after it, its χ²ᵣ is shown with the new fit, ``coupling_compared_text``), or else the model itself."""
 
 
@@ -107,6 +111,10 @@ class MethodHintMixin:
         if peak is not None:
             return (trf(POOR_NEXT_PEAK, q=f"{peak:.3g}", d=f"{2 * math.pi / peak:.3g}"),
                     (tr(TURN_ON_SQ), lambda: self._structure_after_poor_fit(peak)))
+        lost = lost_peak(self.session.model, data) if data is not None else None
+        if lost is not None:
+            return (trf(POOR_NEXT_LOST_PEAK, q=f"{lost:.3g}", d=f"{2 * math.pi / lost:.3g}"),
+                    (tr(START_FROM_PEAK), lambda: self._structure_after_poor_fit(lost)))
         other = other_coupling(self.session.model)
         if other is not None and not self.coupling_compared_text(result):
             current = "da" if other == "lma" else "lma"

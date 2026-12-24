@@ -105,7 +105,9 @@ class LatticeDialog(QDialog, LatticeView):
         self._applied = False
         self._applied_values: tuple = ()
         self.set_setup(setup or LatticeSetup())
+        self.structure_combo.currentIndexChanged.connect(self._chosen)
         self.structure_combo.currentIndexChanged.connect(self._edited)
+        self.show_check.toggled.connect(self._show_toggled)
         for spin in (self.spacing_spin, self.scale_spin, self.critical_spin):
             spin.valueChanged.connect(self._edited)
         for check in (self.transmitted_check, self.reflected_check, self.show_check):
@@ -134,6 +136,7 @@ class LatticeDialog(QDialog, LatticeView):
         self.reflected_check.setChecked(setup.reflected)
         del blockers
         self._enable()
+        self._chosen()
 
     _origin: Optional[tuple] = None
     """The structure, d₁ and αc set from the frame, the values of the banner and the banner."""
@@ -158,7 +161,7 @@ class LatticeDialog(QDialog, LatticeView):
         if not shown:
             self._origin = None
         values = dict(self._origin[1]) if shown else {}
-        if shown:
+        if shown and "structure" in values:
             values["structure"] = tr(values["structure"])
         self.origin_label.setText(trf(self._origin[2], **values) if shown else "")
         self.origin_label.setVisible(shown)
@@ -172,6 +175,23 @@ class LatticeDialog(QDialog, LatticeView):
     def shown(self) -> bool:
         """Whether the positions are drawn on the image and the cuts."""
         return self.show_check.isChecked()
+
+    _awaiting = False
+    """Opened on a frame that names no structure: Show stays unticked until a structure is chosen."""
+
+    def await_choice(self) -> None:
+        """Untick Show on the image and the cuts until a structure is chosen: in the list, or set as a whole
+        (``set_setup``: the rings Results finds later, a refined fit). Ticking Show ends the wait too."""
+        self.show_check.setChecked(False)
+        self._awaiting = True
+
+    def _chosen(self, *_args) -> None:
+        if self._awaiting:
+            self._awaiting = False
+            self.show_check.setChecked(True)
+
+    def _show_toggled(self, _checked: bool) -> None:
+        self._awaiting = False
 
     def _enable(self) -> None:
         """The contraction for lattices with spots; T and R for structures with spots or sheets (a rod has no

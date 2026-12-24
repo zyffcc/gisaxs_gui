@@ -367,6 +367,16 @@ METHODS_ZH = {
     "The particle terms were evaluated at the q_z of the cut in the Born approximation (αi = {alpha_i}°, "
     "αf = {alpha_f}°, λ = {wavelength} nm).":
         "粒子项在切线的 q_z 处按玻恩近似计算（αi = {alpha_i}°，αf = {alpha_f}°，λ = {wavelength} nm）。",
+    "The substrate and the reflection coefficient do not change the fitted curve: {reasons}.":
+        "基底和反射系数不改变拟合曲线：{reasons}。",
+    "For some particle terms the substrate does not change the curve: {reasons}.":
+        "对部分粒子项，基底不改变曲线：{reasons}。",
+    "the form factor of cylinders standing upright separates into a q_y and a q_z factor, so every scattering path has the same q_y dependence along a horizontal cut and changes only the scale":
+        "竖直圆柱的形状因子分解为 q_y 因子和 q_z 因子的乘积，所以沿水平切线每条散射路径对 q_y 的依赖都相同，只改变强度标度",
+    "randomly oriented cylinders are averaged over their orientations at one q_z for the whole cut, without the reflected paths":
+        "随机取向圆柱在整条切线的同一个 q_z 上做取向平均，不含经基底反射的路径",
+    "core–shell spheres are evaluated at q_z = 0, without the reflected paths":
+        "核壳球在 q_z = 0 处计算，不含经基底反射的路径",
     "The particle terms include the direct and the substrate-reflected exit beam (αi = {alpha_i}°, "
     "αf = {alpha_f}°, λ = {wavelength} nm, reflection coefficient |r| = {reflection}, arg r = {phase} rad).":
         "粒子项包含直接出射的光束和经基底反射的出射光束（αi = {alpha_i}°，αf = {alpha_f}°，λ = {wavelength} nm，"

@@ -1656,6 +1656,19 @@ the end of this version before you update.
   of the frame are left out of the shadow: GISAXS stops are discs and rods across the rows; the arm of a stop held
   from the side, a thin bar with scattering above and below it, is kept. **Cancel** under a mask preview says that
   nothing was masked (*Physics and Methods* 4.5).
+- **The beam-stop check looks only on the plane of incidence at grazing incidence.** A stop holds the direct or the
+  specular beam; the dim strip just above the horizon between the specular rod and a Bragg rod of an ordered film
+  is no longer offered as a beam stop (*Physics and Methods* 4.5).
+- **A film's thickness fringe is not taken for the specular spot.** With the reflected beam behind a stop, the
+  brightest fringe on the rod at q_y = 0 no longer gives a frame estimate of αi: a maximum with neighbours of a
+  similar strength at even distances is one of a series of fringes (*Physics and Methods* 2.3).
+- **Saved I(q) plots: labels on their own lines, no strip for a lattice.** A reflection's label stands on its dashed
+  line, so it is not read as the label of the line beside it; the reflections of the Lattice window, which have no
+  intensities, are no longer repeated as sticks of one height in a strip under the curve.
+- **Previous results expired names αi** when only the incidence angle was changed after the automatic analysis.
+- **Lattice starts from the cut's maximum when the cut names no structure.** d₁ is then 2π/q* of that maximum, and
+  nothing is drawn until you choose the structure: the window no longer shows the marks of a structure the frame
+  does not name.
 - **Send to Fitting writes to the export folder.** Send to Fitting, Send Both Cuts and the save dialogs start in the
   folder Export writes to: `gimap_analysis` beside the data unless you chose another (User Manual 5.8).
 - **Fit Peaks in a Window says when other reflections lie under a peak.** When another reflection of the phases shown
@@ -2975,6 +2988,19 @@ the end of this version before you update.
   near and below the interference peak, and which one a sample follows is not known beforehand. After the refinement, the
   result line gives the χ²ᵣ of the first coupling; **Undo** returns to that fit. After **Search the ranges** the
   line no longer suggests it.
+- **A peak lost with S(q) on is named.** When a fit with S(q) washed the interference peak out (σnn/D 0.5 or more,
+  or the distance at a bound), the line under the poor fit names the peak and **Start Distance from the Peak and
+  Refine** starts the distance from it again (*Physics and Methods* 9.8).
+- **The substrate does not change the fit of upright cylinders, and the texts say so.** An upright cylinder's form
+  factor separates into a q_y and a q_z factor, so along a horizontal cut every scattering path changes only its
+  scale: the substrate and the reflection coefficient do not change its fit (with **DA** and a height spread they
+  change its coherent share). For such a model the Methods say so instead of naming the reflected beam, the fit report leaves out the line on spheres, and the automatic analysis no longer suggests
+  running again without the substrate after a poor fit. The cut note of the Fit step reads *spheres: two paths,
+  reflection fitted*.
+- **A beam tail wider than the first point is named.** When the fitted tail's width w is above the first fitted
+  point and the tail gives more than 10 % of the model at twice that q, Results and the fit report say so: such a
+  tail can take up scattering of the particles (a spread of sizes, large clusters) and leave wrong values with a
+  good χ²ᵣ. Fix Tail w at the first point or below, Refine and compare (*Physics and Methods* 9.6).
 - **The island height of a poor fit is not determined** (χ²ᵣ above 10, or not converged): Fitting and **Fit Several
   Curves Together** give it as *not determined (poor fit)* with the fitted value in brackets, without ±.
 - **The table of every frame of a series starts with `#` lines**: the frames and their folder, the frames whose fit

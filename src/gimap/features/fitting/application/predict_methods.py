@@ -30,7 +30,7 @@ from src.gimap.shared.methods_text import Listing, Phrase, render
 from src.gimap.shared.numbers import format_number
 
 from ..domain.fit_edges import bound_side
-from ..domain.fit_model import grazing, parameter_info
+from ..domain.fit_model import grazing, parameter_info, reflected_paths
 from .fit_methods import (
     AT_END, CHECK_FIRST, DIAMETER_FAMILIES, FAMILY_WORDS, LOWER_END, NAMED_VALUE, NO_ORDER_SAID, NOT_DETERMINED,
     NOT_SAID, OBJECTIVE_LOG, OBJECTIVE_SIGMA, POOR_STATED, RESULTS_ONE, RESULTS_POPULATION, RESULTS_QUALITY,
@@ -225,7 +225,7 @@ def methods_sentences(solution, data, *, shape: str = "", sigma_estimated: bool 
     sentences = _curve_sentences(model, _fitted(data, q_min), curve, side, excluded)
     sentences += _model_sentences(model) + _geometry_sentences(model) + _resolution_sentences(model)
     geometry = grazing(model)
-    if geometry is not None and getattr(geometry, "mode", "") == "two_path":
+    if geometry is not None and getattr(geometry, "mode", "") == "two_path" and reflected_paths(model):
         sentences.append(Phrase(FREE_REFLECTION))
     if shape:
         sentences.append(Phrase(PROPOSED_SHAPE, {"shape": Phrase(FAMILY_WORDS.get(shape, shape))}))

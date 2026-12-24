@@ -389,9 +389,9 @@ def draw_curves(axes, curves, *, log_y: bool = True, log_x: bool = False, sides=
         if sticks is not None:
             limits = axes.get_xlim()
             inside = [mark for mark in marks if min(limits) <= float(mark[1]) <= max(limits)]
-            _draw_sticks(sticks, inside, [color for _name, color in mark_names])
+            _draw_sticks(sticks, [mark for mark in inside if _weighed(mark)], [color for _name, color in mark_names])
             axes.set_xlim(limits)  # (the curves' range, as on the plot)
-            _draw_marks(axes, [mark for mark in inside if mark[2]], legend_pt)
+            _draw_marks(axes, [mark for mark in inside if mark[2] or not _weighed(mark)], legend_pt)
             axes.tick_params(labelbottom=False)
         else:
             _draw_marks(axes, marks, legend_pt)
@@ -442,15 +442,21 @@ MARK_LEVELS = 3
 """Rows of labels along the top of a plot: a label with no room in a row goes in the next one below."""
 
 
+def _weighed(mark) -> bool:
+    """Whether a mark ``(colour, x, label[, intensity])`` gives an intensity: a phase's reflection, drawn as a stick
+    under the curves; a lattice's positions give none and are lines only."""
+    return len(mark) > 3 and mark[3] is not None
+
+
 def _draw_marks(axes, marks, font_pt: float) -> None:
     """The dashed lines of ``draw_curves``'s ``marks``; the x range stays the curves' (as on the plot). A label written
-    along its line at the top, left of the line or, where a label already stands there, right of it; with neither
-    side free it goes in the next row below the labels in its way, and with every row taken it is left out (its line
-    stays)."""
+    along its line at the top, on the line over the plot's ground, so that it is not read as the label of a line
+    beside it; where a label already stands there it goes in the next row below the labels in its way, and with every
+    row taken it is left out (its line stays)."""
     limits = axes.get_xlim()
     low, high = min(limits), max(limits)
     size = max(4, font_pt - 1)
-    width = 1.25 * size * axes.figure.dpi / 72.0  # (a rotated label's width in pixels: one line of text)
+    half = 0.8 * size * axes.figure.dpi / 72.0  # (half a rotated label's width in pixels, with its ground)
     rows: list[list[tuple[float, float, int]]] = [[] for _ in range(MARK_LEVELS)]
     for color, x, text, *_rest in sorted(marks, key=lambda mark: float(mark[1])):
         if not low <= float(x) <= high:
@@ -459,29 +465,27 @@ def _draw_marks(axes, marks, font_pt: float) -> None:
         if not text:
             continue
         at = axes.transData.transform((float(x), 0.0))[0]
-        place = _free_place(rows, at, width)
-        if place is None:
+        span = (at - half, at + half)
+        level = _free_row(rows, *span)
+        if level is None:
             continue
-        level, side = place
-        drop = 2.0 + sum(max(n for lo, hi, n in rows[above] if hi > at - width and lo < at + width) * 0.6 * size + 4.0
+        drop = 2.0 + sum(max(n for lo, hi, n in rows[above] if hi > span[0] and lo < span[1]) * 0.6 * size + 4.0
                          for above in range(level))
-        span = (at - width, at) if side < 0 else (at, at + width)
         rows[level].append((*span, len(str(text))))
         label = axes.annotate(text, xy=(float(x), 1.0), xycoords=("data", "axes fraction"),
-                              xytext=(1.5 * side, -drop), textcoords="offset points", rotation=90,
-                              ha="right" if side < 0 else "left", va="top", color=color, fontsize=size,
-                              annotation_clip=True, clip_on=True)
+                              xytext=(0.0, -drop), textcoords="offset points", rotation=90, ha="center", va="top",
+                              color=color, fontsize=size, annotation_clip=True, clip_on=True, zorder=3,
+                              bbox={"boxstyle": "square,pad=0.15", "facecolor": axes.get_facecolor(),
+                                    "edgecolor": "none"})
         label.set_in_layout(False)  # (a label longer than a short panel is cut at its frame, not shrinking the panel)
     axes.set_xlim(limits)
 
 
-def _free_place(rows, at: float, width: float):
-    """The first row, and side of the line (-1 left, 1 right), where a label at pixel ``at`` overlaps none."""
+def _free_row(rows, lo: float, hi: float):
+    """The first row where a label over the pixels ``lo``–``hi`` overlaps none (``None``: every row taken)."""
     for level, row in enumerate(rows):
-        for side in (-1, 1):
-            lo, hi = (at - width, at) if side < 0 else (at, at + width)
-            if all(hi <= left or lo >= right for left, right, _n in row):
-                return level, side
+        if all(hi <= left or lo >= right for left, right, _n in row):
+            return level
     return None
 
 
@@ -495,8 +499,9 @@ LEGEND_BELOW = 3.8
 
 def curve_axes(figure, cell, marks):
     """The axes of a curve plot in ``cell`` (a grid cell; ``None``: the whole figure) and, when ``marks`` holds
-    reflections, a strip under it sharing x for their sticks, one row per phase (``None`` without)."""
-    rows = len({mark[0] for mark in marks}) if marks else 0
+    reflections with intensities (``_weighed``), a strip under it sharing x for their sticks, one row per phase
+    (``None`` without)."""
+    rows = len({mark[0] for mark in marks if _weighed(mark)}) if marks else 0
     axes = figure.add_subplot(cell) if cell is not None else figure.add_subplot()
     if not rows:
         return axes, None

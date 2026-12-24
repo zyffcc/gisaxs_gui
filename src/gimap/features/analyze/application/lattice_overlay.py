@@ -12,7 +12,7 @@ the q_y–q_z map; the intensities, which depend on the particles' form factor, 
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Optional
 
 import numpy as np
@@ -44,6 +44,8 @@ VACUUM = ("αc = 0 (vacuum): give the film's αc here, or tick Mask & correction
 NONE_ON_FRAME = "None of these reflections lies on the frame: check d₁ (in nm) and the structure."
 FROM_CUT = ("Set from the horizontal cut of this frame, taking the standing orientation (compare the rods with the "
             "image): {structure}, d₁ = 2π/q₁ = {d} nm.")
+FROM_CUT_MAXIMUM = ("The horizontal cut of this frame names no structure: d₁ = 2π/q* = {d} nm from its maximum. "
+                    "Choose the structure: its reflections are then drawn on the image and the cuts.")
 STANDING = {"hexagonal": CYLINDERS_STANDING, "lamellae": LAMELLAE_STANDING}
 """The structures an in-plane (horizontal) cut names alone, as they stand on the substrate: the cut holds the
 reflections normal to it. Cubic reflections in that cut depend on the plane parallel to the substrate, which the cut
@@ -401,6 +403,21 @@ def setup_from_cut(curve, setup: LatticeSetup) -> Optional[tuple[LatticeSetup, d
                            setup.reflected, setup.critical_angle_deg)
     return started, {"structure": BY_KEY[started.structure].name, "d": f"{d1:.4g}"}
 
+def setup_from_maximum(curve, setup: LatticeSetup) -> Optional[tuple[LatticeSetup, dict]]:
+    """``setup`` with d₁ = 2π/q* of the resolved maximum of the frame's horizontal cut ``curve`` (its structure kept:
+    one maximum does not name one) and the values of ``FROM_CUT_MAXIMUM``; ``None`` without such a maximum."""
+    if curve is None or curve.is_empty:
+        return None
+    try:
+        spacing = cut_spacing(curve.x, curve.intensity, curve.sigma, curve.pixels).spacing
+    except ValueError:
+        return None
+    if spacing is None or spacing.kind != "maximum" or not (math.isfinite(spacing.q) and spacing.q > 0):
+        return None
+    d1 = 2.0 * math.pi / spacing.q / 10.0
+    return replace(setup, d1_nm=round(d1, 3)), {"d": f"{d1:.4g}"}
+
+
 def setup_from_rings(rings: Optional[dict], setup: LatticeSetup) -> Optional[tuple[LatticeSetup, dict, str]]:
     """``setup`` with the rings of the frame's Results (``rod_ring["rings"]`` of the GISAXS report): their structure
     in every orientation, d₁ = 2π/q₁ and the αc they were indexed at, the values of the banner and the banner
@@ -432,5 +449,5 @@ __all__ = [
     "FROM_CUT", "FROM_RINGS", "FROM_RINGS_TENTATIVE", "FROM_RINGS_TENTATIVE_SET", "RING", "RINGS_TABLE", "cut_marks",
     "FROM_RINGS_FITTED", "FROM_RINGS_FITTED_BAND",
     "cut_spans",
-    "lattice_overlay", "setup_from_cut", "setup_from_rings",
+    "lattice_overlay", "setup_from_cut", "setup_from_maximum", "setup_from_rings", "FROM_CUT_MAXIMUM",
 ]

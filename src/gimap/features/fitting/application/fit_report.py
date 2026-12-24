@@ -10,11 +10,13 @@ import html
 import math
 from datetime import datetime, timezone
 
+import numpy as np
+
 from src.gimap.shared import fit_names
 from src.gimap.shared.numbers import format_number
 
 from .solution_export import composition_of, intervals_by_path, posterior_by_path
-from ..domain.fit_model import INFO, SIZE_LAWS
+from ..domain.fit_model import INFO, SIZE_LAWS, reflected_paths
 from .fit_uncertainty import (
     NO_ORDER,
     disordered_distances,
@@ -25,7 +27,9 @@ from .fit_uncertainty import (
     parameter_name,
     strong_pairs,
     tail_flags,
+    tail_reach,
     TAIL_CAUTION,
+    TAIL_REACH_NOTE,
     sensitive_tail_errors,
     undetermined,
 )
@@ -103,7 +107,8 @@ def blocks(model, data, curve, *, side: str, q_range, result, excluded=(), solut
         if size["R_number_mean_nm"] is not None:
             items.append(f"Number mean radius {format_number(size['R_number_mean_nm'])} nm, "
                          f"relative standard deviation {format_number(size['sigma_R_number_rel'])}")
-    items.append(f"Spheres: {record['sphere_model']}")
+    if reflected_paths(model):  # the curve of the others does not depend on the paths (``has_reflected_paths``)
+        items.append(f"Spheres: {record['sphere_model']}")
     items.append("Contact: " + ("particles do not overlap (D ≥ 2R, R_HS ≥ R)" if model.contact else "off"))
     links = describe_links(model)
     items.append("Links and constraints: " + ("; ".join(links) if links else "none"))
@@ -183,9 +188,23 @@ def blocks(model, data, curve, *, side: str, q_range, result, excluded=(), solut
         notes += [NO_ORDER.format(name=parameter_name(path)) for path in disordered_distances(result.model, result)]
         if sensitive_tail_errors(result):
             notes.append(TAIL_CAUTION)
+        reach = tail_reach(result.model, _first_point(data))
+        if math.isfinite(reach):
+            notes.append(TAIL_REACH_NOTE.format(**reach_values(result.model, _first_point(data), reach)))
         if notes:
             out += [("h2", "Warnings"), ("ul", notes)]
     return out
+
+
+def _first_point(data) -> float:
+    q = np.abs(np.asarray(getattr(data, "q", ()), float)) if data is not None else np.zeros(0)
+    q = q[np.isfinite(q) & (q > 0)]
+    return float(q.min()) if q.size else math.nan
+
+
+def reach_values(model, q_min: float, share: float) -> dict:
+    """The numbers of ``TAIL_REACH_NOTE``: the tail's width, the first point (nm⁻¹) and its share (%)."""
+    return {"width": f"{model.globals['res_width'].value:.3g}", "q_min": f"{q_min:.3g}", "share": f"{100 * share:.0f}"}
 
 
 def render(parts: list, fmt: str = "markdown") -> str:
@@ -274,5 +293,5 @@ def format_of(path, default: str = "markdown") -> str:
     return "markdown" if name.endswith((".md", ".markdown")) else default
 
 
-__all__ = ["FORMATS", "blocks", "format_of", "render", "report", "suffix"]
+__all__ = ["FORMATS", "blocks", "format_of", "reach_values", "render", "report", "suffix"]
 

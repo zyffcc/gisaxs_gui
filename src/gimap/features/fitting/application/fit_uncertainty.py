@@ -38,11 +38,16 @@ renumbered = fit_links.renumbered
 with_inequalities = fit_links.with_inequalities
 undetermined = beam_tail.undetermined
 tail_flags = beam_tail.tail_flags
+tail_reach = beam_tail.tail_reach
 DIFFUSE = beam_tail.DIFFUSE
 sensitive_tail_errors = beam_tail.sensitive_tail_errors
 TAIL_CAUTION = ("Beam tail amplitude is at its zero bound. Errors can depend on the starting shape of the tail. "
                 "Check the χ² profile or compare fits from different starting values.")
 flagged = beam_tail.flagged
+TAIL_REACH_NOTE = ("The beam tail is wider than the first point (w = {width} nm⁻¹, first point {q_min} nm⁻¹) and gives "
+                   "{share} % of the model at twice that q: it can take up scattering of the particles (a spread of "
+                   "sizes, large clusters). Fix w at {q_min} nm⁻¹ or below, Refine, and compare χ²ᵣ and the values.")
+"""``beam_tail.tail_reach``: said in the Results step and the report."""
 
 
 def parameter_label(model: FitModel, path: tuple) -> str:
@@ -187,5 +192,5 @@ __all__ = [
     "Expression", "Inequality", "Profile", "chi2_profile", "correlation", "describe_links", "flagged",
     "interference_label", "island_heights", "rod_lengths", "link_names", "linked", "parameter_label",
     "parameter_name", "profile_values", "prune_links", "renumbered", "strong_pairs", "tail_flags",
-    "uncertainty_record", "undetermined", "with_inequalities",
+    "TAIL_REACH_NOTE", "tail_reach", "uncertainty_record", "undetermined", "with_inequalities",
 ]

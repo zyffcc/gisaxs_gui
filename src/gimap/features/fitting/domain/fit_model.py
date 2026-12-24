@@ -67,6 +67,12 @@ FAMILIES = {
     "hemispheroid": ("Hemispheroid", ("R", "sigma_R", "aspect")),
     "lying_cylinder": ("Lying cylinder", ("R", "sigma_R", "L", "sigma_L")),
 }
+PATH_FAMILIES = ("sphere", "hemispheroid", "lying_cylinder")
+"""The families whose amplitude sums over the scattering paths of a horizontal cut (``Geometry.sphere_terms``): the
+substrate and the reflection coefficient change their curve. An upright cylinder's form factor separates into a q_y
+and a q_z factor, so along the cut every path only changes its scale (unless its height spread enters the DA:
+``has_reflected_paths``); random cylinders are orientation-averaged at one q_z for the whole cut and core–shell
+spheres evaluated at q_z = 0, without the paths."""
 NETWORK_FAMILIES = ("sphere", "cylinder", "vertical_cylinder")
 """The families of Predict parameters; the others are for Refine and Search (``model_library``)."""
 MANUAL_NAMES = {"sphere": "Sphere", "cylinder": "Cylinder", "vertical_cylinder": "Vertical Cylinder"}
@@ -316,6 +322,21 @@ def _cached(cache: Optional[dict], key: tuple, compute):
     return cache[key]
 
 
+def has_reflected_paths(component: Component) -> bool:
+    """Whether the cut's reflected paths change the curve of ``component``: a family of ``PATH_FAMILIES``, or an
+    upright cylinder with a height spread in the DA, whose coherent share is averaged over the paths
+    (``upright_height_coherence``)."""
+    if component.family in PATH_FAMILIES:
+        return True
+    return (component.family == "vertical_cylinder" and component.heights and component.coupling == "da"
+            and bool(component.structure) and component.value("sigma_h") > 0)
+
+
+def reflected_paths(model: FitModel) -> bool:
+    """Whether the cut's reflected paths change the curve of a component of ``model`` (``has_reflected_paths``)."""
+    return any(has_reflected_paths(component) for component in model.components)
+
+
 def grazing(model: FitModel):
     """The geometry of the cut's spheres: None for the effective interface (q_z = 0), the Born term or the two paths
     (``Geometry``); with a known substrate and both angles, the four-term DWBA on it. A vertical cut: its
@@ -562,7 +583,7 @@ def model_from_dict(data: Mapping) -> FitModel:
 
 __all__ = [
     "BASE_GLOBALS", "COUPLINGS", "CURVE_SCALES", "DEFAULT_INTERFERENCE", "DEFAULT_LAW", "DIFFUSE", "FAMILIES",
-    "INTERFERENCES", "NETWORK_FAMILIES",
+    "INTERFERENCES", "NETWORK_FAMILIES", "PATH_FAMILIES", "has_reflected_paths", "reflected_paths",
     "RESOLUTION", "GLOBALS", "GRAZING", "INFO", "LEGACY_LAWS",
     "LINEAR", "SIZE_LAWS", "Component", "FitModel", "Parameter", "ParameterInfo", "component_form", "evaluate",
     "grazing", "intensity_size", "number_size", "qz_plus_r", "sigma_nn_over_d", "from_manual", "model_from_dict",

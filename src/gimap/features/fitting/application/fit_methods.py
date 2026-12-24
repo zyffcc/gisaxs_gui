@@ -23,7 +23,7 @@ from src.gimap.shared.version import REPOSITORY_URL, SOFTWARE
 from ..domain.beam_tail import undetermined
 from ..domain.fit_edges import bound_side
 from ..domain.fit_engine import log_rmse
-from ..domain.fit_model import grazing, parameter_info
+from ..domain.fit_model import grazing, has_reflected_paths, parameter_info, reflected_paths
 from ..domain.fit_profile import ONE_SIDED_95
 from ..domain.vertical_cut import VerticalCut
 from .fit_quality import MISFITS, POOR_CHI2, POOR_FIT, PRECISE_DATA, SYSTEMATIC_FIT, caution, precise_data
@@ -68,6 +68,16 @@ BORN = ("The particle terms were evaluated at the q_z of the cut in the Born app
         "αf = {alpha_f}°, λ = {wavelength} nm).")
 TWO_PATH = ("The particle terms include the direct and the substrate-reflected exit beam (αi = {alpha_i}°, "
             "αf = {alpha_f}°, λ = {wavelength} nm, reflection coefficient |r| = {reflection}, arg r = {phase} rad).")
+NO_REFLECTED_PATH = "The substrate and the reflection coefficient do not change the fitted curve: {reasons}."
+SOME_WITHOUT_PATH = "For some particle terms the substrate does not change the curve: {reasons}."
+NO_PATH_WORDS = {
+    "vertical_cylinder": ("the form factor of cylinders standing upright separates into a q_y and a q_z factor, so "
+                          "every scattering path has the same q_y dependence along a horizontal cut and changes only "
+                          "the scale"),
+    "cylinder": ("randomly oriented cylinders are averaged over their orientations at one q_z for the whole cut, "
+                 "without the reflected paths"),
+    "core_shell_sphere": "core–shell spheres are evaluated at q_z = 0, without the reflected paths"}
+"""Why the substrate does not change the curve of a component (``has_reflected_paths`` false), said in the Methods."""
 DWBA = ("The particle terms were calculated in the four-term distorted-wave Born approximation (DWBA) on {substrate} "
         "(αi = {alpha_i}°, αf = {alpha_f}°, λ = {wavelength} nm).")
 DWBA_YONEDA = ("The particle terms were calculated in the four-term distorted-wave Born approximation (DWBA) on "
@@ -239,14 +249,21 @@ def _geometry_sentences(model) -> list:
     angles = {"alpha_i": _g(geometry.alpha_i_deg), "wavelength": _g(geometry.wavelength_nm)}
     if geometry.alpha_f_deg is not None:
         angles["alpha_f"] = _g(geometry.alpha_f_deg)
-    if geometry.mode == "dwba":
-        template = DWBA if geometry.alpha_f_deg is not None else DWBA_YONEDA
-        return [Phrase(template, {**angles, "substrate": geometry.substrate_label or Phrase(THE_SUBSTRATE)})]
+    if geometry.mode in ("dwba", "two_path"):
+        families = dict.fromkeys(component.family for component in model.components
+                                 if not has_reflected_paths(component))
+        reasons = Listing(tuple(Phrase(NO_PATH_WORDS[family]) for family in families if family in NO_PATH_WORDS))
+        if not reflected_paths(model) and reasons.items:
+            return [Phrase(NO_REFLECTED_PATH, {"reasons": reasons})]
+        without = [Phrase(SOME_WITHOUT_PATH, {"reasons": reasons})] if reasons.items else []
+        if geometry.mode == "dwba":
+            template = DWBA if geometry.alpha_f_deg is not None else DWBA_YONEDA
+            return [Phrase(template, {**angles, "substrate": geometry.substrate_label or Phrase(THE_SUBSTRATE)})
+                    ] + without
+        return [Phrase(TWO_PATH, {**angles, "reflection": _g(geometry.refl_amp, 3),
+                                  "phase": _g(geometry.refl_phase, 3)})] + without
     if geometry.mode == "born":
         return [Phrase(BORN, angles)]
-    if geometry.mode == "two_path":
-        return [Phrase(TWO_PATH, {**angles, "reflection": _g(geometry.refl_amp, 3),
-                                  "phase": _g(geometry.refl_phase, 3)})]
     return [Phrase(EIA)]
 
 
@@ -467,7 +484,7 @@ NEUTRAL = (NAMED_VALUE, HEIGHT, DIAMETER)
 TEMPLATES = tuple(dict.fromkeys(
     [value for name, value in globals().items() if name.isupper() and isinstance(value, str)
      and name not in ("REPOSITORY_URL", "SOFTWARE", "SENTENCES") and value not in NEUTRAL]
-    + [text for table in (HALVES, FAMILY_WORDS, SIZE_WORDS, INTERFERENCE_WORDS, COUPLING_WORDS)
+    + [text for table in (HALVES, FAMILY_WORDS, SIZE_WORDS, INTERFERENCE_WORDS, COUPLING_WORDS, NO_PATH_WORDS)
        for text in table.values()]))
 """Every template the paragraphs can use that needs its translation."""
 

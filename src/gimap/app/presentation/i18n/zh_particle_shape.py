@@ -8,6 +8,8 @@ PARTICLE_SHAPE_ZH = {
     "from the notes": "来自笔记",
     "from the file's header": "来自文件头",
     "its Fresnel coefficients make the four-term DWBA of the fit": "拟合的四项 DWBA 用它的 Fresnel 系数",
+    "its Fresnel coefficients make the four-term DWBA of spheres; the reported solution has none, and the curve of cylinders along the cut does not depend on the substrate":
+        "球的四项 DWBA 用它的 Fresnel 系数；报告的解里没有球，圆柱沿切线的曲线不依赖于基底",
     "The fit did not know the substrate, so it left the strength of the reflection at the surface free "
     "(third level). Choose the substrate and run again: the four-term DWBA then computes the "
     "reflections at the surface from it (fourth level).":

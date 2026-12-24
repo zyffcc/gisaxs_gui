@@ -58,7 +58,7 @@ RINGS_STRUCTURE_TENTATIVE_SET = ("rings of {structure} ({ratios} in |q|) if the 
 RINGS_EVERY_ORIENTATION = ("rings: domains of every orientation, whose spacings are 2π/|q|, not 2π/q_y of the cut's "
                            "maximum")
 ROW_NAME = "Rod or ring"
-RODS_VALUE = "a rod at q_z = {low}–{high} Å⁻¹: arranged in the plane, length from q_y"
+RODS_VALUE = "a rod at q_z = {low}–{high} Å⁻¹: ordered in the plane (standing domains or one layer), length from q_y"
 NOT_ROD_VALUE = "no rod above q_z = {qz} Å⁻¹; for rings 2π/|q| = {d} nm: compare with the image"
 NOT_ROD_RANGE_VALUE = "no rod above q_z = {qz} Å⁻¹; for rings 2π/|q| = {low_d}–{high_d} nm: compare with the image"
 RINGS_VALUE = "rings (every orientation): no rod above q_z = {qz} Å⁻¹"

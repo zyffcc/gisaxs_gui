@@ -15,6 +15,15 @@ from src.gimap.shared.geometry.sample_roll import fit_horizon_trace
 from .gisaxs import locate_yoneda
 
 
+FRINGE_SHARE = 0.35
+FRINGE_FAR = 0.2
+FRINGE_EVEN = 0.25
+"""A maximum on the specular axis with maxima at nearly even distances (within ``FRINGE_EVEN`` of them) is one of a
+series of fringes (``_in_fringes``): one on each side, each at least ``FRINGE_SHARE`` as prominent, or two on one side,
+the nearer at least ``FRINGE_SHARE`` and the next at least ``FRINGE_FAR`` as prominent (fringes fade by about half
+from one to the next)."""
+
+
 @dataclass(frozen=True)
 class IncidenceEstimate:
     deg: float
@@ -109,8 +118,11 @@ def _resolved_spot(patch, noise):
 def _specular(frame, valid, g):
     """Look for an isolated peak on the calculated specular ray above both side strips.
 
-    A candidate must have the extent of a reflected beam (``_resolved_spot``). A shadow below it (a beamstop that
-    also covers the lower part of the spot) does not disqualify it: only its visible maximum is located.
+    A candidate must have the extent of a reflected beam (``_resolved_spot``) and stand alone on the axis
+    (``_in_fringes``), brighter than the nearest fringe found below it on the axis (``_fringe_below``: the top
+    fringe of a series, alone in a stretch between detector gaps, has no neighbours there). A shadow below it (a
+    beamstop that also covers the lower part of the spot) does not disqualify it: only its visible maximum is
+    located.
     """
     pitch = min(g.pixel_size_x_m, g.pixel_size_y_m) / g.distance_m
     # 0–3° incidence, with at most one sample per pixel and a bounded working array.
@@ -143,7 +155,7 @@ def _specular(frame, valid, g):
     # Search continuous stretches only. A detector gap cannot create half a spot.
     finite = np.isfinite(excess)
     bounds = np.flatnonzero(np.diff(np.r_[False, finite, False])).reshape(-1, 2)
-    candidates = []
+    candidates, fringes = [], []
     for start, stop in bounds:
         if stop-start < 11:
             continue
@@ -163,6 +175,9 @@ def _specular(frame, valid, g):
                 continue  # the stretch's noise can come from a quiet shadow or beam stop below a bright band
             if _crest(beside, peak, width) >= prominence:
                 continue  # the crest of a band across the axis, brightest at qy = 0 (a Yoneda band), not a spot
+            if _in_fringes(peak, peaks, props["prominences"], prominence):
+                fringes.append((index, float(prominence)))
+                continue  # a film's thickness fringe on the rod at qy = 0, its reflected beam behind a stop
             # The brightest transverse column must lie on the predicted specular axis.
             line = np.where(usable[index], samples[index], -np.inf)
             if np.max(line[abs(offsets) <= 3]) < np.max(line[abs(offsets) >= 5]):
@@ -178,6 +193,7 @@ def _specular(frame, valid, g):
             if arc_ratio is None or arc_ratio >= .5:
                 continue  # the half-height contour extends around a diffraction arc
             candidates.append((float(prominence), index, width, arc_ratio))
+    candidates = [candidate for candidate in candidates if candidate[0] > _fringe_below(fringes, candidate[1])]
     candidates.sort(reverse=True)
     if not candidates or (len(candidates) > 1 and candidates[1][0] >= .75*candidates[0][0]):
         return None
@@ -193,6 +209,40 @@ def _specular(frame, valid, g):
                              {"scattering_angle_deg": math.degrees(theta[index]), "prominence": prominence,
                               "fwhm_scattering_deg": width*step_deg*2, "arc_to_axis_ratio": arc_ratio,
                               "axial_profile": trace, "direct_beam_px": (g.beam_center_x_px, g.beam_center_y_px)})
+
+
+def _fringe_below(fringes, index: int) -> float:
+    """The prominence of the nearest fringe ``(index, prominence)`` at a smaller scattering angle than ``index``
+    (``0`` without one). Fringes fade towards larger angles, so a weaker maximum above them is one more fringe; the
+    nearest one below, the weakest of them, is the bar: a reflected beam weakened by a stop above bright fringes near
+    the Yoneda band is still found."""
+    below = [(other, prominence) for other, prominence in fringes if other < index]
+    return max(below)[1] if below else 0.
+
+
+def _in_fringes(peak: int, peaks, prominences, prominence: float) -> bool:
+    """Whether the maximum at ``peak`` is one of a series of nearly evenly spaced maxima along the axis — one on each
+    side at nearly the same distance, or two on one side at about d and 2d (the shares of ``FRINGE_SHARE``): a film's
+    thickness fringes along the rod at q_y = 0, or the maxima of a layered film along q_z. The reflected beam
+    outshines the diffuse scattering around it by orders of magnitude; with it behind a stop, the brightest visible
+    fringe would otherwise pass for it."""
+
+    def sides(share: float) -> tuple[list[int], list[int]]:
+        chosen = [int(other) - peak for other, size in zip(peaks, prominences)
+                  if other != peak and size >= share * prominence]
+        return sorted(-other for other in chosen if other < 0), sorted(other for other in chosen if other > 0)
+
+    def even(first: float, second: float) -> bool:
+        return abs(second - first) <= FRINGE_EVEN * max(first, second)
+
+    near_below, near_above = sides(FRINGE_SHARE)
+    if near_below and near_above and even(near_below[0], near_above[0]):
+        return True
+    for near, far in zip((near_below, near_above), sides(FRINGE_FAR)):
+        beyond = [other for other in far if other > near[0]] if near else []
+        if beyond and even(near[0], beyond[0] - near[0]):
+            return True
+    return False
 
 
 def _crest(beside, peak: int, width: float) -> float:

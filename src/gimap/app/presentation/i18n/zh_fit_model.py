@@ -230,6 +230,8 @@ FIT_MODEL_ZH = {
         "⚠ 束尾：{name}{what}。请收窄束尾范围、固定它，或关闭它（A = 0 并固定）。",
     "is at an edge of its range": "停在范围边界",
     "is not determined": "无法确定",
+    "The beam tail is wider than the first point (w = {width} nm⁻¹, first point {q_min} nm⁻¹) and gives {share} % of the model at twice that q: it can take up scattering of the particles (a spread of sizes, large clusters). Fix w at {q_min} nm⁻¹ or below, Refine, and compare χ²ᵣ and the values.":
+        "光束尾项比第一个点宽（w = {width} nm⁻¹，第一个点 {q_min} nm⁻¹），并在两倍于该 q 处给出模型的 {share} %：它可能吸收了颗粒的散射（尺寸分布、大的团簇）。把 w 固定在 {q_min} nm⁻¹ 或以下，精修，再比较 χ²ᵣ 和各个值。",
     "⚠ Not determined by the curve (error not finite or above 10× the value): {names}.":
         "⚠ 曲线无法确定（误差不是有限数或超过数值的 10 倍）：{names}。",
     "Predict parameters knows spheres, random and upright cylinders with the 1D paracrystal: Model has a core–shell "

@@ -18,6 +18,9 @@ FIT_CONTROLS_ZH = {
         "下一步：曲线在 q = {q} nm⁻¹ 附近（2π/q = {d} nm）有一个模型没有拟合到的峰：打开 S(q)（相邻颗粒之间的干涉）"
         "再精修；按钮按峰的位置设定距离的起点。",
     "Turn On S(q) and Refine": "打开 S(q) 并精修",
+    "Next: the curve has a peak near q = {q} nm⁻¹ (2π/q = {d} nm) that the fitted S(q) does not reproduce: the distance started too far from it. Start the distance from the peak and Refine.":
+        "下一步：曲线在 q = {q} nm⁻¹ 附近（2π/q = {d} nm）有一个峰，拟合的 S(q) 没有再现它：距离的起点离峰太远。按峰的位置重设距离的起点再精修。",
+    "Start Distance from the Peak and Refine": "按峰位重设距离并精修",
     "Next: check the model (particle shape, structure factor) and the fitting range.":
         "下一步：核对模型（粒子形状、结构因子）和拟合范围。",
     "Next: the sizes spread, and the curve near and below the interference peak depends on how they sit among their neighbours (Model ▸ Coupling). This fit takes {current}; Refine with {other} and compare χ²ᵣ.":

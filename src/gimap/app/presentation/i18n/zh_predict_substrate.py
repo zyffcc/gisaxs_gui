@@ -38,7 +38,7 @@ PREDICT_SUBSTRATE_ZH = {
     "Cut from Analyze: αi {alpha_i}°, αf {alpha_f}°, λ {wavelength} nm":
         "切线来自分析页：αi {alpha_i}°，αf {alpha_f}°，λ {wavelength} nm",
     "Cut: αi {alpha_i}°, αf {alpha_f}°, λ {wavelength} nm": "切线：αi {alpha_i}°，αf {alpha_f}°，λ {wavelength} nm",
-    "two paths, reflection fitted": "两条路径，拟合反射系数",
+    "spheres: two paths, reflection fitted": "球：两条路径，拟合反射系数",
     "Cut geometry from {name}, as Analyze recorded it: αi {alpha_i}°, αf {alpha_f}°, λ {wavelength} nm.":
         "切线几何取自 {name}（分析页的记录）：αi {alpha_i}°，αf {alpha_f}°，λ {wavelength} nm。",
     "Substrate {substrate} kept from Model: Predict uses the four-term DWBA.":

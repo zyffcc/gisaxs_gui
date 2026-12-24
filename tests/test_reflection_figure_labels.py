@@ -26,15 +26,17 @@ def _axes():
     return axes
 
 
-def test_close_labels_go_right_of_their_line_then_in_rows_below_and_the_rest_are_left_out() -> None:
+def test_close_labels_stand_on_their_lines_in_rows_below_each_other_and_the_rest_are_left_out() -> None:
+    """A label on its own line (over the plot's ground) is not read as the label of the line beside it."""
     axes = _axes()
     names = ["002", "001", "110", "011", "101", "200", "020"]
     marks = [("#1f77b4", 1.0 + 0.001 * i, name) for i, name in enumerate(names)] + [("#1f77b4", 2.5, "222")]
     _draw_marks(axes, marks, 8)
     texts = {text.get_text(): text for text in axes.texts}
-    assert set(texts) == {*names[:2 * MARK_LEVELS], "222"}  # 020: no row left
-    assert texts["002"].get_ha() == "right" and texts["001"].get_ha() == "left"  # both sides of the top row
-    drops = [texts[name].xyann[1] for name in ("002", "110", "101")]
+    assert set(texts) == {*names[:MARK_LEVELS], "222"}  # 011 on: no row left
+    assert all(text.get_ha() == "center" and text.xyann[0] == 0.0 and text.get_bbox_patch() is not None
+               for text in texts.values())
+    drops = [texts[name].xyann[1] for name in ("002", "001", "110")]
     assert drops[0] > drops[1] > drops[2]  # each row below the one before
     assert texts["222"].xyann[1] == drops[0]  # far from the others: the top row
     assert len(axes.get_lines()) == 1 + len(marks)  # every line drawn, labelled or not
@@ -124,3 +126,26 @@ def test_labels_hanging_below_a_short_panel_do_not_squeeze_it_and_the_legend_sta
     renderer = figure.canvas.get_renderer()
     assert legend.get_window_extent(renderer).y1 < sticks.get_window_extent(renderer).y0  # under the strip
     assert {text.get_text() for text in legend.get_texts()} == {"full ring", "in plane", "Invented phase"}
+
+
+def test_a_lattice_on_the_cut_draws_lines_without_a_strip_of_sticks(tmp_path) -> None:
+    """A lattice gives positions, no intensities: sticks of one height under the curve would only repeat its lines."""
+    import numpy as np
+
+    captured = {}
+    writer = MatplotlibFigureWriter()
+    from src.gimap.features.analyze.infrastructure.adapters import figures
+
+    saved = figures.save_figure
+    figures.save_figure = lambda figure, path, **kw: captured.setdefault("figure", figure) and saved(figure, path, **kw)
+    try:
+        x = np.linspace(0.5, 3.0, 300)
+        marks = [("#ff4fd8", q, label) for q, label in ((1.0, "10"), (1.73, "11"), (2.0, "20"))]
+        writer.write_curves([("cut", x, 10 + np.exp(-x))], tmp_path / "plot.png", x_label="q (Å⁻¹)", y_label="I",
+                            marks=marks, mark_names=[("Lattice", "#ff4fd8")])
+    finally:
+        figures.save_figure = saved
+    (curves,) = captured["figure"].axes
+    assert not curves.child_axes and curves.get_xlabel() == "q (Å⁻¹)"
+    assert sorted(text.get_text() for text in curves.texts) == ["10", "11", "20"]
+    assert len([line for line in curves.get_lines() if line.get_linestyle() == "--"]) == 3

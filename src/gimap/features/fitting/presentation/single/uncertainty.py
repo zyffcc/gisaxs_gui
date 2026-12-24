@@ -27,7 +27,7 @@ from src.gimap.shared.numbers import format_number
 
 from ...application.fit_quality import caution
 from ...domain.fit_profile import ONE_SIDED_95
-from ...application.fit_report import FORMATS, format_of, report, suffix
+from ...application.fit_report import FORMATS, format_of, reach_values, report, suffix
 from ...application.fit_uncertainty import (
     SHOWN_CORRELATION,
     chi2_profile,
@@ -37,7 +37,9 @@ from ...application.fit_uncertainty import (
     strong_pairs,
     DIFFUSE,
     tail_flags,
+    tail_reach,
     TAIL_CAUTION,
+    TAIL_REACH_NOTE,
     sensitive_tail_errors,
     undetermined,
 )
@@ -505,7 +507,21 @@ class UncertaintyMixin(ProfileExportMixin):
         loose = [self._path_name(path) for path in undetermined(result) if path not in named]
         if loose:
             lines.append(trf(UNDETERMINED_LINE, names=", ".join(loose)))
+        lines.extend(self._tail_reach_lines(result))
         return lines
+
+    def _tail_reach_lines(self, result) -> list[str]:
+        """A tail whose shoulder lies beyond the first fitted point (``beam_tail.tail_reach``), on these points."""
+        session = getattr(self, "session", None)
+        if session is None or not session.result_selection_is_current():
+            return []
+        data = session.data()
+        q = np.abs(np.asarray(data.q, float)) if data is not None else np.zeros(0)
+        q = q[np.isfinite(q) & (q > 0)]
+        reach = tail_reach(result.model, float(q.min())) if q.size else math.nan
+        if not math.isfinite(reach):
+            return []
+        return ["⚠ " + trf(TAIL_REACH_NOTE, **reach_values(result.model, float(q.min()), reach))]
 
     def flag_cell(self, path, result, plus: str, why: str) -> tuple[str, str]:
         """Mark uncertainty cells for unconstrained values and values at a fit bound."""

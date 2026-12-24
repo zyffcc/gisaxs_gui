@@ -216,13 +216,15 @@ MESOPHASE_ZH = {
         "未拟合：这些是有序结构的环，颗粒模型描述不了",
     "If the maxima come from particles after all, choose the particle shape below and run again.":
         "如果这些极大其实来自颗粒，请在下方选择颗粒形状后再运行。",
-    "a rod at q_z = {low}–{high} Å⁻¹: arranged in the plane, length from q_y":
-        "在 q_z = {low}–{high} Å⁻¹ 见到棒：排列在平面内，长度由 q_y 得到",
+    "a rod at q_z = {low}–{high} Å⁻¹: ordered in the plane (standing domains or one layer), length from q_y":
+        "在 q_z = {low}–{high} Å⁻¹ 见到棒：在膜平面内有序（竖立的畴或单层颗粒），长度由 q_y 得到",
     "A rod keeps its q_y up the frame: the structure is arranged in the plane of the film (domains standing on the substrate with every rotation about its normal, or a layer of particles), and its length scale is 2π/q_y. A ring keeps |q|: the structure takes every orientation, and its length scale is 2π/|q|. The rod is looked for above every ring through the maximum, row by row against a smooth background (Physics and Methods 8.4).":
         "棒沿帧向上保持 q_y：结构排列在薄膜平面内（立于衬底、绕法线取所有转角的畴，或一层颗粒），其长度尺度为 2π/q_y。环保持 |q|：结构取各种取向，其长度尺度为 2π/|q|。在经过该极大的每一个环以上逐行对照平滑背景寻找棒（《物理与方法》8.4 节）。",
     "Set from the horizontal cut of this frame, taking the standing orientation (compare the rods with the image): "
     "{structure}, d₁ = 2π/q₁ = {d} nm.":
         "由本帧的水平切线设定，取垂直立着的取向（请把棒与图像对照）：{structure}，d₁ = 2π/q₁ = {d} nm。",
+    "The horizontal cut of this frame names no structure: d₁ = 2π/q* = {d} nm from its maximum. Choose the structure: its reflections are then drawn on the image and the cuts.":
+        "本帧的水平切线认不出结构：d₁ = 2π/q* = {d} nm 取自它的极大。请选择结构，之后它的反射会画在图像和切线上。",
     "None of these reflections lies on the frame: check d₁ (in nm) and the structure.":
         "这些反射都不在帧上：请检查 d₁（单位 nm）和结构。",
     "given here": "在此给出",

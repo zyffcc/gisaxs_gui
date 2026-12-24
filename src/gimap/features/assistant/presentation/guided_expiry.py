@@ -22,6 +22,8 @@ PARTS = {
     "log_monitor": "the normalisation",
 }
 """The words for each part (English; ``zh_guided_inputs`` translates them)."""
+GEOMETRY_PARTS = {"incidence_deg": "αi", "sample_roll_deg": "the sample roll"}
+"""Fields of the geometry named on their own when nothing else of it changed (αi typed: not "the geometry")."""
 
 
 def _differs(before: Any, after: Any) -> bool:
@@ -40,11 +42,22 @@ def changed_parts(before, after) -> list[str]:
     if dataclasses.is_dataclass(request) and type(request) is type(request_now):
         names += [field.name for field in dataclasses.fields(request)
                   if _differs(getattr(request, field.name), getattr(request_now, field.name))]
+    words = [PARTS[name] for name in names if name in PARTS]
     if _differs(geometry, geometry_now):
-        names.append("geometry")
+        words += _geometry_parts(geometry, geometry_now)
     if _differs(reference, reference_now):
-        names.append("calibration")
-    return list(dict.fromkeys(PARTS[name] for name in names if name in PARTS))
+        words.append(PARTS["calibration"])
+    return list(dict.fromkeys(words))
 
 
-__all__ = ["PARTS", "changed_parts"]
+def _geometry_parts(before, after) -> list[str]:
+    """The words for a geometry that differs: its fields of ``GEOMETRY_PARTS`` when only they differ."""
+    if dataclasses.is_dataclass(before) and type(before) is type(after):
+        fields = [field.name for field in dataclasses.fields(before)
+                  if _differs(getattr(before, field.name), getattr(after, field.name))]
+        if fields and all(name in GEOMETRY_PARTS for name in fields):
+            return [GEOMETRY_PARTS[name] for name in fields]
+    return [PARTS["geometry"]]
+
+
+__all__ = ["GEOMETRY_PARTS", "PARTS", "changed_parts"]

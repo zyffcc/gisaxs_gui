@@ -24,7 +24,7 @@ import math
 
 import numpy as np
 
-from .fit_model import INFO, LINEAR, FitModel
+from .fit_model import INFO, LINEAR, FitModel, evaluate
 
 AMPLITUDE_FACTOR = 10.0
 WIDTH_LOW, WIDTH_HIGH = 0.3, 30.0
@@ -36,6 +36,9 @@ DIFFUSE = ("diffuse_amplitude", "diffuse_width", "diffuse_hurst")
 RELATIVE = frozenset({"R", "sigma_R", "h", "sigma_h", "D", "sigma_nn", "t_shell", "R_hs", "phi", "res_width",
                       "res_exponent", "diffuse_width"})
 """Values that are sizes, spreads, distances or the tail's shape: their error is judged against the value."""
+TAIL_REACH = 0.1
+"""A tail wider than the first fitted point that gives more than this share of the model at twice that q takes up
+scattering of the sample (``tail_reach``)."""
 LOW_POINTS = 6
 """Points at the start of the curve whose slope in log–log gives the tail's starting exponent."""
 
@@ -116,6 +119,20 @@ def _silent(model: FitModel, path: tuple) -> bool:
 
 def _upper_half(parameter) -> bool:
     return math.isfinite(parameter.upper) and parameter.value >= 0.5 * (parameter.lower + parameter.upper)
+
+
+def tail_reach(model: FitModel, q_min: float) -> float:
+    """The beam tail's share of the model at 2 q_min, when the tail is in use (A > 0), its width w is above q_min, the
+    first fitted point, and that share is above ``TAIL_REACH``; NaN otherwise. A beam's wing falls from the first
+    point on: a tail whose shoulder lies beyond it is flat there and takes up scattering of the sample instead (the
+    spread of sizes in the decoupling approximation, large clusters)."""
+    values = model.globals
+    width = float(values["res_width"].value)
+    if not q_min > 0 or float(values["res_amplitude"].value) <= 0 or not width > q_min:
+        return math.nan
+    total, parts = evaluate(model, np.array([2.0 * float(q_min)]), parts=True)
+    share = float(parts["resolution peak"][0] / total[0]) if total[0] > 0 else math.nan
+    return share if share > TAIL_REACH else math.nan
 
 
 def sensitive_tail_errors(result) -> bool:

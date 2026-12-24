@@ -792,7 +792,9 @@ def test_a_long_file_name_does_not_push_the_buttons_out_of_the_data_step(tmp_pat
         content = page.step_pages["data"].widget()
         assert content.width() <= viewport.width()  # nothing is wider than the panel
         for button in (page.watch_button, page.clear_button):
-            assert button.visibleRegion().boundingRect().width() == button.width() > 0
+            page.step_pages["data"].ensureWidgetVisible(button)  # (below the fold of a short panel: scrolled to)
+            _app().processEvents()
+            assert button.visibleRegion().boundingRect().width() == button.width() > 0  # not cut at the side
             assert button.mapTo(viewport, button.rect().topRight()).x() < viewport.width()
         assert page.frame_spin.visibleRegion().boundingRect().width() == page.frame_spin.width() > 0
         assert page.step_intro["data"].isHidden()  # the command bar names the file (no sentence repeats it) …

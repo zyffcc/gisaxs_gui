@@ -26,9 +26,12 @@ only a few times weaker than the lit pixels. Where the scattering itself falls t
 in a strip just above the horizon, where the transmission to the exit angle goes to zero), it is as dark as a stop;
 there the dark pixels run along the rows far wider than a stop: at grazing incidence the runs of dark pixels along a
 row longer than ``WIDE_SHARE`` of the frame's width (and ``WIDE_PX``) are left out, since GISAXS stops are discs and
-rods that cross the rows. A run along a bar at most ``ARM_PX`` thick, with lit pixels above and below it, is kept: the
-arm that holds a stop from the side, where the dim far field is a wide area that ends at the horizon. The polygon is
-an ordinary user-mask edit: the same pixels in every frame of a series.
+rods that cross the rows. A stop at grazing incidence holds the direct or the specular beam, both in the plane of
+incidence: dark areas that cover the seeds' column are kept, or with none, those that reach it within ``PLANE_PX``;
+the others are the scattering's (the dim strip between the specular rod and a Bragg rod just above the horizon). A
+run along a bar at most ``ARM_PX`` thick, with lit pixels above and below it, is kept: the arm that holds a stop from
+the side, where the dim far field is a wide area that ends at the horizon. The polygon is an ordinary user-mask edit:
+the same pixels in every frame of a series.
 
 A holder of thin wires is darker than the threshold but narrower than the window, so the mean misses it. In
 transmission, where every ring is the same all round, a pixel belongs to a thin dark line when, measured from I₀, it
@@ -77,6 +80,8 @@ WIDE_SHARE = 0.1
 WIDE_PX = 60
 """At grazing incidence, the longest run of dark pixels along a row kept in the shadow: ``WIDE_SHARE`` of the frame's
 width, at least ``WIDE_PX`` (a stop 8 mm across is 47 pixels of 172 µm)."""
+PLANE_PX = 3
+"""At grazing incidence a shadow reaches the column of the seeds (the plane of incidence) to within this."""
 ARM_PX = 30
 ARM_SHARE = 0.8
 """A longer run is kept when ``ARM_SHARE`` of its pixels lie in a dark bar at most ``ARM_PX`` thick (5 mm of 172 µm
@@ -274,6 +279,8 @@ def beam_stop(data: np.ndarray, valid: np.ndarray, seeds: Sequence[Seed], thresh
     labels, _count = label(dark, structure=np.ones((3, 3), bool))
     touching = np.unique(labels[_disks(data.shape, seeds) & dark])
     touching = touching[touching > 0]
+    if allowed is not None and touching.size:  # a stop holds a beam in the plane of incidence (the docstring)
+        touching = _in_plane(labels, touching, [x for x, _y, _radius in seeds])
     if not touching.size:
         return BeamStop(reason=NOTHING_DARK)
     shadow = np.isin(labels, touching)
@@ -297,6 +304,21 @@ def beam_stop(data: np.ndarray, valid: np.ndarray, seeds: Sequence[Seed], thresh
         return BeamStop(reason=NOTHING_DARK)
     polygon = tuple((float(x) + 0.5 - pad, float(y) + 0.5 - pad) for x, y in simple)
     return BeamStop(polygon, *_counted(polygon, data.shape))
+
+
+def _in_plane(labels: np.ndarray, touching: np.ndarray, columns_px: Sequence[float]) -> np.ndarray:
+    """The labels of ``touching`` that cover the column of a seed (the plane of incidence), or with none that does,
+    those that reach it within ``PLANE_PX``. A stop covers the column of its beam while the beam centre is off by
+    less than its radius; the dim strip beside the specular rod begins a few pixels from it."""
+    centres = np.arange(labels.shape[1]) + 0.5
+    for reach in (0.5, PLANE_PX):
+        plane = np.zeros(labels.shape[1], bool)
+        for x in columns_px:
+            plane |= np.abs(centres - x) <= reach
+        found = np.intersect1d(touching, np.unique(labels[:, plane]))
+        if found.size:
+            return found
+    return found
 
 
 def _without_wide_runs(dark: np.ndarray, longest: float, valid: Optional[np.ndarray] = None) -> np.ndarray:

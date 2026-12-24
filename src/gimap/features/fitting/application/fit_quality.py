@@ -7,7 +7,7 @@ from typing import Optional
 import numpy as np
 
 from ..domain.fit_engine import relative_misfit, residuals, systematic_misfit
-from ..domain.fit_model import evaluate
+from ..domain.fit_model import INFO, evaluate
 
 POOR_CHI2 = 10.0
 """The same threshold as in the fitted series. A warning, never a rejection of points."""
@@ -148,6 +148,30 @@ def missed_peak(model, data) -> Optional[float]:
     particle has S(q) on."""
     if not model.components or any(c.structure for c in model.components) or getattr(model, "cut", None) is not None:
         return None
+    return _peak_missed(model, data)
+
+
+def lost_peak(model, data) -> Optional[float]:
+    """q (nm⁻¹) of an interference peak that a model of a horizontal cut misses although its S(q) washed out (a
+    paracrystal with σnn/D of ``WASHED_OUT`` or more, or its distance at a bound), else None: the distance started
+    too far from the peak, and the fit washed the peak out instead of moving to it. The peak is found as
+    ``missed_peak`` finds one, but at any height below a beam tail at smaller q: with S(q) in the model, q·R ≤
+    ``PEAK_QR`` alone keeps a form factor's maxima out. None for a vertical cut."""
+    if getattr(model, "cut", None) is not None or not any(_washed_out(c) for c in model.components):
+        return None
+    return _peak_missed(model, data, below=math.inf)
+
+
+def _washed_out(component) -> bool:
+    """Whether ``component``'s paracrystal S(q) has no peak left: σnn/D of ``WASHED_OUT`` or more, or D at a bound."""
+    if not component.structure or "sigma_nn" not in component.params:
+        return False
+    distance = component.params["D"]
+    return (component.value("sigma_nn") >= WASHED_OUT
+            or not distance.lower * 1.001 < distance.value < distance.upper / 1.001)
+
+
+def _peak_missed(model, data, below: float = PEAK_BELOW) -> Optional[float]:
     q, y = np.asarray(data.q, float), np.asarray(data.intensity, float)
     sigma = None if data.sigma is None else np.asarray(data.sigma, float)
     keep = np.isfinite(q) & (q > 0) & np.isfinite(y) & (y > 0)
@@ -169,7 +193,7 @@ def missed_peak(model, data) -> Optional[float]:
                 or smooth[k] <= smooth[k + 1:].min() + 0.1 or not clear[:k].any()):
             continue
         rise = smooth[k] - smooth[:k][clear[:k]].min()
-        if rise > PEAK_RISE and smooth[k] > smooth[:k].max() - PEAK_BELOW and (best is None or rise > best[1]):
+        if rise > PEAK_RISE and smooth[k] > smooth[:k].max() - below and (best is None or rise > best[1]):
             best = (k, rise)
     if best is None:
         return None
@@ -183,11 +207,16 @@ def missed_peak(model, data) -> Optional[float]:
     return float(q[k])
 
 
+WASHED_OUT = 0.5
+"""σnn/D from which a paracrystal's peak is washed out: ``with_structure_from_peak`` starts it again."""
+
+
 def with_structure_from_peak(model, peak: float):
     """``model`` with S(q) on for every particle and its distance started from the peak at ``peak`` (nm⁻¹): D = 2π/q
     for the 1D paracrystal, the lattice constant 4π/(√3 q) for the 2D hexagonal one (its first peak at 4π/(√3 a)),
     R_HS = π/q for hard spheres (φ at least 0.2), never below what keeps neighbours apart (2.1 R; R). The distance is
-    freed unless it is linked: a value held while S(q) was off was not in use."""
+    freed unless it is linked: a value held while S(q) was off was not in use. A σnn/D of ``WASHED_OUT`` or more (no
+    peak left) starts again from its default."""
     from dataclasses import replace
 
     components = []
@@ -200,6 +229,8 @@ def with_structure_from_peak(model, peak: float):
         else:
             spacing = 4 * math.pi / (math.sqrt(3) * peak) if component.interference == "hex2d" else 2 * math.pi / peak
             starts = {"D": max(spacing, 2.1 * radius)}
+            if "sigma_nn" in params and params["sigma_nn"].value >= WASHED_OUT:
+                starts["sigma_nn"] = INFO["sigma_nn"].value
         for key, value in starts.items():
             parameter = params[key]
             params[key] = replace(parameter, value=float(min(max(value, parameter.lower), parameter.upper)),

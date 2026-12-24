@@ -180,6 +180,16 @@ POOR_SUBSTRATE_HINTS = {
 }
 """The hint of a poor or systematic fit given a substrate (fourth level), by where the substrate came from."""
 SUBSTRATE_WHY = "its Fresnel coefficients make the four-term DWBA of the fit"
+SUBSTRATE_UNUSED_WHY = ("its Fresnel coefficients make the four-term DWBA of spheres; the reported solution has none, "
+                        "and the curve of cylinders along the cut does not depend on the substrate")
+REFLECTED_TYPES = ("sphere",)
+"""The particle types of Predict parameters with a reflected path: the substrate changes their curve along the cut
+(an upright cylinder's axial factor is the same at every point, random cylinders are averaged at one q_z)."""
+
+
+def _reflected(solution: Optional[dict]) -> bool:
+    """Whether ``solution`` has a population that the substrate's reflection reaches (``REFLECTED_TYPES``)."""
+    return any(component.get("type") in REFLECTED_TYPES for component in (solution or {}).get("components") or ())
 SHAPE_OPTION = "particle_shape"
 """The question a run asks when the shape would settle what the cut leaves open (``--shape``; Results: Particle shape)."""
 SHAPE_HINT = ("If you know the particle shape, give it (Particle shape in Results) and run again: the cut is then "
@@ -510,7 +520,7 @@ class GisaxsProcedureMixin:
             self._decide("particle shape", SHAPE_GIVEN.format(shape=PARTICLE_SHAPES[fit["shape"]]), SHAPE_GIVEN_WHY)
         self._substrate_source = source
         if fit.get("substrate_level") == 4:
-            self._decide("substrate", source, SUBSTRATE_WHY)
+            self._decide("substrate", source, SUBSTRATE_WHY if _reflected(chosen(fit)[1]) else SUBSTRATE_UNUSED_WHY)
             self._decide("model fit", "at the fourth level", fit["sphere_model"])
         elif fit.get("substrate_level") == 3:
             self._decide("model fit", "at the third level",
@@ -627,7 +637,7 @@ class GisaxsProcedureMixin:
         percent = best.get("misfit_percent")
         percent = percent if isinstance(percent, (int, float)) and math.isfinite(percent) and percent > 0 else None
         hint = (POOR_SUBSTRATE_HINTS.get(getattr(self, "_substrate_source", ""), POOR_SUBSTRATE_HINTS[SUBSTRATE_GIVEN])
-                if fit.get("substrate_level") == 4 else POOR_FIT_HINT)
+                if fit.get("substrate_level") == 4 and _reflected(best) else POOR_FIT_HINT)
         if verdict == "poor":
             self._attention("fit", POOR_FIT.format(model=best["model"], chi2=gisaxs_chi2(best["chi2"]), limit=f"{POOR_CHI2:g}"),
                             None, hint)
