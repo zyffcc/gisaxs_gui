@@ -146,6 +146,25 @@ def first_by(solution) -> str:
     return "bic" if "bic" in kinds else "probability"
 
 
+FREED = {("res_amplitude",): "Predict parameters fits a beam tail, which Model held off: solution 1 has Tail A free. "
+                             "To fit without it, set Tail A to 0, fixed, and Refine.",
+         ("diffuse_amplitude",): "Predict parameters fits diffuse scattering, which Model held off: solution 1 has "
+                                 "Diffuse A free. To fit without it, set Diffuse A to 0, fixed, and Refine.",
+         ("res_amplitude", "diffuse_amplitude"): "Predict parameters fits a beam tail and diffuse scattering, which "
+                                                 "Model held off: solution 1 has Tail A and Diffuse A free. To fit "
+                                                 "without them, set them to 0, fixed, and Refine."}
+"""What ``freed_note`` says when the solution put in Model frees a term Model held at 0."""
+
+
+def freed_note(before, after) -> str:
+    """The terms (beam tail, diffuse scattering) that Model ``before`` held off (A = 0, fixed) and the solution put in
+    Model (``after``) fits, in words; "" when none."""
+    keys = tuple(key for key in ("res_amplitude", "diffuse_amplitude")
+                 if before is not None and not before.globals[key].free and before.globals[key].value == 0.0
+                 and after.globals[key].free)
+    return tr(FREED[keys]) if keys else ""
+
+
 def lower_chi2_note(solutions) -> str:
     """`` <model> has a lower χ²ᵣ …`` when a later solution of a probability order fits with a lower χ²ᵣ ("" else)."""
     if not solutions:
@@ -305,7 +324,7 @@ def no_error_reason(path, parameter, result, model) -> str:
 
 
 __all__ = [
-    "FIRST_FOUND", "FIRST_RAIL", "LOWER_CHI2", "first_by", "lower_chi2_note",
+    "FIRST_FOUND", "FIRST_RAIL", "FREED", "LOWER_CHI2", "first_by", "freed_note", "lower_chi2_note",
     "MEDIANS", "ONLY_ONE", "P_TIP", "POINTS", "SAMPLING_HEAD", "VALUES", "SIZES_TIP", "chi2_definition", "count_solutions", "differing_tip", "no_error_reason", "points_text",
     "points_tuple", "probability_line", "refine_points_line", "sizes_cells", "solution_lines",
 ]

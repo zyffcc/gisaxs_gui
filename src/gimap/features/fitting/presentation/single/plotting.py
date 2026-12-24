@@ -152,7 +152,7 @@ class FitPlotMixin:
         full, data = (None, None) if session.curve is None else (session.all_points(), self._data())
         start = self.window_start() if data is not None else None
         curves, colors, markers, styles, bounds = [], [], [], [], []
-        parts = {}
+        parts, model_index = {}, None
         if full is not None and full.q.size:
             inside = np.zeros(full.q.size, bool) if data is None else np.isin(full.q, data.q)
             left_out = left_out_points(full.q, session.excluded) if session.excluded \
@@ -189,6 +189,7 @@ class FitPlotMixin:
                 curves.append((tr("starting model") if initial else tr("model"), q_model, total))
                 colors.append(MODEL_COLOR)
                 markers.append(False)
+                model_index = len(curves) - 1
                 line = LineStyle(width=2.3, z=3, style=Qt.DashLine if initial else Qt.SolidLine)
                 styles = [LineStyle(z=2) for _ in curves[:-1]] + [line]
                 bounds = [True] * len(curves)
@@ -207,6 +208,8 @@ class FitPlotMixin:
         if preview and full is not None and full.q.size:  # Predict's fits while it runs (predict_progress)
             styles = styles + [LineStyle(z=2)] * (len(curves) - len(styles))
             bounds = bounds + [True] * (len(curves) - len(bounds))
+            if model_index is not None:  # the axes follow the curve, not a Model far from it (Predict changes it)
+                bounds[model_index] = False
             for name, q, values, colour, style in preview_series(preview, self._predict_grid):
                 curves.append((name, q, values))
                 colors.append(colour)

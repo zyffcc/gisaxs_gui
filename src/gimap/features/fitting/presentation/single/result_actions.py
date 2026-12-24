@@ -1,7 +1,8 @@
 """What can be done from the Results step of the single-curve page.
 
-* next: Refine These Values (after a prediction or a list of solutions), Fit Again (the last method, with Model as it
-  is now), Fit Every Curve in This Folder… (In-situ series, each curve from this model);
+* next: after a poor fit the step the quality box names (``poor_fit_next``: Predict parameters, S(q) on, the other
+  coupling), Refine These Values (after a prediction or a list of solutions), Fit Again (the last method, with Model
+  as it is now), Fit Every Curve in This Folder… (In-situ series, each curve from this model);
 * the values: select rows of the table to fix them or let them fit (right-click does the same), or to see their
   range in Model — the next fit uses them;
 * what the fit did by itself and what stays at an edge of its range (``domain.fit_edges``);
@@ -15,6 +16,7 @@ from PyQt5.QtWidgets import QAction
 from src.gimap.app.presentation.i18n import tr, trf
 
 from .method_hint import note_text
+from ...application.fit_quality import MISFITS, caution
 from ...application.models import InSituSourceFrame
 
 DONE = "Done automatically:"
@@ -32,6 +34,8 @@ class ResultActionsMixin:
     def setup_result_actions(self) -> None:
         self._row_paths = []
         self.next_refine_button.clicked.connect(lambda: self.run_fit("local"))
+        self._poor_next = None
+        self.poor_next_button.clicked.connect(lambda: self._poor_next and self._poor_next())
         self.series_button.clicked.connect(self.fit_every_curve_of_folder)
         self.fix_button.clicked.connect(lambda: self.set_selected_free(False))
         self.free_button.clicked.connect(lambda: self.set_selected_free(True))
@@ -124,6 +128,13 @@ class ResultActionsMixin:
         self.series_button.setToolTip(tr("Review the columns of this file before batch fitting." if selected else
                                         "In-situ series: every curve of this folder, each fitted from this model"))
         self.next_refine_button.setVisible(bool(session.solutions and session.result is None))
+        result = session.result
+        action = (self.poor_fit_next(result)[1] if result is not None and session.result_is_current()
+                  and not result.stopped and caution(result) in MISFITS else None)
+        self._poor_next = action[1] if action else None  # (the button stays with the line: a toast closes)
+        self.poor_next_button.setText(action[0] if action else "")
+        self.poor_next_button.setVisible(action is not None)
+        self.poor_next_button.setEnabled(not running)
         self.series_button.setVisible(fitted and bool(session.curve is not None and session.curve.path)
                                       and bool(session.model.components))
         for button in (self.next_refine_button, self.series_button):

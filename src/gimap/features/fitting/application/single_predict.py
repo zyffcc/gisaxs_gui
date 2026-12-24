@@ -150,7 +150,8 @@ def predicted(value: dict) -> list[Predicted]:
         out.append(Predicted(fm.model_from_dict(row["model"]), float("nan") if chi2 is None else float(chi2),
                              str(row.get("name", "")), float(row.get("bic_weight", row.get("probability")) or 0.0),
                              {k: tuple(v) for k, v in (row.get("values") or {}).items()}, tuple(row.get("flags") or ()),
-                             float(row.get("ess") or 0.0), row.get("points") or value.get("points"),
+                             float("nan") if row.get("ess") is None else float(row["ess"]),  # (none: not sampled)
+                             row.get("points") or value.get("points"),
                              value.get("tried"), row.get("diagnostics") or {}, row.get("posterior_summary") or {},
                              tuple(row.get("importance_starts") or ()), value.get("reproduction"), index))
     return out

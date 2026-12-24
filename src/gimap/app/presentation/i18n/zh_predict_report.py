@@ -59,6 +59,7 @@ PREDICT_REPORT_ZH = {
     "BIC weight": "BIC 权重",
     "BIC weight {weight} among the solutions compared.": "在所比较的解中，BIC 权重为 {weight}。",
     "posterior median": "后验中位数",
+    "posterior\nmedian": "后验\n中位数",
     "least-squares\nvalue": "最小二乘值",
     "The refined value, the one Model uses. Report it with its 68 % interval (Fit details…).":
         "精修得到的值，也就是模型使用的值。报告时连同它的 68 % 区间（见“拟合详情…”）。",

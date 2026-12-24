@@ -291,7 +291,8 @@ def test_a_settled_length_beyond_the_curve_says_so_a_two_sided_profile_keeps_2r_
     radius = Profile((0, "R"), (3.9, 3.95, 4.0, 4.05, 4.1), (14.0, 11.0, 10.0, 11.0, 14.0), 4.0, 10.0, 1.0)
     low, high = radius.interval()
     text = fit_methods_text(model, data, result, profile=radius)
-    assert f"R = 4.000 ± 0.020 nm (χ² profile: {low:.3g}–{high:.3g} nm), 2R = 8.000 ± 0.040 nm" in text
+    assert (low, high) == (3.95, 4.05)
+    assert "R = 4.000 ± 0.020 nm (χ² profile: 3.950–4.050 nm), 2R = 8.000 ± 0.040 nm" in text
     sphere = FitModel((new_component("sphere", radius=5.0, structure=False),)).with_values({
         ("globals", "alpha_i"): 0.4, ("globals", "alpha_f"): 0.3, ("globals", "wavelength"): 0.1,
         ("globals", "refl_amp"): 0.5, ("globals", "refl_phase"): 0.2, (0, "Int"): 10.0})
@@ -311,3 +312,44 @@ def test_a_distance_without_neighbour_order_is_not_determined_in_the_paragraph()
     assert "D not determined (σnn/D at the upper end of its range: no neighbour order)" in results
     assert "D = 25" not in results and "R = 6.00 ± 0.10 nm" in results
     assert _zh(fmt.NO_ORDER_SAID) != fmt.NO_ORDER_SAID
+
+
+def test_constraints_and_a_fitted_resolution_read_as_words_in_the_methods():
+    from src.gimap.features.fitting.application.fit_methods import SMEARED, SMEARED_FITTED, _prose_links, \
+        _resolution_sentences
+    from src.gimap.features.fitting.domain import fit_links
+    from src.gimap.features.fitting.domain import fit_model as fm
+
+    one = fit_links.with_inequalities(fm.FitModel((fm.new_component("sphere", radius=5.0),)),
+                                      [fit_links.Inequality.parse("D_1 >= 2*R_1")])
+    assert _prose_links(one) == ["D ≥ 2·R"]
+    two = fm.FitModel((fm.new_component("sphere", radius=5.0), fm.new_component("sphere", radius=9.0)))
+    two = fit_links.with_inequalities(two, [fit_links.Inequality.parse("D_2 >= 2*R_2")])
+    assert _prose_links(two) == ["D (2) ≥ 2·R (2)"]
+    smeared = one.with_parameter(("globals", "q_resolution"), value=0.004, free=False)
+    assert _resolution_sentences(smeared)[0].template == SMEARED
+    fitted = smeared.with_parameter(("globals", "q_resolution"), free=True)
+    assert _resolution_sentences(fitted)[0].template == SMEARED_FITTED
+
+
+def test_particles_on_a_coated_substrate_lie_on_its_top_surface_in_the_methods():
+    from src.gimap.features.fitting.application.fit_methods import TOP_SURFACE, _geometry_sentences
+    from src.gimap.features.fitting.domain import fit_model as fm
+    from src.gimap.features.fitting.domain.cut_model.reflectivity import Layer
+    from src.gimap.features.fitting.domain.substrates import Substrate
+
+    def where(substrate):
+        model = fm.FitModel((fm.new_component("sphere", radius=5.0),), substrate=substrate).with_values({
+            ("globals", "alpha_i"): 0.2, ("globals", "alpha_f"): 0.25, ("globals", "wavelength"): 0.1})
+        return _geometry_sentences(model)[0].values["substrate"]
+
+    coated = where(Substrate("Si", layers=(Layer(50.0, 1.5e-6, 1e-9),)))
+    assert coated.template == TOP_SURFACE and "Si" in coated.values["substrate"]
+    assert where(Substrate("Si")) == "Si"
+
+
+def test_a_profile_interval_keeps_the_digits_its_width_needs():
+    from src.gimap.features.fitting.application.fit_methods import _limits
+
+    assert _limits(3.9962, 3.9996) == ("3.9962", "3.9996")  # (not 4–4)
+    assert _limits(1450.0, 1720.0) == ("1450", "1720")

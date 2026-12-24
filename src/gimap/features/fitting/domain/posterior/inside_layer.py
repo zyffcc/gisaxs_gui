@@ -180,7 +180,7 @@ def refined_inside(solutions, substrate: Substrate, q, intensity, sigma=None, *,
         extras.update(diagnostics=diagnostics, compared_by="bic", posterior_summary={}, importance_starts=[])
         refined = replace(solution, model=fitted.model, chi2_reduced=float(fitted.chi2_reduced),
                           log_rmse=float(fitted.log_rmse), values=values,
-                          flags=tuple(flags) + tuple(refine.window_flags(fitted.model, data.q)) + (FLAG,),
+                          flags=tuple(flags) + tuple(refine.window_flags(fitted.model, data.q)) + ("bic", FLAG),
                           log_evidence=float("nan"), ess=float("nan"), extras=extras)
         twin = next((i for i, other in enumerate(out) if _same(other, refined)), None)
         if twin is None:

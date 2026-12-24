@@ -13,10 +13,13 @@ from datetime import datetime, timezone
 import numpy as np
 
 from src.gimap.shared import fit_names
+from src.gimap.shared.methods_text import render as phrase_text
 from src.gimap.shared.numbers import format_number
 
 from .solution_export import composition_of, intervals_by_path, posterior_by_path
-from ..domain.fit_model import INFO, SIZE_LAWS, reflected_paths
+from ..domain.beam_tail import DIFFUSE
+from ..domain.fit_model import INFO, SIZE_LAWS, grazing, reflected_paths
+from .fit_methods import geometry_sentences
 from .fit_uncertainty import (
     NO_ORDER,
     disordered_distances,
@@ -107,7 +110,9 @@ def blocks(model, data, curve, *, side: str, q_range, result, excluded=(), solut
         if size["R_number_mean_nm"] is not None:
             items.append(f"Number mean radius {format_number(size['R_number_mean_nm'])} nm, "
                          f"relative standard deviation {format_number(size['sigma_R_number_rel'])}")
-    if reflected_paths(model):  # the curve of the others does not depend on the paths (``has_reflected_paths``)
+    if grazing(model) is not None:  # (the cut, the substrate and the layer, as Methods says them)
+        items.append("Cut: " + " ".join(phrase_text(sentence) for sentence in geometry_sentences(model)))
+    elif reflected_paths(model):  # the curve of the others does not depend on the paths (``has_reflected_paths``)
         items.append(f"Spheres: {record['sphere_model']}")
     items.append("Contact: " + ("particles do not overlap (D ≥ 2R, R_HS ≥ R)" if model.contact else "off"))
     links = describe_links(model)
@@ -180,10 +185,12 @@ def blocks(model, data, curve, *, side: str, q_range, result, excluded=(), solut
         out += [("h2", f"Correlations (|r| > {SHOWN_CORRELATION:g})"),
                 ("ul", [f"{parameter_name(a)} ↔ {parameter_name(b)}: r = {r:+.3f}" for a, b, r in pairs])
                 if pairs else ("p", "None: no pair of free values is that strongly correlated.")]
-        notes = [f"{parameter_name(path)} stopped at a bound of its range: its error means little" for path in result.at_bounds]
-        notes += [f"{parameter_name(path)} is not determined by the curve (error not finite or above 10× the value)"
+        label = lambda path: parameter_label(result.model, path)  # noqa: E731
+        notes = [f"{label(path)} stopped at a bound of its range: its error means little" for path in result.at_bounds]
+        notes += [f"{label(path)} is not determined by the curve (error not finite or above 10× the value)"
                   for path in undetermined(result)]
-        notes += [f"Beam tail: {parameter_name(path)} " + ("at a bound of its range" if why == "bound" else "not determined")
+        notes += [("Diffuse term" if path[1] in DIFFUSE else "Beam tail") + f": {label(path)} "
+                  + ("at a bound of its range" if why == "bound" else "not determined")
                   for path, why in tail_flags(result)]
         notes += [NO_ORDER.format(name=parameter_name(path)) for path in disordered_distances(result.model, result)]
         if sensitive_tail_errors(result):

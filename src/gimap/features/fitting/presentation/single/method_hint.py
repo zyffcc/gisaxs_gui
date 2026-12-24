@@ -12,7 +12,9 @@ from typing import Optional
 from src.gimap.app.presentation.i18n import tr, trf
 
 from ...application.single_fit import ONE_CURVE_METHODS, TOO_FEW_FOR_FREE
-from ...application.fit_quality import lost_peak, missed_peak, other_coupling, with_coupling, with_structure_from_peak
+from ...application.fit_quality import (
+    inside_layer, lost_peak, missed_peak, other_coupling, with_coupling, with_structure_from_peak,
+)
 from ...application.single_predict import predict_knows
 from .predict import MISSING
 from ..views.step_widgets import show_line
@@ -84,6 +86,12 @@ POOR_NEXT_COUPLING = ("Next: the sizes spread, and the curve near and below the 
 COUPLING_WORDS = {"lma": "LMA (each size among neighbours of its own size)",
                   "da": "DA (sizes independent of positions)"}
 REFINE_WITH = "Refine with {coupling}"
+POOR_NEXT_INSIDE = ("Next: the particles sit on the top surface of the coated substrate. If they are inside the layer "
+                    "(nanoparticles in a polymer film, pores in an oxide), they scatter with the layer's own field: "
+                    "place them inside it and Refine, then compare χ²ᵣ.")
+PLACE_INSIDE = "Place Them Inside the Layer and Refine"
+INSIDE_COMPARED = ("With the particles on the top surface the same model fitted with χ²ᵣ {chi2} (Undo returns to "
+                   "that fit).")
 COUPLING_COMPARED = "With {coupling} the same model fitted with χ²ᵣ {chi2} (Undo returns to that fit)."
 """What to try after a poor fit (``poor_fit_next``): a fit from the start values of Model (Refine, Search) is best
 followed by the network's proposals; after them (also a Refine of a proposal), a peak the model misses without S(q)
@@ -97,6 +105,11 @@ class MethodHintMixin:
         """``(line, action)`` after a poor fit: the next step in words (translated) and, where one click does it, the
         button (Predict parameters on this curve; S(q) on and Refine). Not Predict for particles it does not propose
         (a hemispheroid): it would refuse them, or put spheres and cylinders in their place."""
+        data = self._data()
+        peak = missed_peak(self.session.model, data) if data is not None else None
+        if peak is not None:  # (a peak the model misses: S(q) first, also before Predict)
+            return (trf(POOR_NEXT_PEAK, q=f"{peak:.3g}", d=f"{2 * math.pi / peak:.3g}"),
+                    (tr(TURN_ON_SQ), lambda: self._structure_after_poor_fit(peak)))
         run = self.session.predict_run or {}
         # Predict ran on this curve to the end (its record names the network; a solution Analyze proposed, Results ▸
         # Show in Fitting, carries only Analyze's recipe and asks for a run here)
@@ -106,17 +119,15 @@ class MethodHintMixin:
             from_analyze = "reproduction" in run and "network" not in run  # (its shape is set: no shapes to propose)
             return (tr(POOR_NEXT_ANALYZE if from_analyze else POOR_NEXT_PREDICT),
                     (tr("Predict Parameters"), lambda: self._predict_after_poor_fit(keep_model=from_analyze)))
-        data = self._data()
-        peak = missed_peak(self.session.model, data) if data is not None else None
-        if peak is not None:
-            return (trf(POOR_NEXT_PEAK, q=f"{peak:.3g}", d=f"{2 * math.pi / peak:.3g}"),
-                    (tr(TURN_ON_SQ), lambda: self._structure_after_poor_fit(peak)))
         lost = lost_peak(self.session.model, data) if data is not None else None
         if lost is not None:
             return (trf(POOR_NEXT_LOST_PEAK, q=f"{lost:.3g}", d=f"{2 * math.pi / lost:.3g}"),
                     (tr(START_FROM_PEAK), lambda: self._structure_after_poor_fit(lost)))
+        inside = inside_layer(self.session.model)
+        if inside is not None and not self._tried_for(result, "_inside_tried"):
+            return tr(POOR_NEXT_INSIDE), (tr(PLACE_INSIDE), lambda: self._inside_after_poor_fit(inside, result))
         other = other_coupling(self.session.model)
-        if other is not None and not self.coupling_compared_text(result):
+        if other is not None and not self._coupling_tried_for(result):
             current = "da" if other == "lma" else "lma"
             return (trf(POOR_NEXT_COUPLING, current=tr(COUPLING_WORDS[current]), other=tr(COUPLING_WORDS[other])),
                     (trf(REFINE_WITH, coupling=other.upper()), lambda: self._coupling_after_poor_fit(other, result)))
@@ -140,19 +151,46 @@ class MethodHintMixin:
         """The other coupling for every population with S(q) and Refine; the fit it replaces is remembered for
         ``coupling_compared_text``."""
         model = with_coupling(self.session.model, coupling)
-        self._coupling_tried = (self.session.curve, _shapes(model), ("da" if coupling == "lma" else "lma").upper(),
-                                float(result.chi2_reduced))
+        self._coupling_tried = (self.session.curve, _shapes(model, coupling=False),
+                                ("da" if coupling == "lma" else "lma").upper(), float(result.chi2_reduced))
         self.set_model(model, label=("Coupling changed", {}))
         self.set_method("local")
         self.run_fit("local")
 
+    def _inside_after_poor_fit(self, model, result) -> None:
+        """The particles inside the top layer (``fit_quality.inside_layer``) and Refine; the fit on the surface is
+        remembered for ``coupling_compared_text``."""
+        self._inside_tried = (self.session.curve, _shapes(model, coupling=False), float(result.chi2_reduced))
+        self.set_model(model, label=("Particles placed inside the layer", {}))
+        self.set_method("local")
+        self.run_fit("local")
+
+    def _tried_for(self, result, name: str) -> bool:
+        """Whether the step remembered as ``name`` was tried on this curve with this model's particles."""
+        tried = getattr(self, name, None)
+        curve = self.session.curve
+        same_curve = tried is not None and curve is not None and (tried[0] is curve or (
+            getattr(tried[0], "path", None) is not None and tried[0].path == curve.path))
+        return bool(same_curve and result is not None and _shapes(result.model, coupling=False) == tried[1])
+
     def coupling_compared_text(self, result) -> str:
         """After Refine with the other coupling (``poor_fit_next``), for a fit of the same model on the same curve:
         the χ²ᵣ the first coupling gave; "" otherwise."""
+        inside = getattr(self, "_inside_tried", None)
+        placed = getattr(getattr(result, "model", None), "substrate", None)
+        if self._tried_for(result, "_inside_tried") and placed is not None and placed.placement != "surface":
+            return trf(INSIDE_COMPARED, chi2=f"{inside[2]:.3g}")
         tried = getattr(self, "_coupling_tried", None)
-        if not tried or result is None or tried[0] is not self.session.curve or _shapes(result.model) != tried[1]:
+        if not self._coupling_tried_for(result):
             return ""
-        return trf(COUPLING_COMPARED, coupling=tried[2], chi2=f"{tried[3]:.3g}")
+        couplings = {c.coupling for c in result.model.components if c.structure}
+        return "" if couplings == {tried[2].lower()} else trf(COUPLING_COMPARED, coupling=tried[2],
+                                                                chi2=f"{tried[3]:.3g}")
+
+    def _coupling_tried_for(self, result) -> bool:
+        """Whether both couplings were fitted to this model (apart from its coupling) on this curve: the advice does
+        not offer the first one back (after Undo, or a Refine with the other one)."""
+        return self._tried_for(result, "_coupling_tried")
 
     def recommended_method(self) -> str:
         """``predict`` for a GISAXS horizontal cut not fitted yet when the network is there; else empty."""
@@ -193,9 +231,10 @@ class MethodHintMixin:
         show_line(self.method_hint, hint)
 
 
-def _shapes(model) -> tuple:
-    """What a model is apart from its values: each population's shape, S(q), sizes and coupling."""
-    return tuple((c.family, c.structure, c.interference, c.law, c.coupling) for c in model.components)
+def _shapes(model, coupling: bool = True) -> tuple:
+    """What a model is apart from its values: each population's shape, S(q), sizes and (``coupling``) coupling."""
+    return tuple((c.family, c.structure, c.interference, c.law) + ((c.coupling,) if coupling else ())
+                 for c in model.components)
 
 
 __all__ = ["GISAXS_CUT", "MethodHintMixin", "RECOMMENDED", "fit_error_text", "note_text", "number"]

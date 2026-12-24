@@ -34,6 +34,12 @@ FILM_THICK_DEPTH_LINE = "Level: {level}, centres at {depth} nm in a thick layer 
 TABLE_ERROR = "The substrate cannot be used: {reason}"
 
 
+SUBSTRATE_TIPS = ("δ of the substrate at the cut's wavelength (n = 1 − δ + iβ)",
+                  "β of the substrate at the cut's wavelength")
+THICK_TIPS = ("δ of the layer thicker than the beam reaches, at the cut's wavelength: it takes the substrate's place",
+              "β of the layer thicker than the beam reaches, at the cut's wavelength")
+
+
 class SubstrateControls:
     """The combo, δ and β, and the level line of the editor's grazing card."""
 
@@ -51,10 +57,8 @@ class SubstrateControls:
         self.delta.setObjectName("fitSubstrateDelta")
         self.beta = QLineEdit(card)
         self.beta.setObjectName("fitSubstrateBeta")
-        for field, tip in ((self.delta, "δ of the substrate at the cut's wavelength (n = 1 − δ + iβ)"),
-                           (self.beta, "β of the substrate at the cut's wavelength")):
+        for field in (self.delta, self.beta):
             field.setValidator(QDoubleValidator(0.0, 1.0, 12, field))
-            field.setToolTip(tr(tip))
             field.setMaximumWidth(84)
             field.editingFinished.connect(self._typed)
         self.delta_label, self.beta_label = QLabel("δ", card), QLabel("β", card)
@@ -83,10 +87,20 @@ class SubstrateControls:
         custom = key == CUSTOM
         for widget in (self.delta_label, self.delta, self.beta_label, self.beta):
             widget.setVisible(custom)
+        thick = substrate is not None and not substrate.layers and (substrate.placement != "surface" or substrate.under)
+        for field, tip in zip((self.delta, self.beta), THICK_TIPS if thick else SUBSTRATE_TIPS):
+            field.setToolTip(tr(tip))
         if custom:
-            for field, value in ((self.delta, substrate.delta), (self.beta, substrate.beta)):
+            values = (substrate.delta, substrate.beta)
+            if substrate.medium:  # (a layer of the table: its values at Model's λ)
+                try:
+                    values = substrate.optical(self.editor.model.globals["wavelength"].value)
+                except ValueError:
+                    pass
+            for field, value in zip((self.delta, self.beta), values):
                 if not field.hasFocus():
                     field.setText(f"{value:.6g}")
+            self._shown = (self.delta.text(), self.beta.text())
         self.line.setText(self.level_text())
 
     def level_text(self) -> str:
@@ -137,6 +151,8 @@ class SubstrateControls:
         return delta, max(beta, 0.0)
 
     def _typed(self) -> None:
+        if (self.delta.text(), self.beta.text()) == getattr(self, "_shown", None):
+            return  # (left without a change: a layer of the table stays one)
         if self.combo.currentData() == CUSTOM:
             delta, beta = self._numbers()
             if delta > 0:

@@ -123,8 +123,9 @@ class PredictPageMixin(PredictProgressMixin):
             record = dict(record, source_points=curve.q.size, displayed_points=data.q.size if data else None)
         else:
             record = {}
-        dialog = PredictSubstrateDialog(cut, self, record=record)
+        dialog = PredictSubstrateDialog(cut, self, record=record, beam_unit=getattr(self, "_beam_unit", "wavelength"))
         if dialog.exec_():
+            self._beam_unit = dialog.beam_unit.currentData()  # (shown so the next time)
             self._keep_geometry(None)  # the person's geometry from now on: another curve does not take it away
             self.set_model(prediction_model(model, dialog.cut()), label=("an edit in Model", {}))
         dialog.deleteLater()

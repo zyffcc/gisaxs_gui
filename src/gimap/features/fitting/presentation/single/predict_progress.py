@@ -202,8 +202,9 @@ class PredictProgressMixin:
         job_id, curves = payload
         if self._running != "predict" or self._stop_event.is_set() or job_id != self._predict_job_id:
             return
+        first = getattr(self, "_predict_preview", None) is None
         self._predict_preview = curves
-        self._redraw(preserve_view=True)
+        self._redraw(preserve_view=not first)  # (the first: the axes go to the curve, from a Model that may be far)
 
     def clear_predict_preview(self) -> None:
         if self._predict_preview is not None:

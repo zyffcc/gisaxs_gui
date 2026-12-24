@@ -16,6 +16,8 @@ class Layer:
     thickness_nm: float
     delta: float
     beta: float
+    material: str = ""
+    """The material of the table its δ and β come from: ``Substrate`` takes them at the cut's λ (empty: typed)."""
 
     def __post_init__(self):
         if not (math.isfinite(self.thickness_nm) and self.thickness_nm > 0):

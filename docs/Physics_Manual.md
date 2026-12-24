@@ -6091,7 +6091,9 @@ At 8.048 keV αc = √(2δ) is 0.154° (polystyrene), 0.164° (PMMA), 0.175° (K
 0.223° for Si. Si, SiO₂, plate glass, Au and Kapton are offered as a substrate (a half-space) and are the materials the
 αi review compares a Yoneda band with (section 2.3); polystyrene, PMMA and cellulose are film materials, offered as a top
 layer and as the chosen Yoneda material only: a polymer film on a wafer is a layer on that wafer, and a substrate band
-read as a polymer's, or the reverse, gives a wrong αi.
+read as a polymer's, or the reverse, gives a wrong αi. A layer chosen from the table, also one thicker than the beam
+reaches, keeps its material: its δ and β are evaluated at the cut's wavelength whenever the model is computed, so a
+later change of the energy changes them too; typed values stay as typed.
 
 **A film from its formula.** The same equation 9.42 gives δ and β of a film from its chemical formula and density
 (Analyze: **From composition…** beside the film's αc and among the film models; the film of a scan of αi, section

@@ -120,7 +120,18 @@ FIT_DATA_ZH = {
     "the fit ({method})": "拟合（{method}）",
     "S(q) turned on": "打开 S(q)",
     "Coupling changed": "更改耦合",
+    "Particles placed inside the layer": "颗粒放进膜层内",
     "Predict parameters: solution 1 in Model": "预测参数：解 1 放入模型",
+    ("Predict parameters fits a beam tail, which Model held off: solution 1 has Tail A free. To fit without it, set "
+     "Tail A to 0, fixed, and Refine."):
+        "预测参数会拟合光束拖尾，而模型原本把它关闭：解 1 中尾 A 是自由的。若不拟合它，请把尾 A 设为 0 并固定，再精修。",
+    ("Predict parameters fits diffuse scattering, which Model held off: solution 1 has Diffuse A free. To fit without "
+     "it, set Diffuse A to 0, fixed, and Refine."):
+        "预测参数会拟合漫散射，而模型原本把它关闭：解 1 中漫散射 A 是自由的。若不拟合它，请把漫散射 A 设为 0 并固定，再精修。",
+    ("Predict parameters fits a beam tail and diffuse scattering, which Model held off: solution 1 has Tail A and "
+     "Diffuse A free. To fit without them, set them to 0, fixed, and Refine."):
+        "预测参数会拟合光束拖尾和漫散射，而模型原本把它们关闭：解 1 中尾 A 和漫散射 A 是自由的。若不拟合它们，"
+        "请把两者设为 0 并固定，再精修。",
     "solution {number} in Model": "解 {number} 放入模型",
     "the model from {name}": "来自 {name} 的模型",
     "Analyze's solution in Model": "分析的解放入模型",
@@ -149,6 +160,11 @@ FIT_DATA_ZH = {
     "you know (from TEM, SEM or another measurement) or narrow its range in Model, then predict or refine again.":
         "曲线对 {name} 约束很少：它的 68 % 区间覆盖了允许范围的大部分。下一步：把它固定在已知的值（来自 TEM、SEM "
         "或其他测量），或在模型中缩小它的范围，然后再预测或精修一次。",
+    ("The curve says little about {name}: its 68 % interval spans most of its allowed range. It describes the "
+     "background or the instrument, not the particles: fix it at a value you know (for σ_q the instrument's q "
+     "resolution) or leave its term out, then predict or refine again."):
+        "曲线对 {name} 约束很少：它的 68 % 区间覆盖了允许范围的大部分。它描述的是背景或仪器，而不是颗粒：把它固定在"
+        "已知的值（σ_q 取仪器的 q 分辨率），或不用这一项，然后再预测或精修一次。",
 }
 
 __all__ = ["FIT_DATA_ZH"]

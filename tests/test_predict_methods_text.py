@@ -106,3 +106,17 @@ def test_the_first_solution_is_named_by_how_the_solutions_are_ordered() -> None:
     assert first_by(solution(1.2, 0.6, ("bic:compositions",))) == "bic"
     assert lower_chi2_note(ranked[::-1]) == "" and lower_chi2_note([solution(1.2, None), solution(1.1, None)]) == ""
 
+
+
+def test_a_solution_that_fits_terms_model_held_off_says_so_with_the_way_back():
+    from src.gimap.features.fitting.domain import fit_model as fm
+    from src.gimap.features.fitting.presentation.single.predict_texts import FREED, freed_note
+
+    held = fm.FitModel((fm.new_component("sphere", radius=5.0),)).with_parameter(
+        ("globals", "res_amplitude"), value=0.0, free=False)
+    both = held.with_parameter(("globals", "res_amplitude"), free=True).with_parameter(
+        ("globals", "diffuse_amplitude"), value=1.0, free=True)
+    assert freed_note(held, both) == FREED[("res_amplitude", "diffuse_amplitude")]
+    assert "set them to 0, fixed, and Refine" in freed_note(held, both)
+    assert freed_note(held, held) == "" and freed_note(None, both) == ""  # (a default model: nothing the person set)
+    assert freed_note(both, held) == ""

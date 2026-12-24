@@ -3070,8 +3070,32 @@ the end of this version before you update.
 - **After a poor fit, the other coupling in one click.** With S(q) on and sizes that spread (σR/R ≥ 0.05), the line
   under a poor fit offers **Refine with DA** (or **Refine with LMA**): the two couplings differ by tens of per cent
   near and below the interference peak, and which one a sample follows is not known beforehand. After the refinement, the
-  result line gives the χ²ᵣ of the first coupling; **Undo** returns to that fit. After **Search the ranges** the
-  line no longer suggests it.
+  result line gives the χ²ᵣ of the first coupling; **Undo** returns to that fit, and the first coupling is not offered
+  back. After **Search the ranges** the line no longer suggests it. The button of the next step stays in Results.
+- **Predict says what it adds to your model.** When the model you set up held the beam tail or the diffuse term at 0,
+  the status line and the Run Log say that Predict's solution fits it and how to fit without it.
+- **Methods in the words of a paper.** Constraints read *D ≥ 2·R* (not the expression typed in Model), a fitted q
+  resolution is said to be fitted, and particles on a coated substrate lie on its top surface.
+- **A layer thicker than the beam reaches, also under particles on its surface.** **Cut geometry and substrate…**
+  offers the tick box for particles on the top surface too; the layer then takes the substrate's place. The dialog
+  shows the substrate, the layer material and the unit of the beam chosen before; its beam field stays empty until a
+  wavelength is entered or comes with the curve, and Return moves to the next field instead of closing it. The Fit
+  step, Methods and the report name the layer (*Polystyrene (PS)*).
+- **After a poor fit on a coated substrate, the particles inside the layer in one click.** With the particles on the
+  top surface of a top layer (or of a layer thicker than the beam reaches), the line under a poor fit offers **Place
+  Them Inside the Layer and Refine** and then gives the χ²ᵣ on the surface; **Undo** returns to it. A peak the model
+  misses without S(q) is now named before Predict parameters is suggested.
+- **A layer of the material table follows the energy.** A top layer or a thick layer chosen from the table keeps its
+  name (*300 nm SiO₂ / Si*) and takes its δ and β from the table at the cut's wavelength, also after the energy changes
+  in Model or with another curve; Methods says that they are the bulk values.
+- **Solutions refined inside the layer read as least-squares solutions.** Their selector entry, Fit details and the
+  ± tooltip give a BIC weight and least-squares intervals, with no posterior sample count.
+- **Fit report:** the model names the cut geometry, the substrate and the layer the particles are in; its warnings use
+  the parameter names of Model, and the diffuse term is no longer called the beam tail.
+- **Fitting, smaller fixes:** a χ² profile interval keeps the digits its width needs (3.9962–3.9996, not 4–4); a value
+  typed in Model loses the last fit's *at a bound* flag; the Results table no longer cuts the parameter names to
+  one letter; while Predict runs, the axes follow the curve rather than a Model far from it; a loosely determined
+  background or resolution term is no longer advised to be fixed from TEM.
 - **A peak lost with S(q) on is named.** When a fit with S(q) washed the interference peak out (σnn/D 0.5 or more,
   or the distance at a bound), the line under the poor fit names the peak and **Start Distance from the Peak and
   Refine** starts the distance from it again (*Physics and Methods* 9.8).

@@ -447,6 +447,8 @@ METHODS_ZH = {
     "the substrate": "基底",
     "The particle terms were smeared with a Gaussian q resolution of σ_q = {sigma} nm⁻¹.":
         "粒子项用 σ_q = {sigma} nm⁻¹ 的高斯 q 分辨率展宽。",
+    "The particle terms were smeared with a Gaussian q resolution whose width was fitted (σ_q = {sigma} nm⁻¹).":
+        "粒子项用高斯 q 分辨率展宽，其宽度由拟合得到（σ_q = {sigma} nm⁻¹）。",
     "The particle terms were smeared with the q resolution of each point given in the file.":
         "粒子项用文件中每个点给出的 q 分辨率展宽。",
     "χ² = Σ((I − M)/σ)², M the model and σ the point errors of the curve":
@@ -477,7 +479,10 @@ METHODS_ZH = {
     "D not determined (σnn/D at the upper end of its range: no neighbour order)":
         "D 未确定（σnn/D 停在范围上端：没有近邻有序）",
     "Held fixed: {items}.": "固定不拟合：{items}。",
-    "Linked: {items}.": "关联：{items}。",
+    "Constraints between the values: {items}.": "数值之间的约束：{items}。",
+    "the top surface of {substrate}": "{substrate}（颗粒在顶层表面上）",
+    "δ and β of the layer are those of {name} at its bulk density, from the material table.":
+        "膜层的 δ 和 β 取自材料表中{name}在体密度下的值。",
     "The fit gave {values} (χ²ᵣ = {chi2}, {points} points, {free} free parameters).":
         "拟合得到 {values}（χ²ᵣ = {chi2}，{points} 个点，{free} 个自由参数）。",
     "Population {n} ({family}): {values}.": "第 {n} 组粒子（{family}）：{values}。",

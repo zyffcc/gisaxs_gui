@@ -83,6 +83,10 @@ PREDICT_SUBSTRATE_ZH = {
         "比光束穿透深度更厚（其下的基底不计入）",
     "Enter the layer's thickness, or tick Thicker than the beam reaches.":
         "请填写膜层厚度，或勾选“比光束穿透深度更厚”。",
+    "Enter the photon energy or the wavelength of the beam.": "请填写光束的光子能量或波长。",
+    "δ of the layer thicker than the beam reaches, at the cut's wavelength: it takes the substrate's place":
+        "比光束穿透深度更厚的膜层在该截面波长下的 δ：它代替基底",
+    "β of the layer thicker than the beam reaches, at the cut's wavelength": "比光束穿透深度更厚的膜层在该截面波长下的 β",
     "Tick Top layer and enter the layer the particles are in.": "请勾选表层薄膜，并填写颗粒所在的膜层。",
     ('Inside the top layer GIMaP evaluates spheres and upright cylinders only: choose those, or '
      'place the particles on the top surface'):

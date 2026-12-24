@@ -4937,7 +4937,9 @@ Contributions are intensities that add up to the model, not particle fractions. 
   [section 9.5](Physics_Manual.md#95-structure-factor-one-dimensional-paracrystal).
 - **Diffuse term**: the diffuse scattering of a rough interface, A_d (1 + (|q|/w)²)^−(1+H) (**Diffuse A**,
   **Diffuse w** = 1/ξ with ξ the correlation length, **Diffuse H** the Hurst exponent). It is off in a new model
-  (Diffuse A = 0, fixed); free Diffuse A, w and H to use it. Predict parameters uses it. With **Diffuse H** held at 1
+  (Diffuse A = 0, fixed); free Diffuse A, w and H to use it. Predict parameters uses it, and the beam tail; when
+  the model you set up held either at 0, the status line and the Run Log say that the solution fits it and how to
+  fit without it. With **Diffuse H** held at 1
   it has the Debye–Bueche (Debye–Anderson–Brumberger) form A_d (1 + q²ξ²)⁻² of a random two-phase structure, such as a
   polymer blend, a bulk heterojunction or a porous film: free Diffuse A and w only, and ξ = 1/w is the correlation
   length of the two phases; the Methods text then names the term by this form. The fit sets ξ only when the bend of
@@ -4997,14 +4999,18 @@ on this curve), or, for a solution from Analyze (**Show in Fitting**, **Refine w
 this curve with the model as it is, since Analyze's search can end in another fit; once Predict parameters has run on this curve, also after a Refine of its proposal, and for particles
 it does not propose (core–shell spheres, hemispheroids, lying cylinders), the model (particle shape, structure factor), the fitting
 range or **Search the ranges**. When no particle has S(q) on and the curve has a peak the model misses, the line names
-its position and **Turn On S(q) and Refine** turns S(q) on, starts the distance from the peak (D = 2π/q for the 1D
+its position first, before Predict parameters, and **Turn On S(q) and Refine** turns S(q) on, starts the distance from the peak (D = 2π/q for the 1D
 paracrystal) and refines (*Physics and Methods* 9.8). When S(q) is on but the fit washed the peak out (σnn/D 0.5 or
 more, or the distance at a bound), the line names the peak and **Start Distance from the Peak and Refine** starts the
-distance from it again. With S(q) on and sizes that spread (σR/R 0.05 or more), the line
+distance from it again. With the particles on the top surface of a coated substrate (a top layer, or one thicker
+than the beam reaches), the line then offers **Place Them Inside the Layer and Refine**: particles inside the layer
+scatter with its own field (section 6.4); the result line gives the χ²ᵣ on the surface, **Undo** returns to that
+fit, and the step is not offered again for that model. With S(q) on and sizes that spread (σR/R 0.05 or more), the line
 offers the other coupling, **Refine with DA** (or **Refine with LMA**): near and below the interference peak the two differ
 by tens of per cent, and which one a sample follows is not known beforehand. After that refinement the result line
-gives the χ²ᵣ of the first coupling, and **Undo** returns to that fit. After **Search the ranges** the line no
-longer suggests the search.
+gives the χ²ᵣ of the first coupling, and **Undo** returns to that fit; the line does not offer the first coupling
+back for the same model. After **Search the ranges** the line no longer suggests the search. The button of the next
+step stays under the line in Results as long as the fit is the current one.
 
 **Restore fit and errors** returns from a prediction to the preceding fit on the same curve without a new
 calculation; **Undo** and **Redo** go one step at a time. The solutions of **Predict parameters** belong to the
@@ -5052,7 +5058,8 @@ The results, from the top:
   warning also appears in the series table and its JSON record. When the tail is wider than the first fitted point
   and gives more than 10 % of the model at twice that q, a warning says so: such a tail can take up scattering of the
   particles (a spread of sizes, large clusters), and a fit can then look good with wrong values. Fix **Tail w** at the
-  first point or below, Refine, and compare χ²ᵣ and the values. **Fit report** shows the report — data file and its SHA-256, q range, model,
+  first point or below, Refine, and compare χ²ᵣ and the values. **Fit report** shows the report — data file and its SHA-256, q range, model
+  (with the cut geometry, the substrate and the layer the particles are in, as Methods gives them),
   every value ± error with its status, χ²ᵣ, the correlated pairs, the settings — as Markdown, HTML or text, to
   **Copy** or **Save Report…** ([Physics and Methods, section 9.16](Physics_Manual.md#916-uncertainty-after-refine-and-search)).
   A value the curve does not determine (its error not finite, or above 10× the value) is marked ⚠ in the table and
@@ -5240,20 +5247,25 @@ simulated cuts ([README](../tools/benchmarks/README.md)).
    wavelength differ from those recorded with the open curve (an edit, a model loaded afterwards), the line says so
    in colour and gives the recorded values. To enter or change the
    geometry, open **Cut geometry and substrate…** and enter the incidence and exit angles in degrees and the
-   wavelength in nm or the photon energy in keV. The geometry recorded with the curve is shown above the form;
+   wavelength in nm or the photon energy in keV. The beam field stays empty until a wavelength is entered or comes
+   with the curve, and **OK** waits for it once an angle or a substrate is set; Return moves to the next field, and the
+   dialog shows the unit chosen last time. The geometry recorded with the curve is shown above the form;
    **Copy αi, αf and λ to model fields** copies it (for a record without the exit angle, **Copy αi and λ to model
    fields**; enter αf yourself). **OK** applies the values to the model. For a known substrate, select Si, SiO₂, plate glass, Au or Kapton (4.9–30 keV), or select
    **Typed δ, β** and enter both optical constants at the cut's wavelength. For a coated substrate, tick **Top layer**
    and enter the film thickness in nm; under **Layer material** choose a material of the table — SiO₂ for a
    thermally oxidised Si wafer, **Polystyrene (PS)**, **PMMA** or **Cellulose** for a polymer film — whose δ and β at
-   the beam's wavelength fill the two fields, or **Typed δ, β** and enter them. The polymers are at their bulk density
+   the beam's wavelength fill the two fields, or **Typed δ, β** and enter them. A layer of the table keeps its name
+   and takes its δ and β at the cut's wavelength, also when the energy changes later; Methods says that they are the
+   bulk values. The polymers are at their bulk density
    (1.05, 1.18 and 1.50 g/cm³); a porous or less dense film needs its own δ and β. The Fit panel and Fit details name the substrate.
    Particles inside the top layer (nanoparticles in a polymer film, pores in an oxide, the domains of a block
    copolymer) scatter with the layer's own field. Set **Particles** to *Spread through the top layer* (their centres
    anywhere in its depth) or *All at one depth in the top layer* and enter **Depth of their centres (nm)** below the
    layer's top; *On the top surface* is the default. For a layer thicker than the beam reaches, tick **Thicker than
-   the beam reaches (the substrate under it does not count)** instead of entering its thickness; the layer then
-   needs its β above 0. Enter δ and β of the medium around the particles: the matrix's for dilute particles; when
+   the beam reaches (the substrate under it does not count)** instead of entering its thickness, also for particles
+   on its top surface (the layer then takes the substrate's place); with the particles inside, the layer needs its β
+   above 0. Enter δ and β of the medium around the particles: the matrix's for dilute particles; when
    the particles change the layer's mean density noticeably (a few volume per cent of a metal in a polymer, a porous
    oxide), the volume average of particles and matrix, or the value from the layer's Yoneda band (αc = √(2δ)). Model
    and the Fit step then say that the particles are inside the layer and what it lies on. Spheres and upright

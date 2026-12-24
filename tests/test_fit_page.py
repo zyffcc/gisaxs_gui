@@ -879,3 +879,24 @@ def test_a_new_fit_closes_the_advice_of_the_last_one(tmp_path) -> None:
         _wait(page)
     finally:
         page.dispose()
+
+
+def test_a_typed_value_or_a_changed_particle_drops_the_last_fit_s_bound_flag() -> None:
+    from dataclasses import replace
+
+    from src.gimap.features.fitting.presentation.single.model_editor import FitModelEditor
+
+    _app()
+    editor = FitModelEditor()
+    try:
+        bounds = ((0, "sigma_R"), ("globals", "background"))
+        editor.set_model(_truth(), {}, bounds)
+        assert "at a bound" in editor.row((0, "sigma_R")).error.text()
+        editor.change((0, "sigma_R"), value=0.12)  # typed: not the fit's value any more
+        assert editor.row((0, "sigma_R")).error.text() == ""
+        assert "at a bound" in editor.row(("globals", "background")).error.text()  # (untouched: still the fit's)
+        component = editor.model.components[0]
+        editor._replace_component(0, replace(component, coupling="da"))
+        assert "at a bound" not in editor.row(("globals", "background")).error.text()
+    finally:
+        editor.deleteLater()

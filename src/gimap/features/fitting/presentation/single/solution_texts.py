@@ -39,6 +39,9 @@ PLUS_TIP_BIC = "± half the width of the 68 % interval [{low}, {high}] from the 
 LOOSE_TIP = ("The curve says little about {name}: its 68 % interval spans most of its allowed range. Next: fix it at a "
              "value you know (from TEM, SEM or another measurement) or narrow its range in Model, then predict or refine "
              "again.")
+LOOSE_TERM_TIP = ("The curve says little about {name}: its 68 % interval spans most of its allowed range. It "
+                  "describes the background or the instrument, not the particles: fix it at a value you know (for σ_q "
+                  "the instrument's q resolution) or leave its term out, then predict or refine again.")
 NO_INTERVAL = "No interval: Predict parameters solves the scales and the background for every sample."
 PLUS_HEADER_TIP = ("After Refine or Search, ± gives the least-squares error. For Predict parameters, "
                    "± gives half the width of the reported 68 % interval, or + / − its two sides when the value is far "
@@ -168,7 +171,8 @@ def precise_data_text(result) -> str:
     return trf(PRECISE_DATA, percent=f"{percent:.2g}") if math.isfinite(percent) else ""
 
 
-__all__ = ["EDITED", "INCOMPLETE", "LOOSE_TIP", "METHODS", "NO_INTERVAL", "PLUS_HEADER_TIP", "PLUS_TIP", "PLUS_TIP_BIC",
+__all__ = ["EDITED", "INCOMPLETE", "LOOSE_TERM_TIP", "LOOSE_TIP",
+           "METHODS", "NO_INTERVAL", "PLUS_HEADER_TIP", "PLUS_TIP", "PLUS_TIP_BIC",
            "REFINED_ENTRY", "REFINED_FROM", "SELECTOR", "SHORT_FLAGS", "SIDES_TIP", "sides_cell",
            "numbered_labels", "precise_data_text", "predict_uncertainty",
            "refined_entry", "refined_text", "selector_text", "short_flags", "step_text"]

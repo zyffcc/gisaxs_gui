@@ -52,7 +52,8 @@ OTHER_MODEL = ("The substrate or the angles in Model changed after the search (a
 from . import predict_texts
 from .session import path_name
 from .solution_texts import (
-    LOOSE_TIP, PLUS_HEADER_TIP, numbered_labels, precise_data_text, predict_uncertainty, refined_text, sides_cell,
+    LOOSE_TERM_TIP, LOOSE_TIP, PLUS_HEADER_TIP, numbered_labels, precise_data_text, predict_uncertainty, refined_text,
+    sides_cell,
 )
 from ...application.models import InSituSourceFrame
 from ...application.curve_sources import source_stem
@@ -442,14 +443,15 @@ class FitResultsMixin:
 
     def _render_model_results(self) -> None:
         header = self.parameters_table.horizontalHeader()
-        header.setSectionResizeMode(0, QHeaderView.Stretch)  # a long name is cut short (its tooltip has it whole)
+        header.setSectionResizeMode(0, QHeaderView.ResizeToContents)  # (the names are short: never cut to “R”)
+        header.setSectionResizeMode(1, QHeaderView.Stretch)
         header.setSectionResizeMode(2, QHeaderView.ResizeToContents)
         session = self.session
         result = session.result
         # What ± is, on the column itself: half the 68 % interval of Predict, or the least-squares 1σ of a fit
         shown = result is None and any(s.model == session.model for s in session.solutions)  # a solution in Model
         plus = "± 68 %" if shown else "± 1σ" if result is not None else "±"
-        self.parameters_table.setHorizontalHeaderLabels(["", tr("value"), plus, tr("posterior median")])
+        self.parameters_table.setHorizontalHeaderLabels(["", tr("value"), plus, tr("posterior\nmedian")])
         self.parameters_table.horizontalHeaderItem(2).setToolTip(tr(PLUS_HEADER_TIP))
         old_search = session.solutions_searched() and not session.solutions_are_current()
         search_note = ["⚠ " + tr(OTHER_MODEL if not session.searched_for_model() else
@@ -722,7 +724,8 @@ class FitResultsMixin:
                 bound = self.zero_term_text(path, self.session.model) or trf(AT_BOUND_CELL, name=self._path_name(path))
                 why = bound + ("\n" + why if why else "")
             elif path in loose and parameter.free and plus and path not in unordered and path not in searched:
-                plus, why = plus + " ⚠", trf(LOOSE_TIP, name=self._path_name(path)) + ("\n" + why if why else "")
+                tip = LOOSE_TERM_TIP if path[0] == "globals" else LOOSE_TIP  # (σ_q, the tail: no TEM for those)
+                plus, why = plus + " ⚠", trf(tip, name=self._path_name(path)) + ("\n" + why if why else "")
             rows.append(((self._path_name(path), full), value, (plus, why),
                          None if hidden else posterior.get(path)))  # (its narrow interval would mislead)
         self.parameters_table.setRowCount(len(rows))

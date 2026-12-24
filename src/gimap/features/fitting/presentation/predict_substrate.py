@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import math
 
+from PyQt5.QtCore import Qt
 from PyQt5.QtWidgets import (
     QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFormLayout, QLabel, QLineEdit, QPushButton, QVBoxLayout,
 )
@@ -33,10 +34,15 @@ DEPTH = "Depth of their centres (nm)"
 NO_LAYER = "Tick Top layer and enter the layer the particles are in."
 THICK = "Thicker than the beam reaches (the substrate under it does not count)"
 THICK_MISSING = "Enter the layer's thickness, or tick Thicker than the beam reaches."
+NO_BEAM = "Enter the photon energy or the wavelength of the beam."
+DEFAULT_WAVELENGTH = 0.1
+"""Model's λ before anyone entered one (``fit_model.INFO``): with both angles at 0 the dialog leaves the beam empty,
+so that no energy is taken without being entered."""
 
 
 class PredictSubstrateDialog(QDialog):
-    def __init__(self, cut, parent=None, *, batch=False, record=None):
+    def __init__(self, cut, parent=None, *, batch=False, record=None, beam_unit="wavelength"):
+        """``beam_unit``: how the beam is shown (``wavelength`` or ``energy``), the one chosen last time."""
         super().__init__(parent)
         self.setWindowTitle(tr("Cut geometry and substrate"))
         self.setMinimumWidth(360)
@@ -52,20 +58,32 @@ class PredictSubstrateDialog(QDialog):
             self.support.addItem(tr(label), key)
         form.addRow(tr("Substrate"), self.support)
         substrate = cut.get("substrate") or {}
-        self.support.setCurrentIndex(max(0, self.support.findData(substrate.get("material", ""))))
-        self.delta = self._field("Substrate δ", substrate.get("delta"))
-        self.beta = self._field("Substrate β", substrate.get("beta"))
+        layers = substrate.get("layers") or ()
+        placed = substrate.get("placement") or "surface"
+        # a layer thicker than the beam reaches is saved as the substrate the particles are in or on
+        thick = not layers and (placed != "surface" or bool(substrate.get("under")))
+        shown = (substrate.get("under") or CUSTOM) if thick else substrate.get("material", "")
+        self.support.setCurrentIndex(max(0, self.support.findData(shown)))
+        self.delta = self._field("Substrate δ", None if thick else substrate.get("delta"))
+        self.beta = self._field("Substrate β", None if thick else substrate.get("beta"))
         grazing = cut.get("grazing") or {}
         self.incidence = self._field("Incidence angle αi (°)", grazing.get("alpha_i"))
         self.exit = self._field("Exit angle αf (°)", grazing.get("alpha_f"))
         self.beam_unit = QComboBox()
         self.beam_unit.addItem(tr("Wavelength (nm)"), "wavelength")
         self.beam_unit.addItem(tr("Photon energy (keV)"), "energy")
-        self.beam = QLineEdit(str(grazing.get("wavelength", "")))
+        self.beam_unit.setCurrentIndex(max(0, self.beam_unit.findData(beam_unit)))
+        self._unit = self.beam_unit.currentData()
+        self.beam = QLineEdit()
+        self._shown = None  # (unit, text, λ in nm): the value shown, kept whole (12.398 keV, not 0.100003 nm rounded)
+        wavelength = grazing.get("wavelength")
+        entered = wavelength and (grazing.get("alpha_i") or grazing.get("alpha_f") or wavelength != DEFAULT_WAVELENGTH)
+        if entered:
+            self._show_beam(float(wavelength))
+        self.beam.setPlaceholderText(tr(NO_BEAM))
         form.addRow(self.beam_unit, self.beam)
         self.coated = QCheckBox(tr("Top layer"))
         form.addRow(self.coated)
-        layers = substrate.get("layers") or ()
         layer = layers[0] if layers else {}
         self.lower_layers = list(layers[1:])
         self.coated.setChecked(bool(layers))
@@ -75,7 +93,7 @@ class PredictSubstrateDialog(QDialog):
             self.layer_material.addItem(tr(label), key)
         self.form.addRow(tr(LAYER_MATERIAL), self.layer_material)
         self.layer_material.setCurrentIndex(self.layer_material.findData(
-            _table_material(layer, grazing.get("wavelength")) or CUSTOM))
+            layer.get("material") or _table_material(layer, grazing.get("wavelength")) or CUSTOM))
         self.layer_delta = self._field("Layer δ", layer.get("delta"))
         self.layer_beta = self._field("Layer β", layer.get("beta"))
         self.placement = QComboBox()
@@ -84,16 +102,16 @@ class PredictSubstrateDialog(QDialog):
             self.placement.addItem(tr(label), key)
         self.placement.setToolTip(tr(PLACEMENT_TIP))
         self.form.addRow(tr("Particles"), self.placement)
-        placed = substrate.get("placement") or "surface"
-        if placed != "surface" and not layers:  # (a thick layer: saved as the substrate the particles are in)
+        if thick:
             self.coated.setChecked(True)
-            self.layer_material.setCurrentIndex(self.layer_material.findData(CUSTOM))
+            medium = substrate.get("medium") or _table_material(substrate, wavelength) or CUSTOM
+            self.layer_material.setCurrentIndex(self.layer_material.findData(medium))
             self.layer_delta.setText(str(substrate.get("delta", "")))
             self.layer_beta.setText(str(substrate.get("beta", "")))
         self.placement.setCurrentIndex(max(0, self.placement.findData(placed)))
         self.thick = QCheckBox(tr(THICK))
         self.thick.setObjectName("fitLayerThick")
-        self.thick.setChecked(placed != "surface" and not layers)
+        self.thick.setChecked(thick)
         self.form.addRow(self.thick)
         self.depth = self._field(DEPTH, substrate.get("depth_nm"))
         self.level_note = QLabel()
@@ -163,10 +181,23 @@ class PredictSubstrateDialog(QDialog):
         title.setWordWrap(True)
         layout.addWidget(title)
 
+    def keyPressEvent(self, event):
+        """Return in a field goes to the next field: OK takes the values only when it is pressed."""
+        if event.key() in (Qt.Key_Return, Qt.Key_Enter) and isinstance(self.focusWidget(), QLineEdit):
+            self.focusNextChild()
+            return
+        super().keyPressEvent(event)
+
+    def _show_beam(self, wavelength):
+        unit = self.beam_unit.currentData()
+        text = f"{wavelength if unit == 'wavelength' else HC_KEV_NM / wavelength:.6g}"
+        self._shown = (unit, text, wavelength)
+        self.beam.setText(text)
+
     def _copy_record(self):
         self.beam_unit.setCurrentIndex(self.beam_unit.findData("wavelength"))
         self.incidence.setText(str(self.record_angle))
-        self.beam.setText(str(self.record_wavelength))
+        self._show_beam(float(self.record_wavelength))
         if self.record_exit:
             self.exit.setText(str(self.record_exit))
 
@@ -175,15 +206,20 @@ class PredictSubstrateDialog(QDialog):
         self.form.addRow(tr(title), field)
         return field
 
-    def _wavelength(self):
-        """The beam field in nm, or None while it holds no positive number."""
+    def _wavelength(self, unit=None):
+        """The beam field in nm (read in ``unit``, by default the one chosen), or None while it holds no positive
+        number."""
+        unit = unit or self.beam_unit.currentData()
+        text = self.beam.text().strip()
+        if self._shown and self._shown[:2] == (unit, text):
+            return self._shown[2]
         try:
-            beam = float(self.beam.text().replace(",", "."))
+            beam = float(text.replace(",", "."))
         except ValueError:
             return None
         if not (math.isfinite(beam) and beam > 0):
             return None
-        return beam if self.beam_unit.currentData() == "wavelength" else HC_KEV_NM / beam
+        return beam if unit == "wavelength" else HC_KEV_NM / beam
 
     def _fill_layer(self, *_):
         """δ and β of a table material at the beam's λ, shown in the layer's fields (read only)."""
@@ -202,18 +238,18 @@ class PredictSubstrateDialog(QDialog):
         self.layer_beta.setText(f"{beta:.6g}")
 
     def _convert(self):
-        try:
-            value = float(self.beam.text().replace(",", "."))
-        except ValueError:
-            return
-        if math.isfinite(value) and value > 0:
-            self.beam.setText(f"{HC_KEV_NM / value:.6g}")  # (6 digits: 12.3984 keV, not 12.398419839999999)
+        """The beam in the unit just chosen (6 digits shown: 12.3984 keV, not 12.398419839999999; kept whole)."""
+        wavelength = self._wavelength(self._unit)
+        self._unit = self.beam_unit.currentData()
+        if wavelength is not None:
+            self._show_beam(wavelength)
 
     def refresh(self, *_):
         material = self.support.currentData()
         self.coated.setVisible(bool(material))
         inside = self.placement.currentData() != "surface" and not self.batch
-        rows = ((material == CUSTOM, (self.delta, self.beta)),
+        thick = bool(material) and self.coated.isChecked() and self.thick.isChecked() and not self.batch
+        rows = ((material == CUSTOM and not thick, (self.delta, self.beta)),  # (under a thick layer: does not count)
                 (material and self.coated.isChecked(),
                  (self.thickness, self.layer_material, self.layer_delta, self.layer_beta)),
                 (material and not self.batch, (self.placement,)),  # (1D Predict of many curves: on the surface)
@@ -223,8 +259,8 @@ class PredictSubstrateDialog(QDialog):
             for field in fields:
                 self.form.labelForField(field).setVisible(bool(visible))
                 field.setVisible(bool(visible))
-        self.thick.setVisible(bool(material and inside and self.coated.isChecked()))
-        self.thickness.setEnabled(not (inside and self.thick.isChecked()))
+        self.thick.setVisible(bool(material and self.coated.isChecked() and not self.batch))
+        self.thickness.setEnabled(not thick)
         try:
             current = self.cut()
             message = ""
@@ -273,10 +309,14 @@ class PredictSubstrateDialog(QDialog):
             return {}
         alpha_i = self._number(self.incidence, "Incidence angle αi (°)", blank=0.)
         alpha_f = self._number(self.exit, "Exit angle αf (°)", blank=0.)
+        if not self.beam.text().strip():
+            if alpha_i or alpha_f or material:
+                raise ValueError(tr(NO_BEAM))
+            return dict(grazing=dict(wavelength=DEFAULT_WAVELENGTH, alpha_i=0., alpha_f=0.))  # (q_z = 0: λ unused)
         beam = self._number(self.beam, self.beam_unit.currentText())
         if beam <= 0:
             raise ValueError(tr("Wavelength and photon energy must be positive."))
-        wavelength = beam if self.beam_unit.currentData() == "wavelength" else HC_KEV_NM / beam
+        wavelength = self._wavelength()
         if not (0 <= alpha_i < 90 and 0 <= alpha_f < 90):
             raise ValueError(tr("Cut angles must be at least 0° and below 90°."))
         cut = dict(grazing=dict(wavelength=wavelength, alpha_i=alpha_i, alpha_f=alpha_f))
@@ -284,27 +324,31 @@ class PredictSubstrateDialog(QDialog):
             if not (alpha_i and alpha_f):
                 raise ValueError(tr(BAD_ANGLES))
             support = {"material": material}
-            if material == CUSTOM:
-                support.update(delta=self._number(self.delta, "Substrate δ"), beta=self._number(self.beta, "Substrate β"))
             placement = "surface" if self.batch else self.placement.currentData()
+            thick = self.coated.isChecked() and self.thick.isChecked() and not self.batch
+            if material == CUSTOM and not thick:
+                support.update(delta=self._number(self.delta, "Substrate δ"), beta=self._number(self.beta, "Substrate β"))
             if placement != "surface" and not self.coated.isChecked():
                 raise ValueError(tr(NO_LAYER))
             if placement != "surface":
                 support["placement"] = placement
                 if placement == "depth":
                     support["depth_nm"] = self._number(self.depth, DEPTH)
-            if placement != "surface" and not self.thick.isChecked() and not self.thickness.text().strip():
+            if placement != "surface" and not thick and not self.thickness.text().strip():
                 raise ValueError(tr(THICK_MISSING))
-            if placement != "surface" and self.thick.isChecked():
-                # a thick layer: the particles are in a semi-infinite medium, which takes the substrate's place
-                constants = self._layer_constants(wavelength)
-                support.update(material=CUSTOM, **constants)
-                known = Substrate.from_dict(support)
-                cut["substrate"] = known.to_dict()
+            if thick:
+                # a layer thicker than the beam reaches: a semi-infinite medium, which takes the substrate's place
+                # (the particles in it or on it); its name and what lies under it are kept to be shown again
+                medium = self.layer_material.currentData()
+                support.update(material=CUSTOM, under=material, medium="" if medium == CUSTOM else medium,
+                               **self._layer_constants(wavelength))
+                cut["substrate"] = Substrate.from_dict(support).to_dict()
                 return cut
             if self.coated.isChecked():
                 top = dict(thickness_nm=self._number(self.thickness, "Layer thickness (nm)"))
                 top.update(self._layer_constants(wavelength))  # (the table's values at this λ, not those shown)
+                if self.layer_material.currentData() != CUSTOM:  # (named: taken at the cut's λ from then on)
+                    top["material"] = self.layer_material.currentData()
                 support["layers"] = [top, *self.lower_layers]
             elif self.lower_layers:
                 support["layers"] = self.lower_layers

@@ -64,6 +64,8 @@ def test_islands_that_follow_da_fitted_with_lma_get_one_click_to_refine_with_da(
         line, action = p.poor_fit_next(first)
         assert line.startswith("Next: the sizes spread") and "LMA (each size" in line and action[0] == "Refine with DA"
         assert line in p.quality_label.text()
+        # the button stays in Results with the line (the status toast closes)
+        assert not p.poor_next_button.isHidden() and p.poor_next_button.text() == "Refine with DA"
         action[1]()  # every population with S(q) to DA, Refine
         _wait(p)
         component = p.session.model.components[0]
@@ -73,8 +75,11 @@ def test_islands_that_follow_da_fitted_with_lma_get_one_click_to_refine_with_da(
         assert component.value("D") == pytest.approx(14.0, rel=0.02)
         compared = COUPLING_COMPARED.format(coupling="LMA", chi2=f"{first.chi2_reduced:.3g}")
         assert compared in p.quality_label.text()
-        # the comparison is made: a misfit after it does not offer the coupling back
+        # the comparison is made: a misfit after it does not offer the coupling back, nor after a return to LMA
         assert not p.poor_fit_next(p.session.result)[0].startswith("Next: the sizes spread")
+        back = replace(p.session.result, model=with_coupling(p.session.result.model, "lma"))
+        assert not p.poor_fit_next(back)[0].startswith("Next: the sizes spread")
+        assert p.coupling_compared_text(back) == ""  # (its χ²ᵣ is the LMA fit's own)
         # after Search the ranges the advice no longer names it
         assert p.poor_fit_next(replace(p.session.result, method="global"))[0] == (
             "Next: check the model (particle shape, structure factor) and the fitting range.")

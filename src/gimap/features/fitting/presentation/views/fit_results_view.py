@@ -63,6 +63,9 @@ def build_results_step(owner, page: QWidget, layout) -> None:
     owner.curve_notes_label = _label(page, "fitCurveNotes", "warning")  # what was assumed of the curve (curve_info.py)
     layout.addWidget(owner.curve_notes_label)
     next_row = FlowLayout()
+    owner.poor_next_button = QPushButton("", page)  # after a poor fit: the next step the line above names
+    owner.poor_next_button.setObjectName("fitPoorNext")
+    owner.poor_next_button.setProperty("gimapPrimaryAction", True)
     owner.restore_fit_button = QPushButton("Restore fit and errors", page)
     owner.restore_fit_button.setObjectName("fitRestoreResult")
     owner.next_refine_button = QPushButton("Refine These Values", page)
@@ -72,7 +75,7 @@ def build_results_step(owner, page: QWidget, layout) -> None:
     owner.series_button = QPushButton("Fit Every Curve in This Folder…", page)
     owner.series_button.setObjectName("fitSeriesFromHere")
     owner.series_button.setToolTip("In-situ series: every curve of this folder, each fitted from this model")
-    for button in (owner.restore_fit_button, owner.next_refine_button, owner.series_button):
+    for button in (owner.poor_next_button, owner.restore_fit_button, owner.next_refine_button, owner.series_button):
         button.hide()
         next_row.addWidget(button)
     layout.addLayout(next_row)

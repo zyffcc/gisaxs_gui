@@ -107,7 +107,7 @@ def diagnostic_lines(diagnostics, ess=None):
         lines.append(("Random cylinders use only the direct Born path at q_z = k_i + k_f.", {}))
     elif d.get("random_cylinder_transfer") == "interface":
         lines.append(("Random cylinders use the orientation average at q_z = 0.", {}))
-    if ess is not None:
+    if ess is not None and math.isfinite(ess):  # (a solution not sampled has none)
         source = "Network-proposal effective sample size {ess}." if d.get("ess_source") == "network proposals" else ESS_TEXT
         lines.append((source, {"ess": f"{ess:.3g}"}))
     if d.get("posterior_kind") == "tempered":

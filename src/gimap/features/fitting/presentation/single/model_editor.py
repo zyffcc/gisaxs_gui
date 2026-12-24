@@ -130,8 +130,7 @@ class FitModelEditor(QWidget):
         self._errors, self._at_bounds = dict(errors or {}), tuple(at_bounds)
         if self._structure(model) != self._shape:
             self._rebuild()
-        else:
-            self._refresh_rows()
+        self._refresh_rows()  # (new rows too: the errors and the bounds of the fit)
 
     def set_show_ranges(self, on: bool) -> None:
         self.show_ranges = bool(on)
@@ -182,6 +181,7 @@ class FitModelEditor(QWidget):
 
     def change(self, path: tuple, **changes) -> None:
         self._errors = {key: value for key, value in self._errors.items() if key != path}
+        self._at_bounds = tuple(key for key in self._at_bounds if key != path)  # (a value typed: not the fit's)
         self._emit(self.model.with_parameter(path, **changes), rebuild=False)
 
     def link(self, path: tuple, expression: Optional[str]) -> None:
@@ -191,7 +191,7 @@ class FitModelEditor(QWidget):
         except ValueError as exc:
             self.message.emit(trf("Could not link: {reason}", reason=str(exc)), "warning")
             return
-        self._errors = {}
+        self._errors, self._at_bounds = {}, ()
         self._emit(model)
 
     def set_contact(self, on: bool) -> None:
@@ -226,7 +226,7 @@ class FitModelEditor(QWidget):
             del components[index]
         else:
             components[index] = component
-        self._errors = {}
+        self._errors, self._at_bounds = {}, ()
         self._emit(replace(model, components=tuple(components)))
 
     def set_family(self, index: int, family: str) -> None:

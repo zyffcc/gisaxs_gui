@@ -255,6 +255,29 @@ def other_coupling(model) -> Optional[str]:
     return "da" if structured[0].coupling == "lma" else "lma"
 
 
+def inside_layer(model):
+    """``model`` with its particles spread through the top layer they sit on, to try after a poor fit, else None: a
+    coated substrate (a top layer, or a layer thicker than the beam reaches) with the particles on its surface, shapes
+    computed inside a layer (spheres, upright cylinders), and, for a thick layer, absorption (Physics and Methods
+    9.21)."""
+    from dataclasses import replace
+
+    from ..domain.cut_model.film import FAMILIES
+
+    substrate = model.substrate
+    if substrate is None or substrate.placement != "surface" or not (substrate.layers or substrate.under):
+        return None
+    if not model.components or any(c.family not in FAMILIES for c in model.components):
+        return None
+    if not substrate.layers:
+        try:
+            if not substrate.optical(model.globals["wavelength"].value)[1] > 0:
+                return None
+        except ValueError:
+            return None
+    return replace(model, substrate=replace(substrate, placement="spread"))
+
+
 def with_coupling(model, coupling: str):
     """``model`` with ``coupling`` for every population with S(q); the values are kept."""
     from dataclasses import replace

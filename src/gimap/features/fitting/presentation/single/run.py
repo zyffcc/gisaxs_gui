@@ -38,7 +38,7 @@ from ...application.single_fit import (
 from ..layout_primitives import ScientificDoubleSpinBox
 from .method_hint import fit_error_text
 from .predict_progress import stage_line
-from .predict_texts import FIRST_FOUND, count_solutions, first_by, lower_chi2_note, points_text
+from .predict_texts import FIRST_FOUND, count_solutions, first_by, freed_note, lower_chi2_note, points_text
 from .solution_texts import numbered_labels
 
 METHOD_NAMES = {"local": "Refine", "global": "Search the ranges", "predict": "Predict parameters"}
@@ -350,6 +350,7 @@ class FitRunMixin:
         # The points their χ² is of: those when the search started (the band may be dragged meanwhile).
         self.session.solutions_selection = self.session.selection() if selection is None else selection
         best = solutions[0]
+        before = self.session.model if self.session.edited else None  # (a model the person set up, not the default)
         self.session.result = None
         self.session.refined_from = None
         self.set_model(best.model, label=("Predict parameters: solution 1 in Model", {}))
@@ -360,14 +361,18 @@ class FitRunMixin:
         def found() -> str:  # the same χ²ᵣ as the table and Fit details, with the points it is of
             over = points_text(best.points)
             chi2 = trf("{value} over {points}", value=f"{best.chi2:.3g}", points=over) if over else f"{best.chi2:.3g}"
-            return trf(FIRST_FOUND[first_by(best)], solutions=count_solutions(len(solutions)),
-                       model=numbered_labels(solutions)[0], chi2=chi2) + lower_chi2_note(solutions)
+            freed = freed_note(before, best.model)  # (terms Model held off that the solution fits)
+            return (trf(FIRST_FOUND[first_by(best)], solutions=count_solutions(len(solutions)),
+                        model=numbered_labels(solutions)[0], chi2=chi2) + lower_chi2_note(solutions)
+                    + (" " + freed if freed else ""))
 
         misfit = "" if message else self.solution_caution()  # (the solution in Model, as Results says)
         self._outcome = self._status(message or ((lambda: found() + " " + tr(misfit)) if misfit else found),
                                      "warning" if message or misfit else "ok")
         self._log(trf("{method}: {solutions}", method=tr(METHOD_NAMES.get(method, "")),
                       solutions=count_solutions(len(solutions))))
+        if freed_note(before, best.model):
+            self._log(freed_note(before, best.model))
         self.show_step("results")
 
 

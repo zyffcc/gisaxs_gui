@@ -335,3 +335,22 @@ def test_predict_after_a_poor_fit_of_an_analyze_solution_keeps_models_particles(
         assert ran == [("predict", "model")]
     finally:
         p.dispose()
+
+
+def test_a_visible_peak_gets_sq_before_predict_parameters(tmp_path):
+    from src.gimap.features.fitting.domain import fit_model as fm
+    from src.gimap.features.fitting.presentation.single.method_hint import TURN_ON_SQ
+
+    truth = fm.FitModel((fm.new_component("sphere", radius=5.0, structure=True, distance=18.0),)).with_values({
+        (0, "sigma_R"): 0.1, (0, "sigma_nn"): 0.2})
+    p = _page()
+    try:
+        assert p.open_curve(_curve_of(truth, tmp_path, "dense_fit_input.dat"))
+        p.predict_available = lambda: True  # (the network there: Predict would be the next step without the peak)
+        p.set_model(replace(truth, components=(replace(truth.components[0], structure=False),)))
+        p.run_fit("local")
+        _wait(p)
+        line, action = p.poor_fit_next(p.session.result)
+        assert line.startswith("Next: the curve has a peak near q = ") and action[0] == TURN_ON_SQ
+    finally:
+        p.dispose()

@@ -32,8 +32,12 @@ class JointFitMixin:
                 geometry = (geometries or [None] * len(paths))[index]
                 added = dialog.add_file(path, geometry) and added
             substrate = self.fit_page.session.model.substrate
-            if substrate is not None:
-                dialog.set_substrate(substrate.material, substrate.delta, substrate.beta)
+            if substrate is not None:  # (a layer of the table: its δ and β at Model's λ)
+                try:
+                    delta, beta = substrate.optical(self.fit_page.session.model.globals["wavelength"].value)
+                except ValueError:
+                    delta, beta = substrate.delta, substrate.beta
+                dialog.set_substrate(substrate.material, delta, beta)
         dialog.show()
         return added
 

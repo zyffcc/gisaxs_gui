@@ -33,6 +33,14 @@ FIT_CONTROLS_ZH = {
         "用 {coupling} 精修",
     "With {coupling} the same model fitted with χ²ᵣ {chi2} (Undo returns to that fit).":
         "同一模型用 {coupling} 拟合时 χ²ᵣ 为 {chi2}（撤销可回到那次拟合）。",
+    ("Next: the particles sit on the top surface of the coated substrate. If they are inside the layer "
+     "(nanoparticles in a polymer film, pores in an oxide), they scatter with the layer's own field: place them "
+     "inside it and Refine, then compare χ²ᵣ."):
+        "下一步：颗粒放在镀膜基底的表面上。如果它们在膜层内（聚合物膜中的纳米颗粒、氧化物中的孔），它们在膜层自身的场中"
+        "散射：把它们放进膜层内再精修，然后比较 χ²ᵣ。",
+    "Place Them Inside the Layer and Refine": "放进膜层内并精修",
+    "With the particles on the top surface the same model fitted with χ²ᵣ {chi2} (Undo returns to that fit).":
+        "颗粒在表面上时，同一模型拟合的 χ²ᵣ 为 {chi2}（撤销可回到那次拟合）。",
     "Predict Parameters": "预测参数",
     "Substrate changed after Predict parameters: Fit refines the values in Model on it; Predict Parameters searches "
     "again with it.": "预测参数之后改了基底：“拟合”在新基底上精修模型中的数值；“预测参数”用新基底重新搜索。",

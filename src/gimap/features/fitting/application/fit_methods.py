@@ -20,12 +20,14 @@ from src.gimap.shared.methods_text import SENTENCES, Listing, Phrase, render
 from src.gimap.shared.numbers import format_number
 from src.gimap.shared.version import REPOSITORY_URL, SOFTWARE
 
+from ..domain import fit_links
 from ..domain.beam_tail import undetermined
 from ..domain.cut_model.film import clipped_share
 from ..domain.fit_edges import bound_side
 from ..domain.fit_engine import log_rmse
 from ..domain.fit_model import grazing, has_reflected_paths, parameter_info, reflected_paths
 from ..domain.fit_profile import ONE_SIDED_95
+from ..domain.substrates import MATERIALS
 from ..domain.vertical_cut import VerticalCut
 from .fit_quality import MISFITS, POOR_CHI2, POOR_FIT, PRECISE_DATA, SYSTEMATIC_FIT, caution, precise_data
 from .fit_uncertainty import describe_links, disordered_distances, island_heights, rod_lengths
@@ -86,6 +88,8 @@ DWBA_YONEDA = ("The particle terms were calculated in the four-term distorted-wa
 VERTICAL = ("The vertical cut was calculated in the distorted-wave Born approximation on {substrate} "
             "(αi = {alpha_i}°, λ = {wavelength} nm).")
 THE_SUBSTRATE = "the substrate"
+TOP_SURFACE = "the top surface of {substrate}"
+"""Where particles on a coated substrate lie, in the DWBA sentence (inside its top layer: ``FILM_SPREAD`` …)."""
 FILM_SPREAD = ("The particles lie inside the top layer ({thickness} nm thick, δ = {delta}, β = {beta}) on "
                "{substrate}, their centres spread evenly through its depth. The particle terms were calculated in "
                "the distorted-wave Born approximation with the four waves of the field inside the layer and averaged "
@@ -102,6 +106,9 @@ FILM_THICK_DEPTH = ("The particles lie inside a layer thicker than the beam reac
                     "centres at a depth of {depth} nm. The particle terms were calculated in the distorted-wave Born "
                     "approximation with the waves transmitted into the layer (αi = {alpha_i}°, αf = {alpha_f}°, "
                     "λ = {wavelength} nm).")
+TABLE_MEDIUM = "δ and β of the layer are those of {name} at its bulk density, from the material table."
+"""The layer the particles are in or on, chosen from the table (``Substrate.medium``, ``Layer.material``): a porous
+or less dense film differs."""
 FILM_SLICES = ("In the decoupling approximation the particles interfere with those at their own depth only, as "
                "layers of ordered particles that add without interference.")
 FILM_CLIPPED = ("Sizes of population {number} that do not fit in the layer were left out ({share} % of its intensity "
@@ -109,6 +116,8 @@ FILM_CLIPPED = ("Sizes of population {number} that do not fit in the layer were 
 CLIPPED_SAID = 0.01
 """The share of a population's intensity in sizes that do not fit in the layer from which Methods says so."""
 SMEARED = "The particle terms were smeared with a Gaussian q resolution of σ_q = {sigma} nm⁻¹."
+SMEARED_FITTED = ("The particle terms were smeared with a Gaussian q resolution whose width was fitted "
+                  "(σ_q = {sigma} nm⁻¹).")
 SMEARED_FILE = "The particle terms were smeared with the q resolution of each point given in the file."
 
 OBJECTIVE_SIGMA = "χ² = Σ((I − M)/σ)², M the model and σ the point errors of the curve"
@@ -129,7 +138,7 @@ ERRORS_LOG_PROFILE = ("The uncertainties are 1σ errors from the covariance matr
                       "again at each value) gives the limit.")
 MODEL_NOT_INCLUDED = "These errors do not include the choice of model (shape, size distribution, structure factor)."
 HELD = "Held fixed: {items}."
-LINKED = "Linked: {items}."
+LINKED = "Constraints between the values: {items}."
 NAMED_VALUE = "{name} = {value}{unit}"
 
 RESULTS_ONE = "The fit gave {values} (χ²ᵣ = {chi2}, {points} points, {free} free parameters)."
@@ -183,6 +192,15 @@ def _g(value: float, digits: int = 4) -> str:
 def _limit(value: float) -> str:
     """A limit as the χ² profile writes it: whole numbers from 1000 to 10⁶, else three significant digits."""
     return f"{value:.0f}" if 1000 <= abs(value) < 1e6 else f"{value:.3g}"
+
+
+def _limits(low: float, high: float) -> tuple[str, str]:
+    """Both ends of a χ² profile interval, to the digits its half-width needs (3.9962–3.9996, not 4–4)."""
+    half = 0.5 * (high - low)
+    tiny = not (math.isfinite(half) and half > 1e-9 * max(abs(low), abs(high), 1e-300))  # (no twelve digits)
+    if tiny or (max(abs(low), abs(high)) >= 1000 and half >= 1):
+        return _limit(low), _limit(high)
+    return format_number(low, half, value_only=True), format_number(high, half, value_only=True)
 
 
 def _unit(info) -> str:
@@ -281,8 +299,10 @@ def _geometry_sentences(model) -> list:
         without = [Phrase(SOME_WITHOUT_PATH, {"reasons": reasons})] if reasons.items else []
         if geometry.mode == "dwba":
             template = DWBA if geometry.alpha_f_deg is not None else DWBA_YONEDA
-            return [Phrase(template, {**angles, "substrate": geometry.substrate_label or Phrase(THE_SUBSTRATE)})
-                    ] + without
+            where = geometry.substrate_label or Phrase(THE_SUBSTRATE)
+            if getattr(geometry, "layers", ()):
+                where = Phrase(TOP_SURFACE, {"substrate": where})
+            return [Phrase(template, {**angles, "substrate": where})] + _medium(model) + without
         return [Phrase(TWO_PATH, {**angles, "reflection": _g(geometry.refl_amp, 3),
                                   "phase": _g(geometry.refl_phase, 3)})] + without
     if geometry.mode == "born":
@@ -290,6 +310,11 @@ def _geometry_sentences(model) -> list:
     if geometry.mode == "film":
         return _film_sentences(model, geometry)
     return [Phrase(EIA)]
+
+
+def geometry_sentences(model) -> list:
+    """The sentences of the cut geometry, the substrate and where the particles lie (for the fit report too)."""
+    return _geometry_sentences(model)
 
 
 def _film_sentences(model, geometry) -> list:
@@ -303,7 +328,7 @@ def _film_sentences(model, geometry) -> list:
     spread = film.placement == "spread"
     template = ((FILM_THICK_SPREAD if spread else FILM_THICK_DEPTH) if film.thick else
                 (FILM_SPREAD if spread else FILM_DEPTH))
-    out = [Phrase(template, values)]
+    out = [Phrase(template, values)] + _medium(model)
     if spread and any(c.structure and c.coupling == "da" for c in model.components):
         out.append(Phrase(FILM_SLICES))
     for number, component in enumerate(model.components, 1):
@@ -315,11 +340,21 @@ def _film_sentences(model, geometry) -> list:
     return out
 
 
+def _medium(model) -> list:
+    """The table material of the layer the particles are in or on (a thick layer, or the top layer), if named."""
+    substrate = model.substrate
+    layers = getattr(substrate, "layers", ())
+    medium = (layers[0].material if layers else getattr(substrate, "medium", "")) if substrate is not None else ""
+    return [Phrase(TABLE_MEDIUM, {"name": Phrase(MATERIALS[medium].label)})] if medium else []  # (its name translated)
+
+
 def _resolution_sentences(model) -> list:
     if model.resolution_mode == "file":
         return [Phrase(SMEARED_FILE)]
-    sigma = float(model.globals["q_resolution"].value)
-    return [Phrase(SMEARED, {"sigma": _g(sigma, 3)})] if sigma > 0 else []
+    resolution = model.globals["q_resolution"]
+    sigma = float(resolution.value)
+    template = SMEARED_FITTED if resolution.free and not resolution.tie else SMEARED
+    return [Phrase(template, {"sigma": _g(sigma, 3)})] if sigma > 0 else []
 
 
 def _objective(data) -> Phrase:
@@ -350,10 +385,23 @@ def _held_sentences(model) -> list:
         items.append(Phrase(NAMED_VALUE, {"name": parameter_info(None, "background").label,
                                           "value": _g(background.value, 4), "unit": ""}))
     sentences = [Phrase(HELD, {"items": Listing(tuple(items))})] if items else []
-    links = describe_links(model)
+    links = _prose_links(model)
     if links:
         sentences.append(Phrase(LINKED, {"items": Listing(tuple(links))}))
     return sentences
+
+
+def _prose_links(model) -> list:
+    """Every link and constraint in the words of the paragraph: the values' names (with the population's number when
+    there are several) and ≥, ≤, · for the operators (``D ≥ 2·R``, not ``D_1 >= 2*R_1``)."""
+    several = len(model.components) > 1
+    labels = {}
+    for name, (owner, key) in fit_links.names(model).items():
+        component = None if owner == "globals" else model.components[int(owner)]
+        label = parameter_info(component, key).label
+        labels[name] = f"{label} ({int(owner) + 1})" if several and owner != "globals" else label
+    return [(fit_links.rename(text, labels) or text).replace(">=", "≥").replace("<=", "≤").replace("*", "·")
+            for text in describe_links(model)]
 
 
 def methods_sentences(model, data, result, *, curve=None, side: str = "mean", excluded=(), profile=None) -> list:
@@ -382,7 +430,8 @@ def _profile_value(model, path, profile, value_phrase) -> Phrase:
     unit, name = _unit(info), info.label
     low, high = profile.interval()
     if low is not None and high is not None:
-        return Phrase(WITH_PROFILE, {**value_phrase.values, "low": _limit(low), "high": _limit(high)})
+        low_text, high_text = _limits(low, high)
+        return Phrase(WITH_PROFILE, {**value_phrase.values, "low": low_text, "high": high_text})
     strict_low, strict_high = profile.interval(ONE_SIDED_95)
     if low is not None:
         if strict_low is not None:

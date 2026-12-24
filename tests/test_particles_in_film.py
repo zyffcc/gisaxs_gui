@@ -431,7 +431,58 @@ def test_a_solution_refined_inside_the_layer_reads_in_fit_details_and_the_report
     solutions = as_solutions(predicted({"solutions": [encode(s) for s in again]}))
     lines = solution_lines(solutions[0], solutions, False)  # (Fit details: raised KeyError before)
     templates = [template for template, _v in fit_names.diagnostic_lines(solutions[0].diagnostics, solutions[0].ess)]
-    assert lines and not any("DWBA" in t or "evidence" in t or "effective sample" in t for t in templates)
+    assert lines and not any("DWBA" in t or "evidence" in t or "effective sample" in t.lower() for t in templates)
+    # compared by χ² and their number of values: a BIC weight and least-squares intervals, not a posterior
+    from src.gimap.features.fitting.presentation.single.predict_texts import probability_line
+    from src.gimap.features.fitting.presentation.single.solution_texts import selector_text
+
+    assert "bic" in solutions[0].flags and fit_names.reported_interval_kind(solutions[0].flags, 0.1) == "bic"
+    assert "BIC weight" in probability_line(solutions[0], solutions)
+    assert " p " not in selector_text(0, solutions[0], "Sphere") + " "
+
+
+def test_the_geometry_dialog_keeps_what_was_chosen_and_takes_no_energy_unasked() -> None:
+    from PyQt5.QtCore import Qt
+    from PyQt5.QtTest import QTest
+
+    from src.gimap.features.fitting.presentation.predict_substrate import NO_BEAM, PredictSubstrateDialog
+
+    dialog = PredictSubstrateDialog({"grazing": {"wavelength": 0.1, "alpha_i": 0.0, "alpha_f": 0.0}})
+    again = surface = None
+    try:
+        assert dialog.beam.text() == "" and dialog.ok.isEnabled()  # (both angles 0: q_z = 0, λ unused)
+        dialog.support.setCurrentIndex(dialog.support.findData("glass"))
+        assert dialog.note.text() == NO_BEAM and not dialog.ok.isEnabled()
+        dialog.incidence.setText("0.15")
+        dialog.exit.setText("0.2")
+        dialog.show()
+        dialog.exit.setFocus()
+        QTest.keyClick(dialog.exit, Qt.Key_Return)  # (Return goes on to the next field: it does not take the values)
+        assert dialog.isVisible() and dialog.result() == 0
+        dialog.beam_unit.setCurrentIndex(dialog.beam_unit.findData("energy"))
+        dialog.beam.setText("12.398")
+        dialog.coated.setChecked(True)
+        dialog.layer_material.setCurrentIndex(dialog.layer_material.findData("PS"))
+        dialog.placement.setCurrentIndex(dialog.placement.findData("spread"))
+        dialog.thick.setChecked(True)
+        cut = dialog.cut()
+        thick = Substrate.from_dict(cut["substrate"])
+        assert (thick.under, thick.medium, thick.placement, thick.layers) == ("glass", "PS", "spread", ())
+        assert thick.label.startswith("Polystyrene")
+        assert thick.optical(0.154) == Substrate("PS").optical(0.154)  # (a table layer follows a later energy)
+        again = PredictSubstrateDialog(cut, beam_unit="energy")
+        assert (again.support.currentData(), again.layer_material.currentData()) == ("glass", "PS")
+        assert again.thick.isChecked() and again.beam.text() == "12.398" and again.cut() == cut
+        again.placement.setCurrentIndex(again.placement.findData("surface"))  # on top of a thick layer
+        assert not again.thick.isHidden() and again.thick.isChecked()
+        on_top = Substrate.from_dict(again.cut()["substrate"])
+        assert on_top.placement == "surface" and on_top.geometry(0.1, 0.15, 0.2).mode == "dwba"
+        surface = PredictSubstrateDialog(again.cut())
+        assert surface.thick.isChecked() and surface.placement.currentData() == "surface"
+    finally:
+        for each in (dialog, again, surface):
+            if each is not None:
+                each.deleteLater()
 
 
 def test_the_cut_line_and_the_level_line_say_the_particles_are_inside_the_layer_and_on_what() -> None:
@@ -502,3 +553,66 @@ def test_a_wide_interval_does_not_merge_a_distinct_sharp_solution() -> None:
 
     assert not _same(solution(7.0, 0.1), solution(10.5, 4.0))
     assert _same(solution(7.0, 0.1), solution(7.1, 0.3)) and _same(solution(7.0, 0.5), solution(7.4, 0.5))
+
+
+def test_the_fit_report_names_the_layer_and_its_warnings_use_the_parameter_names() -> None:
+    from types import SimpleNamespace
+
+    from src.gimap.features.fitting.application import fit_report
+    from src.gimap.features.fitting.application.single_fit import FitData
+
+    model = _film_model()
+    q = np.linspace(0.05, 2.0, 60)
+    data = FitData(q, np.ones_like(q), None)
+    text = fit_report.report(model, data, None, side="mean", q_range=None, result=None)
+    cut = next(line for line in text.splitlines() if line.startswith("- Cut: "))
+    assert "inside the top layer" in cut and "δ = " in cut and "αi = " in cut
+    flagged = SimpleNamespace(model=model, at_bounds=(("globals", "diffuse_hurst"),), errors={}, start_kept=False,
+                              stopped=False)
+    assert fit_report.parameter_label(model, flagged.at_bounds[0]).startswith("Diffuse H")
+
+
+def test_methods_name_a_thick_layer_of_the_material_table_and_its_bulk_density() -> None:
+    from src.gimap.features.fitting.application.fit_methods import TABLE_MEDIUM, geometry_sentences
+    from src.gimap.features.fitting.domain import fit_model as fm
+
+    for placement in ("spread", "surface"):
+        substrate = Substrate("custom", 1.5e-6, 8e-10, placement=placement, medium="PS", under="glass")
+        model = fm.FitModel((fm.new_component("sphere", radius=4.0),), substrate=substrate).with_values({
+            ("globals", "alpha_i"): 0.15, ("globals", "alpha_f"): 0.2, ("globals", "wavelength"): 0.1})
+        said = [phrase for phrase in geometry_sentences(model) if phrase.template == TABLE_MEDIUM]
+        assert len(said) == 1 and "Polystyrene" in said[0].values["name"].template
+
+
+def test_a_poor_fit_on_a_coated_substrate_offers_the_particles_inside_the_layer_once(tmp_path) -> None:
+    from dataclasses import replace
+
+    from src.gimap.features.fitting.application.fit_quality import inside_layer
+    from src.gimap.features.fitting.presentation.single.method_hint import INSIDE_COMPARED, PLACE_INSIDE
+    from tests.test_fit_page import _page, _wait
+
+    truth = _film_model()
+    on_top = replace(truth, substrate=replace(truth.substrate, placement="surface"))
+    assert inside_layer(on_top).substrate.placement == "spread" and inside_layer(truth) is None
+    assert inside_layer(replace(on_top, substrate=Substrate("Si"))) is None  # (no layer to be in)
+    q = np.linspace(0.05, 2.0, 220)
+    intensity, sigma = _counts(truth, q)
+    path = tmp_path / "in_layer_fit_input.dat"
+    np.savetxt(path, np.column_stack([q / 10.0, intensity, sigma]))
+    p = _page()
+    try:
+        assert p.open_curve(path)
+        p.set_model(on_top)
+        p.run_fit("local")
+        _wait(p)
+        surface = replace(p.session.result, method="predict")  # (after Predict: the next step is not Predict)
+        line, action = p.poor_fit_next(surface)
+        assert line.startswith("Next: the particles sit on the top surface") and action[0] == PLACE_INSIDE
+        action[1]()
+        _wait(p)
+        inside = p.session.result
+        assert inside.model.substrate.placement == "spread" and inside.chi2_reduced < surface.chi2_reduced
+        assert INSIDE_COMPARED.format(chi2=f"{surface.chi2_reduced:.3g}") in p.quality_label.text()
+        assert not p.poor_fit_next(surface)[0].startswith("Next: the particles sit")  # (not offered back)
+    finally:
+        p.dispose()

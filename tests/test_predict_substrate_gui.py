@@ -147,7 +147,10 @@ def test_a_top_layer_of_a_table_material_takes_its_constants_at_the_beam_energy(
         delta, beta = Substrate("SiO2").optical(0.1)
         assert dialog.layer_delta.isReadOnly() and float(dialog.layer_delta.text()) == pytest.approx(delta, rel=1e-5)
         cut = dialog.cut()
-        assert cut["substrate"]["layers"] == [{"thickness_nm": 300.0, "delta": delta, "beta": beta}]
+        assert cut["substrate"]["layers"] == [{"thickness_nm": 300.0, "delta": delta, "beta": beta, "material": "SiO2"}]
+        known = Substrate.from_dict(cut["substrate"])  # (named: its δ and β follow a later energy)
+        assert known.layers_at(0.154)[0].delta == pytest.approx(Substrate("SiO2").optical(0.154)[0])
+        assert known.label.startswith("300 nm SiO")
         dialog.beam_unit.setCurrentIndex(dialog.beam_unit.findData("energy"))  # 12.4 keV: the same λ
         assert float(dialog.layer_delta.text()) == pytest.approx(delta, rel=1e-5)
         dialog.beam.setText("40")  # beyond the table
