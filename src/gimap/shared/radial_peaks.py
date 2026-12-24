@@ -148,6 +148,8 @@ class PeakSearch:
     """Maxima that passed the thresholds (SNR, relative height, width), before the cap."""
     max_peaks: int = MAX_PEAKS
     """The cap: at most this many candidates, the most prominent, were fitted."""
+    unfitted: tuple[tuple[float, float], ...] = ()
+    """The candidates beyond the cap, not fitted: their q and full width at half prominence (Å⁻¹)."""
 
     @property
     def truncated(self) -> bool:
@@ -651,6 +653,8 @@ def find_peaks(
         # Series from halos, spikes or failed fits would suggest an order the data do not show.
         strongest, reason, _series_hints([peak.q for peak in finished if reliable(peak)]), data.x, baseline,
         data_y=data.y, data_sigma=data.sigma, candidates=len(candidates), max_peaks=max_peaks,
+        unfitted=tuple((float(data.x[index]), float(width_points * step))
+                       for _prominence, index, width_points, _snr, _half in candidates[max_peaks:]),
     )
 
 

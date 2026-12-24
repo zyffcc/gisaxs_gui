@@ -18,18 +18,30 @@ printed number is rounded once, from the value itself (four significant digits f
 
 
 def peak_rows(results) -> list[dict]:
+    """The peaks of the full-ring I(q) and those seen only on a sector curve (``seen_in``: the curves, the one its
+    values are from first), by q."""
     search = results.peak_searches.get("radial")
     if search is None:
         return []
     rows = []
     reference = (results.status or {}).get("calibration_reference_q")
     nearest = min(search.peaks, key=lambda peak: abs(peak.q - reference), default=None) if reference else None
-    for peak in search.peaks:
+    listed = [(peak, search, ()) for peak in search.peaks] + [
+        (item.peak, results.peak_searches.get(item.curve) or search, item.seen_in)
+        for item in getattr(results, "sector_peaks", ())]
+    rings = getattr(results, "rings", ())
+
+    def owner(q: float):
+        """The listed peak nearest ``q``: a sector comparison, size or ring at ``q`` is that peak's, not that of a
+        wide neighbour (a halo) whose half width reaches over it."""
+        return min(listed, key=lambda entry: abs(entry[0].q - q))[0]
+
+    for peak, own, seen_in in sorted(listed, key=lambda entry: entry[0].q):
         sector = min(results.sector_rows, key=lambda row: abs(row.q - peak.q), default=None)
-        if sector is not None and abs(sector.q - peak.q) > 0.5 * peak.fwhm:
+        if sector is not None and (abs(sector.q - peak.q) > 0.5 * peak.fwhm or owner(sector.q) is not peak):
             sector = None
         size = min(results.sizes, key=lambda item: abs(item.q - peak.q), default=None)
-        if size is not None and abs(size.q - peak.q) > 0.5 * peak.fwhm:
+        if size is not None and (abs(size.q - peak.q) > 0.5 * peak.fwhm or owner(size.q) is not peak):
             size = None
         row = {
             "q": peak.q, "d_A": peak.d, "fwhm": peak.fwhm, "snr": peak.snr, "flags": list(peak.flags),
@@ -42,21 +54,25 @@ def peak_rows(results) -> list[dict]:
             "size_is_lower_bound": None if size is None else size.lower_bound,
             "size_note": None if size is None else size.reason,
         }
-        rings = getattr(results, "rings", ())
-        ring = next((item for item in rings if min(item.q_window) <= peak.q <= max(item.q_window)), None)
+        holding = [item for item in rings if min(item.q_window) <= peak.q <= max(item.q_window)]
+        ring = min(holding, key=lambda item: abs(sum(item.q_window) / 2 - peak.q), default=None)
+        if ring is not None and owner(sum(ring.q_window) / 2) is not peak:
+            ring = None  # (the ring of a neighbour whose window reaches over this peak)
         shares = two_shares((ring.pole_figure or {}).get("systematics")) if ring is not None else ""
         if shares:  # (the peak table defers to the ring's answer: its sectors compare intensity per pixel)
             row["two_directions"] = shares
         if getattr(peak, "joint_with", ()):  # fitted together with these neighbours (radial_peaks._fit_neighbours_together)
             row["fitted_with"] = [float(q) for q in peak.joint_with]
-        pixels = min(results.peak_pixels, key=lambda item: abs(item["q"] - peak.q), default=None)
+        if seen_in:
+            row["seen_in"] = list(seen_in)
+        pixels = None if seen_in else min(results.peak_pixels, key=lambda item: abs(item["q"] - peak.q), default=None)
         if pixels is not None and abs(pixels["q"] - peak.q) <= 0.5 * peak.fwhm:
             row.update({key: pixels.get(key) for key in ("ring_coverage", "low_ring_coverage", "gap_edge",
                                                          "saturated_pixels", "saturation_level")})
         if peak is nearest and abs(peak.q - reference) <= max(0.5 * peak.fwhm, 1e-3 * reference):
             row["calibration_reference"] = True  # the distance was set so that this peak lies at its known spacing
         row = clean(row, digits=FULL)
-        fit = peak_fit(search, peak)
+        fit = peak_fit(own, peak)
         if fit is not None:
             row["fit"] = fit
         rows.append(row)

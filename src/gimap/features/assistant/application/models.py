@@ -191,6 +191,8 @@ class RunResults:
 
     status: Optional[dict] = None
     peak_searches: dict = field(default_factory=dict)
+    sector_peaks: tuple = ()
+    """Peaks of the sector curves that the full-ring I(q) does not resolve (``shared/sector_peaks.SectorPeak``)."""
     sector_rows: tuple = ()
     rings: list = field(default_factory=list)
     sizes: list = field(default_factory=list)
@@ -216,6 +218,7 @@ class RunResults:
     def clear_measurements(self) -> None:
         """A new input invalidates cached searches and every table derived from them."""
         self.peak_searches.clear()
+        self.sector_peaks = ()
         self.sector_rows = ()
         self.rings.clear()
         self.sizes.clear()

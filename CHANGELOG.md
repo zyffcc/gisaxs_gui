@@ -2362,6 +2362,11 @@ the end of this version before you update.
 
 ### Automatic analysis and AI
 
+- **Peaks seen only in a sector.** In GIWAXS, Run Automatic Analysis also searches the in-plane and out-of-plane
+  sector curves and adds to the peak table a clear peak there (at least 5σ) that the full ring does not show: a
+  reflection lying in one direction of a textured film, such as the π–π stacking of an edge-on polymer on its
+  amorphous halo. Its q, FWHM and size come from that sector, and its note says where it was seen. It is compared
+  between the sectors and used for the phases, but not analysed as a ring.
 - **Ordered GISAXS films.** A weak maximum between the reflections, such as a side lobe of the cylinders' form
   factor, no longer hides the lattice: the structure is named and the maximum left out is named with it. Results
   gives the spacing of the first reflection with the lattice length (*d₁₀ = … nm, centre-to-centre distance … nm*),

@@ -2276,6 +2276,29 @@ fitting all of them gives fewer peaks than candidates. `--max-peaks N` (command 
 `find_peaks` and `run_standard_pipeline`) fits more; Run Automatic Analysis in the window always uses 12. On the
 public P08 frame 115 candidates qualify; fitting all of them gives 32 peaks in about 8 s, against 12 peaks in under 1 s.
 
+**Peaks seen only in a sector.** In GIWAXS the same search then runs on the in-plane and the out-of-plane sector
+curves (section 7.6). A peak found there is added to the peaks of the frame when it has SNR ≥ 5, none of the flags
+weak, spike, step edges, broad, fit failed, at edge or resolution limited, and no peak of the full ring is the same
+peak, neither a fitted one nor a candidate left beyond the cap (whose position and width at half prominence stand
+for it). Two fits are taken as one peak when
+
+```text
+|q₁ − q₂| ≤ max( 0.75 (FWHM₁ + FWHM₂), 3 √(σ_q1² + σ_q2²) )   and   max(FWHM₁, FWHM₂) ≤ 3 min(FWHM₁, FWHM₂)
+```
+
+The first bound allows for the shift of a ring between the two sectors by refraction when αc is not set; for a peak
+of the out-of-plane sector it is at least k sin αi (with αi = 0.2° when αi is not known), the most that refraction
+of the incident beam moves a ring along q_z. The second keeps a sharp reflection on a halo apart from the halo and
+from a narrow bump fitted on the halo's flank. A peak found on both sectors is added once, with the values of the
+sector where its SNR is higher. An out-of-plane peak below the specular q = 4π sin αi / λ, or less than
+max(2 FWHM, 0.01 Å⁻¹) above it, is the reflected beam or the Yoneda band and is not added. At most four peaks are
+added per sector, those of highest SNR. Such a peak is a reflection that lies in one direction of a textured film and
+is diluted in the ring average, or lies there under a broader peak: the π–π stacking of an edge-on polymer on its
+amorphous halo. It keeps the q, FWHM and Scherrer size of its sector fit, and its row says on which sector it was seen.
+It takes part in the phase assignment and the sector comparison but is not analysed as a ring: the halo under it is
+isotropic, and what the ring's background leaves of the halo in I(χ) counts as crystallites at random (on a synthetic
+edge-on film the random share of (010) came out at more than twice the true one).
+
 When no peak qualifies, the report gives the reason and the strongest feature seen (its q, SNR_loc and h_rel).
 
 Implementation: `src/gimap/features/assistant/domain/peaks.py`
@@ -2452,13 +2475,15 @@ Implementation: `src/gimap/features/assistant/domain/peaks.py`, `src/gimap/share
 Among the reliable peaks (no caveat, not at_edge), the analysis takes the **three of largest area A** (7.16); the
 number is an option (`--rings N`). A ring the user names (`ring_q`) is added when no chosen peak lies within half its
 FWHM. Each chosen ring gets an orientation analysis (section 7.7). A Scherrer size (section 7.8) is computed when a
-reliable peak lies within half a FWHM of the ring. The rings left out, and why, are listed in the *Decisions*.
+reliable peak lies within half a FWHM of the ring. A peak seen only in a sector (section 7.3) gets its size from its
+sector fit and no orientation analysis. The rings left out, and why, are listed in the *Decisions*.
 
 Implementation: `src/gimap/features/assistant/application/pipeline.py`
 
 ### 7.6 In-plane and out-of-plane sectors
 
-For every radial peak (q_0, FWHM), the in-plane and out-of-plane sector curves are compared. Each sector gets its own
+For every radial peak and every peak seen only in a sector (q_0, FWHM), the in-plane and out-of-plane sector curves
+are compared. Each sector gets its own
 SNIP baseline b_s (7.2–7.6; P from W = 0.15 Å⁻¹ and the coarser of the two sector bin spacings, at least 3 points).
 The net intensity per pixel and its error are averaged over the m bins with `abs(q − q_0) ≤ h`:
 

@@ -276,6 +276,16 @@ class ToolCatalog(CalibrationToolsMixin, OperationToolsMixin, GisaxsToolsMixin, 
             self.results.peak_searches["radial"] = search
         return search
 
+    def _peak_near(self, q: float):
+        """The peak nearest ``q`` among the full-ring peaks and the peaks seen only in a sector (``sector_peaks``),
+        within two of its FWHM; ``None`` when there is none."""
+        search = self._radial_search()
+        peaks = [*search.peaks, *(item.peak for item in self.results.sector_peaks)]
+        if not peaks:
+            return None
+        peak = min(peaks, key=lambda item: abs(item.q - q))
+        return peak if abs(peak.q - q) <= max(2.0 * peak.fwhm, 3.0 * search.step) else None
+
     @staticmethod
     def _nearest_peak(search, q: float):
         if search is None or not search.peaks:
@@ -409,6 +419,8 @@ class ToolCatalog(CalibrationToolsMixin, OperationToolsMixin, GisaxsToolsMixin, 
             max_peaks=int(max_peaks) if max_peaks else MAX_PEAKS,
         )
         self.results.peak_searches[curve] = search
+        if curve == "radial":
+            self.results.sector_peaks = ()  # (they were matched against the peaks of another search)
         payload = {
             "curve": curve,
             "q_range": search.x_range,
@@ -450,10 +462,11 @@ class ToolCatalog(CalibrationToolsMixin, OperationToolsMixin, GisaxsToolsMixin, 
         if q_values:
             pairs = []
             for q in q_values:
-                peak = self._nearest_peak(search, float(q))
+                peak = self._peak_near(float(q))
                 pairs.append((float(q), peak.fwhm if peak is not None else 0.02 * float(q)))
-        else:
-            pairs = [(peak.q, peak.fwhm) for peak in search.peaks]
+        else:  # (with the peaks seen only in a sector: their own width, not that of a halo under them)
+            pairs = sorted([(peak.q, peak.fwhm) for peak in search.peaks]
+                           + [(item.peak.q, item.peak.fwhm) for item in self.results.sector_peaks])
         if not pairs:
             raise ToolInputError("No peaks to compare: find_peaks on 'radial' found none; pass q_values.")
         _ip, in_plane = self._profile("in_plane")
@@ -488,7 +501,7 @@ class ToolCatalog(CalibrationToolsMixin, OperationToolsMixin, GisaxsToolsMixin, 
         if not q_center > 0:
             raise ToolInputError("q_center must be positive")
         search = self._radial_search()
-        peak = self._nearest_peak(search, float(q_center))
+        peak = self._peak_near(float(q_center))
         center = float(q_center) if peak is None else float(peak.q)
         if q_half_width is not None and q_half_width > 0:
             half = float(q_half_width)

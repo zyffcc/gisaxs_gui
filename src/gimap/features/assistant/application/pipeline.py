@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import time
 from pathlib import Path
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Callable, Optional
 
 from src.gimap.shared.geometry.header_check import incidence_evidence
@@ -51,6 +51,7 @@ from .calibration_match import UnverifiedCalibration
 from .known_peak_step import known_peak_distance
 from .pipeline_geometry import GeometryStepsMixin
 from .pipeline_layers import LayerStepsMixin
+from .pipeline_sectors import SectorPeakStepsMixin
 from .pipeline_phases import PhaseStepsMixin
 from .pipeline_progress import FrameChanged, PipelineStopped, frame_changed, same_file
 from .pipeline_report import calibration_quality, compact_report
@@ -227,7 +228,7 @@ class _Run:
     """Why the run failed (the frame changed, the peak search broke); ``None`` otherwise."""
 
 
-class StandardPipeline(GeometryStepsMixin, GisaxsProcedureMixin, LayerStepsMixin, PhaseStepsMixin,
+class StandardPipeline(GeometryStepsMixin, GisaxsProcedureMixin, LayerStepsMixin, PhaseStepsMixin, SectorPeakStepsMixin,
                        TransmissionProcedureMixin, PowderProcedureMixin):
     def __init__(
         self,
@@ -564,7 +565,9 @@ class StandardPipeline(GeometryStepsMixin, GisaxsProcedureMixin, LayerStepsMixin
         if uncorrected is not None:
             self._run.decisions.append(uncorrected)
         search = self._rings_not_spikes(search)
-        self._assign(search)
+        added = self._sector_peaks(search)
+        self._assign(replace(search, peaks=tuple(sorted([*search.peaks, *(item.peak for item in added)],
+                                                        key=lambda peak: peak.q))) if added else search)
         self._call("compare_sectors")
         self._layer_periods(search)
         reliable = [peak for peak in search.peaks if is_reliable(peak)]  # no caveat, not cut off at the end of the data
@@ -591,6 +594,8 @@ class StandardPipeline(GeometryStepsMixin, GisaxsProcedureMixin, LayerStepsMixin
                     self._attention(ABSORPTION_ITEM, absorption, None, ABSORPTION_HINT)
             if any(abs(peak.q - q) <= 0.5 * peak.fwhm for peak in reliable):
                 self._call("crystallite_size", {"q_center": q})
+        for item in added:  # (their size from the sector curve; no ring: see SECTOR_WHY)
+            self._call("crystallite_size", {"q_center": float(item.peak.q), "curve": item.curve})
         self._ring_on_screen(asked)
         measurement = status.get("incidence_measurement")
         below = below_critical_check(status.get("geometry"), measurement)

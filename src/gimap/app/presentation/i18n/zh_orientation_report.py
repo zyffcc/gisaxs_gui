@@ -182,6 +182,10 @@ ORIENTATION_REPORT_ZH = {
     "q = {q} Å⁻¹: {note}": "q = {q} Å⁻¹：{note}",
     "the detector covers only {percent} % of its ring (|χ| 0–90°): area, width and orientation are less certain":
         "探测器只覆盖它所在环的 {percent} %（|χ| 0–90°）：面积、宽度和取向的可靠性较低",
+    "seen only on the in-plane sector curve: in the full-ring I(q) it is diluted or lies under a broader peak, so its q, FWHM and size are from that sector": "只在面内扇区曲线上可见：在全环 I(q) 中它被平均冲淡，或位于更宽的峰之下，因此它的 q、FWHM 和尺寸来自该扇区",
+    "seen only on the out-of-plane sector curve: in the full-ring I(q) it is diluted or lies under a broader peak, so its q, FWHM and size are from that sector": "只在面外扇区曲线上可见：在全环 I(q) 中它被平均冲淡，或位于更宽的峰之下，因此它的 q、FWHM 和尺寸来自该扇区",
+    "seen on both sector curves, most clearly in-plane, but not resolved in the full-ring I(q), where it is diluted or lies under a broader peak: its q, FWHM and size are from the in-plane sector": "在两条扇区曲线上都可见（面内最清楚），但在全环 I(q) 中没有分辨出来，因为它在那里被平均冲淡或位于更宽的峰之下：它的 q、FWHM 和尺寸来自面内扇区",
+    "seen on both sector curves, most clearly out-of-plane, but not resolved in the full-ring I(q), where it is diluted or lies under a broader peak: its q, FWHM and size are from the out-of-plane sector": "在两条扇区曲线上都可见（面外最清楚），但在全环 I(q) 中没有分辨出来，因为它在那里被平均冲淡或位于更宽的峰之下：它的 q、FWHM 和尺寸来自面外扇区",
     "Peak edge": "峰上的边缘",
     "calibration reference: the detector distance was set so that this peak lies at its known spacing, so its q and d "
     "are not measurements":

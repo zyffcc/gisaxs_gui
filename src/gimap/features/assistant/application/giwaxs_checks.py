@@ -226,10 +226,30 @@ CALIBRATION_REFERENCE_NOTE = ("calibration reference: the detector distance was 
                               "known spacing, so its q and d are not measurements")
 
 
+SECTOR_NOTES = {
+    ("in_plane",): ("seen only on the in-plane sector curve: in the full-ring I(q) it is diluted or lies under a "
+                    "broader peak, so its q, FWHM and size are from that sector"),
+    ("out_of_plane",): ("seen only on the out-of-plane sector curve: in the full-ring I(q) it is diluted or lies under "
+                        "a broader peak, so its q, FWHM and size are from that sector"),
+    ("in_plane", "out_of_plane"): ("seen on both sector curves, most clearly in-plane, but not resolved in the "
+                                   "full-ring I(q), where it is diluted or lies under a broader peak: its q, FWHM and "
+                                   "size are from the in-plane sector"),
+    ("out_of_plane", "in_plane"): ("seen on both sector curves, most clearly out-of-plane, but not resolved in the "
+                                   "full-ring I(q), where it is diluted or lies under a broader peak: its q, FWHM and "
+                                   "size are from the out-of-plane sector"),
+}
+"""The note of a peak seen only on the sector curves (``shared/sector_peaks``), keyed by the curves it was seen on,
+the one its values are from first."""
+
+
 def peak_notes(row: dict) -> list[tuple[str, dict]]:
-    """The notes of a peak row (templates and their values): the peak the distance was set from, a ring the detector
-    covers over little of |χ| (an edge across a peak is a point to check, ``peak_edge_checks``)."""
-    notes = [(CALIBRATION_REFERENCE_NOTE, {})] if row.get("calibration_reference") else []
+    """The notes of a peak row (templates and their values): a peak seen only on a sector curve, the peak the distance
+    was set from, a ring the detector covers over little of |χ| (an edge across a peak is a point to check,
+    ``peak_edge_checks``)."""
+    sector = SECTOR_NOTES.get(tuple(row.get("seen_in") or ()))
+    notes = [(sector, {})] if sector else []
+    if row.get("calibration_reference"):
+        notes.append((CALIBRATION_REFERENCE_NOTE, {}))
     if row.get("low_ring_coverage"):
         notes.append((LOW_COVERAGE_NOTE, {"percent": f"{100.0 * float(row.get('ring_coverage') or 0.0):.0f}"}))
     return notes
@@ -244,5 +264,6 @@ __all__ = [
     "REFRACTION_WHY", "REFRACTION_WHY_NO_PEAK", "SATURATION_HINT", "SATURATION_ITEM", "SATURATION_WHY",
     "refraction_hint", "refraction_shift", "CRITICAL_DEFAULT_WHY", "default_critical_check",
     "CALIBRATION_REFERENCE_NOTE", "LOW_COVERAGE_NOTE", "PEAK_EDGE_HINT", "PEAK_EDGE_ITEM", "PEAK_EDGE_WHY", "absorption_check",
+    "SECTOR_NOTES",
     "peak_edge_checks", "peak_notes", "refraction_check", "saturation_check", "saturation_decision",
 ]

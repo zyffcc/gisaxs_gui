@@ -2903,8 +2903,15 @@ GIMaP fits up to 12 of the most prominent candidate peaks. When more qualify, *D
 peak table say how many candidates there were and how many of the 12 gave a peak (a fit can merge two candidates or
 reject one); the peak table, the rings and the series hints come from these 12. **Fit the 24 Most Prominent** under
 the line runs the analysis again on the frame with twice the cap (at most 60), which the next runs keep; the command
-line's `--max-peaks N` does the same. The saved report gives q, d and the FWHM of each peak with their ±; its size column has the Scherrer
-size only for the rings analysed (the peaks with the largest areas, without spikes, halos, weak peaks, failed fits or peaks at the edge; a poor fit can be one) and *—* for the others, as a note under
+line's `--max-peaks N` does the same. In GIWAXS the in-plane and out-of-plane sector curves are searched too: a clear
+peak there (at least 5σ, without a warning) that the full ring does not show is added to the peak table. It is a
+reflection that lies in one direction of a textured film, such as the π–π stacking of an edge-on polymer on its
+amorphous halo, which the average over the ring dilutes or hides under the halo. Its q, FWHM and size come from that
+sector, its note says *seen only on the in-plane sector curve* (or on both), and *Decisions* lists it under *peaks
+seen only in a sector*. Its in-/out-of-plane column comes from the sector comparison; it is not analysed as a ring,
+since the halo under it would count as crystallites at random ([Physics and Methods 7.3](Physics_Manual.md#73-peak-finding)).
+The saved report gives q, d and the FWHM of each peak with their ±; its size column has the Scherrer
+size only for the rings analysed (the peaks with the largest areas, without spikes, halos, weak peaks, failed fits or peaks at the edge; a poor fit can be one) and the peaks seen only in a sector, and *—* for the others, as a note under
 the table says (**Fit Peaks in a Window** gives L for any peak). When a fit's reduced χ² is
 above 1, its ± are multiplied by √χ²_r. A peak with tails that a Gaussian misses (χ²_r above 10) is fitted again
 as a pseudo-Voigt, which is kept when it fits clearly better; Fit details names the shape. A peak that still has χ²_r

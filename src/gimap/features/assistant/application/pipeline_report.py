@@ -84,6 +84,11 @@ SIZE_ONLY_RINGS = ("size: the Scherrer size of the rings analysed (the peaks wit
                    "halos, weak peaks, failed fits or peaks at the edge; a poor fit can be one); — for the other "
                    "peaks, whose size is not computed here. Analyze ▸ Fit Peaks in a Window gives L for any peak.")
 """The note under the peak table when only some peaks have a size (the rings analysed, Physics and Methods 7.8)."""
+SIZE_ONLY_RINGS_AND_SECTORS = (
+    "size: the Scherrer size of the rings analysed (the peaks with the largest areas, without spikes, halos, weak "
+    "peaks, failed fits or peaks at the edge; a poor fit can be one) and of the peaks seen only on a sector curve; — "
+    "for the other peaks, whose size is not computed here. Analyze ▸ Fit Peaks in a Window gives L for any peak.")
+"""The same note when the table has peaks seen only on a sector curve (Physics and Methods 7.3)."""
 
 
 def reliable_row(peak: dict) -> bool:
@@ -219,7 +224,8 @@ def _peak_table(peaks: list[dict], orientation: bool = True) -> list[str]:
         f"- q = {peak_value(peak, 'q', value_only=True)}: {peak['size_note']}" for peak in peaks if peak.get("size_note")
     ]
     if any(peak.get("size_nm") is None and not peak.get("size_note") for peak in peaks):
-        notes.append(f"- {SIZE_ONLY_RINGS}")
+        sectors = any(peak.get("seen_in") for peak in peaks)
+        notes.append(f"- {SIZE_ONLY_RINGS_AND_SECTORS if sectors else SIZE_ONLY_RINGS}")
     notes += [
         f"- q = {peak_value(peak, 'q', value_only=True)}: {FITTED_WITH.format(q=', '.join(f'{q:.4g}' for q in peak['fitted_with']))}"
         for peak in peaks if peak.get("fitted_with")
