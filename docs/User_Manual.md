@@ -4297,7 +4297,11 @@ reflection.
 **Pole Figure.** Move the purple band over I(q) onto the ring, then choose **Fit Pole Figure**. The fit folds
 the background-subtracted pixel means to |χ| and uses N(χ) ∝ [I(χ) − b] sin χ. **Automatic** obtains b from a
 Gaussian or pseudo-Voigt line (whichever describes the ring's tails) on a local baseline in the radial pixel means,
-straight or curved where I(q) bends under the ring, falling back to the adjacent bins.
+straight or curved where I(q) bends under the ring, falling back to a straight line through the bins beside the
+band, or a parabola where I(q) curves (on the steep small-angle tail). A ring on the flank of a broad
+peak of I(q) (an amorphous halo, such as the π–π ring of a semicrystalline polymer on its halo) gets that broad
+peak's shape under it, fitted on I(q) without the rings, plus a straight line; the result names the source, and b's
+error includes how far the ring's tails and the halo trade against each other (Physics and Methods 7.7).
 You can also type b. When the band holds no ring above the background (rDoC not above three times its error, or I(q)
 in the band not above I(q) beside it in any 15° of χ), the result gives rDoC and says *f not determined* with the
 reason instead of a measured f (with a b you typed: *the ring does not stand above the background you gave*), and no

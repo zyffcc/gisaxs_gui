@@ -24,7 +24,8 @@ from ..domain.crystal.pole_figure import CHI_MAX, automatic_direction, crystalli
 from ..domain.crystal.pole_systematics import orientation_systematics
 from ..domain.crystal.pole_two_directions import TwoDirections, fit_two_directions
 from ..domain.giwaxs import q_from_two_theta
-from ..domain.ring_background import BACKGROUND_FLANKS, BACKGROUND_NONE, RING_FITS
+from ..domain.ring_background import (BACKGROUND_FLANKS, BACKGROUND_FLANKS_CURVED, BACKGROUND_FLANKS_LINE,
+                                      BACKGROUND_NONE, RING_FITS)
 from ..domain.ring_background import SECTOR_DEG, local_background
 from ....shared.ring_sectors import ChiBackground
 from .models import FrameAnalysis
@@ -37,7 +38,8 @@ BACKGROUND_GIVEN = "given"
 statistical error and the mean pixel of the window stands this many standard errors above the bands beside it in q,
 over all χ or in one sector of |χ| (``ring_background.ring_excess``); otherwise the measured f and the pole fit are
 not determined and rDoC is kept (Physics and Methods 7.7, 11.19)."""
-BACKGROUND_SOURCES = (*RING_FITS, BACKGROUND_FLANKS, BACKGROUND_NONE, BACKGROUND_GIVEN)
+BACKGROUND_SOURCES = (*RING_FITS, BACKGROUND_FLANKS, BACKGROUND_FLANKS_LINE, BACKGROUND_FLANKS_CURVED,
+                      BACKGROUND_NONE, BACKGROUND_GIVEN)
 
 
 @dataclass(frozen=True)
@@ -143,7 +145,8 @@ def ring_background(analysis: FrameAnalysis, window: tuple[float, float]) -> tup
     if radial is None:
         return 0.0, BACKGROUND_NONE
     x, y, sigma = radial
-    found = local_background(x, y, sigma, *sorted(float(value) for value in window))
+    found = local_background(x, y, sigma, *sorted(float(value) for value in window),
+                             halos=getattr(getattr(analysis, "reduction", None), "halos", ()))
     return found.value, found.source
 
 
@@ -205,6 +208,8 @@ def pole_figure(analysis: Optional[FrameAnalysis], *, model: str = GAUSSIAN, chi
         constant = fold_profile(curve.x, curve.intensity, curve.sigma, value,
                                 horizon_chi_deg=settings.get("horizon_chi_deg"))
         constant = replace(constant, measured=constant.measured & (constant.chi <= chi_max)).herman_measured()
+    if background_sigma is not None:
+        profile = replace(profile, background_sigma=float(background_sigma))
     automatic = chi0_deg == AUTO_DIRECTION
     if automatic:
         chi0_deg = automatic_direction(profile)

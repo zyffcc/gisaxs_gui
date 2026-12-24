@@ -40,19 +40,29 @@ LAMELLAR = (0.37, 0.43)
 """The q window of the lamellar ring at 0.40 Å⁻¹ along the surface normal (FWHM 15° in χ)."""
 
 
-def _analysis(amplitude: float, *, seed: int = 4, window=LAMELLAR, exposure: float = 1.0, steep: bool = True):
+def _analysis(amplitude: float, *, seed: int = 4, window=LAMELLAR, exposure: float = 1.0, steep: bool = True,
+              polarised: bool = False):
     """A synthetic GIWAXS frame reduced with its I(χ) window: the lamellar ring of the batch frames, ``amplitude``
-    times as strong, on the steep small-angle tail of the batch frames (or on flat counts)."""
+    times as strong, on the steep small-angle tail of the batch frames (or on flat counts); ``polarised``: with the
+    synchrotron polarisation (f = 0.99) the reduction assumes at this wavelength and divides out."""
     from src.gimap.features.analyze.domain import GiwaxsSettings
     from src.gimap.features.analyze.domain.giwaxs import giwaxs_maps, reduce_giwaxs
+    from src.gimap.features.analyze.domain.intensity import polarization_factor
     from src.gimap.shared.geometry import DetectorGeometry
+    from src.gimap.shared.geometry.q_mapping import lab_rays
 
     geometry = DetectorGeometry(PIXEL, PIXEL, DISTANCE_M, CENTER[0], CENTER[1], WAVELENGTH, 0.2)
     maps = giwaxs_maps(SHAPE, geometry)
     q, chi = maps.q.astype(float), np.abs(maps.chi_deg.astype(float))
     ring = np.exp(-4 * np.log(2) * (q - 0.40) ** 2 / 0.03 ** 2) * np.exp(-(chi ** 2) / (2 * 15.0 ** 2))
     background = 30.0 + 300.0 * np.exp(-q / 0.25) if steep else np.full(q.shape, 100.0)
-    image = np.random.default_rng(seed).poisson(background + 600.0 * amplitude * ring)
+    factor = 1.0
+    if polarised:
+        rows, columns = np.indices(SHAPE)
+        rays = lab_rays(geometry, (columns + 0.5 - geometry.beam_center_x_px) * PIXEL,
+                        (geometry.beam_center_y_px - rows - 0.5) * PIXEL)
+        factor = polarization_factor(*rays, 0.99)
+    image = np.random.default_rng(seed).poisson((background + 600.0 * amplitude * ring) * factor)
     image = image.astype(np.float32)
     reduction = reduce_giwaxs(image, np.ones(image.shape, dtype=bool), geometry, GiwaxsSettings(chi_q_window=window))
     return SimpleNamespace(reduction=reduction, geometry=geometry, header_values={"exposure_time_s": exposure},
@@ -63,19 +73,27 @@ def _analysis(amplitude: float, *, seed: int = 4, window=LAMELLAR, exposure: flo
 
 def test_a_ring_that_grows_gives_rdoc_from_zero_and_its_f_once_it_stands_above_the_background() -> None:
     """An amorphous start (no ring), then the same face-on texture growing: rDoC rises with the ring from about 0,
-    f is the same in every frame with a ring, and the frame without one has no f, with the reason."""
+    f is the same in every frame with a ring (within the systematic ranges; within 0.05 once the ring stands well above
+    the background, where the ranges hold the true f), and the frame without one has no f, with the reason."""
     setup = OrientationSetup(LAMELLAR)
-    rows = [frame_orientation(_analysis(amplitude, seed=index), setup, f"frame {index + 1}")["row"]
+    rows = [frame_orientation(_analysis(amplitude, seed=index, polarised=True), setup, f"frame {index + 1}")["row"]
             for index, amplitude in enumerate((0.0, 0.25, 0.5, 1.0, 2.0))]
     first, grown = rows[0], rows[1:]
     assert math.isfinite(first["rDoC"]) and abs(first["rDoC"]) < 3 * first["rDoC err"] + 1e-12
     assert math.isnan(first["f measured"]) and first["note"].startswith("f not determined")
     assert math.isfinite(first["f_iso"])  # (the reference is drawn in every frame)
     rdoc = np.array([row["rDoC"] for row in grown])
+    errors = np.array([row["rDoC err"] for row in grown])
     assert np.all(np.diff(rdoc) > 0)
-    assert rdoc[-1] / rdoc[0] == pytest.approx(8.0, rel=0.1)  # (proportional to the ring: 2 / 0.25)
+    ratio = rdoc[-1] / rdoc[0]  # (proportional to the ring: 2 / 0.25, within the ratio's error)
+    assert abs(ratio - 8.0) < 3 * ratio * math.hypot(errors[-1] / rdoc[-1], errors[0] / rdoc[0])
     f = np.array([row["f measured"] for row in grown])
-    assert np.all(np.isfinite(f)) and np.ptp(f) < 0.05  # one texture: one f
+    assert np.all(np.isfinite(f)) and np.ptp(f[1:]) < 0.05  # one texture: one f
+    assert max(row["f sys low"] for row in grown) <= min(row["f sys high"] for row in grown)
+    polar = np.linspace(0.0, math.pi / 2, 20001)  # (the texture: a Gaussian of 15° about the normal)
+    weight = np.exp(-np.degrees(polar) ** 2 / (2 * 15.0 ** 2)) * np.sin(polar)
+    true_f = 1.5 * float(np.sum(weight * np.cos(polar) ** 2) / np.sum(weight)) - 0.5
+    assert all(row["f sys low"] <= true_f <= row["f sys high"] for row in grown[1:])
     for row in grown:
         assert row["f measured"] > row["f_iso"] + 0.2  # along the normal, far from an isotropic ring
         assert row["f sys low"] <= row["f measured"] <= row["f sys high"]

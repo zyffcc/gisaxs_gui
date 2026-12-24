@@ -48,23 +48,27 @@ def minimum_exit(geometry, override):
     return 2 * geometry.incidence_deg, "2 × αi"
 
 
-def _background(q, chi, intensity, errors, low, high, step):
+def _background(q, chi, intensity, errors, low, high, step, halos=()):
     """The background at the ring from the radial means of these pixels over three window widths, each χ sector with
-    one weight at all q (``ring_background``), and those sectors' χ and weights."""
+    one weight at all q (``ring_background``; ``halos``: the broad peaks of the frame's I(q)), and those sectors' χ and
+    weights."""
     half = 0.5 * (high - low)
     left, right = low - 2*half, high + 2*half
     bins = min(3000, max(1, round((right-left) / max(step, 1e-10))))
     radial = sector_radial(q, chi, intensity, errors, left, right, bins)
-    return local_background(radial.x, radial.y, radial.sigma, low, high), radial
+    return local_background(radial.x, radial.y, radial.sigma, low, high, halos=halos), radial
 
 
-def ring_profiles(maps, image, valid, counts, geometry, window, step, corrections):
-    profiles, indices, _, _ = measured_ring_profiles(maps, image, valid, counts, geometry, window, step, corrections)
+def ring_profiles(maps, image, valid, counts, geometry, window, step, corrections, *, halos=()):
+    profiles, indices, _, _ = measured_ring_profiles(maps, image, valid, counts, geometry, window, step, corrections,
+                                                     halos=halos)
     return profiles, indices
 
 
-def measured_ring_profiles(maps, image, valid, counts, geometry, window, step, corrections, *, film_index=None):
-    """Reduce actual pixels inside the ring at each exit-angle threshold. Image excludes L and mirror fill."""
+def measured_ring_profiles(maps, image, valid, counts, geometry, window, step, corrections, *, film_index=None,
+                           halos=()):
+    """Reduce actual pixels inside the ring at each exit-angle threshold. Image excludes L and mirror fill. ``halos``:
+    the broad peaks of the frame's radial I(q) (``Reduction.halos``), for the background of a ring on one."""
     low, high = sorted(window)
     width = high - low
     # The side bands of a background that changes around the ring, for the widest ring the background fit allows
@@ -104,12 +108,27 @@ def measured_ring_profiles(maps, image, valid, counts, geometry, window, step, c
                              extra_variance=None if errors.extra_variance is None else errors.extra_variance / factor**2)
     threshold, source = minimum_exit(geometry, corrections.orientation_min_exit_deg)
     nominal = sin_exit >= math.sin(math.radians(min(90.0, threshold)))
-    found, sectors = _background(q[nominal], chi[nominal], signal[nominal], errors.subset(nominal), low, high, step)
+    found, sectors = _background(q[nominal], chi[nominal], signal[nominal], errors.subset(nominal), low, high, step,
+                                 halos)
     background, method, error = found.value, found.source, found.sigma
     excess = ring_excess(q[nominal], np.abs(chi[nominal]), signal[nominal], errors.subset(nominal), low, high)
     centre = float(found.centre) if np.isfinite(found.centre) else None
     profiles = {}
     ring = (q >= low) & (q <= high) & (np.abs(chi) <= 90)
+    # A bin whose pixels sample only part of the window (beside a module gap, the missing wedge or the exit-angle cut)
+    # holds the baseline's mean over those q, not b: each pixel of the window gives up B(q) − b, its counting variance
+    # still that of its counts.
+    flat, flat_errors = signal, errors
+    if found.baseline is not None and errors.model != "scatter":
+        under = found.baseline(q[ring])  # (inside the window, where the fit over three window widths holds it)
+        departure = np.zeros_like(signal, dtype=float)
+        departure[ring] = under - background
+        if np.all(np.isfinite(under)) and (background <= 0 or np.all(under >= 0)):
+            variance = errors.variance
+            if variance is None and errors.model == "poisson":
+                variance = signal * (1.0 if errors.scale is None else errors.scale)
+            flat = signal - departure
+            flat_errors = replace(errors, variance=variance)
     around = chi_background(q[nominal], chi[nominal], signal[nominal], errors.subset(nominal), low, high,
                             background=background, centre=centre, fwhm=found.fwhm, ring_chi=chi[ring & nominal],
                             step=step, eta=found.eta if found.source in RING_FITS else None,
@@ -133,8 +152,8 @@ def measured_ring_profiles(maps, image, valid, counts, geometry, window, step, c
         limit = multiplier * threshold
         selected = ring & (sin_exit >= math.sin(math.radians(min(90.0, limit)))) & (limit <= 90.0)
         acc = BinnedMean.linear(-90.0, 90.0, 180)
-        acc.add(chi[selected], signal[selected], errors=errors.subset(selected))
-        azimuth, means, sigma, pixels = acc.result(counts=errors)
+        acc.add(chi[selected], flat[selected], errors=flat_errors.subset(selected))
+        azimuth, means, sigma, pixels = acc.result(counts=flat_errors)
         means, sigma, sampling = sampled(selected, azimuth, means, sigma)
         min_qz = float(refracted_qz(math.sin(math.radians(min(90.0, limit))), math.sin(geometry.incidence_rad),
                                     geometry.critical_rad, geometry.wavevector_inv_angstrom))
@@ -156,6 +175,7 @@ def measured_ring_profiles(maps, image, valid, counts, geometry, window, step, c
                   "polarization_line": polar_line, "tilt_solid_angle": tilt_solid_angle,
                   "lorentz": False, "mirror_fill": False, "background": background,
                   "background_source": method, "background_sigma": error, "error_model": error_model,
+                  "background_halo": None if found.halo is None else found.halo.record(),
                   "background_chi": around.record(), "ring_excess": excess, "ring_centre_q": centre,
                   "radial_sampling": sampling}
         region["pole_angle_coordinate"] = "inside film" if film_index is not None else "active q map"
@@ -165,7 +185,7 @@ def measured_ring_profiles(maps, image, valid, counts, geometry, window, step, c
     if film_index is None and not film_absorption_on(corrections):
         # A changing background is taken at the centre of each pixel's 1° bin, so a bin's mean of it is its level.
         pixel_background = background if varying is None else varying.at(np.floor(np.clip(chi, -90, 89.999)) + 0.5)
-        profiles[THICK_FILM] = _thick_film(profiles[1.0], shadow, chi, signal, errors, pixel_background, sin_exit,
+        profiles[THICK_FILM] = _thick_film(profiles[1.0], shadow, chi, flat, flat_errors, pixel_background, sin_exit,
                                            math.sin(geometry.incidence_rad), selected, sampled)
     indices = np.ravel_multi_index((row[selected], column[selected]), image.shape)
     return profiles, indices, sin_exit[selected], chi[selected]

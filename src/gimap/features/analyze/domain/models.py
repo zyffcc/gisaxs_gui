@@ -177,6 +177,10 @@ class Reduction:
     thick_film_profile: Curve | None = None
     """The nominal I(χ) a thick, absorbing film would give (``orientation_reduction.THICK_FILM``); ``None`` when the
     film absorption was entered or no ring was reduced."""
+    halos: tuple = ()
+    """The broad peaks of the radial I(q) fitted without the rings on them (``shared.amorphous_halo.Halo``), whose
+    shape is the baseline under a ring on them (``ring_background``); empty when there is none or no ring was
+    reduced."""
 
     def curve(self, key: str) -> Curve | None:
         return next((curve for curve in self.curves if curve.key == key), None)

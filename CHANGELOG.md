@@ -967,6 +967,24 @@ the end of this version before you update.
 
 ### Analyze
 
+- **A ring on an amorphous halo.** The background under a sharp ring on the flank of a broad peak of I(q), such as
+  the π–π ring of a semicrystalline polymer on its halo, is that broad peak's shape, fitted on I(q) without the rings
+  on it (also those seen only on a sector curve), times a free amplitude, plus a straight line. A straight or quadratic
+  baseline passed well below the halo's flank there, and could take the halo's top for the ring; the random share of
+  such a ring then came out more than twice the true one. b's error includes how the ring's tails and the halo trade
+  against each other. The result names this source, and the ring's record gives the broad peak (`background_halo`);
+  on a curved baseline b is now its mean over the ring's window (Physics and Methods 7.7).
+- **I(χ) beside a gap on a sloping background.** A χ bin whose pixels cover only part of the ring's q window (beside
+  a module gap, at the edge of the missing wedge or at the exit-angle cut) held the baseline's mean over those q, not
+  b, and stood many standard errors off on a steep background. Each pixel of the window now gives up the fitted
+  baseline's departure from b before it is binned. On a synthetic polymer film the π–π ring on its halo, whose
+  two-direction fit was withheld for a reduced χ² of 25–35 above αc, is now fitted (below 0.5) with shares within one
+  point of the true ones (Physics and Methods 7.7).
+- **rDoC of a frame without a ring on the small-angle tail.** Where no line is fitted in the band, the background
+  was the mean of I(q) beside it, which on the steep small-angle tail lies above the mean under the band: a frame
+  without a ring gave an rDoC several errors below zero. A straight line through I(q) beside the band, or a
+  parabola where I(q) curves, now gives the background with its error, and rDoC's error includes the error of the
+  background, which moves every χ bin together (Physics and Methods 7.7, 7.13).
 - **Fit Peaks: a peak at the window's edge, or none.** A peak whose centre stops at an edge of the window has no
   position, d, width or size (*not determined (window edge …)*), is not counted as the strongest peak, and the line
   under the table asks to move or widen the window. A peak that is not significant has no position either (*not

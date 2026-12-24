@@ -64,6 +64,8 @@ class PoleProfile:
     """The folded background of each |χ| bin when it changes around the ring (``background`` is then its mean)."""
     background_modes: Optional[np.ndarray] = None
     """(sectors × bins) what one standard error of each sector level of that background moves N(χ) by."""
+    background_sigma: Optional[float] = None
+    """The standard error of b (``None`` when b has none): it moves every bin's N(χ) by sin χ times it, together."""
 
     def modes(self, keep) -> Optional[np.ndarray]:
         return None if self.background_modes is None else self.background_modes[:, keep]
@@ -215,6 +217,9 @@ def crystallinity(profile: PoleProfile, keep: np.ndarray, chi_max: float, curve=
     shared = profile.modes(keep)
     if shared is not None:  # each sector level of a changing background moves all its bins together
         variance += float(np.sum(np.square(np.nansum(shared, axis=1))))
+    level = profile.background_sigma
+    if level is not None and math.isfinite(level) and level > 0:  # and so does b
+        variance += (float(level) * float(np.sum(np.sin(np.radians(profile.chi[keep]))))) ** 2
     error = float(math.sqrt(variance) * step)
     filled = share = None
     if curve is not None:

@@ -71,7 +71,8 @@ def _profile(maps, pixels, analysis, window, q, optics, *, fit_absorption=False)
         corrections = replace(corrections, orientation_min_exit_deg=0.)
     film_index = (optics["delta"], optics["beta"]) if optics["available"] else None
     profiles, indices, sines, chi = measured_ring_profiles(
-        maps, *pixels, analysis.geometry, window, maps.q_step, corrections, film_index=film_index)
+        maps, *pixels, analysis.geometry, window, maps.q_step, corrections, film_index=film_index,
+        halos=getattr(getattr(analysis, "reduction", None), "halos", ()))
     curve = profiles[1.0]
     region = curve.region
     varying = ChiBackground.from_record(region.get("background_chi"))

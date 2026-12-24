@@ -455,7 +455,8 @@ def test_orientation_of_summed_frames_keeps_profile_gain_and_propagated_variance
     # Two exposures, gain 2, offset 40 per exposure, prepared background of six counts.
     signal = 2 * (2 * 52 - 2 * 40) - 6
     variance = (2 * 3)**2 + 6  # supplied sample variance plus independent background counts
-    np.testing.assert_allclose(curve.intensity @ curve.pixels, np.sum(signal / polar, dtype=float), rtol=1e-6)
+    # (each pixel of the ring window also gives up the background line's departure from b: a part in a thousand here)
+    np.testing.assert_allclose(curve.intensity @ curve.pixels, np.sum(signal / polar, dtype=float), rtol=5e-3)
     np.testing.assert_allclose(np.sum((curve.sigma * curve.pixels)**2),
                                np.sum(variance / polar**2, dtype=float), rtol=1e-6)
     record = analysis_metadata(frame)

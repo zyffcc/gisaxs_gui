@@ -13,6 +13,7 @@ from dataclasses import dataclass, replace
 
 import numpy as np
 
+from src.gimap.shared.amorphous_halo import find_halos
 from src.gimap.shared.geometry import DetectorGeometry
 from src.gimap.shared.geometry.q_mapping import grazing_q_region
 
@@ -328,15 +329,18 @@ def reduce_giwaxs(
         image, usable, maps, settings, counts, corrections)
     window = settings.chi_q_window or strongest_ring(radial)
     curves = [radial, in_plane, out_of_plane]
-    profiles, indices = {}, None
+    profiles, indices, halos = {}, None, ()
     if window is None:
         warnings_out.append("No diffraction ring found for I(χ); drag a q window to choose one.")
     else:
         if corrections.lorentz and orientation_pixels is None:
             raise ValueError("The ring orientation needs pixels before the Lorentz correction.")
         orientation = orientation_pixels or (image, valid, counts)
+        if not corrections.lorentz:  # (with it the radial curve is a sum: the broad peaks' shapes are not those of b)
+            halos = find_halos(radial.x, radial.intensity, radial.sigma,
+                               others=[(curve.x, curve.intensity, curve.sigma) for curve in (in_plane, out_of_plane)])
         profiles, indices = ring_profiles(maps, *orientation, geometry, window,
-                                         maps.q_step or (q_high - q_low) / bins, corrections)
+                                         maps.q_step or (q_high - q_low) / bins, corrections, halos=halos)
         curves.append(profiles[1.0])
     thick = profiles.pop(THICK_FILM, None)
     if settings.sector is not None:
@@ -385,7 +389,7 @@ def reduce_giwaxs(
         # the bins of every I(q) before sparse ones are joined (the records' ``binning``): edges low…high in q, Å⁻¹
         "radial_bins": {"bins": bins, "q_range": (q_low, q_high), "chosen": "set" if settings.bins else "auto"},
     }
-    return Reduction(GIWAXS, tuple(curves), markers, tuple(warnings_out), rsm, profiles, indices, thick)
+    return Reduction(GIWAXS, tuple(curves), markers, tuple(warnings_out), rsm, profiles, indices, thick, halos)
 
 
 __all__ = [

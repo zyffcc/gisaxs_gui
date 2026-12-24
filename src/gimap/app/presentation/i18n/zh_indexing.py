@@ -121,8 +121,12 @@ INDEXING_ZH = {
     "local linear background of a Gaussian fit to I(q)": "I(q) 高斯拟合的局部线性背景",
     "local linear background of a pseudo-Voigt fit to I(q)": "I(q) 赝 Voigt 拟合的局部线性背景",
     "mean of I(q) beside the window": "窗口两侧 I(q) 的平均值",
+    "mean over the window of a straight line fitted to I(q) beside the window": "窗口两侧 I(q) 拟合的直线在窗口内的平均值",
+    "mean over the window of a parabola fitted to I(q) beside the window": "窗口两侧 I(q) 拟合的抛物线在窗口内的平均值",
     "local quadratic background of a Gaussian fit to I(q)": "I(q) 高斯拟合的局部二次背景",
     "local quadratic background of a pseudo-Voigt fit to I(q)": "I(q) 赝 Voigt 拟合的局部二次背景",
+    "local background of a Gaussian fit to I(q): the broad peak under the ring and a straight line": "I(q) 高斯拟合的局部背景：环下的宽峰加一条直线",
+    "local background of a pseudo-Voigt fit to I(q): the broad peak under the ring and a straight line": "I(q) 赝 Voigt 拟合的局部背景：环下的宽峰加一条直线",
     # -- Add Common Phase: the phase library ------------------------------------------------------------------------
     "Add Common Phase": "添加常见物相",
     "Substrates, electrodes and perovskites often seen in thin films: a published room-temperature structure each "
