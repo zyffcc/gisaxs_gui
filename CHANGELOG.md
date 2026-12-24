@@ -3055,6 +3055,18 @@ the end of this version before you update.
 
 ### Fitting
 
+- **Particles inside the top layer.** **Cut geometry and substrate…** has **Particles**: *On the top surface* (as
+  before), *Spread through the top layer* or *All at one depth in the top layer* (with the depth of their centres).
+  Particles inside a layer (nanoparticles in a polymer film, pores in an oxide, block-copolymer domains) are then
+  computed with the four waves of the layer's own field, refraction and absorption included, and averaged over their
+  depth when spread; **Thicker than the beam reaches** stands for a semi-infinite layer. In the DA particles interfere
+  with those at their own depth. On synthetic cuts the surface model put the radius of such spheres 9–21 % too small
+  (5 nm) and up to 67 % off (8 nm) above the layer's critical angle. Spheres and upright cylinders on horizontal cuts;
+  sizes that do not fit in the layer are left out and Methods says so. Predict parameters keeps the best solutions of
+  every composition and refines them inside the layer (compared by BIC, least-squares intervals); Refine and Search
+  keep a sphere small enough to fit. **Cut geometry and substrate…** is reachable under every method, and Model and the
+  Fit step say where the particles are. Checked against BornAgain 24.1 to 0.6 % (horizontal cut) and 0.06 % (vertical
+  cut). Manual 6.4, 13.3; *Physics and Methods* 9.21.
 - **After a poor fit, the other coupling in one click.** With S(q) on and sizes that spread (σR/R ≥ 0.05), the line
   under a poor fit offers **Refine with DA** (or **Refine with LMA**): the two couplings differ by tens of per cent
   near and below the interference peak, and which one a sample follows is not known beforehand. After the refinement, the

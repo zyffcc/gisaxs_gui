@@ -1,0 +1,62 @@
+{
+ "setup": {
+  "wavelength_nm": 0.1,
+  "alpha_i_deg": 0.2,
+  "film": [
+   2e-06,
+   3e-09
+  ],
+  "substrate": [
+   3.2e-06,
+   4e-08
+  ],
+  "thickness_nm": 40.0,
+  "radius_nm": 6.0,
+  "depth_nm": 12.0,
+  "slices": {
+   "radii_nm": [
+    4.0,
+    7.0
+   ],
+   "number_weights": [
+    0.6,
+    0.4
+   ],
+   "peak_distance_nm": 22.0,
+   "peak_spread_nm": 3.0,
+   "depth_step_nm": 0.25
+  }
+ },
+ "cases": {
+  "depth": {
+   "horizontal": {
+    "relative": 0.0055697741372702225,
+    "of_maximum": 1.1625662243711698e-05
+   },
+   "vertical": {
+    "relative": 0.0005101783769470014,
+    "of_maximum": 9.425453101115e-06
+   }
+  },
+  "spread": {
+   "horizontal": {
+    "relative": 0.003180214693849215,
+    "of_maximum": 1.0167242677921423e-05
+   },
+   "vertical": {
+    "relative": 0.000380581034500338,
+    "of_maximum": 6.8141368073084436e-06
+   }
+  },
+  "slices": {
+   "horizontal": {
+    "relative": 0.0016767315906647262,
+    "of_maximum": 6.594924072263731e-06
+   },
+   "without_structure_factor": {
+    "relative": 1.4532752258335937,
+    "of_maximum": 0.9167257711406978
+   }
+  }
+ }
+}

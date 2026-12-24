@@ -58,6 +58,8 @@ SECOND_SEARCH_BIC = 2.0 * math.log(100.0)
 this above the leader's: the difference at which a solution's weight falls to 1 % of the leader's, below which a run
 does not list it (``min_probability``'s default)."""
 SECOND_SEARCH_SHIFT = 0.25
+PER_COMPOSITION = 2
+"""Solutions of each composition returned with ``best_per_composition`` (the best ones by BIC)."""
 """A value of such a solution contradicts the leader's when it lies outside the leader's 95 % interval and differs from
 the leader's value by more than this fraction of it."""
 SECOND_SEARCH_VALUES = ("R", "D")
@@ -183,7 +185,7 @@ def predict(network, q, intensity, sigma=None, *, qz: float = 0.0, qz_minus: Opt
             refine_modes: int = REFINED, explored: int = EXPLORED, model_error_floor: float = MODEL_ERROR_FLOOR,
             cancelled=None, progress=None, partial=None, preview=None, reflected_beam=None, known_heights=None,
             measured_qz=None, substrate=None, upright_heights=None, threads: int = 1,
-            pool=None, replicate: bool = True) -> list[PosteriorSolution]:
+            pool=None, replicate: bool = True, best_per_composition: bool = False) -> list[PosteriorSolution]:
     """Solutions of a cut (q in nm⁻¹, qz the vacuum q₊ = k_i + k_f of the Born term in nm⁻¹, 0: the effective
     interface; ``qz_minus`` k_i − k_f when both angles are known: spheres get the exit-reflected path with a free
     effective reflection coefficient, ``Cut.reflected``), most probable first: every distinct refined solution of every composition holding at least ``min_probability`` of
@@ -203,6 +205,10 @@ def predict(network, q, intensity, sigma=None, *, qz: float = 0.0, qz_minus: Opt
     5. (``replicate``) When the most probable solution has two or more populations and no random cylinder, steps 1–2
        again for its composition with ``seed + 1`` and without sampling (``local_samples`` 0), compared with it by
        ``second_searched``: a value another solution of about the same BIC places elsewhere is flagged.
+
+    ``best_per_composition``: stop after step 2 and return the ``PER_COMPOSITION`` best solutions of every composition
+    tried, compared by BIC and none dropped by ``min_probability`` (starts for a fit with another model:
+    ``inside_layer``).
 
     ``cancelled``: a function asked between the steps; when it returns True, ``RuntimeError("Fitting cancelled")``.
     ``progress``: given ``(stage, done, total)`` at the same points — ``proposals`` (compositions sampled by the
@@ -368,6 +374,12 @@ def predict(network, q, intensity, sigma=None, *, qz: float = 0.0, qz_minus: Opt
     if not ranked:
         return []
     kept = [e for e in ranked[:refine.LOCAL_MAX] if e.bic <= ranked[0].bic + refine.DELTA_BIC]
+    if best_per_composition:
+        min_probability = 0.0
+        per = {}
+        for entry in ranked:
+            per.setdefault(entry.result.index, []).append(entry)
+        kept = [e for e in ranked if any(e is best for best in per[e.result.index][:PER_COMPOSITION])]
 
     def finish(entries, final=False):
         groups = {}
@@ -433,6 +445,8 @@ def predict(network, q, intensity, sigma=None, *, qz: float = 0.0, qz_minus: Opt
             solution.seconds = seconds
         return sorted(out, key=lambda s: -s.probability)
 
+    if best_per_composition:
+        return finish(kept, final=True)
     for number, entry in enumerate(kept):
         check()
         tell("sampling", number, len(kept))

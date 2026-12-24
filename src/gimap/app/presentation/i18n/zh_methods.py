@@ -396,6 +396,51 @@ METHODS_ZH = {
     "(αi = {alpha_i}°, αf at the substrate's critical angle, λ = {wavelength} nm).":
         "粒子项按{substrate}基底上的四项扭曲波玻恩近似（DWBA）计算（αi = {alpha_i}°，αf 取基底的临界角，"
         "λ = {wavelength} nm）。",
+    ('The particles lie inside the top layer ({thickness} nm thick, δ = {delta}, β = {beta}) on {substrate}, their '
+     'centres spread evenly through its depth. The particle terms were calculated in the distorted-wave Born '
+     'approximation with the four waves of the field inside the layer and averaged over the depth of the centres '
+     '(αi = {alpha_i}°, αf = {alpha_f}°, λ = {wavelength} nm).'):
+        '颗粒位于 {substrate} 上的表层薄膜内（厚 {thickness} nm，δ = {delta}，β = {beta}），中心'
+        '在膜的厚度方向上均匀分布。粒子项按扭曲波玻恩近似计算，用膜内场的四个波，并对中心的深度取平均（αi = {'
+        'alpha_i}°，αf = {alpha_f}°，λ = {wavelength} nm）。',
+    ('The particles lie inside the top layer ({thickness} nm thick, δ = {delta}, β = {beta}) on {substrate}, their '
+     'centres at a depth of {depth} nm. The particle terms were calculated in the distorted-wave Born approximation '
+     'with the four waves of the field inside the layer (αi = {alpha_i}°, αf = {alpha_f}°, λ = {wavelength} nm).'):
+        '颗粒位于 {substrate} 上的表层薄膜内（厚 {thickness} nm，δ = {delta}，β = {beta}），中心'
+        '都在 {depth} nm 深处。粒子项按扭曲波玻恩近似计算，用膜内场的四个波（αi = {alpha_i'
+        '}°，αf = {alpha_f}°，λ = {wavelength} nm）。',
+    ('In the decoupling approximation the particles interfere with those at their own depth only, as layers of '
+     'ordered particles that add without interference.'):
+        '在去耦近似中，颗粒只与同一深度的颗粒发生干涉，相当于一层层有序排列的颗粒，各层之间不相干叠加。',
+    ('The particles lie inside a layer thicker than the beam reaches (δ = {delta}, β = {beta}), their centres '
+     'spread through its depth. The particle terms were calculated in the distorted-wave Born approximation with '
+     'the waves transmitted into the layer, averaged over the depth with their absorption (αi = {alpha_i}°, αf = '
+     '{alpha_f}°, λ = {wavelength} nm).'):
+        '颗粒位于一层比光束能到达的深度更厚的膜内（δ = {delta}，β = {beta}），中心在厚度方向上'
+        '分布。粒子项按扭曲波玻恩近似计算，用透射进膜内的波，并按其吸收对深度取平均（αi = {alpha_i}°'
+        '，αf = {alpha_f}°，λ = {wavelength} nm）。',
+    ('The particles lie inside a layer thicker than the beam reaches (δ = {delta}, β = {beta}), their centres at '
+     'a depth of {depth} nm. The particle terms were calculated in the distorted-wave Born approximation with '
+     'the waves transmitted into the layer (αi = {alpha_i}°, αf = {alpha_f}°, λ = {wavelength} nm).'):
+        '颗粒位于一层比光束能到达的深度更厚的膜内（δ = {delta}，β = {beta}），中心都在 {de'
+        'pth} nm 深处。粒子项按扭曲波玻恩近似计算，用透射进膜内的波（αi = {alpha_i}°，αf '
+        '= {alpha_f}°，λ = {wavelength} nm）。',
+    'Sizes of population {number} that do not fit in the layer were left out ({share} % of its intensity at q = 0).':
+        '第 {number} 种颗粒中装不进膜的尺寸已被略去（占其 q = 0 处强度的 {share} %）。',
+    ('The network knows particles on a surface: its proposals were refined by least squares with the particles on '
+     'the top surface of the same layers, without sampling the posterior, and the best solutions of every '
+     'composition were then refined again by bounded least squares with the particles inside the layer, starting '
+     'from their values.'):
+        '神经网络只认识位于表面上的颗粒：它的初估先按颗粒位于同一组膜层的表面上做最小二乘精修（不做后验抽样），'
+        '之后每种组成的最好解以其数值为起点，按颗粒位于膜内重新做有界最小二乘精修。',
+    ('The solutions were compared by the Bayesian information criterion (BIC) of that refinement, with a model '
+     'error of {floor} % of the intensity added to σ, and the uncertainties are 1σ errors from the covariance '
+     'matrix of its least-squares fit, scaled by χ²ᵣ when it is above 1.'):
+        '各个解按这次精修的贝叶斯信息准则（BIC）比较，σ 中加入了强度的 {floor} % 作为模型误差；不确定度是其最小二乘'
+        '拟合的协方差矩阵给出的 1σ 误差（χ²ᵣ 大于 1 时按 χ²ᵣ 缩放）。',
+    ('The uncertainties are 1σ errors from the covariance matrix of the least-squares fit inside the layer, '
+     'scaled by χ²ᵣ when it is above 1.'):
+        '不确定度是膜内最小二乘拟合的协方差矩阵给出的 1σ 误差（χ²ᵣ 大于 1 时按 χ²ᵣ 缩放）。',
     "The vertical cut was calculated in the distorted-wave Born approximation on {substrate} (αi = {alpha_i}°, "
     "λ = {wavelength} nm).":
         "竖直切线按{substrate}上的扭曲波玻恩近似计算（αi = {alpha_i}°，λ = {wavelength} nm）。",

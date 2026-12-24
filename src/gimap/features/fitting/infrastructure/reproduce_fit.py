@@ -16,7 +16,8 @@ from ..application.fit_reproduction import joint_tables, model_tables, points_fr
 from ..application.single_fit import converged_again
 from ..domain.fit_engine import fit
 from ..domain.fit_model import model_from_dict
-from ..domain.posterior import parallel, refine
+from ..domain.posterior import inside_layer, parallel, refine
+from ..domain.substrates import Substrate
 from ..domain.posterior.flow import Network
 
 
@@ -80,6 +81,10 @@ def _predict(plan, folder, should_cancel):
         if partial_solutions is None:
             raise ValueError("Predict did not reach the partial solution recorded when the fit stopped.")
         solutions = partial_solutions
+    if plan.get("inside_layer"):
+        solutions = inside_layer.refined_inside(
+            solutions, Substrate.from_dict(plan["inside_layer"]), data.q, data.intensity, data.sigma,
+            model_error_floor=plan["options"].get("model_error_floor", refine.MODEL_ERROR_FLOOR))
     solutions = solutions[:plan.get("limit")]
     grid = plan.get("display_q")
     encoded = [encode(s) for s in solutions]

@@ -5,11 +5,15 @@ Payload: q (nm⁻¹), intensity, sigma (or None), qz (k_i + k_f, nm⁻¹; 0: the
 when both angles are known; None otherwise), compositions (indices of
 ``encoding.COMPOSITIONS``) or allowed (the head chooses among them), method, samples, seed, law, coupling, grazing
 (the person's angles and λ), and optionally substrate (material or optical constants, with any layers).
-The substrate fixes the reflection coefficients of the four-term DWBA. The result is JSON: every solution's
-model (``model_to_dict``), χ²ᵣ (over the fitted points, with the curve's σ: ``refine``'s, the one number every text
-shows), probability, values with their posterior intervals, flags (``shared/fit_names.clean_flags``: none for a term
-that is absent), ``points`` (``fitted_points``: how many were fitted, how many lay below the network's q window);
-``tried`` (the compositions given; None: the network chose) and the network's name and SHA-256.
+The substrate fixes the reflection coefficients of the four-term DWBA. With ``inside_layer`` (the substrate with the
+particles inside its top layer; ``substrate`` is then the same with them on its surface) Predict stops before its
+sampling with the best solutions of every composition (``best_per_composition``), and each is refined again with the
+particles inside the layer (``domain.posterior.inside_layer``; stage ``inside_layer``, and no ``partial`` solutions).
+The result is JSON: every solution's model (``model_to_dict``), χ²ᵣ (over the fitted points, with the curve's σ:
+``refine``'s, the one number every text shows), probability, values with their posterior intervals, flags
+(``shared/fit_names.clean_flags``: none for a term that is absent), ``points`` (``fitted_points``: how many were fitted,
+how many lay below the network's q window); ``tried`` (the compositions given; None: the network chose) and the
+network's name and SHA-256.
 
 While it runs, the job reports its stages (``StageReport``): the details of a report say the stage (``loading``,
 ``proposals``, ``refinement``, ``starts``, ``search``, ``sampling``), how many of its items are done of how many, the
@@ -34,7 +38,8 @@ from src.gimap.shared import fit_names
 from ...domain import fit_model as fm
 from ...domain.posterior import network as posterior_network
 from ...domain.posterior import parallel
-from ...domain.posterior import refine
+from ...domain.posterior import inside_layer, refine
+from ...domain.substrates import Substrate
 from . import posterior_pool
 from ...application.fit_quality import solution_verdict
 from ...application.fit_reproduction import prediction_record
@@ -115,12 +120,15 @@ def encode(solution, points=None) -> dict:
 STAGES = {"loading": (0.0, 0.02), "proposals": (0.02, 0.15), "refinement": (0.15, 0.5), "starts": (0.5, 0.55),
           "search": (0.5, 0.55), "sampling": (0.55, 0.9), "second_search": (0.9, 1.0)}
 """Each stage's share of the bar (from, to): a guide only, the stages take other times on other curves."""
+INSIDE_STAGES = {**STAGES, "inside_layer": (0.55, 1.0)}
+"""The shares when the solutions are refined again with the particles inside the layer (no sampling then)."""
 STAGE_LINES = {"loading": "Loading the proposal network", "proposals": "Network proposals: composition {number} of {total}",
                "refinement": "Refining the modes: composition {number} of {total}",
                "starts": "Refining from other starts: composition {number} of {total}",
                "search": "Searching the ranges for a composition the proposals miss",
                "sampling": "Sampling the posterior: solution {number} of {total}",
-               "second_search": "Searching the leading model a second time, from other proposals"}
+               "second_search": "Searching the leading model a second time, from other proposals",
+               "inside_layer": "Refining with the particles inside the layer: solution {number} of {total}"}
 """The English line of each stage (the log; the page builds its own from the details)."""
 
 
@@ -131,6 +139,7 @@ class StageReport:
         self.report, self.points, self.tick = report, points, tick
         self.stage, self.started, self.last = "", tick, (0, 0)
         self.plan = None
+        self.shares = STAGES
 
     def progress(self, stage: str, done: int, total: int, **extra) -> None:
         """``done`` of ``total`` items of ``stage`` finished (the item after them is under way)."""
@@ -138,7 +147,7 @@ class StageReport:
         if stage != self.stage:
             self.stage, self.started = stage, now
         self.last = (int(done), int(total))
-        low, high = STAGES.get(stage, (0.0, 1.0))
+        low, high = self.shares.get(stage, (0.0, 1.0))
         share = min(1.0, done / total) if total > 0 else 0.0
         left = (now - self.started) / done * (total - done) if 0 < done < total else None
         details = {"stage": stage, "done": int(done), "total": int(total), "elapsed": round(now - self.tick, 2),
@@ -192,15 +201,27 @@ def run_predict(payload: dict, report, cancelled) -> dict:
     stages.progress("loading", 0, 1)
     network = posterior_network.load()
     options = predict_options(payload)
+    inside = payload.get("inside_layer")  # the substrate with the particles inside its top layer (module docstring)
+    if inside:
+        stages.shares = INSIDE_STAGES
+        options["best_per_composition"] = True
     if network.meta.get("sha256"):
         stages.plan = prediction_plan({key: payload.get(key) for key in ("q", "intensity", "sigma")},
                                       options, posterior_network.path(), network.meta)
+        if inside:
+            stages.plan["inside_layer"] = inside
     if cancelled():
         raise RuntimeError("Fitting cancelled")
     solutions = pooled_predict(network, payload["q"], payload["intensity"], payload.get("sigma"), **options,
-                               progress=stages.progress, partial=stages.partial, preview=stages.preview)
+                               progress=stages.progress, partial=None if inside else stages.partial,
+                               preview=stages.preview)
     if cancelled():
         raise RuntimeError("Fitting cancelled")
+    if inside:  # (no partial solutions above: those are of the particles on the surface)
+        solutions = inside_layer.refined_inside(
+            solutions, Substrate.from_dict(inside), payload["q"], payload["intensity"], payload.get("sigma"),
+            model_error_floor=options["model_error_floor"],
+            progress=lambda done, total: stages.progress("inside_layer", done, total), stop=cancelled)
     report(1, 1, "Done")
     tried = payload.get("compositions")
     encoded = [encode(s, points) for s in solutions]

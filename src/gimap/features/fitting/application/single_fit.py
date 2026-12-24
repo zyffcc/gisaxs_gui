@@ -537,9 +537,11 @@ def fit_record(model: FitModel, data: FitData, curve: Optional[Curve], *, side: 
     made_of = None if curve is None else prepare_points(curve, side, q_range, excluded, weighting=data.weight_mode,
                                                         resolution=model.resolution_mode)
     geometry = grazing(model)
+    mode = getattr(geometry, "mode", None)
     sphere_model = ("effective interface (q_z = 0)" if geometry is None else
-                    f"four-term DWBA on {model.substrate.label}" if model.substrate and
-                    getattr(geometry, "mode", None) == "dwba" else "two paths (direct + exit-reflected)")
+                    f"four-term DWBA on {model.substrate.label}" if model.substrate and mode == "dwba" else
+                    f"inside the top layer ({model.substrate.placement}), four waves of its field" if mode == "film"
+                    else "two paths (direct + exit-reflected)")
     record = {
         "software_version": SOFTWARE,
         "model": model_to_dict(model),

@@ -23,7 +23,7 @@ from ...application.single_predict import (PARTICLES, given_shape_model, model_s
                                             predict_request, predicted)
 from ...application.substrate_level import (Substrate, cut_geometry_of, prediction_model, recorded_cut_geometry,
                                              same_geometry, with_cut_geometry)
-from ..predict_substrate import ON_SUBSTRATE, PredictSubstrateDialog
+from ..predict_substrate import INSIDE_DEPTH, INSIDE_SPREAD, INSIDE_THICK, ON_SUBSTRATE, PredictSubstrateDialog
 from .predict_progress import PredictProgressMixin, as_solutions, preview_grid
 from .predict_texts import solution_lines
 
@@ -67,6 +67,15 @@ NOT_THE_RECORD = ("not the Analyze record of this curve (αi {alpha_i}°, αf {a
 def _shown(geometry) -> dict:
     return {key: f"{value:.4g}" for key, value in geometry.items()}
 
+
+def cut_level(substrate) -> str:
+    """The model the cut line names: the four-term DWBA on the substrate, or the particles inside its top layer."""
+    if substrate.placement == "surface":
+        return trf(ON_SUBSTRATE, substrate=tr(substrate.label))
+    if not substrate.layers:
+        return trf(INSIDE_THICK, substrate=tr(substrate.label))
+    template = INSIDE_SPREAD if substrate.placement == "spread" else INSIDE_DEPTH
+    return trf(template, substrate=tr(substrate.label), depth=f"{substrate.depth_nm:g}")
 
 class PredictPageMixin(PredictProgressMixin):
     def setup_predict(self) -> None:
@@ -226,8 +235,7 @@ class PredictPageMixin(PredictProgressMixin):
         if active:
             held = self._geometry_taken
             from_record = bool(held) and same_geometry(geometry, held.get("taken"))
-            level = (trf(ON_SUBSTRATE, substrate=tr(model.substrate.label)) if model.substrate is not None
-                     else tr(TWO_PATHS))
+            level = cut_level(model.substrate) if model.substrate is not None else tr(TWO_PATHS)
             parts = [trf(CUT_FROM_ANALYZE if from_record else CUT_IN_MODEL, **_shown(geometry)), level]
             curve, record = self._cut_record
             recorded = recorded_cut_geometry(record) if curve is not None and curve is self.session.curve else None

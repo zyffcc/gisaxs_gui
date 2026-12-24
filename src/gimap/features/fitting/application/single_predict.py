@@ -9,6 +9,8 @@ from typing import Optional
 from src.gimap.app.jobs import JobRequest
 
 from ..domain import fit_model as fm
+from ..domain.cut_model import film as cut_film
+from ..domain.posterior import inside_layer
 from ..domain.posterior import encoding as E
 from ..domain.posterior import network as _network
 
@@ -65,8 +67,18 @@ def predict_knows(model: fm.FitModel) -> bool:
                for c in model.components)
 
 
+def inside(model: fm.FitModel) -> bool:
+    """Whether Model places the particles inside the top layer (Predict then refines its solutions there)."""
+    return model.substrate is not None and model.substrate.placement != "surface"
+
+
 def compositions(model: fm.FitModel, particles: str) -> dict:
-    """``{"compositions": [...]}`` for the particles of Model, or ``{"allowed": [...]}`` for a choice."""
+    """``{"compositions": [...]}`` for the particles of Model, or ``{"allowed": [...]}`` for a choice (spheres and
+    upright cylinders only when the particles are inside the top layer)."""
+    if inside(model) and particles == "model" and any(c.family not in cut_film.FAMILIES for c in model.components):
+        raise ValueError(cut_film.UNSUPPORTED)
+    if inside(model) and particles == "any":
+        particles = "spheres_cylinders"
     if particles == "model":
         if not 1 <= len(model.components) <= E.SLOTS:
             raise ValueError(f"Predict needs 1–{E.SLOTS} particles in Model, or Particles set to a choice")
@@ -119,6 +131,9 @@ def predict_request(data, model: fm.FitModel, particles: str, *, seed: int = 0) 
     support = {}
     if model.substrate is not None and grazing and min(grazing["alpha_i"], grazing["alpha_f"]) > 0:
         support["substrate"] = model.substrate.to_dict()
+        if inside(model):  # (the network knows particles on a surface: inside_layer)
+            support.update(substrate=inside_layer.surface(model.substrate).to_dict(),
+                           inside_layer=model.substrate.to_dict())
         if heights:
             support["upright_heights"] = upright
     return JobRequest(handler=HANDLER, payload=dict(known_heights=heights, **support,
@@ -165,5 +180,5 @@ def given_shape_model(model: fm.FitModel, family: str, structure: bool, free: bo
 
 
 __all__ = ["GIVEN_SHAPES", "HANDLER", "MAX_PARTICLES", "PARTICLES", "Predicted", "compositions", "cut_geometry",
-           "cut_qz_minus", "given_shape_model", "model_signature", "network_available", "network_file",
+           "cut_qz_minus", "given_shape_model", "inside", "model_signature", "network_available", "network_file",
            "predict_request", "predicted"]

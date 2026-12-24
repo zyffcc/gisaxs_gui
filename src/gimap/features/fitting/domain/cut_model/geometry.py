@@ -9,7 +9,9 @@ Four modes (Physics and Methods, section 9.10):
   q₊ = k_i + k_f, q₋ = k_i − k_f;
 * ``dwba``: the four terms of a particle on a substrate of refractive index 1 − δ + iβ (Renaud, Lazzari & Leroy 2009;
   fit1d's DWBA, ``tools/benchmarks/yoneda_truth``):  A = F(q, k_f+k_i) + r_i F(q, k_f−k_i) + r_f F(q, k_i−k_f)
-  + r_i r_f F(q, −(k_f+k_i)), F(q, Q) = f(√(q²+Q²)R) e^{−iQR} for a sphere whose base is on the substrate.
+  + r_i r_f F(q, −(k_f+k_i)), F(q, Q) = f(√(q²+Q²)R) e^{−iQR} for a sphere whose base is on the substrate;
+* ``film``: particles inside the top film (``film.Film``): the four channels of the film's own field at complex
+  Q (section 9.21; spheres and upright cylinders); the substrate (δ, β) and ``layers`` lie under the film.
 
 k_{i,f} = (2π/λ) sin α_{i,f}. At a fixed height, an upright cylinder's axial factor is common to all its radii
 and is absorbed in the scale. For distributed heights the manual DA averages that factor on these paths. Random cylinders are
@@ -23,9 +25,10 @@ import math
 from dataclasses import dataclass, field
 from typing import Optional
 
+from .film import Film
 from .reflectivity import Layer, parratt
 
-MODES = ("eia", "born", "two_path", "dwba")
+MODES = ("eia", "born", "two_path", "dwba", "film")
 
 
 @dataclass(frozen=True)
@@ -34,21 +37,26 @@ class Geometry:
     wavelength_nm: float = 0.1
     alpha_i_deg: float = 0.0
     alpha_f_deg: Optional[float] = 0.0
-    """``None`` in ``dwba``: the critical angle √(2δ) of the substrate (the Yoneda row)."""
+    """``None`` in ``dwba``: the critical angle √(2δ) of the substrate (the Yoneda row); in ``film`` that of the
+    film."""
     refl_amp: float = 0.0
     refl_phase: float = 0.0
     delta: float = 0.0
     beta: float = 0.0
     layers: tuple[Layer, ...] = ()
     substrate_label: str = field(default="", compare=False)
+    film: Optional[Film] = None
+    """The film the particles are in (``film`` mode)."""
 
     def __post_init__(self):
         if self.mode not in MODES:
             raise ValueError(f"Unknown geometry {self.mode!r} (one of {', '.join(MODES)})")
         if self.mode != "eia" and not self.wavelength_nm > 0:
             raise ValueError("A grazing geometry needs a wavelength > 0")
-        if self.mode == "dwba" and not self.delta > 0:
+        if self.mode in ("dwba", "film") and not self.delta > 0:
             raise ValueError("The DWBA needs the substrate's delta > 0")
+        if self.mode == "film" and self.film is None:
+            raise ValueError("Particles in a film need the film")
 
     @property
     def k(self) -> float:
@@ -57,7 +65,7 @@ class Geometry:
     @property
     def exit_angle_deg(self) -> float:
         if self.alpha_f_deg is None:
-            return math.degrees(math.sqrt(2.0 * self.delta))
+            return self.film.critical_angle_deg if self.mode == "film" else math.degrees(math.sqrt(2.0 * self.delta))
         return float(self.alpha_f_deg)
 
     @property
@@ -88,6 +96,8 @@ class Geometry:
 
     def sphere_terms(self) -> tuple[tuple[complex, float], ...]:
         """(coefficient, Q) of each scattering path for a particle standing on the substrate."""
+        if self.mode == "film":
+            raise ValueError("Particles in a film have the film's own channels (film.channels), not these paths")
         if self.mode == "eia":
             return ((1.0 + 0.0j, 0.0),)
         k_i, k_f = self.k_i, self.k_f
@@ -102,7 +112,15 @@ class Geometry:
         return ((1.0 + 0.0j, k_f + k_i), (r_i, k_f - k_i), (r_f, k_i - k_f), (r_i * r_f, -(k_f + k_i)))
 
     def random_cylinder_qz(self) -> float:
+        if self.mode == "film":
+            raise ValueError("Random cylinders are not evaluated inside a film")
         return self.qz_born if self.mode in ("born", "dwba") else 0.0
+
+    def film_channels(self):
+        """The film's field at the cut's two angles (``film.Channels``; ``film`` mode)."""
+        from .film import channels
+
+        return channels(self.k, self.alpha_i_deg, self.exit_angle_deg, self.film, self.delta, self.beta, self.layers)
 
     @classmethod
     def born_at(cls, qz: float) -> "Geometry":

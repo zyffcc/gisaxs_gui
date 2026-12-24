@@ -14,11 +14,25 @@ from ..application.substrate_level import CUSTOM, HC_KEV_NM, LAYER_CHOICES, SUBS
 
 EDIT_CUT = "Cut geometry and substrate…"
 ON_SUBSTRATE = "four-term DWBA on {substrate}"
+INSIDE_SPREAD = "particles spread through the top layer of {substrate}: four waves of its field"
+INSIDE_DEPTH = "particles {depth} nm deep in the top layer of {substrate}: four waves of its field"
+INSIDE_THICK = "particles inside a layer thicker than the beam reaches ({substrate})"
 BAD_ANGLES = "Enter both cut angles between 0° and 90° for the known substrate."
 BAD_NUMBER = "Enter a finite number for {field}."
 TABLE_RANGE = "The material table covers 4.9–30 keV. Enter δ and β at this energy."
 LAYER_MATERIAL = "Layer material"
 """Top layer: δ and β typed, or a material of the table (SiO₂ for a thermally oxidised wafer) at the beam's λ."""
+PLACEMENT_CHOICES = (("surface", "On the top surface"), ("spread", "Spread through the top layer"),
+                     ("depth", "All at one depth in the top layer"))
+"""Where the particles are (``Substrate.placement``): on the surface, or inside the top layer (Physics and Methods
+9.21)."""
+PLACEMENT_TIP = ("Particles inside the layer (nanoparticles in a polymer film, pores in an oxide, the domains of a "
+                 "block copolymer) scatter with the layer's own field: refraction and absorption in the layer change "
+                 "the curve.")
+DEPTH = "Depth of their centres (nm)"
+NO_LAYER = "Tick Top layer and enter the layer the particles are in."
+THICK = "Thicker than the beam reaches (the substrate under it does not count)"
+THICK_MISSING = "Enter the layer's thickness, or tick Thicker than the beam reaches."
 
 
 class PredictSubstrateDialog(QDialog):
@@ -64,6 +78,24 @@ class PredictSubstrateDialog(QDialog):
             _table_material(layer, grazing.get("wavelength")) or CUSTOM))
         self.layer_delta = self._field("Layer δ", layer.get("delta"))
         self.layer_beta = self._field("Layer β", layer.get("beta"))
+        self.placement = QComboBox()
+        self.placement.setObjectName("fitParticlePlacement")
+        for key, label in PLACEMENT_CHOICES:
+            self.placement.addItem(tr(label), key)
+        self.placement.setToolTip(tr(PLACEMENT_TIP))
+        self.form.addRow(tr("Particles"), self.placement)
+        placed = substrate.get("placement") or "surface"
+        if placed != "surface" and not layers:  # (a thick layer: saved as the substrate the particles are in)
+            self.coated.setChecked(True)
+            self.layer_material.setCurrentIndex(self.layer_material.findData(CUSTOM))
+            self.layer_delta.setText(str(substrate.get("delta", "")))
+            self.layer_beta.setText(str(substrate.get("beta", "")))
+        self.placement.setCurrentIndex(max(0, self.placement.findData(placed)))
+        self.thick = QCheckBox(tr(THICK))
+        self.thick.setObjectName("fitLayerThick")
+        self.thick.setChecked(placed != "surface" and not layers)
+        self.form.addRow(self.thick)
+        self.depth = self._field(DEPTH, substrate.get("depth_nm"))
         self.level_note = QLabel()
         self.level_note.setWordWrap(True)
         layout.addWidget(self.level_note)
@@ -82,6 +114,8 @@ class PredictSubstrateDialog(QDialog):
         self.beam.textChanged.connect(self._fill_layer)
         self._fill_layer()
         self.coated.toggled.connect(self.refresh)
+        self.thick.toggled.connect(self.refresh)
+        self.placement.currentIndexChanged.connect(self.refresh)
         for field in self.findChildren(QLineEdit):
             field.textChanged.connect(self.refresh)
         language_changed().connect(self.refresh)
@@ -173,19 +207,24 @@ class PredictSubstrateDialog(QDialog):
         except ValueError:
             return
         if math.isfinite(value) and value > 0:
-            self.beam.setText(str(HC_KEV_NM / value))
+            self.beam.setText(f"{HC_KEV_NM / value:.6g}")  # (6 digits: 12.3984 keV, not 12.398419839999999)
 
     def refresh(self, *_):
         material = self.support.currentData()
         self.coated.setVisible(bool(material))
+        inside = self.placement.currentData() != "surface" and not self.batch
         rows = ((material == CUSTOM, (self.delta, self.beta)),
                 (material and self.coated.isChecked(),
                  (self.thickness, self.layer_material, self.layer_delta, self.layer_beta)),
+                (material and not self.batch, (self.placement,)),  # (1D Predict of many curves: on the surface)
+                (inside and self.placement.currentData() == "depth", (self.depth,)),
                 (material or not self.batch, (self.incidence, self.exit, self.beam)))
         for visible, fields in rows:
             for field in fields:
                 self.form.labelForField(field).setVisible(bool(visible))
                 field.setVisible(bool(visible))
+        self.thick.setVisible(bool(material and inside and self.coated.isChecked()))
+        self.thickness.setEnabled(not (inside and self.thick.isChecked()))
         try:
             current = self.cut()
             message = ""
@@ -205,6 +244,16 @@ class PredictSubstrateDialog(QDialog):
         self.note.setText(message)
         self.note.setVisible(bool(message))
         self.ok.setEnabled(not message)
+
+    def _layer_constants(self, wavelength) -> dict:
+        """δ and β of the top layer at ``wavelength``: typed, or the table's (not the rounded ones shown)."""
+        if self.layer_material.currentData() == CUSTOM:
+            return dict(delta=self._number(self.layer_delta, "Layer δ"), beta=self._number(self.layer_beta, "Layer β"))
+        try:
+            delta, beta = Substrate(self.layer_material.currentData()).optical(wavelength)
+        except ValueError as exc:
+            raise ValueError(tr(TABLE_RANGE)) from exc
+        return dict(delta=float(delta), beta=float(beta))
 
     def _number(self, field, label, *, blank=None):
         text = field.text().strip().replace(",", ".")
@@ -237,18 +286,25 @@ class PredictSubstrateDialog(QDialog):
             support = {"material": material}
             if material == CUSTOM:
                 support.update(delta=self._number(self.delta, "Substrate δ"), beta=self._number(self.beta, "Substrate β"))
+            placement = "surface" if self.batch else self.placement.currentData()
+            if placement != "surface" and not self.coated.isChecked():
+                raise ValueError(tr(NO_LAYER))
+            if placement != "surface":
+                support["placement"] = placement
+                if placement == "depth":
+                    support["depth_nm"] = self._number(self.depth, DEPTH)
+            if placement != "surface" and not self.thick.isChecked() and not self.thickness.text().strip():
+                raise ValueError(tr(THICK_MISSING))
+            if placement != "surface" and self.thick.isChecked():
+                # a thick layer: the particles are in a semi-infinite medium, which takes the substrate's place
+                constants = self._layer_constants(wavelength)
+                support.update(material=CUSTOM, **constants)
+                known = Substrate.from_dict(support)
+                cut["substrate"] = known.to_dict()
+                return cut
             if self.coated.isChecked():
                 top = dict(thickness_nm=self._number(self.thickness, "Layer thickness (nm)"))
-                layer_material = self.layer_material.currentData()
-                if layer_material == CUSTOM:
-                    top.update(delta=self._number(self.layer_delta, "Layer δ"),
-                               beta=self._number(self.layer_beta, "Layer β"))
-                else:  # the table's values at this λ, not the rounded ones shown
-                    try:
-                        delta, beta = Substrate(layer_material).optical(wavelength)
-                    except ValueError as exc:
-                        raise ValueError(tr(TABLE_RANGE)) from exc
-                    top.update(delta=float(delta), beta=float(beta))
+                top.update(self._layer_constants(wavelength))  # (the table's values at this λ, not those shown)
                 support["layers"] = [top, *self.lower_layers]
             elif self.lower_layers:
                 support["layers"] = self.lower_layers

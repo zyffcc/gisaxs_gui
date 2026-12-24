@@ -17,12 +17,13 @@ training simulator); ``evaluate`` one model (Fitting).
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
 from typing import Callable, Optional, Sequence
 
 import numpy as np
 
-from . import envelope, manual_cylinder, manual_sizes, resolution, shapes, sizes, tables
+from . import envelope, film, manual_cylinder, manual_sizes, resolution, shapes, sizes, tables
 from .exact_complex import real_product  # not a * b, abs(a)**2: those repeat only to ±1 ulp on arm64
 from .geometry import Geometry
 from .structure import paracrystal
@@ -103,6 +104,8 @@ def size_averages(family: str, q, *, radius, radius_spread, law: str = "number_g
     radius, spread = sizes._arrays(radius, radius_spread)  # refuses a mean ≤ 0 or a width < 0
     rows = radius.size
     height, h_spread = _column(height, rows), _column(height_spread, rows)
+    if geometry.mode == "film":
+        return _in_film(family, q, law, radius, spread, height, h_spread, coherent, geometry, panels)
     terms = geometry.sphere_terms()
     qz = {"sphere": max(abs(z) for _c, z in terms), "cylinder": geometry.random_cylinder_qz()}.get(family, 0.0)
     if family == "cylinder" and law in manual_sizes.LAWS:
@@ -173,6 +176,31 @@ def size_averages(family: str, q, *, radius, radius_spread, law: str = "number_g
         form[rest[group]] = part
         if coherent:
             coh[rest[group]] = part_c
+    return form, coh
+
+
+def _in_film(family, q, law, radius, spread, height, h_spread, coherent, geometry, panels):
+    """(P̂, C or None) of particles inside the top film (``film``; spheres by direct quadrature over their sizes,
+    upright cylinders as their radial average times the film's factor of their heights)."""
+    if family not in film.FAMILIES:
+        raise ValueError(film.UNSUPPORTED)
+    if family == "vertical_cylinder":  # the radial average: the channels and the heights change only the scale, and
+        # with a spread of heights the coherent share of the DA (shapes.upright_height_coherence)
+        return size_averages(family, q, radius=radius, radius_spread=spread, law=law, coherent=coherent,
+                             panels=panels)
+    channels = geometry.film_channels()
+    power = shapes.RADIUS_POWER["sphere"]
+    reach = math.hypot(float(q.max()) if q.size else 0.0, float(np.max(np.abs(channels.waves))))
+    form = np.empty((radius.size, q.size))
+    coh = np.empty_like(form) if coherent else None
+    for row in range(radius.size):
+        count = int(panels) if panels is not None else int(sizes.panel_counts(
+            reach, sizes.extent(law, radius[row:row + 1], spread[row:row + 1], power))[0])
+        radii, weights = sizes.nodes(law, radius[row:row + 1], spread[row:row + 1], power=power, panels=count)
+        part, part_c = film.sphere_average(q, radii, weights, geometry.film, channels, coherent)
+        form[row] = part[0]
+        if coherent:
+            coh[row] = part_c[0]
     return form, coh
 
 

@@ -31,6 +31,7 @@ from src.gimap.shared.numbers import format_number
 
 from ..domain.fit_edges import bound_side
 from ..domain.fit_model import grazing, parameter_info, reflected_paths
+from ..domain.posterior.refine import MODEL_ERROR_FLOOR
 from .fit_methods import (
     AT_END, CHECK_FIRST, DIAMETER_FAMILIES, FAMILY_WORDS, LOWER_END, NAMED_VALUE, NO_ORDER_SAID, NOT_DETERMINED,
     NOT_SAID, OBJECTIVE_LOG, OBJECTIVE_SIGMA, POOR_STATED, RESULTS_ONE, RESULTS_POPULATION, RESULTS_QUALITY,
@@ -70,6 +71,15 @@ BY_BIC = ("The posterior sampling did not converge: the solutions were compared 
 BY_BIC_ALONE = ("The posterior sampling did not converge: the uncertainties are 1σ errors from the covariance matrix "
                 "of the least-squares fit, scaled by χ²ᵣ when it is above 1.")
 NOT_MODEL = "These uncertainties do not include the choice of model (shape, size distribution, structure factor)."
+INSIDE_LAYER = ("The network knows particles on a surface: its proposals were refined by least squares with the "
+                "particles on the top surface of the same layers, without sampling the posterior, and the best "
+                "solutions of every composition were then refined again by bounded least squares with the particles "
+                "inside the layer, starting from their values.")
+INSIDE_COMPARED = ("The solutions were compared by the Bayesian information criterion (BIC) of that refinement, with a "
+                   "model error of {floor} % of the intensity added to σ, and the uncertainties are 1σ errors from the "
+                   "covariance matrix of its least-squares fit, scaled by χ²ᵣ when it is above 1.")
+INSIDE_ALONE = ("The uncertainties are 1σ errors from the covariance matrix of the least-squares fit inside the layer, "
+                "scaled by χ²ᵣ when it is above 1.")
 INTERVAL_VALUE = "{name} = {value}{unit} (68 % interval {low}–{high}{unit})"
 SPREAD_OUT = "{name} not determined by the curve (its 68 % interval spans most of its range)"
 SIZELESS = "{name} not determined (this fit {value}{unit}; the radius of these particles is not determined)"
@@ -238,7 +248,12 @@ def methods_sentences(solution, data, *, shape: str = "", sigma_estimated: bool 
     flags = {str(flag).split(":", 1)[0] for flag in getattr(solution, "flags", ()) or ()}
     if "model_error" in flags:
         sentences.append(Phrase(WITH_MODEL_ERROR))
-    if "bic" in flags:
+    if "inside_layer" in flags:
+        sentences.append(Phrase(INSIDE_LAYER))
+        floor = (getattr(solution, "diagnostics", None) or {}).get("model_error_floor", MODEL_ERROR_FLOOR)
+        sentences.append(Phrase(INSIDE_COMPARED, {"floor": f"{100 * float(floor):g}"})
+                         if len(tuple(solutions)) > 1 else Phrase(INSIDE_ALONE))
+    elif "bic" in flags:
         sentences.append(Phrase(BY_BIC if len(tuple(solutions)) > 1 else BY_BIC_ALONE))
     else:
         sentences.append(Phrase(SAMPLED if len(tuple(solutions)) > 1 else SAMPLED_ALONE))
@@ -376,7 +391,8 @@ def predict_methods_text(solution, data, *, solutions: Sequence = (), shape: str
 TEMPLATES = (PROPOSED, PROPOSED_SHAPE, PROPOSED_GIVEN, REFINED, OBJECTIVE_ESTIMATED, SAMPLED, SAMPLED_ALONE,
              INTERVALS, INTERVALS_FEW, BY_BIC, BY_BIC_ALONE, NOT_MODEL, INTERVAL_VALUE, SPREAD_OUT, DIAMETER_INTERVAL,
              RIVALS, MODES, NOT_FIRST, CHOOSE, COMPARE, FREE_REFLECTION, WITH_MODEL_ERROR, SEARCHED, SEARCHED_BETTER,
-             SECOND_SEARCH, SIZELESS, *OPEN_RADIUS.values(), fit_names.STATED_RADIUS)
+             SECOND_SEARCH, SIZELESS, INSIDE_LAYER, INSIDE_COMPARED, INSIDE_ALONE, *OPEN_RADIUS.values(),
+             fit_names.STATED_RADIUS)
 """Every template of this module that needs its translation (the others are ``fit_methods``')."""
 
 __all__ = ["COMPARABLE", "RIVAL_SHARE", "TEMPLATES", "methods_sentences", "predict_methods_text", "run_open_flags",

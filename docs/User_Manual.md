@@ -4972,8 +4972,8 @@ find them.
   curve keeps the method chosen before; a GIWAXS I(q) never gets a recommendation. After a prediction the method
   turns to **Refine the values in Model**. If GIMaP's network is missing, the line under the method says so and
   names its file (section 14.3).
-- For Predict parameters, **Particles** sets the compositions tried, and **Cut geometry and substrate…** sets the
-  scattering model (section 6.4).
+- For Predict parameters, **Particles** sets the compositions tried. **Cut geometry and substrate…**, under every
+  method, sets the scattering model: the angles, the substrate and where the particles lie (section 6.4).
 - Press **Fit** in the command bar (`Ctrl+Return`) or the button below, which carries the method's name (for
   example **Refine**). A progress bar and **Stop** appear while it runs. **Refine** and **Search** continue from
   their own result while χ²ᵣ falls by more than 0.1 % (at most 5 more runs; the Run Log and the report give the
@@ -5248,12 +5248,31 @@ simulated cuts ([README](../tools/benchmarks/README.md)).
    thermally oxidised Si wafer, **Polystyrene (PS)**, **PMMA** or **Cellulose** for a polymer film — whose δ and β at
    the beam's wavelength fill the two fields, or **Typed δ, β** and enter them. The polymers are at their bulk density
    (1.05, 1.18 and 1.50 g/cm³); a porous or less dense film needs its own δ and β. The Fit panel and Fit details name the substrate.
+   Particles inside the top layer (nanoparticles in a polymer film, pores in an oxide, the domains of a block
+   copolymer) scatter with the layer's own field. Set **Particles** to *Spread through the top layer* (their centres
+   anywhere in its depth) or *All at one depth in the top layer* and enter **Depth of their centres (nm)** below the
+   layer's top; *On the top surface* is the default. For a layer thicker than the beam reaches, tick **Thicker than
+   the beam reaches (the substrate under it does not count)** instead of entering its thickness; the layer then
+   needs its β above 0. Enter δ and β of the medium around the particles: the matrix's for dilute particles; when
+   the particles change the layer's mean density noticeably (a few volume per cent of a metal in a polymer, a porous
+   oxide), the volume average of particles and matrix, or the value from the layer's Yoneda band (αc = √(2δ)). Model
+   and the Fit step then say that the particles are inside the layer and what it lies on. Spheres and upright
+   cylinders are computed inside a layer; for upright cylinders a horizontal cut gives the same radius and spacing
+   inside the layer and on it. Sizes that do not fit in the layer are left out, and Methods says so when they carry
+   at least 1 % of a population's intensity; every fit keeps a sphere's radius small enough to fit. Predict
+   parameters refines the network's proposals with the particles on the surface, keeps the best two solutions of
+   every composition, and refines each with the particles inside the layer; those solutions are compared by BIC and
+   their intervals are least-squares errors (*refined inside the layer* in the list of solutions). How it is
+   computed:
+   [Physics and Methods, section 9.21](Physics_Manual.md#921-particles-inside-the-top-layer).
    The geometry sets the level of the scattering model:
    - level 1, the effective interface: both angles zero;
    - level 2, the Born term at the cut's q_z: a single angle;
    - level 3, the two-path model with a fitted effective reflection coefficient: both angles, substrate **Unknown**;
    - level 4, the four-term DWBA: both angles and a known substrate, with Fresnel reflection for a bare substrate or
-     Parratt reflection for the film.
+     Parratt reflection for the film;
+   - inside the top layer: both angles, a known substrate, a **Top layer** and **Particles** set inside it (the four
+     waves of the layer's field).
 
    With **The particles in Model**, each upright cylinder keeps its supplied height, width, size law and coupling.
    With several populations, identify them by increasing radius when you enter the heights or read the results.
@@ -7548,6 +7567,7 @@ These are the limitations of version 0.2.0. For the assumptions of each method, 
 | **Joint refinement can converge at an incorrect cylinder height.** | Different starting values or SciPy builds can lead to different local minima, even on the same computer. Inspect the vertical fit, compare both ranges and repeat with **Search the ranges, then refine** (section 6.6). An unstable height can have a small reported fit error. |
 | **Correlated radii and heights can bias cylinder heights in both fit ranges.** | The joint fit assumes a dilute layer with independent radii and heights. Compare heights from the two ranges and check the vertical cut’s reduced χ² (§6.6). |
 | **The material table covers the substrates Si, SiO₂, plate glass, Au and Kapton and the polymer films polystyrene, PMMA and cellulose (at bulk density), from 4.9 to 30 keV.** | Enter δ and β for other substrates (sapphire, ITO, FTO) and for a porous film. At level 4 (smooth interfaces, particles in air), enter the film's thickness under **Top layer** and choose it under **Layer material** (or enter its δ and β) (§6.4). |
+| **Particles inside a layer: spheres and upright cylinders on horizontal cuts only; the depth is given, not fitted.** | For other shapes, a vertical cut or **1D Predict — Fit Many Curves…**, set **Particles** to *On the top surface*. Give the depth from the sample's preparation: one horizontal cut hardly fixes it (§6.4). |
 | **A posterior check can miss a distant solution.** | Compare Predict’s other solutions even when both MCMC ensembles agree (§6.2). Allow hours for a check with random cylinders. |
 | **Predict results can differ between computers.** Another processor, operating system or NumPy/SciPy build changes the last digits. On a cut with several solutions of nearly the same probability this can change which solution comes first and whether the compositions are compared by evidence or by BIC; rarely, two runs on the same computer differ in that way. | Keep the cut and settings, record the operating system and the Python, NumPy and SciPy versions, and reproduce a result on the same kind of computer. |
 | **Surface reflection affects sphere radii above q₊R ≈ 1.7.** | Without both incidence and exit angles, Predict uses the Born term at the cut’s q_z or the effective interface. Give both angles above this threshold (R ≈ 3 nm at α_i = 0.4°, 12 keV) and use level 4 (four-term DWBA) for a known substrate. [Physics and Methods, section 9.13](Physics_Manual.md#913-predict-parameters) |

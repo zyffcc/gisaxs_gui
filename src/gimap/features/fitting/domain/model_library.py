@@ -33,7 +33,7 @@ import math
 import numpy as np
 
 from . import hemispheroid, lying_cylinder
-from .cut_model import sizes
+from .cut_model import film, sizes
 from .cut_model.model import size_averages
 from .cut_model.shapes import sphere_amplitude, upright_height_coherence
 from .cut_model.structure import paracrystal
@@ -178,6 +178,8 @@ def component_term(family: str, law: str, kind: str, coupling: str, structure: b
     else:
         structured = values["D"] > 0 and values["sigma_nn"] > 0
     coherent = structured and coupling == "da"
+    if geometry.mode == "film" and family not in film.FAMILIES:
+        raise ValueError(film.UNSUPPORTED)
     if family == "hemispheroid":
         terms = geometry.sphere_terms()
         key = ("hemispheroid", law, values["R"], values["sigma_R"], values["aspect"], terms, coherent)

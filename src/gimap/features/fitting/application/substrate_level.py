@@ -20,6 +20,7 @@ LEVELS = {
     "born": "Born term at the cut's q_z",
     "two_path": "Two paths, free r",
     "dwba": "Four-term DWBA, substrate known",
+    "film": "Particles inside the top layer (four channels of its field)",
 }
 SUBSTRATE_CHOICES = (("", "Unknown"),) + tuple((key, MATERIALS[key].label) for key in SUBSTRATES) + (
     (CUSTOM, "Typed δ, β"),)
@@ -50,8 +51,8 @@ def level(model: FitModel) -> Level:
         return Level("eia", model.substrate, error=str(exc))
     if geometry is None:
         return Level("eia", model.substrate)
-    if geometry.mode == "dwba":
-        return Level("dwba", model.substrate, geometry.delta, geometry.beta)
+    if geometry.mode in ("dwba", "film"):
+        return Level(geometry.mode, model.substrate, geometry.delta, geometry.beta)
     if geometry.mode == "two_path" and geometry.refl_amp == 0:
         return Level("born", model.substrate)
     return Level(geometry.mode, model.substrate)
@@ -61,10 +62,12 @@ def with_substrate(model: FitModel, material: str, delta: float = 0.0, beta: flo
     """The model with a substrate of the table (key), ``custom`` δ and β, or none (``""``)."""
     if not material:
         return replace(model, substrate=None)
-    layers = model.substrate.layers if model.substrate else ()
+    # (the layers and where the particles are)
+    kept = ({"layers": model.substrate.layers, "placement": model.substrate.placement,
+             "depth_nm": model.substrate.depth_nm} if model.substrate else {})
     if material == CUSTOM:
-        return replace(model, substrate=Substrate(CUSTOM, float(delta), float(beta), layers))
-    return replace(model, substrate=Substrate(material, layers=layers))
+        return replace(model, substrate=Substrate(CUSTOM, float(delta), float(beta), **kept))
+    return replace(model, substrate=Substrate(material, **kept))
 
 
 def prediction_model(model: FitModel, cut: dict) -> FitModel:

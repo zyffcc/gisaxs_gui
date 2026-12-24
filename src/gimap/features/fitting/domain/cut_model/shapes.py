@@ -87,7 +87,13 @@ def squared_modulus(amplitude):
 
 
 def upright_height_coherence(law, height, spread, geometry):
-    """|⟨G⟩|²/⟨|G|²⟩ by number, with G the axial amplitude including H. A horizontal row's scale absorbs ⟨|G|²⟩."""
+    """|⟨G⟩|²/⟨|G|²⟩ by number, with G the axial amplitude including H. A horizontal row's scale absorbs ⟨|G|²⟩.
+    Inside a film: over the heights and the depths of the placement (``film.cylinder_scale``)."""
+    if geometry.mode == "film":
+        from . import film
+
+        scale, coherent = film.cylinder_scale(law, height, spread, geometry.film, geometry.film_channels())
+        return float(coherent[0] / scale[0]) if scale[0] > 0 else 0.0
     coefficients, wave = zip(*geometry.sphere_terms())
     q_top = max(abs(q_z) for q_z in wave)
     panels = sizes.panel_count(q_top, sizes.extent(law, height, spread, power=2))

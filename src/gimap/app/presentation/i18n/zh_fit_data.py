@@ -62,6 +62,10 @@ FIT_DATA_ZH = {
         "± 为由最小二乘误差得到的 68 % 区间 [{low}, {high}] 宽度的一半（这个解按 BIC 比较）。",
     "No interval: Predict parameters solves the scales and the background for every sample.":
         "没有区间：预测参数对每个样本直接求解标度和背景。",
+    'refined inside the layer':
+        '已按膜内精修',
+    'Refining with the particles inside the layer: solution {number} of {total}':
+        '按颗粒位于膜内精修：第 {number} 个解，共 {total} 个',
     "second search: {name}": "第二次搜索：{name}",
     "not determined: {name}": "未确定：{name}",
     "at bound: {name}": "在边界：{name}",

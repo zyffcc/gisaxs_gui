@@ -543,6 +543,12 @@ FITTING_ZH = {
         '正在开始预测参数（网络 + 后验）…',
     "the posterior's sampling did not converge: the solutions are compared by χ² and their number of values (BIC)":
         "后验抽样没有收敛：各个解按 χ² 和数值个数（BIC）比较",
+    ('refined with the particles inside the top layer, from a solution found with them on its surface: the '
+     'intervals are least-squares errors, and the solutions are compared by χ² and their number of values (BIC)'):
+        '按颗粒位于表层薄膜内重新精修，起点是按颗粒位于膜表面得到的解：区间来自最小二乘误差，各个解按 χ² 和数值'
+        '个数（BIC）比较',
+    'the least-squares fit stopped before it converged: its values may still move; refine it again':
+        '最小二乘拟合在收敛之前停止：数值可能还会变化，请再精修一次',
     'Add a particle in Model, or use Predict parameters.':
         '在模型中添加一种颗粒，或者用预测参数。',
     "χ²ᵣ: Analyze's fit (Predict parameters), the mean squared σ-normalised residual over the points Analyze fitted (no degrees-of-freedom correction). Fit (Refine) gives χ²ᵣ here.":

@@ -36,7 +36,7 @@ TAIL_AMPLITUDE = ("res_amplitude", "resolution_amplitude")
 DIFFUSE = ("diffuse_width", "diffuse_hurst")
 """The diffuse term's width and Hurst exponent: they change nothing when Diffuse A is 0."""
 GRAZING_FLAGS = ("qzR", "qzR_cov", "qzR_fail", "cyl_sphere")
-GENERAL = ("low_ess", "bic", "model_error")
+GENERAL = ("low_ess", "bic", "model_error", "inside_layer", "not_converged")
 """Flags of the whole solution (no value named)."""
 
 SENTENCES = {
@@ -63,6 +63,10 @@ SENTENCES = {
     "absent": "population {name} has Scale 0: this solution does not use it",
     "second_search": "{name}: not determined by the curve; a second search of the same model found a solution that "
                      "fits about as well or better with other values",
+    "inside_layer": "refined with the particles inside the top layer, from a solution found with them on its surface: "
+                    "the intervals are least-squares errors, and the solutions are compared by χ² and their number of "
+                    "values (BIC)",
+    "not_converged": "the least-squares fit stopped before it converged: its values may still move; refine it again",
 }
 """Flag kind → the sentence a person reads (``{name}``: the display names; templates, translated by the interface)."""
 MIN_SAMPLING_POINTS, MAX_SAMPLING_POINTS = 80, 400

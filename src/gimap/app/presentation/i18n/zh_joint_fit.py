@@ -129,6 +129,15 @@ JOINT_FIT_ZH = {
     "Level: {level}": "层次：{level}",
     "Level: {level} on {substrate} (δ = {delta}, β = {beta} at λ = {wavelength} nm)":
         "层次：{level}，基底 {substrate}（λ = {wavelength} nm 时 δ = {delta}，β = {beta}）",
+    'Level: {level}, spread through {thickness} nm (δ = {delta}, β = {beta}) on {substrate}':
+        '层次：{level}，分布在整个 {thickness} nm 厚的膜中（δ = {delta}，β = {beta}），膜在 {substrate} 上',
+    'Level: {level}, centres at {depth} nm in {thickness} nm (δ = {delta}, β = {beta}) on {substrate}':
+        '层次：{level}，中心在 {thickness} nm 厚的膜中 {depth} nm 深处（δ = {delta}，β = {beta}），膜在 {substrate} 上',
+    'Level: {level}, in a thick layer (δ = {delta}, β = {beta})':
+        '层次：{level}，在厚膜中（δ = {delta}，β = {beta}）',
+    'Level: {level}, centres at {depth} nm in a thick layer (δ = {delta}, β = {beta})':
+        '层次：{level}，中心在厚膜中 {depth} nm 深处（δ = {delta}，β = {beta'
+        '}）',
     "Level: {level}. The substrate is used once αi and αf are given.": "层次：{level}。给出 αi 和 αf 后才用基底。",
     "The substrate cannot be used: {reason}": "无法使用基底：{reason}",
     "Type δ (above 0) and β of the substrate at the cut's wavelength.": "请输入切线波长下基底的 δ（大于 0）和 β。",
@@ -136,6 +145,7 @@ JOINT_FIT_ZH = {
     "Born term at the cut's q_z": "切线 q_z 处的 Born 项",
     "Two paths, free r": "两条路径，自由的 r",
     "Four-term DWBA, substrate known": "四项 DWBA（已知基底）",
+    "Particles inside the top layer (four channels of its field)": "颗粒在表层薄膜内（膜内场的四个通道）",
     "αi = αf = 0: spheres at q_z = 0 (effective interface approximation, no substrate needed). With αi, αf and λ of the "
     "cut: direct and exit-reflected path, with a free effective reflection coefficient r = |r|·e^(i·arg r); free |r| "
     "and arg r to fit it. With a known substrate as well: the four-term DWBA. Upright cylinders are not affected.":

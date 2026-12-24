@@ -6402,6 +6402,115 @@ time the motors take are not weighed.
 
 Implementation: `src/gimap/features/fitting/domain/angle_information.py`
 
+### 9.21 Particles inside the top layer
+
+**What it is.** The four-term DWBA of section 9.17 is that of particles on a surface. Nanoparticles in a polymer film,
+pores in an oxide layer and the domains of a block-copolymer film lie inside a layer instead, where the field is the
+layer's own: refracted, absorbed, evanescent below the layer's critical angle, and reflected at the interface under it.
+In Fitting, **Cut geometry and substrate…** (Fit step) has **Particles**: *On the top surface* (section 9.17), *Spread
+through the top layer* (centres uniform in depth) or *All at one depth in the top layer* (**Depth of their centres**,
+nm). The particles' layer is **Top layer** (thickness, δ and β); **Thicker than the beam reaches**, ticked instead of
+a thickness, makes it semi-infinite, and it then takes the substrate's place. Model's level line says where the particles
+are (*Level: Particles inside the top layer (four channels of its field), spread through 40 nm (δ = …, β = …) on Si*),
+and so does the cut line of the Fit step.
+
+**The field in the layer.** The sample from the top: vacuum, the layer (n₁ = 1 − δ₁ + iβ₁, thickness t), any layers
+under it, the substrate. At depth d below the layer's top a wave arriving at the grazing angle α is
+
+```text
+ψ(d) = T e^{iKd} + R e^{iK(t−d)},   T = t₀₁ / (1 + r₀₁ r₁ e^{2iKt}),   R = r₁ e^{iKt} T                      (9.48)
+K = k √(sin²α − 2δ₁ + 2iβ₁),   t₀₁ = 2k_z / (k_z + K),   r₀₁ = (k_z − K) / (k_z + K),   k_z = k sin α
+```
+
+with Im K ≥ 0 and r₁ the reflection of what lies under the layer, seen from inside it (the recursion of 9.41a started
+in the layer); K drops δ₁² and β₁², and the coefficients are those of s polarisation, exact to order α² at grazing
+angles. A thick layer has R = 0. Every exponential in (9.48) is at most 1 in modulus.
+
+**The amplitude.** A particle centred at depth d₀ scatters in four channels, the incident and the exit wave each down-
+or up-going (the exit wave by reciprocity):
+
+```text
+A = Σ_μ C_μ(d₀) F(q_∥, Q_μ),   Q = (K_f + K_i, K_f − K_i, K_i − K_f, −K_f − K_i)                             (9.49)
+C = (T_f T_i e^{iQ₁d₀}, T_f R_i e^{iK_f d₀ + iK_i(t−d₀)}, R_f T_i e^{iK_f(t−d₀) + iK_i d₀}, R_f R_i e^{iQ₁(t−d₀)})
+```
+
+F is the form factor about the particle's centre at the complex Q_μ, its contrast that of the particle against the
+layer. For a sphere, F = V · 3(sin x − x cos x)/x³ with x = R √(q_∥² + Q_μ²), a series where |x| < 0.05 (x² passes
+through 0 at a finite q_∥ below the layer's critical angle).
+
+**Where the particles are.** At one depth, ⟨|A|²⟩ takes the 4 × 4 matrix M = C C^H. Spread through the layer, the
+centres of particles of half-height h (R of a sphere) are uniform over [h, t − h], and the average of C_μ C_ν* over
+depths [a, b] is closed in form:
+
+```text
+M_μν(a, b) = [C_μ C_ν*]_{d=a}^{d=b} / (i (Q_μ − Q_ν*) (b − a)),   M(R) = M(R, t − R)                           (9.50)
+```
+
+(a series where the exponent is below 10⁻³). In a thick layer only T e^{iKd} is left: M₁₁ = |C₁(h)|² / (2 Im(K_i + K_f)),
+the depth integral, which needs β₁ > 0 above the layer's critical angle (without absorption the fit stops with a
+sentence). The size average follows section 9.3, every size with its own M:
+
+```text
+P̂(q) = Σ_n w_n R_n⁶ Σ_μν M_μν(R_n) f_μ(R_n) f_ν*(R_n) / Σ_n w_n R_n⁶                                         (9.51)
+C(q) = ∫ dd |Σ_n ρ_n(d) R_n³ Σ_μ C_μ(d) f_μ(R_n)|² / ρ(d) / Σ_n w_n R_n⁶,   ρ(d) = Σ_n ρ_n(d)
+```
+
+with f the normalised amplitude (F/V), w the number weights and ρ_n(d) = w_n / (t − 2R_n) the density of size n on
+[R_n, t − R_n] (w_n on [R_n, ∞) in a thick layer; a size with 2R_n = t lies at d = t/2 alone). The DA (section 9.2) uses
+C: the structure factor, at the in-plane q_∥, orders particles at the same depth, and particles at different depths add without interference, as layers of ordered particles. Between
+consecutive radii the sizes present do not change, so the integral is a sum of (9.50) over those slabs. One size gives
+C = P̂ (the DA equals the LMA), and P̂ − C ≥ 0 keeps the curve positive for any S ≥ 0.
+
+**Sizes that do not fit.** A sphere fits when 2R ≤ t (spread) or R ≤ min(d₀, t − d₀) (at one depth). Sizes that do not
+fit are left out of the average and the weights of the others renormalised; Methods says so when they carried at least
+1 % of the population's intensity at q = 0. When no size fits, the fit stops with a sentence. In every fit (Refine,
+Search, Predict parameters) a sphere's radius is held below the largest that fits (its upper bound) and starts at no
+more than 0.9 of it.
+
+**Upright cylinders.** On a horizontal cut their radial factor does not depend on Q, so the layer and the depth change
+only their scale, which Int absorbs: a horizontal cut gives the same radius and spacing for upright cylinders inside the
+layer and on it, and cannot tell which. In the DA their coherent share changes only through a spread of heights; with
+σh > 0 it is computed over heights and depths as C above, with s_μ = sin(Q_μ H/2)/(Q_μ H/2) in place of f_μ.
+Hemispheroids, lying and random cylinders and core–shell spheres are not evaluated inside a layer, and Fitting does not
+fit a vertical cut of particles inside one (section 9.18).
+
+**δ of the layer.** The channels use δ₁ and β₁ of the medium around the particles. For dilute particles these are the
+matrix's; when the particles change the layer's mean electron density noticeably (a few volume per cent of a metal in a
+polymer, many pores in an oxide), the volume average δ₁ = φ δ_p + (1 − φ) δ_m (and so β₁), φ the particles' volume
+fraction, or the δ₁ the layer's Yoneda band gives through αc = √(2δ₁). The depth is not fitted: one horizontal cut hardly
+fixes it, so it is given with the placement.
+
+**Predict parameters.** The proposal network and its posterior sampling know particles on a surface. With the particles
+inside the layer, Predict therefore refines the network's proposals with them on the top surface of the same layers,
+without sampling the posterior, and keeps the two best solutions of every composition it tried: a composition the
+surface model fits badly is not dropped. Each is refined again by least squares with the particles inside, from its
+values. Inside a layer χ² has several minima in R, so a solution that stays above χ²ᵣ = 2 is refitted from 0.55, 1.8
+and 2.5 times its radii with σ_R/R = 0.15 (a free spacing D below 2.2 R starting at 2.5 R), and the best converged fit
+kept. Solutions of one composition that end within 2 % of each other, or within both their 68 % intervals, in every
+value they determine are one solution. The solutions carry the values and χ²ᵣ
+of the particles inside and intervals of ± 1 and 1.96 least-squares errors (as for solutions compared by BIC), and are
+compared by BIC with the model error of 5 % of the intensity added to σ (section 9.13); the posterior intervals of the
+surface model are not reported. **1D Predict — Fit Many Curves…** treats particles on the surface.
+
+**Why it matters.** On noise-free synthetic cuts of spheres spread through 40–120 nm films, fitted from the true
+values with the surface model of section 9.17, radii of 3 nm came out within 3 %; radii of 5 nm within about 2 % at the
+film's Yoneda band but 9–21 % too small at αf = 0.25°, above it; radii of 8 nm between 67 % too small and 24 % too large,
+often with σ_R/R at its bound.
+
+**Validation.** Against BornAgain 24.1 with its average-material option off (`setUseAvgMaterials(False)`; with it on,
+BornAgain replaces the layer by an average of layer and particles), spheres of R = 6 nm in a 40 nm layer
+(δ = 2 · 10⁻⁶, β = 3 · 10⁻⁹) on a substrate (δ = 3.2 · 10⁻⁶, β = 4 · 10⁻⁸), λ = 0.1 nm, αi = 0.2°: the horizontal cut at
+αf = 0.25° agrees within 0.6 % (at 12 nm depth) and 0.3 % (spread), where the curve is above 10⁻³ of its maximum; a
+vertical cut through αf from below to above the layer's critical angle, which checks (9.48)–(9.51) at other exit angles,
+within 0.06 % (`tools/benchmarks/film_particles_bornagain.py`, `tests/test_particles_in_film.py`). A layer of vacuum with
+the spheres on the substrate gives the four-term DWBA of section 9.17 within 10⁻⁶, and a thick layer the limit of a
+200 µm one within 10⁻⁴. For the DA's coherent term, spheres of R = 4 and 7 nm (number weights 0.6 and 0.4) spread
+through the same layer and ordered by a radial paracrystal (D = 22 nm, Gaussian spread 3 nm): P̂ + C (S − 1) agrees
+within 0.2 % with BornAgain computed with one layout per depth (the sizes present there, weighted by ρ(d)), where
+leaving out S changes the curve by a factor of up to 2.5.
+
+Implementation: `src/gimap/features/fitting/domain/cut_model/film.py`, `src/gimap/features/fitting/domain/posterior/inside_layer.py`
+
 ## 10. 1D Predict (many curves)
 
 The 1D Predict window (**Tools ▸ 1D Predict — Fit Many Curves…**) fits a list of curve files, or the curve open in

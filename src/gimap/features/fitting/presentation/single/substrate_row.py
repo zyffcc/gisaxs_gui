@@ -9,6 +9,8 @@ The line under the row says which level is in use and, for the DWBA, δ and β.
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 from PyQt5.QtCore import QSignalBlocker
 from PyQt5.QtGui import QDoubleValidator
 from PyQt5.QtWidgets import QComboBox, QHBoxLayout, QLabel, QLineEdit, QVBoxLayout
@@ -16,12 +18,19 @@ from PyQt5.QtWidgets import QComboBox, QHBoxLayout, QLabel, QLineEdit, QVBoxLayo
 from src.gimap.app.presentation.i18n import tr, trf
 
 from ...application.substrate_level import CUSTOM, SUBSTRATE_CHOICES, level
+from ...domain.cut_model.film import FAMILIES as FILM_FAMILIES, UNSUPPORTED
+from ...domain.fit_model import grazing as fm_grazing
 
 SUBSTRATE_TIP = ("With both cut angles and a known substrate, Predict and Refine use four-term DWBA. "
-                 "The material table covers 4.9–30 keV. To enter a film, open Cut geometry and substrate in Fit.")
+                 "The material table covers 4.9–30 keV. To enter a film, or particles inside it, open Cut geometry "
+                 "and substrate in Fit.")
 LEVEL_LINE = "Level: {level}"
 DWBA_LINE = "Level: {level} on {substrate} (δ = {delta}, β = {beta} at λ = {wavelength} nm)"
 NEEDS_ANGLES = "Level: {level}. The substrate is used once αi and αf are given."
+FILM_SPREAD_LINE = "Level: {level}, spread through {thickness} nm (δ = {delta}, β = {beta}) on {substrate}"
+FILM_DEPTH_LINE = "Level: {level}, centres at {depth} nm in {thickness} nm (δ = {delta}, β = {beta}) on {substrate}"
+FILM_THICK_LINE = "Level: {level}, in a thick layer (δ = {delta}, β = {beta})"
+FILM_THICK_DEPTH_LINE = "Level: {level}, centres at {depth} nm in a thick layer (δ = {delta}, β = {beta})"
 TABLE_ERROR = "The substrate cannot be used: {reason}"
 
 
@@ -85,6 +94,16 @@ class SubstrateControls:
         found = level(model)
         if found.error:
             return trf(TABLE_ERROR, reason=found.error)
+        if found.key == "film" and any(c.family not in FILM_FAMILIES for c in model.components):
+            return tr(UNSUPPORTED)  # (the model curve is not drawn: say why here)
+        if found.key == "film":
+            film = fm_grazing(model).film
+            template = ((FILM_THICK_LINE if film.placement == "spread" else FILM_THICK_DEPTH_LINE) if film.thick else
+                        FILM_SPREAD_LINE if film.placement == "spread" else FILM_DEPTH_LINE)
+            below = replace(model.substrate, layers=model.substrate.layers[1:])  # (what the layer lies on)
+            return trf(template, level=tr(found.label), thickness=f"{film.thickness_nm or 0:g}",
+                       depth=f"{film.depth_nm:g}", substrate=tr(below.label),
+                       delta=f"{film.delta:.4g}", beta=f"{film.beta:.3g}")
         if found.key == "dwba":
             return trf(DWBA_LINE, level=tr(found.label), substrate=tr(found.substrate.label), delta=f"{found.delta:.4g}",
                        beta=f"{found.beta:.3g}", wavelength=f"{model.globals['wavelength'].value:.5g}")

@@ -40,6 +40,8 @@ from ..domain.vertical_cut import VerticalCut
 KINDS = (("horizontal", "Horizontal cut"), ("vertical", "Vertical cut"), ("other", "Other curve (q_z = 0)"))
 NEEDS_SUBSTRATE = "{name}: a vertical cut needs the substrate (choose a material or type δ and β)"
 NEEDS_ANGLES = "{name}: a vertical cut needs αi and λ"
+VERTICAL_IN_FILM = ("{name}: a vertical cut is modelled for particles on the top surface only; for particles inside "
+                    "the top layer fit horizontal cuts")
 NO_EXIT_ANGLE = "{name}: no point of the vertical cut lies above the sample horizon"
 FEW_POINTS = "{name}: fewer than 3 points to fit"
 FEW_ABOVE_CUTOFF = "{name} has fewer than 3 usable points above the exit-angle limit. Lower the limit or widen the cut."
@@ -191,6 +193,8 @@ def curve_model(spec: CurveSpec, model: FitModel, substrate: Optional[Substrate]
     if spec.kind == "vertical":
         if substrate is None:
             raise ValueError(NEEDS_SUBSTRATE.format(name=spec.name))
+        if substrate.placement != "surface":
+            raise ValueError(VERTICAL_IN_FILM.format(name=spec.name))
         if not (spec.alpha_i > 0 and spec.wavelength > 0):
             raise ValueError(NEEDS_ANGLES.format(name=spec.name))
         delta, beta = substrate.optical(spec.wavelength)

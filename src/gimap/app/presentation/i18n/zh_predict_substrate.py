@@ -17,10 +17,17 @@ PREDICT_SUBSTRATE_ZH = {
     "The notes give conflicting substrate materials.": "笔记中给出的基底材料互相矛盾。",
     "Give one material or a complete optical description.": "请指定一种材料或给出完整的光学参数。",
     "With both cut angles and a known substrate, Predict and Refine use four-term DWBA. "
-    "The material table covers 4.9–30 keV. To enter a film, open Cut geometry and substrate in Fit.":
-        "两个切线角度和基底已知时，预测和精修采用四项 DWBA。材料表覆盖 4.9–30 keV。若有薄膜，在拟合步骤打开“切线几何与基底”。",
+    "The material table covers 4.9–30 keV. To enter a film, or particles inside it, open Cut geometry and substrate in Fit.":
+        "两个切线角度和基底已知时，预测和精修采用四项 DWBA。材料表覆盖 4.9–30 keV。若有薄膜或颗粒埋在膜内，"
+        "在拟合步骤打开“切线几何与基底”。",
     "at the fourth level": "在第四级",
     "four-term DWBA on {substrate}": "{substrate} 上的四项 DWBA",
+    "particles spread through the top layer of {substrate}: four waves of its field":
+        "颗粒分布在 {substrate} 的表层薄膜中：膜内场的四个波",
+    "particles {depth} nm deep in the top layer of {substrate}: four waves of its field":
+        "颗粒在 {substrate} 的表层薄膜中 {depth} nm 深处：膜内场的四个波",
+    "particles inside a layer thicker than the beam reaches ({substrate})":
+        "颗粒在比光束穿透深度更厚的膜层内（{substrate}）",
     "Cut geometry and substrate…": "切线几何与基底…",
     "Measured in transmission: no substrate or angles apply. Remove those in Model with Cut geometry and substrate.":
         "透射测量：没有基底和角度。请用“切线几何与基底”把模型中的这些设置去掉。",
@@ -68,6 +75,34 @@ PREDICT_SUBSTRATE_ZH = {
     "Top layer": "表层薄膜",
     "Layer thickness (nm)": "膜厚（nm）",
     "Layer material": "膜层材料",
+    "On the top surface": "在表面上",
+    "Spread through the top layer": "分布在整个表层薄膜中",
+    "All at one depth in the top layer": "全部在表层薄膜的同一深度",
+    "Depth of their centres (nm)": "颗粒中心的深度（nm）",
+    "Thicker than the beam reaches (the substrate under it does not count)":
+        "比光束穿透深度更厚（其下的基底不计入）",
+    "Enter the layer's thickness, or tick Thicker than the beam reaches.":
+        "请填写膜层厚度，或勾选“比光束穿透深度更厚”。",
+    "Tick Top layer and enter the layer the particles are in.": "请勾选表层薄膜，并填写颗粒所在的膜层。",
+    ('Inside the top layer GIMaP evaluates spheres and upright cylinders only: choose those, or '
+     'place the particles on the top surface'):
+        '在表层薄膜内，GIMaP 只计算球和竖直圆柱：请选这两种形状，或把颗粒放在表面上',
+    ('No particle of this size distribution fits in the film: make the film thicker or the particles '
+     'smaller'):
+        '这个尺寸分布中没有一个颗粒装得进薄膜：请增大膜厚或减小颗粒',
+    ("Above its critical angle a layer thicker than the beam reaches needs an absorption β above 0: "
+     "enter the layer's β, or its thickness"):
+        '在临界角以上，比光束穿透深度更厚的膜层需要大于 0 的吸收 β：请填写膜层的 β，或者它的厚度',
+    "The particles' depth must lie inside the film":
+        '颗粒的深度必须在膜内',
+    'Particles at one depth need that depth > 0 nm':
+        '颗粒在同一深度时，深度须大于 0 nm',
+    ('{name}: a vertical cut is modelled for particles on the top surface only; for particles inside '
+     'the top layer fit horizontal cuts'):
+        '{name}：垂直切线只按颗粒在表面上建模；颗粒在表层薄膜内时，请拟合水平切线',
+    ("Particles inside the layer (nanoparticles in a polymer film, pores in an oxide, the domains of a block copolymer) "
+     "scatter with the layer's own field: refraction and absorption in the layer change the curve."):
+        "膜层内的颗粒（聚合物膜中的纳米颗粒、氧化物中的孔、嵌段共聚物的微区）在膜层自身的场中散射：膜内的折射和吸收会改变曲线。",
     "Layer δ": "薄膜 δ",
     "Layer β": "薄膜 β",
     "Enter both cut angles between 0° and 90° for the known substrate.": "请为已知基底输入切线的两个角度，均须在 0° 和 90° 之间。",

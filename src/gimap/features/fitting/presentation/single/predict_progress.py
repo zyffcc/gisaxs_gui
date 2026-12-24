@@ -38,8 +38,10 @@ STAGES = {
     "search": "Searching the ranges for a composition the proposals miss",
     "sampling": "Sampling the posterior: solution {number} of {total}",
     "second_search": "Searching the leading model a second time, from other proposals",
+    "inside_layer": "Refining with the particles inside the layer: solution {number} of {total}",
 }
-STEPS = {"proposals": 1, "refinement": 2, "starts": 2, "search": 2, "sampling": 3, "second_search": 3}
+STEPS = {"proposals": 1, "refinement": 2, "starts": 2, "search": 2, "sampling": 3, "second_search": 3,
+         "inside_layer": 3}
 STEP = "Step {step} of 3 · {stage}"
 ELAPSED = "{time} elapsed"
 LEFT = "about {time} left in this step"

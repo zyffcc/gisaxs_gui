@@ -74,6 +74,8 @@ and a q_z factor, so along the cut every path only changes its scale (unless its
 ``has_reflected_paths``); random cylinders are orientation-averaged at one q_z for the whole cut and core–shell
 spheres evaluated at q_z = 0, without the paths."""
 NETWORK_FAMILIES = ("sphere", "cylinder", "vertical_cylinder")
+FILM_RADIUS_SHARE = 0.9
+"""Inside a layer, spheres start at a radius of at most this share of the largest that fits (``held_in_film``)."""
 """The families of Predict parameters; the others are for Refine and Search (``model_library``)."""
 MANUAL_NAMES = {"sphere": "Sphere", "cylinder": "Cylinder", "vertical_cylinder": "Vertical Cylinder"}
 STRUCTURE = ("D", "sigma_nn")
@@ -335,6 +337,28 @@ def has_reflected_paths(component: Component) -> bool:
 def reflected_paths(model: FitModel) -> bool:
     """Whether the cut's reflected paths change the curve of a component of ``model`` (``has_reflected_paths``)."""
     return any(has_reflected_paths(component) for component in model.components)
+
+
+def held_in_film(model: FitModel) -> FitModel:
+    """``model`` with every sphere's radius at most the largest that fits in the top layer its particles are in (its
+    upper bound, ``Film.room``) and its start at most ``FILM_RADIUS_SHARE`` of that; the model itself when they are
+    not inside a layer, or nothing changes (Physics and Methods 9.21)."""
+    geometry = grazing(model)
+    room = geometry.film.room if getattr(geometry, "mode", None) == "film" else None
+    if room is None:
+        return model
+    from .cut_model.film import NO_ROOM
+    for index, component in enumerate(model.components):
+        if component.family != "sphere":
+            continue
+        radius = component.params["R"]
+        upper = min(radius.upper, room)
+        if upper <= radius.lower:
+            raise ValueError(NO_ROOM)
+        start = max(radius.lower, min(radius.value, FILM_RADIUS_SHARE * upper))
+        if (upper, start) != (radius.upper, radius.value):
+            model = model.with_parameter((index, "R"), upper=upper, value=start)
+    return model
 
 
 def grazing(model: FitModel):

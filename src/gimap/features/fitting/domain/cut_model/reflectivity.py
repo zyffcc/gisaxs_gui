@@ -32,7 +32,21 @@ def parratt(k: float, angle_deg: float, delta: float, beta: float, layers: tuple
     thick, absorbing film.
     """
     sine = math.sin(math.radians(angle_deg))
+    return _reflection(k, sine, k * sine, delta, beta, layers)
 
+
+def reflection_inside(k: float, angle_deg: float, medium_delta: float, medium_beta: float, delta: float, beta: float,
+                      layers: tuple[Layer, ...]) -> complex:
+    """Complex reflection of the layers and substrate under a medium (a film the particles are in), for the wave in
+    that medium of the vacuum grazing angle ``angle_deg``: the amplitude of the up-going wave over that of the down-
+    going one, both at the medium's bottom."""
+    sine = math.sin(math.radians(angle_deg))
+    return _reflection(k, sine, k * normal_wavevector_ratio(sine, medium_delta, medium_beta), delta, beta, layers)
+
+
+def _reflection(k: float, sine: float, medium: complex, delta: float, beta: float,
+                layers: tuple[Layer, ...]) -> complex:
+    """The reflection seen from a medium of normal wavevector ``medium`` above ``layers`` and the substrate."""
     def kz(d, b):
         return k * normal_wavevector_ratio(sine, d, b)
 
@@ -48,5 +62,4 @@ def parratt(k: float, angle_deg: float, delta: float, beta: float, layers: tuple
             field, slope = even * field + odd * slope / wave, even * slope + odd * wave * field
         scale = max(abs(field), abs(slope))
         field, slope = field / scale, slope / scale
-    vacuum = k * sine
-    return (vacuum * field - slope) / (vacuum * field + slope)
+    return (medium * field - slope) / (medium * field + slope)

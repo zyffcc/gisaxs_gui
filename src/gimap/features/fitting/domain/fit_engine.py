@@ -30,7 +30,8 @@ from scipy.stats import qmc
 
 from . import fit_links, linked_fit
 from .fit_resolution import INVALID_DQ
-from .fit_model import CURVE_SCALES, LINEAR, NETWORK_FAMILIES, FitModel, evaluate, grazing, particle_forms, term_shape
+from .fit_model import (CURVE_SCALES, LINEAR, NETWORK_FAMILIES, FitModel, evaluate, grazing, held_in_film,
+                        particle_forms, term_shape)
 
 TINY = 1e-300
 CORRELATED = 0.95
@@ -519,6 +520,7 @@ def fit(model: FitModel, data: FitData, *, method: str = "local", max_evaluation
         raise ValueError("Too few points to fit (at least 3 in the fitting range)")
     tick = time.perf_counter()
     start_model = model
+    model = held_in_film(model)  # (inside a layer: no sphere larger than the layer holds)
     model = fit_links.apply_links(model)  # the model itself when it has no link
     chosen = ()
     shaped = method == "local" and shape_start and any(shape_grid(model, path) for path, _p in fitted_parameters(model))

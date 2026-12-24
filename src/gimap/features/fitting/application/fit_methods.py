@@ -21,6 +21,7 @@ from src.gimap.shared.numbers import format_number
 from src.gimap.shared.version import REPOSITORY_URL, SOFTWARE
 
 from ..domain.beam_tail import undetermined
+from ..domain.cut_model.film import clipped_share
 from ..domain.fit_edges import bound_side
 from ..domain.fit_engine import log_rmse
 from ..domain.fit_model import grazing, has_reflected_paths, parameter_info, reflected_paths
@@ -85,6 +86,28 @@ DWBA_YONEDA = ("The particle terms were calculated in the four-term distorted-wa
 VERTICAL = ("The vertical cut was calculated in the distorted-wave Born approximation on {substrate} "
             "(αi = {alpha_i}°, λ = {wavelength} nm).")
 THE_SUBSTRATE = "the substrate"
+FILM_SPREAD = ("The particles lie inside the top layer ({thickness} nm thick, δ = {delta}, β = {beta}) on "
+               "{substrate}, their centres spread evenly through its depth. The particle terms were calculated in "
+               "the distorted-wave Born approximation with the four waves of the field inside the layer and averaged "
+               "over the depth of the centres (αi = {alpha_i}°, αf = {alpha_f}°, λ = {wavelength} nm).")
+FILM_DEPTH = ("The particles lie inside the top layer ({thickness} nm thick, δ = {delta}, β = {beta}) on "
+              "{substrate}, their centres at a depth of {depth} nm. The particle terms were calculated in the "
+              "distorted-wave Born approximation with the four waves of the field inside the layer (αi = {alpha_i}°, "
+              "αf = {alpha_f}°, λ = {wavelength} nm).")
+FILM_THICK_SPREAD = ("The particles lie inside a layer thicker than the beam reaches (δ = {delta}, β = {beta}), their "
+                     "centres spread through its depth. The particle terms were calculated in the distorted-wave Born "
+                     "approximation with the waves transmitted into the layer, averaged over the depth with their "
+                     "absorption (αi = {alpha_i}°, αf = {alpha_f}°, λ = {wavelength} nm).")
+FILM_THICK_DEPTH = ("The particles lie inside a layer thicker than the beam reaches (δ = {delta}, β = {beta}), their "
+                    "centres at a depth of {depth} nm. The particle terms were calculated in the distorted-wave Born "
+                    "approximation with the waves transmitted into the layer (αi = {alpha_i}°, αf = {alpha_f}°, "
+                    "λ = {wavelength} nm).")
+FILM_SLICES = ("In the decoupling approximation the particles interfere with those at their own depth only, as "
+               "layers of ordered particles that add without interference.")
+FILM_CLIPPED = ("Sizes of population {number} that do not fit in the layer were left out ({share} % of its intensity "
+                "at q = 0).")
+CLIPPED_SAID = 0.01
+"""The share of a population's intensity in sizes that do not fit in the layer from which Methods says so."""
 SMEARED = "The particle terms were smeared with a Gaussian q resolution of σ_q = {sigma} nm⁻¹."
 SMEARED_FILE = "The particle terms were smeared with the q resolution of each point given in the file."
 
@@ -264,7 +287,32 @@ def _geometry_sentences(model) -> list:
                                   "phase": _g(geometry.refl_phase, 3)})] + without
     if geometry.mode == "born":
         return [Phrase(BORN, angles)]
+    if geometry.mode == "film":
+        return _film_sentences(model, geometry)
     return [Phrase(EIA)]
+
+
+def _film_sentences(model, geometry) -> list:
+    """Where the particles lie in the layer and how they were calculated (Physics and Methods 9.21), and the share
+    of sizes left out because they do not fit."""
+    film = geometry.film
+    values = {"alpha_i": _g(geometry.alpha_i_deg), "alpha_f": _g(geometry.exit_angle_deg),
+              "wavelength": _g(geometry.wavelength_nm), "delta": _g(film.delta, 4), "beta": _g(film.beta, 3),
+              "depth": _g(film.depth_nm), "thickness": _g(film.thickness_nm) if film.thickness_nm else "",
+              "substrate": geometry.substrate_label or Phrase(THE_SUBSTRATE)}
+    spread = film.placement == "spread"
+    template = ((FILM_THICK_SPREAD if spread else FILM_THICK_DEPTH) if film.thick else
+                (FILM_SPREAD if spread else FILM_DEPTH))
+    out = [Phrase(template, values)]
+    if spread and any(c.structure and c.coupling == "da" for c in model.components):
+        out.append(Phrase(FILM_SLICES))
+    for number, component in enumerate(model.components, 1):
+        if component.family != "sphere":
+            continue
+        share = clipped_share("sphere", component.law, component.value("R"), component.value("sigma_R"), film)
+        if share >= CLIPPED_SAID:
+            out.append(Phrase(FILM_CLIPPED, {"number": str(number), "share": _g(100 * share, 2)}))
+    return out
 
 
 def _resolution_sentences(model) -> list:
