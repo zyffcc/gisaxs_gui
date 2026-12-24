@@ -43,6 +43,10 @@ POLARIZATION_FOLLOWS_LAB = ("Polarisation factor {factor}: this frame's waveleng
                             "source, whose beam is unpolarised. Enter another factor in Mask & corrections if a "
                             "monochromator crystal polarises it.")
 
+NO_BETA = ("β is left empty: GIMaP holds no absorption factor f₂ of {elements}. Enter the film's β to apply the "
+           "absorption correction.")
+NO_BETA_FILM = ("β is left empty: GIMaP holds no absorption factor f₂ of an element of this film. Enter the film's β "
+                "to apply the absorption correction.")
 CRITICAL_DEFAULT_TOAST = ("Refraction in the film uses αc = {critical}°, the field's starting value, not this "
                           "film's: enter the film's critical angle, or use From composition….")
 
@@ -271,7 +275,11 @@ class OptionsMixin(NormalisationMixin, ReductionErrorsMixin, CorrectionSpreadMix
     def film_constants_from_composition(self) -> None:
         """Intensity corrections ▸ Absorption in the film: δ and β from the film's formula and density."""
         film = self._film_from_composition()
-        if film is not None:
+        if film is not None and film.beta_assumed:  # (an assumed β would set the absorption: left to type)
+            self.film_controls.set_constants(film.delta, None)
+            show_toast(self.window(), trf(NO_BETA, elements=", ".join(film.f1_as_z)) if film.f1_as_z
+                       else tr(NO_BETA_FILM), level="warning", timeout_ms=20000)
+        elif film is not None:
             self.film_controls.set_constants(film.delta, film.beta)
 
     def _propose_polarization(self, on: bool) -> None:

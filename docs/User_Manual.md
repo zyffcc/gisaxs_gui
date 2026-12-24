@@ -2086,7 +2086,9 @@ and the **Gap guard** (default 3 px; 0–20 px, remembered), which also leaves o
 pixels. The Mask step says when it is off or not 3 px, since it is kept between sessions. **Refraction in the film, αc** computes q_z inside a film of that critical angle (q∥ does not change;
 pixels below αc are left out of the q maps and of the cuts in q_z). It is off by default; Physics and Methods 2.6.
 **From composition…** beside it computes αc from the film's chemical formula and mass density at the wavelength of the
-frame and ticks the option (Physics and Methods 9.17). **Material** fills the formula and bulk density of a common
+frame and ticks the option (Physics and Methods 9.17). Formulas with S, F, Cl or P (thiophene polymers, fluorinated
+or chlorinated molecules) are accepted; heavier elements outside GIMaP's table (Br, Cs, Sn, …) are named, and αc is
+then typed. **Material** fills the formula and bulk density of a common
 film material (polystyrene, PMMA, cellulose, Kapton, SiO₂, Si, Au); lower the density for a porous or spin-coated
 film. For a blend or a block copolymer, tick **Mix with a second material**, choose the **Second material** and give
 the **Volume fraction of the first material** (0.7 for 70 vol%): δ and β of the two are weighted by volume, and αc follows from
@@ -2175,7 +2177,7 @@ a proposed 0.99 becomes 0 for a frame at a laboratory Kα line and back, with a 
 |---|---|
 | **Solid angle of each pixel (cos³2θ)** | — |
 | **Polarisation, factor** | f (proposed 0.99, or 0 at a laboratory Kα wavelength): 0.95–0.99 at a synchrotron (horizontal), 0 for an unpolarised laboratory source, −1 vertical |
-| **Absorption in the film** | Select a **Film model**. For refracted waves use **Enter δ and β** or **Film CIF**; with **Enter δ and β**, **From composition…** fills δ and β from the film's formula and density. Clear **Thick film limit** to enter a measured **Thickness** in nm. |
+| **Absorption in the film** | Select a **Film model**. For refracted waves use **Enter δ and β** or **Film CIF**; with **Enter δ and β**, **From composition…** fills δ and β from the film's formula and density (only δ when an element has no absorption factor in GIMaP's table, such as S: then type β). Clear **Thick film limit** to enter a measured **Thickness** in nm. |
 | **Lorentz factor for peak areas** | **Incidence-plane half-width** in horizontal detector pixels (default 2) |
 
 Near the horizon, use **Choose CIF…** to supply the film composition, or enter δ and β at the frame wavelength in units of 10⁻⁶. Both choices account for the shallow

@@ -1593,6 +1593,10 @@ the end of this version before you update.
   αi scan), and with **From composition…** beside **Refraction in the film, αc** and under **Absorption in the film**.
   With αc alone, β = δ / 100 is assumed, which makes Λ above αc several times too large for a film of heavy elements
   (β/δ = 0.06 for MAPbI₃ at 12 keV); the dialog says so (*Physics and Methods* 9.17, 11.16).
+- **Formulas with S, F, Cl, P and other light elements.** A thiophene polymer such as P3HT (`C10H14S`), fluorinated
+  or chlorinated molecules and phosphates now give δ and αc: f₁ of these elements is taken as their atomic number
+  (αc within 0.3 % for P3HT). Their absorption is not tabulated, so the depth of an αi scan assumes β = δ / 100 and
+  says so, and **Absorption in the film** gets δ alone and asks for β.
 - **The window a Series trace starts on sits on the peak, not on its flank.** Where a line grows unevenly, the
   greatest change can lie on the side of a peak; the window is now centred on the peak nearby, so a peak area or a
   ratio A / B no longer depends on how far the window cuts into the flank (*Physics and Methods* 11.2). The note on

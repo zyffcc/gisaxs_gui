@@ -23,6 +23,8 @@ RESULT = "δ = {delta} × 10⁻⁶, β = {beta} × 10⁻⁶, αc = {alpha_c}°"
 ASSUMED = " (β assumed δ / 100: Λ above αc is approximate; give the composition or a CIF for β)"
 ASSUMED_ELEMENTS = (" (GIMaP holds no absorption factor f₂ of an element of this composition, so β is taken as δ / "
                     "100: it matters only for the depth Λ above αc, not for αc)")
+LIGHT_ASSUMED = (" (GIMaP's table has no row for {elements}: f₁ is taken as the atomic number, within 3 % for these "
+                 "light elements, and β as δ / 100, which matters only for the depth Λ above αc, not for αc)")
 CIF_FILTER = "CIF files (*.cif);;All files (*)"
 
 
@@ -30,6 +32,8 @@ def assumed_text(film: DepthFilm) -> str:
     """What a film with β assumed says beside δ and β: an element without f₂ for a composition, else how to give β."""
     if not film.beta_assumed:
         return ""
+    if film.f1_as_z:
+        return trf(LIGHT_ASSUMED, elements=", ".join(film.f1_as_z))
     return tr(ASSUMED_ELEMENTS if film.source in ("cif", "composition") else ASSUMED)
 
 
@@ -148,4 +152,4 @@ class DepthFilmDialog(QDialog, DepthFilmView):
         fit_height(self)
 
 
-__all__ = ["ASSUMED_ELEMENTS", "DepthFilmDialog", "assumed_text", "fit_height"]
+__all__ = ["ASSUMED_ELEMENTS", "DepthFilmDialog", "LIGHT_ASSUMED", "assumed_text", "fit_height"]

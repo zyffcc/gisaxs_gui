@@ -663,6 +663,8 @@ SERIES_MAP_ZH = {
     ' (GIMaP holds no absorption factor f₂ of an element of this composition, so β is taken as δ / 100: it matters '
     'only for the depth Λ above αc, not for αc)':
         '（GIMaP 没有这一组分中某个元素的吸收因子 f₂，所以 β 取 δ / 100：它只影响高于 αc 时的深度 Λ，不影响 αc）',
+    " (GIMaP's table has no row for {elements}: f₁ is taken as the atomic number, within 3 % for these light elements, and β as δ / 100, which matters only for the depth Λ above αc, not for αc)":
+        "（GIMaP 的表中没有 {elements}：f₁ 取原子序数（这些轻元素误差在 3 % 以内），β 取 δ / 100，它只影响高于 αc 时的深度 Λ，不影响 αc）",
     'Choose a CIF of the film.': '请选择薄膜的 CIF。',
     'Enter numbers.': '请输入数字。',
     'The film needs δ > 0 and β > 0.': '薄膜需要 δ > 0 且 β > 0。',

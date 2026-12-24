@@ -1548,7 +1548,7 @@ T 和 T_B：薄膜之下没有哪个常数比例是精确的。扣除背景后�
 和**缝隙保护**（Gap guard，默认 3 px，可设 0–20 px，会记住）：离缝隙和坏像素这么近的像素也被排除。它会保留到下次启动，
 所以关闭或不是 3 px 时，掩膜步骤会写明。
 **薄膜内的折射，αc**（Refraction in the film, αc）计算该临界角薄膜内部的 q_z（q∥ 不变；低于 αc 的像素不进入 q 图和 q_z 切线）。
-旁边的**由组成计算…**（From composition…）由薄膜的化学式和质量密度按当前帧的波长算出 αc，并勾选这一项（《物理与方法》9.17）。
+旁边的**由组成计算…**（From composition…）由薄膜的化学式和质量密度按当前帧的波长算出 αc，并勾选这一项（《物理与方法》9.17）。含 S、F、Cl 或 P 的化学式（噻吩类聚合物、含氟或含氯分子）可以使用；GIMaP 表外的较重元素（Br、Cs、Sn……）会被指出，这时请直接输入 αc。
 **材料**（Material）填入一种常用薄膜材料（聚苯乙烯、PMMA、纤维素、Kapton、SiO₂、Si、Au）的化学式和体材料密度；多孔或旋涂的
 薄膜请改小密度。共混物或嵌段共聚物请勾选**与第二种材料混合**（Mix with a second material），选择**第二种材料**（Second
 material）并填入**第一种材料的体积分数**（Volume fraction of the first material，70 vol% 填 0.7）：两者的 δ 和 β 按体积加权，αc 由
@@ -1623,7 +1623,7 @@ JSON 记录（`normalisation`）和每个曲线文件（`# intensity: …` 一�
 |---|---|
 | **每个像素的立体角（cos³2θ）**（Solid angle of each pixel (cos³2θ)） | — |
 | **偏振，因子**（Polarisation, factor） | f（提议 0.99；实验室 Kα 波长时为 0）：同步辐射 0.95–0.99（水平偏振），非偏振的实验室光源为 0，竖直偏振为 −1 |
-| **薄膜内的吸收**（Absorption in the film） | 在**薄膜模型**（Film model）中选择**输入 δ 和 β**（Enter δ and β）或**薄膜 CIF**（Film CIF），即可计入折射波；选**输入 δ 和 β** 时，**由组成计算…**由薄膜的化学式和密度填入 δ 和 β。取消勾选**厚膜极限**（Thick film limit）即可输入实测**厚度**（Thickness，nm）。 |
+| **薄膜内的吸收**（Absorption in the film） | 在**薄膜模型**（Film model）中选择**输入 δ 和 β**（Enter δ and β）或**薄膜 CIF**（Film CIF），即可计入折射波；选**输入 δ 和 β** 时，**由组成计算…**由薄膜的化学式和密度填入 δ 和 β（某个元素在 GIMaP 的表中没有吸收因子时，例如 S，只填入 δ：请输入 β）。取消勾选**厚膜极限**（Thick film limit）即可输入实测**厚度**（Thickness，nm）。 |
 | **峰面积的洛伦兹因子**（Lorentz factor for peak areas） | **入射面排除带半宽**（Incidence-plane half-width），以水平像素为单位（默认 2） |
 
 接近地平线时，可用**选择 CIF…**（Choose CIF…）指定薄膜组成，或以 10⁻⁶ 为单位输入该帧波长下的 δ 和 β。两者都计入临界角以下倏逝波穿透深度有限所致的强度衰减。

@@ -10,7 +10,7 @@ from typing import Optional
 
 import numpy as np
 
-from src.gimap.shared.material_formula import formula_optics
+from src.gimap.shared.material_formula import formula_optics, without_f2
 from src.gimap.shared.quantity_log import FRAME, Matched, QuantityLog
 
 from ..domain.corrections import CRITICAL_ENTERED
@@ -48,6 +48,8 @@ class DepthFilm:
     """The chemical formula and mass density of a film given by its composition (``film_from_formula``)."""
     mixture: tuple = ()
     """A film of two materials mixed by volume (``film_mixture``): ``((percent, formula, density), (…))``."""
+    f1_as_z: tuple = ()
+    """The elements of the composition without a table row: f₁ taken as Z, no f₂ (so β is assumed)."""
 
     @property
     def critical_angle_deg(self) -> float:
@@ -58,6 +60,7 @@ class DepthFilm:
                 "beta_assumed": self.beta_assumed, "critical_angle_deg": self.critical_angle_deg,
                 **({"assumption": f"beta = {ASSUMED_RATIO:g} delta"} if self.beta_assumed else {}),
                 **({"formula": self.formula, "density_g_cm3": self.density_g_cm3} if self.formula else {}),
+                **({"f1_as_atomic_number": list(self.f1_as_z)} if self.f1_as_z else {}),
                 **({"mixture": [{"volume_percent": percent, "formula": formula, "density_g_cm3": density}
                                 for percent, formula, density in self.mixture]} if self.mixture else {})}
 
@@ -86,6 +89,12 @@ def film_from_formula(formula: str, density_g_cm3: float, wavelength_angstrom: f
     f₁ and f₂ of the elements GIMaP holds)."""
     delta, beta = formula_optics(formula, float(density_g_cm3), float(wavelength_angstrom) / 10.0)
     text = str(formula).strip()
+    light = without_f2(text)
+    if light:  # (f₁ = Z for those, and no f₂: β assumed, and said so)
+        named = ", ".join(light)
+        return DepthFilm(delta, ASSUMED_RATIO * delta, "composition",
+                         f"{text}, {float(density_g_cm3):g} g/cm3 (Henke f1 and f2; f1 = Z and no f2 for {named})",
+                         beta_assumed=True, formula=text, density_g_cm3=float(density_g_cm3), f1_as_z=light)
     return DepthFilm(delta, beta, "composition", f"{text}, {float(density_g_cm3):g} g/cm3 (Henke f1 and f2)",
                      formula=text, density_g_cm3=float(density_g_cm3))
 
@@ -109,7 +118,10 @@ def film_mixture(first: DepthFilm, second: DepthFilm, fraction: float) -> DepthF
     mixture = ((first_percent, first.formula, first.density_g_cm3),
                (float(f"{100 - first_percent:.4g}"), second.formula, second.density_g_cm3))
     detail = " and ".join(f"{p:g} vol% {f}, {d:g} g/cm3" for p, f, d in mixture)
-    return DepthFilm(delta, beta, "composition", f"{detail} (Henke f1 and f2)", mixture=mixture)
+    light = tuple(dict.fromkeys((*first.f1_as_z, *second.f1_as_z)))
+    return DepthFilm(delta, beta, "composition", f"{detail} (Henke f1 and f2"
+                     + (f"; f1 = Z and no f2 for {', '.join(light)})" if light else ")"),
+                     beta_assumed=first.beta_assumed or second.beta_assumed, mixture=mixture, f1_as_z=light)
 
 
 def film_from_critical_angle(alpha_c_deg: float) -> DepthFilm:

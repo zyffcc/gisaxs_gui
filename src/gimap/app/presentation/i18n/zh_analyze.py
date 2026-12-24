@@ -652,6 +652,10 @@ ANALYZE_ZH = {
     "Fitting receives the qy > 0 half alone (for example when the other half is shadowed).":
         "拟合只收到 qy > 0 的一半（例如另一半被遮挡时）。",
     # Intensity corrections ▸ Polarisation: the proposed factor follows the source of a new frame (bindings/options.py)
+    "β is left empty: GIMaP holds no absorption factor f₂ of {elements}. Enter the film's β to apply the absorption correction.":
+        "β 留空：GIMaP 没有 {elements} 的吸收因子 f₂。请输入薄膜的 β，以应用吸收校正。",
+    "β is left empty: GIMaP holds no absorption factor f₂ of an element of this film. Enter the film's β to apply the absorption correction.":
+        "β 留空：GIMaP 没有这一薄膜中某个元素的吸收因子 f₂。请输入薄膜的 β，以应用吸收校正。",
     "Polarisation factor {factor}: this frame's wavelength is not a laboratory Kα line, so a synchrotron beam is "
     "assumed. Enter another factor in Mask & corrections if it differs.":
         "偏振因子 {factor}：这一帧的波长不是实验室 Kα 线，因此假定为同步辐射光束。若不同，请在掩膜与校正中输入另一个因子。",

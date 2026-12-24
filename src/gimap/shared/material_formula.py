@@ -4,8 +4,10 @@
 
 with c_j the count of element j in the formula, A_j its standard atomic weight and f₁, f₂ the forward scattering
 factors of the bundled Henke tables (``xray_scattering``), which hold H, C, N, O, Na, Si, Ca, I, Au and Pb from 4.9 to
-30 keV: hybrid perovskites (MAPbI₃, FAPbI₃), PbI₂, polymers, silica, glass, Si and Au. A formula with another element
-is refused with the elements named; its δ and β are typed instead, or come from a CIF. The perovskite cations MA
+30 keV: hybrid perovskites (MAPbI₃, FAPbI₃), PbI₂, polymers, silica, glass, Si and Au. The light elements of
+``LIGHT_Z`` (F, S, Cl, P, … : thiophene polymers, fluorinated and chlorinated molecules, phosphates) have no table row:
+their f₁ is taken as Z, and β is then not known (NaN). A formula with another element is refused with the elements
+named; its δ and β are typed instead, or come from a CIF. The perovskite cations MA
 (CH₃NH₃⁺ = CH₆N) and FA (CH(NH₂)₂⁺ = CH₅N₂) may be written as such: ``FA0.85MA0.15PbI3``.
 """
 
@@ -20,8 +22,15 @@ AVOGADRO = 6.02214076e23
 ATOMIC_WEIGHT = {
     "H": 1.008, "C": 12.011, "N": 14.007, "O": 15.999, "Na": 22.98977, "Si": 28.0855, "Ca": 40.078,
     "I": 126.90447, "Au": 196.96657, "Pb": 207.2,
+    "Li": 6.94, "Be": 9.0121831, "B": 10.81, "F": 18.998403163, "Mg": 24.305, "Al": 26.9815385, "P": 30.973761998,
+    "S": 32.06, "Cl": 35.45, "K": 39.0983,
 }
-"""Standard atomic weights (IUPAC, conventional values) of the elements of the Henke tables GIMaP holds."""
+"""Standard atomic weights (IUPAC, conventional values) of the elements of the Henke tables GIMaP holds and of
+``LIGHT_Z``."""
+LIGHT_Z = {"Li": 3, "Be": 4, "B": 5, "F": 9, "Mg": 12, "Al": 13, "P": 15, "S": 16, "Cl": 17, "K": 19}
+"""Light elements without a row of the Henke tables: f₁ is taken as the atomic number Z and f₂ is not known. Every
+absorption edge of these lies below 3.61 keV (the K edge of K), so at the 4.9 keV and more of the table they are at
+least 1.35 times their K edge, where f₁ of the tabulated light elements C to Ca lies within −0.5 % and +2.9 % of Z."""
 CATIONS = {"MA": {"C": 1.0, "H": 6.0, "N": 1.0}, "FA": {"C": 1.0, "H": 5.0, "N": 2.0}}
 """Organic cations of hybrid perovskites written by their usual abbreviations."""
 NO_FORMULA = "Enter a formula, for example CH3NH3PbI3."
@@ -88,10 +97,16 @@ def parse_formula(text: str) -> dict[str, float]:
     return counts
 
 
+def without_f2(formula: str) -> tuple[str, ...]:
+    """The elements of ``formula`` whose f₁ is taken as Z (``LIGHT_Z``), in the order of the formula."""
+    return tuple(symbol for symbol in parse_formula(formula) if symbol in LIGHT_Z)
+
+
 def formula_optics(formula: str, density_g_cm3: float, wavelength_nm: float) -> tuple[float, float]:
-    """``(δ, β)`` of a material of ``formula`` and mass density ``density_g_cm3`` at ``wavelength_nm``."""
+    """``(δ, β)`` of a material of ``formula`` and mass density ``density_g_cm3`` at ``wavelength_nm``; β is NaN when
+    an element of ``LIGHT_Z`` (no f₂) is in it."""
     counts = parse_formula(formula)
-    missing = sorted(symbol for symbol in counts if symbol not in ATOMIC_WEIGHT or symbol not in TABULATED_ELEMENTS)
+    missing = sorted(symbol for symbol in counts if symbol not in TABULATED_ELEMENTS and symbol not in LIGHT_Z)
     if missing:
         held = ", ".join(sorted(ATOMIC_WEIGHT, key=lambda symbol: ATOMIC_WEIGHT[symbol]))
         raise ValueError(NOT_TABULATED.format(elements=", ".join(missing), held=held))
@@ -105,9 +120,11 @@ def formula_optics(formula: str, density_g_cm3: float, wavelength_nm: float) -> 
         raise ValueError(ENERGY_OUTSIDE.format(low=f"{low:.1f}", high=f"{high:.0f}", energy=f"{energy:.3g}"))
     mass = sum(number * ATOMIC_WEIGHT[symbol] for symbol, number in counts.items())
     units_per_nm3 = density_g_cm3 * AVOGADRO / mass * 1e-21
-    total = sum(number * complex(*scattering_factors(symbol, energy)) for symbol, number in counts.items())
-    factor = R_E_NM * wavelength_nm ** 2 / (2.0 * math.pi)
-    return factor * units_per_nm3 * total.real, factor * units_per_nm3 * total.imag
+    factors = {symbol: (float(LIGHT_Z[symbol]), math.nan) if symbol in LIGHT_Z else scattering_factors(symbol, energy)
+               for symbol in counts}  # (f₁ = Z and no f₂ for a light element without a table row)
+    factor = R_E_NM * wavelength_nm ** 2 / (2.0 * math.pi) * units_per_nm3
+    delta = factor * sum(number * factors[symbol][0] for symbol, number in counts.items())
+    return delta, factor * sum(number * factors[symbol][1] for symbol, number in counts.items())
 
 
 def formula_text(counts: dict[str, float]) -> str:
@@ -115,4 +132,5 @@ def formula_text(counts: dict[str, float]) -> str:
     return " ".join(f"{symbol}{number:g}" for symbol, number in counts.items())
 
 
-__all__ = ["ATOMIC_WEIGHT", "CATIONS", "TEMPLATES", "formula_optics", "formula_text", "parse_formula"]
+__all__ = ["ATOMIC_WEIGHT", "CATIONS", "LIGHT_Z", "TEMPLATES", "formula_optics", "formula_text", "parse_formula",
+           "without_f2"]

@@ -6023,8 +6023,13 @@ read as a polymer's, or the reverse, gives a wrong αi.
 (Analyze: **From composition…** beside the film's αc and among the film models; the film of a scan of αi, section
 11.16). The formula counts atoms per formula unit, with parentheses and decimal counts; MA stands for CH₃NH₃ and FA for
 CH(NH₂)₂. The mass fractions follow from the standard atomic weights; the elements are those of the table (H, C, N, O,
-Na, Si, Ca, I, Au, Pb), and a formula with another element is refused with its name. The critical angle is
-αc = √(2δ). MAPbI₃ at 4.09 g/cm³ gives δ = 4.82 · 10⁻⁶, β = 2.90 · 10⁻⁷ at 12 keV (β/δ = 0.06) and
+Na, Si, Ca, I, Au, Pb) and the light elements Li, Be, B, F, Mg, Al, P, S, Cl and K. These have no row of the table:
+their f₁ is taken as the atomic number Z, and β is not known. Every absorption edge of them lies below 3.61 keV, so
+from 4.9 keV on they are at least 1.35 times their K edge, where f₁ of the tabulated light elements C to Ca lies
+within −0.5 % and +2.9 % of Z. A P3HT film (C₁₀H₁₄S, 1.10 g/cm³) gives δ = 1.718 · 10⁻⁶ and αc = 0.1062° at 12 keV;
+an f₁ of S 2.9 % above Z would give 0.1065°. β is then taken as δ/100 for the depth of a scan of αi (11.16), and
+said so; the absorption correction (5.4) gets δ alone and waits for β to be typed. A formula with another element is
+refused with its name. The critical angle is αc = √(2δ). MAPbI₃ at 4.09 g/cm³ gives δ = 4.82 · 10⁻⁶, β = 2.90 · 10⁻⁷ at 12 keV (β/δ = 0.06) and
 δ = 1.08 · 10⁻⁵, β = 1.26 · 10⁻⁶ at 8.048 keV (β/δ = 0.12). A porous film has a lower density than its crystal.
 **Material** fills the formula and bulk density of polystyrene, PMMA, cellulose, Kapton, SiO₂, Si or Au (the
 densities of section 9.17). **Mix with a second material** gives a film of two such materials mixed by volume, a

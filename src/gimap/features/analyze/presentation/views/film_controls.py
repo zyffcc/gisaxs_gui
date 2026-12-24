@@ -129,13 +129,14 @@ class FilmControls(QWidget):
             return tuple(float(edit.text()) * 1e-6 for edit in (self.delta, self.beta))
         return None
 
-    def set_constants(self, delta: float, beta: float) -> None:
-        """Enter δ and β (as From composition… gives them) and use them."""
+    def set_constants(self, delta: float, beta) -> None:
+        """Enter δ and β (as From composition… gives them) and use them; ``beta`` ``None``: β left empty to type (the
+        correction waits for it)."""
         with QSignalBlocker(self):
             self.model.setCurrentIndex(self.model.findData("typed"))
             self.check.setChecked(True)
             self.delta.setText(format(delta * 1e6, ".6g"))
-            self.beta.setText(format(beta * 1e6, ".6g"))
+            self.beta.setText("" if beta is None else format(beta * 1e6, ".6g"))
         self._changed()
 
     def values(self):
