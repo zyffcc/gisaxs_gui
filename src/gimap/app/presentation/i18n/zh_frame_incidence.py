@@ -63,6 +63,7 @@ FRAME_INCIDENCE_ZH = {
         "按用户选择将 αi 保持为 {value}°。该值与实测值相差超过 3σ。",
     "The file name says {value}°: use the file names": "文件名给出 {value}°：使用文件名中的角度",
     "αi from the file names": "αi 取自各帧的文件名",
+    "Don't use them": "不再使用",
     "αi from the file names: {low}–{high}° ({angles} angles) in {n} of {total} files, e.g. {name} → {value}°.":
         "αi 取自文件名：{low}–{high}°（{angles} 个角度），{total} 个文件中有 {n} 个，例如 {name} → {value}°。",
     "αi from the file names: {value}° in {n} of {total} files, e.g. {name}.":

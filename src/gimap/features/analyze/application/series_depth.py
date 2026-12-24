@@ -69,12 +69,14 @@ class DepthFilm:
 
 def composition_source(film: DepthFilm) -> str:
     """Where an αc computed for ``film`` came from, for the record (``Corrections.critical_angle_source``)."""
+    # (an element without a table row says so: Methods carries the approximation)
+    light = f" (f1 of {', '.join(film.f1_as_z)} taken as the atomic number)" if film.f1_as_z else ""
     if film.mixture:
         (p1, f1, d1), (p2, f2, d2) = film.mixture
         return (f"computed from the compositions of a mixture of {p1:g} vol% {f1} at {d1:g} g/cm³ and {p2:g} vol% "
-                f"{f2} at {d2:g} g/cm³")
+                f"{f2} at {d2:g} g/cm³{light}")
     if film.formula:
-        return f"computed from the composition {film.formula} at {film.density_g_cm3:g} g/cm³"
+        return f"computed from the composition {film.formula} at {film.density_g_cm3:g} g/cm³{light}"
     if film.source == "cif":
         return f"computed from the composition and crystal density of a CIF: {film.detail}"
     return CRITICAL_ENTERED

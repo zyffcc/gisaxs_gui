@@ -248,6 +248,9 @@ PEAK_WINDOW_ZH = {
     "the texture changes across the frames, and Xc follows it as well (CHECK in the README)":
         "各帧的织构在变化，Xc 也随之变化（见 README 中的 CHECK）",
     "Xc not determined: {reason}": "Xc 未确定：{reason}",
+    "the fit leaves χ²ᵣ = {chi2}: compare the curve and the fit before using Xc (a peak or a halo shape the fit misses "
+    "changes it)":
+        "拟合后 χ²ᵣ = {chi2}：使用 Xc 之前请比较曲线和拟合（拟合漏掉的峰或晕的形状会改变它）",
     "No halo: add one to get the apparent crystallinity.": "没有非晶峰：加上非晶峰才能得到表观结晶度。",
     "χ²ᵣ = {chi2} · {points} points · {source}": "χ²ᵣ = {chi2} · {points} 个点 · {source}",
     "Fitted. Check the residual: a pattern in it means a peak is missing or the window is too wide.":

@@ -114,3 +114,34 @@ def test_the_row_says_where_it_was_seen_and_a_halo_does_not_take_its_size() -> N
     assert added["size_nm"] == pytest.approx(4.51) and halo["size_nm"] is None
     assert peak_notes(added) == [(SECTOR_NOTES[("in_plane", "out_of_plane")], {})]
     assert all(not peak_notes(row) for row in rows if not row.get("seen_in"))
+
+
+def test_a_peak_seen_only_in_a_sector_is_analysed_as_a_ring() -> None:
+    """With the halo's shape as its background (Physics and Methods 7.7, *A ring on a broad peak*), the ring of a
+    peak seen only in a sector is analysed like the others: its orientation is in the report's rings."""
+    from src.gimap.features.assistant.application import (
+        GOALS, PERMISSION_AUTO, AnalysisGoals, PipelineOptions, RunResults, StandardPipeline, ToolCatalog,
+    )
+    from tests import assistant_fakes
+    from tests.assistant_fakes import FakeWorkbench
+
+    class EdgeOn(FakeWorkbench):  # the π–π peak at 1.65 Å⁻¹ is diluted out of the full-ring I(q)
+        def curve(self, key):
+            if key == "radial":
+                peaks = assistant_fakes.PEAKS
+                try:
+                    assistant_fakes.PEAKS = tuple(peak if peak[0] != 1.65 else (*peak[:2], 0.0, *peak[3:])
+                                                  for peak in peaks)
+                    return assistant_fakes.q_curve("radial", 2, pixels=4000.0, seed=1)
+                finally:
+                    assistant_fakes.PEAKS = peaks
+            return super().curve(key)
+
+    workbench = EdgeOn()
+    goals = AnalysisGoals(goals=tuple(GOALS), permission=PERMISSION_AUTO, instructions="")
+    report = StandardPipeline(ToolCatalog(workbench, goals, RunResults()), PipelineOptions()).run()
+    added = [row for row in report["peaks"] if row.get("seen_in")]
+    assert len(added) == 1 and abs(added[0]["q"] - 1.65) < 0.01 and added[0]["seen_in"][0] == "in_plane"
+    windows = [call[1:] for call in workbench.calls if call[0] == "set_chi_window"]
+    assert any(low < added[0]["q"] < high for low, high in windows)  # its ring was cut and analysed
+    assert any(abs(ring["q"] - added[0]["q"]) < 0.02 for ring in report["rings"])

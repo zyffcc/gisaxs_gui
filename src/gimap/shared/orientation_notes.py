@@ -129,8 +129,9 @@ TWO_DIRECTIONS = ("Two directions: {normal} of the crystallites lie with these p
                   "and does not tell this mixture from a random or a weak orientation.")
 """Said of a ring that two directions and a random part describe (``pole_two_directions``; Physics and Methods 7.11)."""
 TWO_DIRECTIONS_WHICH = ("Either the film holds crystallites of both orientations, or two reflections of one texture lie "
-                        "in this ring (Phases tells which). For the lamellar (h00) ring of a conjugated polymer, parallel "
-                        "is edge-on and perpendicular face-on.")
+                        "in this ring (Phases tells which). For a conjugated polymer, parallel is edge-on and "
+                        "perpendicular face-on on the lamellar (h00) ring, and the other way round on the π–π (010) "
+                        "ring.")
 
 
 SHARE_RANGES = ("A range is given where halving or doubling the exit-angle cut or moving the background by 1σ moves a "
@@ -247,12 +248,13 @@ def two_fit_line(systematics, format_text=str.format) -> str:
     if not two.get("found"):
         return ""
 
-    def number(name):
+    def number(name):  # (σ to two significant digits: a width fitted to 0.03° is not "± 0.0")
         value, error = two.get(name), two.get(f"{name}_err")
         if value is None or not math.isfinite(value):
             return "—"
-        return f"{value:.0f} ± {error:.0f}" if error is not None and math.isfinite(error) and error >= 1 else (
-            f"{value:.1f} ± {error:.1f}" if error is not None and math.isfinite(error) else f"{value:.1f}")
+        if error is None or not math.isfinite(error) or error <= 0:
+            return f"{value:.1f}"
+        return format_number(value, error)
 
     chi2, gain = two.get("reduced_chi2"), two.get("bic_gain")
     return format_text(TWO_FIT_LINE, normal=number("fwhm_normal"), plane=number("fwhm_plane"),

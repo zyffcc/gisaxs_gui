@@ -4,8 +4,9 @@ These lines do not change a number; they say what a number means, so that a read
 ``report.json``) does not take more from it than the analysis supports:
 
 * ``q`` — the scattering vector is kinematic (vacuum, no refraction correction), with the size of the
-  q_z shift refraction can cause at this frame's αi and wavelength (k·sin αi); GIWAXS and GISAXS alike, each in
-  its own words (for GISAXS: q_z and the Yoneda band move, q_y and 2π/q* barely);
+  q_z shift refraction can cause at this frame's αi and wavelength (k·sin αi, up to k·sin αc more at the Yoneda
+  band); GIWAXS and GISAXS alike, each in its own words (for GISAXS: q_z and the Yoneda band move, q_y and 2π/q*
+  barely);
 * ``uncertainties`` — the ± are statistical only, from the bins' own errors (Poisson counting statistics or
   the scatter of each bin's pixels, whichever the frame's reduction used); for GISAXS, the σ of the cuts that
   the fit's χ²ᵣ is normalised by;
@@ -34,10 +35,12 @@ MORE_PEAKS = ("Fit More Peaks under the peak table of Results, --max-peaks N on 
 
 
 REFRACTION = {
-    "giwaxs": ("near or below the film's critical angle, refraction shifts q_z by up to about k·sin αi",
+    "giwaxs": ("near or below the film's critical angle αc, refraction shifts q_z next to the sample horizon (the "
+               "Yoneda band) by up to k·sin αc more than elsewhere, where it shifts q_z by about k·sin αi",
                "; in-plane components barely change"),
-    "gisaxs": ("near the critical angle refraction mostly shifts q_z, that of the Yoneda band (αf ≈ αc) most, by an "
-               "amount of the order of k·sin αi", "; q_y and the length scale 2π/q* of the horizontal cut barely change"),
+    "gisaxs": ("near the critical angle refraction mostly shifts q_z, that of the Yoneda band (αf ≈ αc) most: by about "
+               "k·sin αc there, plus, when αi is near or below αc, up to k·sin αi",
+               "; q_y and the length scale 2π/q* of the horizontal cut barely change"),
 }
 """What refraction does to the kinematic q of each technique: (the shift, what barely changes)."""
 RING_PRESENT = 0.8

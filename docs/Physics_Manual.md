@@ -2295,9 +2295,12 @@ max(2 FWHM, 0.01 Å⁻¹) above it, is the reflected beam or the Yoneda band and
 added per sector, those of highest SNR. Such a peak is a reflection that lies in one direction of a textured film and
 is diluted in the ring average, or lies there under a broader peak: the π–π stacking of an edge-on polymer on its
 amorphous halo. It keeps the q, FWHM and Scherrer size of its sector fit, and its row says on which sector it was seen.
-It takes part in the phase assignment and the sector comparison but is not analysed as a ring: the halo under it is
-isotropic, and what the ring's background leaves of the halo in I(χ) counts as crystallites at random (on a synthetic
-edge-on film the random share of (010) came out at more than twice the true one).
+It takes part in the phase assignment and the sector comparison, and is analysed as a ring like the others, with the
+halo's shape as the background under it (§7.7, *A ring on a broad peak*). The halo is isotropic: a straight
+background beside the window leaves part of it in I(χ), counted as crystallites at random (on a synthetic edge-on
+film the random share of (010) came out at more than twice the true one); with the halo's shape, on three synthetic
+frames of a film with edge-on and face-on crystallites (αi 0.06°–0.30°), the three shares of (010) came out within
+2.5 percentage points of the true ones and the systematic range of f contained the true f.
 
 When no peak qualifies, the report gives the reason and the strongest feature seen (its q, SNR_loc and h_rel).
 
@@ -2851,7 +2854,12 @@ check (exit code 2). They qualify results the run computed, so the run is *compl
   floating-point or processed frame, a sum) is not checked, and a decision of the run says so.
 - *peak edge*: the share of valid pixels among those above the horizon differs by more than 20 % between the six equal
   q slices of q₀ ± w: a gap, the beamstop or a mask edge runs along the peak and shapes its position, width and area
-  in I(q).
+  in I(q). A smaller difference (more than 2 %) counts when it changes I(q): in each slice, the mean of the valid
+  pixels over the mean of the valid pixels in the 1° |χ| bins valid in every slice (the same part of the ring
+  throughout), and this ratio spreads by more than 5 % and three standard errors over the slices (the error from the
+  pixel scatter, the two means taken as independent). On a textured ring the masked part can be the bright one: a
+  gap tangent to the rings along the surface normal masks a few % of a ring whose crystallites lie there, over part
+  of q₀ ± w, and makes a step in I(q). The same gap on an isotropic ring changes no mean and is not a peak edge.
 
 Two further conditions are noted with the peak and change no exit code: the share of 1° |χ| bins (0–90°, folded) with
 a valid pixel above the horizon within q₀ ± w/2 is below 25 % (area, width and orientation rest on a small part of the

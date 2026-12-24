@@ -20,6 +20,9 @@ from src.gimap.app.presentation.i18n import tr, trf
 
 from .series_preview import PREVIEW_SAVED
 
+NAMED_ROWS = 12
+"""A saved map of irregular rows of at most this many names every row on its frame axis; a longer one six."""
+
 from ...application import frame_stem, track_peak
 from ..series_texts import PEAK_NAMES, TRACE_NO_POINT, halves_words, row_fact
 from ..texts import message_text
@@ -129,7 +132,8 @@ class SeriesExportsMixin:
         rows = figure_rows(values)
         if rows is None:
             rows = (0.5, series.rows + 0.5)
-            ticks = np.unique(np.linspace(0, series.rows - 1, min(series.rows, 6), dtype=int))
+            named = series.rows if series.rows <= NAMED_ROWS else 6  # (a few rows, such as an αi scan: each named)
+            ticks = np.unique(np.linspace(0, series.rows - 1, min(series.rows, named), dtype=int))
             state["y_ticks"] = [(float(row + 1), f"{values[row]:g}" if np.isfinite(values[row]) else "")
                                 for row in ticks]
         state["extent"] = (left, right, rows[1], rows[0])  # (left, right, bottom, top): the first row on top

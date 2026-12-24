@@ -736,8 +736,8 @@ def test_the_results_tab_selects_the_reported_solution_and_names_the_bounds(boun
 
 
 def test_the_gisaxs_report_says_what_its_numbers_are(galaxi_run) -> None:
-    """As the GIWAXS report does: q is kinematic — for GISAXS refraction moves q_z, the Yoneda band's most, by an
-    amount of the order of k·sin αi — and the σ are statistical only, in the frame's error model."""
+    """As the GIWAXS report does: q is kinematic — for GISAXS refraction moves q_z, the Yoneda band's most, by about
+    k·sin αc there and up to k·sin αi more — and the σ are statistical only, in the frame's error model."""
     _session, report = galaxi_run
     q = _decision(report, "q")
     shift = 2 * math.pi / GALAXI["wavelength_angstrom"] * math.sin(math.radians(GALAXI["incidence_deg"]))

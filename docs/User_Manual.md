@@ -217,8 +217,8 @@ pixels.
 Analyze uses `galaxi_bornagain.poni` when it opens the frame. Check 1730.0 mm and λ = 1.34 Å.
 If you copied the frame alone, choose its calibration with **Load .poni…**. Enter the documented
 `0.463` in **αi** in the command bar and press Enter. **Cuts** shows *Yoneda cut*: check the
-horizontal band on the image. With αi entered, the exit angle of this band is 0.176° (0.639° at zero
-incidence).
+horizontal band on the image. With αi entered, the exit angle of this band is 0.176°; before αi is
+entered the window shows 0.639°, the band's angle above the direct beam.
 
 **3. Run the automatic analysis.** Press **Run Automatic Analysis**. The specular spot gives
 αi = 0.4615 ± 0.0042°, which agrees with the entered 0.463°, so the run keeps 0.463°. The model fit takes a
@@ -261,7 +261,7 @@ evidence or by BIC can differ between computers (chapter 13; Physics and Methods
 left, choose **Spheres** and press **Run Again with These Answers**. This run fits one population of spheres,
 with and without a paracrystal, and takes about a minute. The model row reads *sphere* ✓, and R reads *5.6 nm ·
 within about 23 % (9 in 10 fits of simulated cuts like this)*, marked **!** because the sampling of this fit did not
-converge (the documented value is 5.75 nm). One point is left to check: σR/R ended at its upper bound, 0.50, so the sizes spread at least that widely; BornAgain's model of this frame describes the cut far
+converge (the documented value is 5.75 nm). One point is left to check: σR/R ended at its upper bound, 0.50: the cut asks for a wider spread of sizes than the Gaussian gives; BornAgain's model of this frame describes the cut far
 better with log-normal sizes (σ of ln R = 0.4) than with one size (*Physics and Methods* 9.10). Its next step is **Refine with Log-normal Sizes** under the fit, which refines it in Fitting with log-normal sizes (step 5).
 
 ![GISAXS results with the particle shape given](manual_images/en/08c_gisaxs_shape.png)
@@ -1019,11 +1019,11 @@ instrument profile, so **Back to Profile αi** always returns to the profile's o
 its name gives an angle — or the names of at least half of the listed files do — the note beside the field reads
 **αi missing · 0° used · The file name says 0.12°: use the file names**. Click the link: every frame whose header
 gives no αi takes the one of its own name, so a run at several angles needs no typing. The note then reads **αi from
-the file names · Stop**; its tooltip gives the range of angles, how many files have one and an example, and the
+the file names · Don't use them**; its tooltip gives the range of angles, how many files have one and an example, and the
 field's tooltip names the word of the name. An angle typed in the field still takes the place of all. Only a number
 with a tag of its own counts — `ai`, `alpha`, `alpha_i`, `aoi`, `inc` or `incidence` before it, or `deg` after it —
 from above 0 to 5°; a name with two different angles gives none ([Physics and Methods, section 4.1](Physics_Manual.md#41-stored-values-and-valid-pixels)).
-Frames whose header and name give none stay a 0° preview. **Stop** goes back. A project keeps the choice; applying a
+Frames whose header and name give none stay a 0° preview. **Don't use them** goes back. A project keeps the choice; applying a
 settings file turns it off and says so. Each record gives the source as `file name <name>: <word>`.
 
 - An αi answered in the Results step (**Run Again with These Answers**) is set the same way, in orange,
@@ -2649,7 +2649,9 @@ and the textured peaks are weak.
 
 **What to report.** Xc of the full ring is an apparent crystallinity: give it with the window, the halo's shape and
 the two sector values. Its ± is statistical; the window and the halo's shape move Xc too, so fit every frame of a
-comparison alike (**Use in Batch Export**). To compare samples or frames of different texture, compare a ring's rDoC.
+comparison alike (**Use in Batch Export**). When the fit leaves χ²ᵣ above 10, the line says so beside Xc: compare the
+curve and the fit first, since a peak or a halo shape the fit misses changes Xc and its ± (scaled by √χ²ᵣ) does not
+include that. To compare samples or frames of different texture, compare a ring's rDoC.
 
 When three or more of the fitted peaks are the orders of one spacing (1:2:3 …, such as the lamellar stacking of a
 polymer or the (00l) series of a layered perovskite; each within 2 % of the spacing of its place, or three of its
@@ -2895,8 +2897,8 @@ was found. **Fit Peaks in a Window** on the orders gives the coherence length fr
 ([Physics and Methods 7.4](Physics_Manual.md#74-peak-profile-fit-and-its-uncertainties)).
 
 The *Decisions* section of the report (**Show the Full Text**) states which q axis was used. For kinematic q
-it gives the size of the refraction shift of q_z near the horizon, about k·sin αi near or below the film's
-critical angle. The statistical peak uncertainties come from the recorded reduction model (Poisson, pixel scatter
+it gives the size of the refraction shift of q_z: about k·sin αi near or below the film's critical angle αc, and
+up to k·sin αc more next to the horizon. The statistical peak uncertainties come from the recorded reduction model (Poisson, pixel scatter
 or a supplied σ frame) and exclude geometry uncertainty.
 
 GIMaP fits up to 12 of the most prominent candidate peaks. When more qualify, *Decisions* and the line under the
@@ -2908,8 +2910,9 @@ peak there (at least 5σ, without a warning) that the full ring does not show is
 reflection that lies in one direction of a textured film, such as the π–π stacking of an edge-on polymer on its
 amorphous halo, which the average over the ring dilutes or hides under the halo. Its q, FWHM and size come from that
 sector, its note says *seen only on the in-plane sector curve* (or on both), and *Decisions* lists it under *peaks
-seen only in a sector*. Its in-/out-of-plane column comes from the sector comparison; it is not analysed as a ring,
-since the halo under it would count as crystallites at random ([Physics and Methods 7.3](Physics_Manual.md#73-peak-finding)).
+seen only in a sector*. Its in-/out-of-plane column comes from the sector comparison, and it is analysed as a ring
+(its orientation and shares in the report's *Ring orientation*), with the halo's shape as the background under it ([Physics and Methods
+7.3](Physics_Manual.md#73-peak-finding)).
 The saved report gives q, d and the FWHM of each peak with their ±; its size column has the Scherrer
 size only for the rings analysed (the peaks with the largest areas, without spikes, halos, weak peaks, failed fits or peaks at the edge; a poor fit can be one) and the peaks seen only in a sector, and *—* for the others, as a note under
 the table says (**Fit Peaks in a Window** gives L for any peak). When a fit's reduced χ² is
@@ -2938,7 +2941,8 @@ names the scenario at each limit. When the limits differ by more than 0.05, the 
 decimals (*f lies between 0.07 and 0.16*), with a ≈ in its row; a range that includes 0 adds that a random orientation
 is not excluded, unless the pole fit resolves an oriented part: the report then gives that part and its χ0 instead
 (and, for planes tilted 50–60° from the substrate, that such crystallites give f ≈ 0 however many are oriented). A ring that two directions describe — crystallites with these planes parallel to the substrate and
-others with them perpendicular to it, as edge-on and face-on crystallites of a conjugated polymer — gives instead the
+others with them perpendicular to it, as edge-on and face-on crystallites of a conjugated polymer (on its lamellar
+(h00) ring parallel is edge-on, on its π–π (010) ring parallel is face-on) — gives instead the
 three shares, parallel, perpendicular and random, each with its ±, or as its range (*63–78 %*) when halving or
 doubling the exit-angle cut or moving the background by 1σ changes it by more than its ±: f averages the two
 directions and can be near 0 though no crystallite is random. The same pattern can be two reflections of one texture in one ring, such as (002) and
@@ -3056,8 +3060,9 @@ the background, the beam tail, the resolution or the diffuse term are a *fit cav
 and the beam-tail amplitude are fitted non-negative and do not count as values at a bound; one that ends at 0 is
 named among the report's *Decisions* (*fit caveat: Background at 0, the non-negativity limit*).
 
-When σR/R of the reported solution ended at its upper bound, the sizes spread at least that widely, wider than the
-Gaussian by number of the search describes well. **Refine with Log-normal Sizes** under the fit opens that solution in
+When σR/R of the reported solution ended at its upper bound, the cut asks for a wider spread of sizes than the
+Gaussian by number of the search gives: the sizes spread widely or not as a Gaussian (log-normal, two sizes), or the
+shape is not the model's. **Refine with Log-normal Sizes** under the fit opens that solution in
 Fitting with its sizes as a log-normal by number of the same mean and spread by number (**Sizes** *Log-normal, by
 number (median)*) and runs Refine at once. Fitting then gives R as the median by number, with the means by number and
 by intensity beside it; compare its χ²ᵣ with the solution's in **Results**, and **Undo** brings the solution back.
@@ -3174,8 +3179,8 @@ particle model is fitted and the section says why, without the button: give the 
 come from particles after all.
 
 As for GIWAXS, the report's *Decisions* (**Show the Full Text**) say what the numbers are. q is kinematic. Near
-the critical angle, refraction mostly shifts q_z, most at the Yoneda band, by about k·sin αi; the line gives this
-value for your frame (q_y and 2π/q\* barely change). The σ of the cuts, which normalise χ²ᵣ, come from the
+the critical angle, refraction mostly shifts q_z, most at the Yoneda band: by about k·sin αc there, plus up to
+k·sin αi when αi is near or below αc; the line gives k·sin αi for your frame (q_y and 2π/q\* barely change). The σ of the cuts, which normalise χ²ᵣ, come from the
 recorded Poisson, pixel-scatter or supplied σ model and exclude geometry uncertainty. The intervals of R, h and D
 come from the posterior given those σ, so they include neither the geometry nor the choice of model. Without a fitted
 model, the ± of the maxima's positions and of the lattice follow from those σ, without the film's αc.
@@ -3326,7 +3331,9 @@ Some GIWAXS defaults can make a number wrong without showing it in the number. T
   detector's counter when a single frame reaches it. A frame without a known full scale (floating-point or processed
   frames, sums) is not checked; **Decisions** says so.
 - **Peak edge**: a detector gap, the beamstop or a mask edge crosses a peak (the share of valid pixels changes by more
-  than 20 % across q ± FWHM). Its position, width and area in I(q) are then partly those of the edge.
+  than 20 % across q ± FWHM, or by less where it changes I(q): on a textured ring a gap tangent to the rings along the
+  surface normal masks their bright part and makes a step in I(q)). Its position, width and area in I(q) are then
+  partly those of the edge.
 
 **Checks** and the report's peak table also note a peak on less than 25 % of its ring (the detector covers less than
 a quarter of |χ| 0–90° there): its area, width and orientation rest on a small part of the ring; and the peak whose
@@ -3993,8 +4000,9 @@ scan, without `_m01`.
 - The fits of every frame are shown as they come in the Series tab, under *Results: batch fitting*
   (section 5.6).
 - While **Frame axis** of the Series map shows the time or a quantity (a temperature in the file names, a logged
-  quantity), the fit table has that column after `frame number` and its plot is drawn against it; otherwise
-  against the frame's place in the list.
+  quantity), the fit table has that column after `frame number` and its plot is drawn against it. Otherwise, when
+  the frames are a depth scan (at least three incidence angles, running one way along the frames), the table has an
+  `alpha_i (deg)` column and the plot is drawn against αi; else against the frame's place in the list.
 
 **In-situ corrections (reference peak)** (folded, GIWAXS): a peak that does not change during the
 run (substrate, internal standard) corrects drifts. Give **Reference peak q** and **Search ±**
@@ -4490,7 +4498,8 @@ again, for example after you set the film's αc.
    (111) parallel to the substrate; or lamellae, hexagonally packed cylinders, BCC or FCC spheres or the double gyroid
    in domains of **every orientation (rings)**, where each reflection is a ring of radius |q| in the film.
 2. Type the **First spacing d₁** in nm: the lamellar period, d₁₀ of the cylinders, d₁₁₀ (BCC) or d₁₁₁ (FCC), that is
-   2π/q of the first reflection, in the plane of the film when it shrank (step 3). The lattice length that follows is
+   2π/q of the first reflection (for lying cylinders, BCC and FCC, of the lattice before it shrank normal to the film,
+   step 3). The lattice length that follows is
    shown next to it. For standing lamellae and
    standing cylinders, the in-plane length 2π/q* of Results (section 5.4) is d₁.
 3. **Spacing normal ÷ in plane** (lying cylinders, BCC, FCC): below 1 for a film that shrank normal to the substrate
@@ -4499,9 +4508,10 @@ again, for example after you set the film's αc.
 4. **αc of the film**: the film's critical angle, which refracts the scattered waves. At 0 the window uses the one of
    **Mask & corrections ▸ Refraction in the film** when it is ticked, and otherwise says that refraction is left out.
 5. **T** and **R**: each spot and Bragg sheet appears twice, T (filled) scattered from the incident wave and R
-   (hollow) scattered from the wave the substrate reflected, higher in qz. Untick one to see the other alone. Rods
-   (standing lamellae and cylinders) have no T and R. A ring is drawn solid in T and dashed in R, each labelled at its
-   top: T is the upper part of the ring, R most of it, and both end on the Yoneda band; a ring smaller than the
+   (hollow) scattered from the wave the substrate reflected, higher in qz. Untick one to see the other alone. A rod
+   (standing lamellae and cylinders) is drawn once: its T and R lie on the same vertical line. A ring is drawn solid
+   in T and dashed in R, each labelled at its top: on the image T is the lower, narrower arc (the top of the ring in
+   the film) and R the higher, wider one (most of the ring), and both end on the Yoneda band; a ring smaller than the
    incident wave's kz in the film shows in R only, as a closed loop.
 6. **Refine from the Frame** (lying cylinders, BCC, FCC): with the drawn spots near the bright ones (d₁ and s within
    about 10 %), press it to fit d₁ and s to the positions of the spots on the frame; tick **Also fit αc** to fit the
@@ -7514,7 +7524,7 @@ These are the limitations of version 0.2.0. For the assumptions of each method, 
 | Limitation | What to do |
 |---|---|
 | **At ψ = 0 the automatic Yoneda search and horizontal cut average detector rows.** | Analyze warns if the horizon varies by more than half a row across the frame. Add a horizontal band in q for a constant exit angle. |
-| **Kinematic q omits film refraction.** | Near the critical angle, q_z can shift by order k·sin αi, and a reflected-beam ring can remain after a transmitted-channel correction. Check the reported q axis, apply the film critical angle if known, and quote geometry uncertainty separately from peak-fit errors. |
+| **Kinematic q omits film refraction.** | Near or below the film's critical angle αc, q_z shifts by about k·sin αi, and by up to k·sin αc more next to the Yoneda band; a reflected-beam ring can remain after a transmitted-channel correction. Check the reported q axis, apply the film critical angle if known, and quote geometry uncertainty separately from peak-fit errors. |
 | **Run Automatic Analysis (GIWAXS) fits at most 12 candidate peaks.** | The peak table, sectors, rings and series hints use the most prominent candidates. The line under the peak table gives the total; **Fit the 24 Most Prominent** there fits more, as do `tools/gimap_agent.py auto … --max-peaks N` (§10.7) and `find_peaks` with `max_peaks` from the AI. |
 | **On a q-box cut along qz or q∥ more than 15° from \|q\|, Fit Peaks in a Window gives no sizes; nearer \|q\|, a wide box makes them too small.** Across \|q\| the width of the arc of a ring is not a crystallite size; a ring sloping across the box widens its peak (section 5.4). | Fit the peak on **q box I(q)** for d and L; quote 2π/\|qz\| or 2π/\|q∥\| only as the spacing along that axis; narrow the box across the cut until the tooltip no longer says the slope widens it. |
 | **A q-scale error can mimic lattice strain.** | Check the calibrant and sample distance before interpreting strain. Cell errors assume the calibration and chosen indices, so compare the measured ring sequence with those indices and inspect peak residuals (§5.9). |
@@ -7532,7 +7542,7 @@ These are the limitations of version 0.2.0. For the assumptions of each method, 
 | **A fixed import cannot watch for new files or columns.** | Import again to change the selection, or use folder mode to watch single-curve files (§6.1). |
 | **Broad sizes, roughness or a low-q rise can favour the wrong particle shape.** | From the cut alone, Run Automatic Analysis and Batch Export try one or two populations of spheres or upright cylinders (Gaussian sizes by number, local monodisperse approximation, §5.5). To test a known composition, including random cylinders, choose **The particles in Model** in **Fitting**, run Predict parameters, refine and check the residuals. |
 | **A side peak can appear without particle interference.** | Report 2π/q\* as a characteristic length. Use independent evidence to establish particle spacing. [Physics and Methods, section 8.5](Physics_Manual.md#85-the-model-fit-and-how-the-solution-is-chosen) |
-| **Core–shell spheres, hemispheroids, lying cylinders and two interference models need a manual fit.** | In Model, select core–shell spheres (q_z = 0), hemispheroids, lying cylinders, the 2D hexagonal paracrystal (infinite domains) or Percus–Yevick hard spheres (3D liquid). Run Refine or Search from known values or a Predict solution with spheres. [Physics and Methods, section 9.14](Physics_Manual.md#914-models-for-manual-fitting) |
+| **Core–shell spheres, hemispheroids, lying cylinders and two interference models need a manual fit.** | In Model, select core–shell spheres (q_z = 0), hemispheroids, lying cylinders, the 2D hexagonal paracrystal (infinite domains) or Percus–Yevick hard spheres (a 3D liquid of spheres; for a single layer of particles on the substrate an approximation). Run Refine or Search from known values or a Predict solution with spheres. [Physics and Methods, section 9.14](Physics_Manual.md#914-models-for-manual-fitting) |
 | **Intensity weighting and random cylinders slow the fit.** | Allow tens of seconds for **Search the ranges** with *Gaussian, by intensity* and up to minutes for random cylinders. Narrow the R, h and σR/R ranges, set **Sizes** to *Gaussian, by number* if appropriate, or start **Refine** close to the curve. |
 | **Vertical cuts support spheres, upright cylinders, hemispheroids and lying cylinders only.** | Take the vertical cut beside the specular rod and use horizontal cuts for random cylinders and core–shell spheres. Fitting ▸ Fit Several Curves Together uses the columns’ q∥, omits q resolution and the rod, and fits each cut’s population scales separately (§6.6). |
 | **Joint refinement can converge at an incorrect cylinder height.** | Different starting values or SciPy builds can lead to different local minima, even on the same computer. Inspect the vertical fit, compare both ranges and repeat with **Search the ranges, then refine** (section 6.6). An unstable height can have a small reported fit error. |

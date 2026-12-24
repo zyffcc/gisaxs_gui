@@ -14,7 +14,8 @@ MODEL_WORDS = {"gaussian": "Gaussian in polar angle", "gaussian_mosaic": "spheri
 
 def orientation_methods(setup: Any, frames: Sequence[dict]) -> Optional[str]:
     """The paragraph for ``setup`` (``OrientationSetup``) over the frames of the batch (``fit_frames`` entries with
-    the ``corrections`` of their ring); ``None`` without a setup or a frame with a ring."""
+    the ``corrections`` of their ring and whether two directions describe it, ``two_directions``); ``None`` without a
+    setup or a frame with a ring."""
     corrected = [frame.get("corrections") or {} for frame in frames if frame.get("corrections")]
     if setup is None or not corrected:
         return None
@@ -62,8 +63,16 @@ def orientation_methods(setup: Any, frames: Sequence[dict]) -> Optional[str]:
     sentences.append(f"The pole density was fitted with an oriented part ({model}) {direction} plus an isotropic "
                      f"part, up to |χ| = {float(setup.chi_max):g}°; a fit whose reduced χ², with "
                      f"{100 * SYSTEMATIC_FLOOR:g} % of each bin's intensity added to its error, exceeds 5 is not "
-                     "given. rDoC, the integral of the pole density over χ and the ring's q band, compares frames "
-                     "of one run measured alike.")
+                     "given.")
+    two = sum(1 for frame in frames if frame.get("two_directions"))
+    if two:  # (the fraction columns come from this model, not from the one above)
+        sentences.append(f"In {two} of {len(corrected)} frames the ring was described better by two oriented parts, "
+                         "with these planes parallel (χ = 0°) and perpendicular (χ = 90°) to the substrate, each "
+                         "Gaussian in polar angle with its own FWHM, plus an isotropic part (reduced χ² ≤ 5, each "
+                         "part at least 10 % and three standard errors, and a BIC at least 10 lower than with one "
+                         "direction); the fraction columns are the shares of these three parts.")
+    sentences.append("rDoC, the integral of the pole density over χ and the ring's q band, compares frames of one run "
+                     "measured alike.")
     return " ".join(sentences)
 
 

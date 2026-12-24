@@ -42,7 +42,8 @@ def axis_text(axis: dict, measurement=None) -> str:
         basis = f"Assignment used kinematic |q| (αi = {incidence_text}°, no film refraction correction)."
     else:
         basis = f"Assignment used transmitted-channel |q| with refracted qz (αi = {incidence_text}°, αc = {critical:g}°)."
-    consequence = f" Near the horizon the refraction shift in qz can be of order k sin αi = {scale:.4g} Å⁻¹."
+    consequence = (f" Near or below the film's critical angle αc the refraction shift in qz is about k sin αi = "
+                   f"{scale:.4g} Å⁻¹, and up to k sin αc more next to the horizon.")
     if critical is None or incidence > critical:
         weight, shift = reflected_weight(incidence, scale, critical)
         if weight is None:

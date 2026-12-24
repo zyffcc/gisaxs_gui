@@ -17,12 +17,17 @@ class SampleRollAutomationMixin:
         while the αi applied stays the same, nor a measurement of αi from the frame (Measure from frame) that left
         it so: the geometry holds the αi used, so a change of it still counts; nor does the q window of I(χ), which
         a pole figure of one ring sets, nor a cut of the person's (a χ sector, a q box, a region): the automatic
-        analysis cuts each ring itself and fits the full ring and its own sectors."""
+        analysis cuts each ring itself and fits the full ring and its own sectors. The calibration is the profile
+        used (its name, geometry and file), whether the frame named it or it was matched by detector."""
         analysis = self._page.view_model.state.analysis
         if analysis is not None:
             profile = analysis.resolution.profile if analysis.resolution else None
             reference = profile.poni_reference if profile else None
-            request = replace(analysis.request, incidence_locked=False, incidence_measurement=None)
+            # The profile used, not how it was asked for: the run's own profile (named for its frame until another
+            # frame is shown) and the same profile matched by detector are one calibration ("Previous results
+            # expired: the calibration changed" on stepping back to the frame analysed).
+            request = replace(analysis.request, incidence_locked=False, incidence_measurement=None,
+                              profile_name=profile.name if profile else None)
             if getattr(request, "giwaxs", None) is not None:
                 request = replace(request, giwaxs=replace(request.giwaxs, chi_q_window=None, sector=None, box=None,
                                                           regions=()))

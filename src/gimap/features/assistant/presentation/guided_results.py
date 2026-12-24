@@ -324,7 +324,9 @@ class GuidedResultsPanel(QWidget):
         self.peak_table.setMinimumHeight(min(360, 60 + 30 * len(peaks)))
         self.layout_.addWidget(self.peak_table)
         self.layout_.addWidget(label(tr(PEAK_LEGEND), self, role="muted"))
-        self._capped(report.get("peak_search") or {}, len(report.get("peaks") or ()))
+        # (of the full-ring I(q), as Decisions counts them: a peak seen only in a sector was not one of the candidates)
+        ring_peaks = [row for row in report.get("peaks") or () if not row.get("seen_in")]
+        self._capped(report.get("peak_search") or {}, len(ring_peaks))
         if any(peak.get("size_nm") is not None for peak in peaks):
             self.layout_.addWidget(label(tr(SIZE_NEXT_TRANSMISSION if powder else SIZE_NEXT), self, role="muted"))
         if (report.get("powder") or {}).get("widths"):

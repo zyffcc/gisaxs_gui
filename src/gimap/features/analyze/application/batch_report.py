@@ -52,6 +52,7 @@ from .batch_gisaxs_numbers import numbers_plot_text, numbers_record, yoneda_line
 from .batch_orientation_methods import orientation_methods
 from .export_record import provenance_lines
 from .geometry_checks import check_record, conflict_lines
+from .series_map import frame_key
 from .peak_window_follow import followed_line, moved_windows
 from .peak_window_table import SCATTERED_CHI2
 from .peak_window_texture import texture_change_line
@@ -162,6 +163,8 @@ class BatchRun:
     frame_geometry: list = field(default_factory=list)
     """``(frame, {quantity: value})`` of every frame done (``FRAME_GEOMETRY``): the README says where the frames
     differ from the first one, whose Methods paragraph it gives."""
+    incidence: dict = field(default_factory=dict)
+    """αi in degrees of every frame done, by ``frame_key`` (``batch_fit.incidence_axis``)."""
     incidence_measured: Optional[tuple[str, dict]] = None
     """What the live map found of αi measured in each frame, where it differs from the angle entered: the ``#`` line
     and the record (``IncidenceOffsets.line`` / ``record``; never applied)."""
@@ -250,6 +253,8 @@ class BatchRun:
         geometry = metadata.get("geometry") or {}
         self.frame_geometry.append((frame, {key: _finite(geometry.get(field_name))  # (NaN: not set)
                                             for key, (field_name, _scale, _digits, _unit) in FRAME_GEOMETRY.items()}))
+        source = frame_key(Path(metadata.get("source_file") or frame), int(metadata.get("frame_index") or 0))
+        self.incidence[source] = _finite(geometry.get("incidence_deg"))  # (as ``batch_preview.outcome_ref``)
         if "converted_frame" in metadata:
             self.converted_frames.append({"frame": frame, **metadata["converted_frame"]})
         if "detector_colour_clipping" in metadata:

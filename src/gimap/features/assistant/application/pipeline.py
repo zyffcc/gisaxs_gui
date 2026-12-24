@@ -594,7 +594,12 @@ class StandardPipeline(GeometryStepsMixin, GisaxsProcedureMixin, LayerStepsMixin
                     self._attention(ABSORPTION_ITEM, absorption, None, ABSORPTION_HINT)
             if any(abs(peak.q - q) <= 0.5 * peak.fwhm for peak in reliable):
                 self._call("crystallite_size", {"q_center": q})
-        for item in added:  # (their size from the sector curve; no ring: see SECTOR_WHY)
+        for item in added:  # (rings too, on the background of the halo under them; their size from the sector curve)
+            if self._call("ring_orientation", {"q_center": float(item.peak.q)}) is not None:
+                self._pole()
+                absorption = absorption_check(self.catalog.results.rings[-1])
+                if absorption:
+                    self._attention(ABSORPTION_ITEM, absorption, None, ABSORPTION_HINT)
             self._call("crystallite_size", {"q_center": float(item.peak.q), "curve": item.curve})
         self._ring_on_screen(asked)
         measurement = status.get("incidence_measurement")

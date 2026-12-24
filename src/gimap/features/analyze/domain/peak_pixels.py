@@ -4,7 +4,10 @@ the beamstop edge crosses it, and whether saturated pixels lie in it.
 * ``coverage`` — the share of |χ| 0–90° (1° bins, folded) in which the ring q ± FWHM/2 has a valid pixel above the
   sample horizon. Below ``LOW_COVERAGE`` the peak's area, width and orientation rest on a small part of the ring.
 * ``gap_edge`` — the share of the ring's pixels that are valid changes by more than ``GAP_STEP`` across q ± FWHM: a
-  detector gap, the beamstop or the edge of a mask cuts the peak, so its shape in I(q) is partly that of the cut.
+  detector gap, the beamstop or the edge of a mask cuts the peak, so its shape in I(q) is partly that of the cut. A
+  smaller change counts too when it changes I(q) (``edge_distortion``): on a textured ring the part a gap masks can be
+  the bright part (a gap tangent to the rings along the surface normal), and a few % of the ring masked over part of
+  q ± FWHM then makes a step in I(q).
 * ``saturated`` — saturated pixels in q ± FWHM that are not isolated (two side by side, or one next to a pixel above
   half the saturation level): such pixels make the height and area too small and the orientation look more
   isotropic than it is. The level is the valid range's maximum when one is set, else the full scale 2ⁿ − 1 of the
@@ -29,6 +32,9 @@ PRESENCE_SIGMA = 3.0
 PRESENCE_MIN_SECTORS = 4
 """Sectors with pixels in the band and beside it that ``presence`` needs (fewer: ``None``)."""
 GAP_STEP = 0.20
+EDGE_DISTORTION = 0.05
+"""``edge_distortion`` above this (and 3σ) with the valid share changing by more than ``EDGE_SHARE`` is a peak edge."""
+EDGE_SHARE = 0.02
 FULL_SCALE_BITS = range(12, 33)
 
 
@@ -96,13 +102,51 @@ def peak_pixels(q_map: np.ndarray, chi_deg: np.ndarray, inside: np.ndarray, vali
         total = int(np.count_nonzero(ring))
         if total:
             shares.append(np.count_nonzero(ring & valid) / total)
-    gap = len(shares) >= 2 and (max(shares) - min(shares)) > GAP_STEP
+    spread = max(shares) - min(shares) if len(shares) >= 2 else 0.0
+    gap = spread > GAP_STEP
+    if not gap and spread > EDGE_SHARE and image is not None:
+        distortion = edge_distortion(image, q_map, chi_deg, inside, valid, edges)
+        gap = distortion is not None and distortion[0] > max(EDGE_DISTORTION, 3.0 * distortion[1])
     count = 0
     if saturated is not None:
         count = int(np.count_nonzero(saturated & inside & (np.abs(q_map - centre) <= 2 * half)))
     return PeakPixels(float(centre), float(seen.mean()), bool(gap), count,
                       None if level is None or not math.isfinite(level) else float(level),
                       None if image is None else _presence(image, q_map, chi_deg, inside & valid, centre, half))
+
+
+def edge_distortion(image, q_map, chi_deg, inside, valid, edges) -> Optional[tuple[float, float]]:
+    """How much masked pixels change I(q) across the q slices ``edges``: in each slice, the mean of the valid pixels
+    (what I(q) takes) over the mean of the valid pixels in the 1° |χ| bins valid in every slice (the same part of the
+    ring throughout); the spread (max − min) of this ratio and its standard error (from the pixel scatter, as if the
+    two means were independent: an upper bound). ``None`` when no |χ| bin is valid in every slice or a slice has
+    fewer than 10 such pixels."""
+    edges = np.asarray(edges, dtype=np.float64)
+    slices = len(edges) - 1
+    near = inside & (q_map >= edges[0]) & (q_map < edges[-1])
+    good = near & valid
+    if not good.any():
+        return None
+    index = np.clip(np.searchsorted(edges, q_map[good], side="right") - 1, 0, slices - 1)
+    bins = np.clip(np.floor(np.abs(chi_deg[good])), 0, 89).astype(np.int64)
+    values = np.asarray(image, dtype=np.float64)[good]
+    finite = np.isfinite(values)
+    index, bins, values = index[finite], bins[finite], values[finite]
+    seen = np.zeros((slices, 90), dtype=bool)
+    seen[index, bins] = True
+    common = seen.all(axis=0)[bins]
+    ratios, errors = [], []
+    for k in range(slices):
+        every, same = values[index == k], values[(index == k) & common]
+        if same.size < 10 or every.size < 10 or not same.mean() > 0:
+            return None
+        ratio = every.mean() / same.mean()
+        relative = (every.var(ddof=1) / every.size / every.mean() ** 2 + same.var(ddof=1) / same.size
+                    / same.mean() ** 2) if every.mean() > 0 else math.inf
+        ratios.append(ratio)
+        errors.append(ratio * math.sqrt(relative))
+    high, low = int(np.argmax(ratios)), int(np.argmin(ratios))
+    return float(ratios[high] - ratios[low]), float(math.hypot(errors[high], errors[low]))
 
 
 def _presence(image, q_map, chi_deg, usable, centre: float, half: float) -> Optional[float]:

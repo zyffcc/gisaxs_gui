@@ -104,9 +104,10 @@ AT_BOUND = "The reported solution ({model}) has {bounds}: those values are not d
 AT_BOUND_HINT = (
     "Refine the model you expect in Fitting (Send to Fitting), with the value at the bound fixed or its range changed."
 )
-BROAD_SIZES_HINT = ("σR/R at its upper bound: the sizes spread at least this widely. Refine with Log-normal Sizes "
-                    "(under the fit) refits them as a log-normal by number, which takes a wider spread; compare the "
-                    "fits.")
+BROAD_SIZES_HINT = ("σR/R at its upper bound: the cut asks for a wider spread of sizes than this Gaussian by number "
+                    "gives (sizes spread widely or not as a Gaussian, such as log-normal or two sizes; a shape that is "
+                    "not the model's can do the same). Refine with Log-normal Sizes (under the fit) refits them as a "
+                    "log-normal by number, which takes a wider spread; compare the fits.")
 """A reported solution with a non-linear value at a bound of its range (``at_bounds``); the hint when the size spread
 is at its largest (a log-normal reaches the large sizes a broad distribution scatters most from)."""
 POOR_FIT = (

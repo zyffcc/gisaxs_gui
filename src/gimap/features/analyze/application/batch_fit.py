@@ -529,6 +529,30 @@ NUMBER_COLUMN = "frame number"
 the trend plot (``frame`` is the frame's name)."""
 
 
+
+INCIDENCE_COLUMN = "alpha_i (deg)"
+DEPTH_SCAN_ANGLES = 3
+"""Different incidence angles a batch needs to draw its trend against αi (``incidence_axis``)."""
+
+
+def incidence_axis(table, incidence: dict):
+    """The incidence angle of each row as the x of the trend (``FrameAxis``, not of a map) when the frames are a depth
+    scan: every row has αi, they take at least ``DEPTH_SCAN_ANGLES`` values (at 0.0001°) and run one way along the
+    frames (αi switching back and forth, or the same αi throughout, is no axis: the frame number stays). ``incidence``:
+    αi in degrees by ``frame_key``. ``None`` otherwise."""
+    from .series_map import FrameAxis
+
+    values = [incidence.get(ref) if ref is not None else None for ref in table.refs]  # (None: αi not set)
+    if not values or not all(value is not None and math.isfinite(value) for value in values):
+        return None
+    order = np.argsort(table.frame_numbers(), kind="stable")
+    steps = np.diff(np.round(np.asarray(values, dtype=float)[order], 4))
+    if len(set(np.round(values, 4))) < DEPTH_SCAN_ANGLES or not ((steps >= 0).all() or (steps <= 0).all()):
+        return None
+    return FrameAxis(INCIDENCE_COLUMN, "the incidence angle of each frame (a depth scan)",
+                     dict(zip(table.refs, (float(value) for value in values))), of_map=False)
+
+
 class FitTable:
     """Rows of a fit table (one per frame), written at the end of the batch."""
 
@@ -602,9 +626,10 @@ class FitTable:
                          f"{NUMBER_COLUMN}: the place of the frame among the listed frames, counted from 1"))
         axis = self.axis_values()
         if axis is not None:
-            lead.append((self.axis.column, [float(value) if math.isfinite(value) else "" for value in axis],
-                         f"{self.axis.column}: the frame axis of the Series map ({self.axis.line or 'as set there'})"
-                         "; blank: the frame is not a row of the map"))
+            said = (f"{self.axis.column}: the frame axis of the Series map ({self.axis.line or 'as set there'})"
+                    "; blank: the frame is not a row of the map" if getattr(self.axis, "of_map", True)
+                    else f"{self.axis.column}: {self.axis.line}; the x of the trend plot")
+            lead.append((self.axis.column, [float(value) if math.isfinite(value) else "" for value in axis], said))
         if lead and columns[:1] == ["frame"]:
             columns = ["frame", *(name for name, _, _ in lead), *columns[1:]]
             body = [[cells[0], *(values[index] for _, values, _ in lead), *cells[1:]]

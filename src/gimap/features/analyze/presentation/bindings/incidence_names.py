@@ -24,7 +24,8 @@ NAMES_NONE_HERE = "αi missing · 0° used: none in this file name"
 NAMES_TYPED = "The typed αi is used, not the file names"
 NAMES_HTML = '{note} · <a href="names">{link}</a>'
 FROM_NAMES_NOTE = "αi from the file names"
-STOP_LINK = "Stop"
+STOP_LINK = "Don't use them"
+"""Beside "αi from the file names": goes back to the αi of the headers and the field (not a task's Stop)."""
 STOP_HTML = '{note} · <a href="stop">{link}</a>'
 NAMES_USED = ("αi from the file names: {low}–{high}° ({angles} angles) in {n} of {total} files, e.g. {name} → "
               "{value}°.")

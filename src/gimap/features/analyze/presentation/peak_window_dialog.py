@@ -60,6 +60,9 @@ PEAKS_LIST = "{count} starting peaks at {axis} = {values} Å⁻¹"
 ONE_PEAK = "1 starting peak at {axis} = {values} Å⁻¹"
 XC_VALUE = "Apparent crystallinity Xc = {value} ({meaning})"
 XC_NONE = "Xc not determined: {reason}"
+XC_POOR = ("the fit leaves χ²ᵣ = {chi2}: compare the curve and the fit before using Xc (a peak or a halo shape the fit "
+           "misses changes it)")
+"""Beside an Xc whose fit scatters far more than its σ (``SCATTERED_CHI2``): the ± are scaled, the shape is not."""
 NO_HALO = "No halo: add one to get the apparent crystallinity."
 AREA_TIP = ("The integrated intensity of each peak; in brackets, in % of the largest in the window. Intensities are as "
             "reduced: the corrections of Mask & corrections change them. The areas of two phases' peaks are not their "
@@ -721,10 +724,13 @@ class PeakWindowDialog(ResolutionMixin, QDialog, PeakWindowView):
             if saturated_pixels(result):
                 amorphous = "; ".join(part for part in (amorphous, XC_SATURATED) if part)
             sectors = sector_line(result.texture)  # textured (this Xc follows the texture too), alike, or why not
-            self.crystallinity_label.setText(text + (" — " + message_text(amorphous) if amorphous else "")
+            poor = fit.weighted and math.isfinite(fit.chi2_red) and fit.chi2_red > SCATTERED_CHI2
+            said = [trf(XC_POOR, chi2=f"{fit.chi2_red:.3g}")] if poor else []
+            said += [message_text(amorphous)] if amorphous else []
+            self.crystallinity_label.setText(text + (" — " + "; ".join(said) if said else "")
                                              + ("\n" + message_text(sectors) if sectors else "")
                                              + ("\n" + tr(result.substrate_note) if result.substrate_note else ""))
-            set_role(self.crystallinity_label, None)
+            set_role(self.crystallinity_label, "warning" if poor else None)
         else:
             reasons = "; ".join(message_text(part) for part in fit.crystallinity_note.split("; "))
             self.crystallinity_label.setText(trf(XC_NONE, reason=reasons))

@@ -73,7 +73,7 @@ from ..application import (
     window_preview,
     written_kinds,
 )
-from ..application.batch_fit import START_FRESH, ChainedStarts, chain_frame
+from ..application.batch_fit import START_FRESH, ChainedStarts, chain_frame, incidence_axis
 from ..application.peak_window_follow import WindowFollower, followed_line, with_window
 from ..application.batch_series_checks import DIM_NOTE, ODD_POINTS, dim_rows, note_previews, series_findings
 from ..application.batch_window_lengths import broad_length_lines
@@ -563,6 +563,7 @@ class BatchModelMixin:
         run.fit_frames.append({"frame": label, "state": "ok" if measured else "failed",
                                "reason": "" if measured else str(values.get("note") or ""), "f_determined": determined,
                                "exposure_divided": bool(found.get("exposure_divided")),
+                               "two_directions": math.isfinite(values.get("fraction parallel", math.nan)),
                                "corrections": dict(found.get("corrections") or {})})
         run.fit_keys = run.fit_keys or ["orientation"]
         if not measured:
@@ -760,6 +761,8 @@ class BatchModelMixin:
             if scattered:  # (frames to check, in the table as in the README)
                 comments.append(SCATTERED_NOTE.format(**scattered))
             comments += [line for line in self._table_notes(run) if line.startswith("check: ")]
+            if run.fit_table.axis is None:  # (the Series map shows frames: a depth scan is drawn against αi)
+                run.fit_table.axis = incidence_axis(run.fit_table, run.incidence)
             written.append(run.fit_table.write(writer, destination / names["fit"], [*provenance, *comments]))
             panels = _trend_panels(run.fit_table, choices.fit, run.window_setup)
             if panels and self.figures is not None:

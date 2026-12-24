@@ -347,6 +347,32 @@ def test_keep_entered_angle_and_measure_from_frame_leave_the_results_current_whi
     assert inputs(replace(request, incidence_measurement=None), geometry) == inputs(request, geometry)
 
 
+def test_the_same_profile_named_for_the_frame_or_matched_by_detector_is_one_calibration():
+    """Stepping to another frame and back resolved the run's profile by detector instead of by the name the run had
+    given its frame: the same profile, file and geometry, yet "Previous results expired: the calibration changed".
+    Another profile still counts."""
+    from pathlib import Path
+    from types import SimpleNamespace
+
+    from src.gimap.features.analyze.application.models import AnalysisRequest
+    from src.gimap.features.analyze.presentation.automation_sample_roll import SampleRollAutomationMixin
+
+    geometry = SimpleNamespace(incidence_deg=0.2)
+    used = SimpleNamespace(name="Pilatus 1M · film.poni", poni_reference={"path": "/data/film.poni", "sha256": "ab"})
+
+    def inputs(profile_name, profile, how):
+        request = AnalysisRequest(Path("film_0001.tif"), mode="giwaxs", profile_name=profile_name)
+        analysis = SimpleNamespace(request=request, geometry=geometry,
+                                   resolution=SimpleNamespace(profile=profile, how=how))
+        automation = SampleRollAutomationMixin()
+        automation._page = SimpleNamespace(view_model=SimpleNamespace(state=SimpleNamespace(analysis=analysis)))
+        return automation.analysis_inputs()
+
+    assert inputs(used.name, used, "chosen") == inputs(None, used, "matched")
+    other = SimpleNamespace(name="Pilatus 1M · other.poni", poni_reference=used.poni_reference)
+    assert inputs(None, other, "matched") != inputs(used.name, used, "chosen")
+
+
 def test_a_pole_figure_of_one_ring_leaves_the_automatic_results_current():
     """Pole Figure of This Ring sets the q window of I(χ); the automatic analysis cuts each ring itself, so its
     results do not expire (they did: "Previous results expired · Run again" after opening a pole figure)."""

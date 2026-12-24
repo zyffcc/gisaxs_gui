@@ -171,8 +171,10 @@ def test_the_text_report_and_the_results_tab_say_one_direction_does_not_describe
     failed = ONE_DIRECTION_FAILS.format(reasons="reduced χ² exceeds 5")
     for text in ("\n".join(_ring_lines([ring])), ring_summary(ring)[0]):
         assert failed in text and "not determined" not in text.lower()
-        assert "Two directions and random: FWHM 12.2 ± 0.4° along the normal, 15 ± 1° in the plane" in text
+        assert "Two directions and random: FWHM 12.20 ± 0.40° along the normal, 15.1 ± 1.3° in the plane" in text
         assert "Diagnostic only" not in text and "oriented fraction" not in text  # (the one-direction estimates)
+    two.update(fwhm_normal=16.02, fwhm_normal_err=0.031)  # a width fitted to a few hundredths: not "± 0.0"
+    assert "FWHM 16.020 ± 0.031° along the normal" in ring_summary(ring)[0]
     ring["pole_figure"]["quality_reasons"] = []  # one direction passes its limit: the two directions still lead
     for text in ("\n".join(_ring_lines([ring])), ring_summary(ring)[0]):
         assert ONE_DIRECTION_WORSE in text and "Two directions and random: FWHM" in text

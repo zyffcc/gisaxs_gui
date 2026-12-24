@@ -124,7 +124,7 @@ def test_the_note_offers_the_names_and_stops_them(tmp_path: Path) -> None:
                                 'names</a>')
         page.view_model.set_incidence_from_names(True)  # before the frame is analysed again: its name gives one
         page._show_incidence_state()
-        assert label.text() == 'αi from the file names · <a href="stop">Stop</a>'
+        assert label.text() == 'αi from the file names · <a href="stop">Don\'t use them</a>'
         page.view_model.set_incidence_from_names(False)
         page._incidence_link("names")
         _done(page)
@@ -133,17 +133,17 @@ def test_the_note_offers_the_names_and_stops_them(tmp_path: Path) -> None:
                                    "preview.")
         analysis = page.view_model.state.analysis
         assert not analysis.incidence_preview and analysis.geometry.incidence_deg == pytest.approx(0.2)
-        assert label.text() == 'αi from the file names · <a href="stop">Stop</a>'
+        assert label.text() == 'αi from the file names · <a href="stop">Don\'t use them</a>'
         assert page.incidence_spin.toolTip() == ("αi 0.2° from the file name (ai0.2). An αi typed here takes its "
                                                  "place.")
         # A frame whose name gives none says so; a typed αi says that it is used instead.
         dark = next(row for row, text in enumerate(listed) if "dark" in text)
         page.file_list.setCurrentRow(dark)
         _done(page)
-        assert label.text() == 'αi missing · 0° used: none in this file name · <a href="stop">Stop</a>'
+        assert label.text() == 'αi missing · 0° used: none in this file name · <a href="stop">Don\'t use them</a>'
         page.view_model.set_incidence(0.3)
         page._show_incidence_state()
-        assert label.text() == 'The typed αi is used, not the file names · <a href="stop">Stop</a>'
+        assert label.text() == 'The typed αi is used, not the file names · <a href="stop">Don\'t use them</a>'
         page.view_model.set_incidence(None)
         # A project keeps the choice; a set-up applied from a file does not, nor does Clear.
         state = page.project_state()

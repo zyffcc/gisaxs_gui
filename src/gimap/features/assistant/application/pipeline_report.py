@@ -365,7 +365,8 @@ def pipeline_markdown(report: dict, *, title: Optional[str] = None, language: st
         search = report.get("peak_search") or {}
         if search.get("truncated"):
             lines += [f"The {search.get('max_peaks')} most prominent of {search.get('candidates')} candidate peaks "
-                      f"were fitted; {len(report.get('peaks') or [])} of them gave a peak and are in the table (see "
+                      f"were fitted; {len([row for row in report.get('peaks') or [] if not row.get('seen_in')])} of "
+                      "them gave a peak and are in the table (see "
                       "Decisions: peak search).", ""]
         layers = report.get("layer_periods") or []
         lines += [f"Layer period: {layer['text']}" for layer in layers] + ([""] if layers else [])

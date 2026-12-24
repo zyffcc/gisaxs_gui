@@ -88,6 +88,13 @@ def test_a_saved_irregular_map_names_the_real_frame_or_time_of_each_row(tmp_path
     np.testing.assert_array_equal(page.saved["image"], page.data)
 
 
+def test_a_saved_map_of_a_few_irregular_rows_names_every_row(tmp_path):
+    values = [0.06, 0.08, 0.095, 0.105, 0.12, 0.15, 0.2, 0.3]  # (an αi scan: no angle left out)
+    page = _MapExport(values, "Incidence angle αi (°)")
+    page.export_series_figure(tmp_path / "map.png")
+    assert [label for _row, label in page.saved["y_ticks"]] == [f"{value:g}" for value in values]
+
+
 def test_irregular_map_ticks_stay_readable_for_a_long_series(tmp_path):
     values = np.arange(240, dtype=float) ** 2 + 1
     page = _MapExport(values)

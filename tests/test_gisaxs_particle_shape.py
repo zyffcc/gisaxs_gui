@@ -163,7 +163,7 @@ def test_values_of_the_curve_at_a_bound_are_decisions_and_those_of_particles_poi
     apply_language("zh")
     try:
         from src.gimap.features.assistant.presentation.guided_words import words
-        assert words(point["hint"]).startswith("σR/R 处于上界：尺寸的分布至少有这么宽")
+        assert words(point["hint"]).startswith("σR/R 处于上界：这条切线要求的尺寸分布比这一按数目的高斯分布更宽")
     finally:
         apply_language(DEFAULT_LANGUAGE)
 

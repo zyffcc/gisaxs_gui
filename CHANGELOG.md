@@ -2380,11 +2380,26 @@ the end of this version before you update.
 
 ### Automatic analysis and AI
 
+- **The size of the refraction shift.** With kinematic q the report's *Decisions* gave the shift of q_z as up to
+  about k·sin αi; next to the sample horizon it is larger. They now give about k·sin αi near or below the film's
+  critical angle αc and up to k·sin αc more at the Yoneda band (for GISAXS: about k·sin αc at the Yoneda band, plus
+  up to k·sin αi when αi is near or below αc).
+- **A size spread at its upper bound.** The point to check no longer says the sizes spread at least that widely: it
+  says the cut asks for a wider spread than the Gaussian gives, which log-normal or two sizes, or a shape that is not
+  the model's, can cause, and keeps **Refine with Log-normal Sizes** as the next step.
+- **Batch trends of a depth scan against αi.** When the Series map's frame axis is the frame number and the frames
+  are a depth scan, the batch fit table gains an `alpha_i (deg)` column and its trend plot is drawn against αi
+  rather than the file names.
+- **A gap along a textured ring.** A detector gap tangent to the rings along the surface normal masks the bright
+  part of a textured ring over part of its peak and makes a step in I(q). Such a peak is now a **Peak edge** point to
+  check when the masked pixels change I(q) there, even if they are well under the 20 % of the ring the check took
+  before; an isotropic ring under the same gap is not.
 - **Peaks seen only in a sector.** In GIWAXS, Run Automatic Analysis also searches the in-plane and out-of-plane
   sector curves and adds to the peak table a clear peak there (at least 5σ) that the full ring does not show: a
   reflection lying in one direction of a textured film, such as the π–π stacking of an edge-on polymer on its
   amorphous halo. Its q, FWHM and size come from that sector, and its note says where it was seen. It is compared
-  between the sectors and used for the phases, but not analysed as a ring.
+  between the sectors, used for the phases and analysed as a ring, with the amorphous halo's shape as the
+  background under it.
 - **Ordered GISAXS films.** A weak maximum between the reflections, such as a side lobe of the cylinders' form
   factor, no longer hides the lattice: the structure is named and the maximum left out is named with it. Results
   gives the spacing of the first reflection with the lattice length (*d₁₀ = … nm, centre-to-centre distance … nm*),

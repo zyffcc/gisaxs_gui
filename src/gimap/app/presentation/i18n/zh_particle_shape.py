@@ -56,10 +56,16 @@ PARTICLE_SHAPE_ZH = {
     "one population of that shape.":
         "如果你知道颗粒的形状，请给出它（结果中的“颗粒形状”），再运行一次：切线将用一群这种形状的颗粒拟合。",
     "Or refine a model in Fitting.": "也可以在拟合中精修一个模型。",
-    "σR/R at its upper bound: the sizes spread at least this widely. Refine with Log-normal Sizes (under the fit) refits "
-    "them as a log-normal by number, which takes a wider spread; compare the fits.":
-        "σR/R 处于上界：尺寸的分布至少有这么宽。“用对数正态尺寸精修”（在拟合图下方）按数目的对数正态分布重新拟合，"
-        "它能描述更宽的分布；再比较两个拟合。",
+    "σR/R at its upper bound: the cut asks for a wider sp"
+    "read of sizes than this Gaussian by number gives (si"
+    "zes spread widely or not as a Gaussian, such as log-"
+    "normal or two sizes; a shape that is not the model's"
+    " can do the same). Refine with Log-normal Sizes (und"
+    "er the fit) refits them as a log-normal by number, w"
+    "hich takes a wider spread; compare the fits.":
+        "σR/R 处于上界：这条切线要求的尺寸分布比这一按数目的高斯分布更宽（尺寸分布很宽或不是高斯分布，例如对"
+        "数正态或两种尺寸；形状与模型不符也会这样）。“用对数正态尺寸精修”（在拟合图下方）按数目的对数正态分布重"
+        "新拟合，它能描述更宽的分布；再比较两个拟合。",
     "Refine with Log-normal Sizes": "用对数正态尺寸精修",
     "σR/R of this solution ended at its upper bound. Open it in Fitting with its sizes as a log-normal by number of the "
     "same mean and spread by number, and refine it there; Fitting reports R as the median by number, with the means "

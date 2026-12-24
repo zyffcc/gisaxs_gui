@@ -201,6 +201,8 @@ REFRACTED_EXIT_FROM = ("q_z was calculated inside the film, with a critical angl
                        "refracted exit beam: at αi = {incidence}° the incident wave is evanescent in the film (1/e "
                        "intensity depth about {depth} nm) and adds no q_z.")
 CRITICAL_COMPOSITION = "computed from the composition {formula} at {density} g/cm³"
+CRITICAL_LIGHT = ("{source}, with the scattering factor f₁ of {elements} taken as the atomic number (within 3 % for "
+                  "these light elements)")
 CRITICAL_MIXTURE = ("computed for a mixture of {first_percent} vol% {first} at {first_density} g/cm³ and "
                     "{second_percent} vol% {second} at {second_density} g/cm³")
 CRITICAL_CRYSTAL = ("computed from the composition and density of the crystal (a film with pores or ligands has a "
@@ -724,14 +726,18 @@ def _refraction(record: Mapping[str, Any]) -> list:
 def _critical_source(source: str) -> Optional[Phrase]:
     """Where a critical angle came from, for Methods (``Corrections.critical_angle_source``); ``None`` for one entered
     or given to the run. A CIF's file name is not said."""
+    light = re.fullmatch(r"(.+) \(f1 of (.+) taken as the atomic number\)", source)
+    source, elements = (light.group(1), light.group(2)) if light else (source, None)
     mixture = re.fullmatch(r"computed from the compositions of a mixture of ([0-9.eE+-]+) vol% (.+) at "
                            r"([0-9.eE+-]+) g/cm³ and ([0-9.eE+-]+) vol% (.+) at ([0-9.eE+-]+) g/cm³", source)
     if mixture:
         keys = ("first_percent", "first", "first_density", "second_percent", "second", "second_density")
-        return Phrase(CRITICAL_MIXTURE, dict(zip(keys, mixture.groups())))
+        phrase = Phrase(CRITICAL_MIXTURE, dict(zip(keys, mixture.groups())))
+        return Phrase(CRITICAL_LIGHT, {"source": phrase, "elements": elements}) if elements else phrase
     composition = re.fullmatch(r"computed from the composition (.+) at ([0-9.eE+-]+) g/cm³", source)
     if composition:
-        return Phrase(CRITICAL_COMPOSITION, {"formula": composition.group(1), "density": composition.group(2)})
+        phrase = Phrase(CRITICAL_COMPOSITION, {"formula": composition.group(1), "density": composition.group(2)})
+        return Phrase(CRITICAL_LIGHT, {"source": phrase, "elements": elements}) if elements else phrase
     if "crystal density of a CIF" in source:
         return Phrase(CRITICAL_CRYSTAL)
     if "Yoneda" in source:

@@ -157,6 +157,9 @@ METHODS_ZH = {
     "q_z was calculated inside the film, with a critical angle of {critical}° {source}, for the refracted exit beam: at αi = {incidence}° the incident wave is evanescent in the film (1/e intensity depth about {depth} nm) and adds no q_z.":
         "q_z 按薄膜内折射后的出射束计算，临界角 {critical}°（{source}）：αi = {incidence}° 时入射波在薄膜中是倏逝波（强度 1/e 深度约 {depth} nm），不贡献 q_z。",
     "computed from the composition {formula} at {density} g/cm³": "由组分 {formula}、密度 {density} g/cm³ 算出",
+    "{source}, with the scattering factor f₁ of {elements} taken as the atomic number (within 3 % for these light "
+    "elements)":
+        "{source}，其中 {elements} 的散射因子 f₁ 取为原子序数（对这些轻元素误差在 3 % 以内）",
     "computed for a mixture of {first_percent} vol% {first} at {first_density} g/cm³ and {second_percent} vol% {second} at {second_density} g/cm³":
         "按 {first_percent} vol% 的 {first}（{first_density} g/cm³）与 {second_percent} vol% 的 {second}（{second_density} g/cm³）的混合物算出",
     "computed from the composition and density of the crystal (a film with pores or ligands has a smaller one)":

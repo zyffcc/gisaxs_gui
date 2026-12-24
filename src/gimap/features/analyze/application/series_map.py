@@ -349,6 +349,8 @@ class FrameAxis:
     """Where its values come from, for the table's header."""
     values: dict
     """``{(path as text, frame index): value}`` of every row of the map."""
+    of_map: bool = True
+    """The Series map's axis (``False``: one the batch found itself, such as the αi of a depth scan)."""
 
 
 AXIS_SOURCES = ("time", "depth_axis", "name_axis", "log")

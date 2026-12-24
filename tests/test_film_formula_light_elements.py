@@ -39,9 +39,18 @@ def test_the_film_records_the_approximation_and_assumes_beta_only_for_the_depth(
     film = film_from_formula("C10H14S", 1.10, 10 * WAVELENGTH_NM)
     assert film.beta_assumed and film.f1_as_z == ("S",) and film.beta == pytest.approx(ASSUMED_RATIO * film.delta)
     assert film.record()["f1_as_atomic_number"] == ["S"] and "f1 = Z and no f2 for S" in film.detail
-    assert composition_source(film) == "computed from the composition C10H14S at 1.1 g/cm³"  # (Methods reads it)
+    source = composition_source(film)  # (Methods reads it, with the approximation)
+    assert source == "computed from the composition C10H14S at 1.1 g/cm³ (f1 of S taken as the atomic number)"
+    from src.gimap.shared.methods_text import CRITICAL_COMPOSITION, CRITICAL_LIGHT, CRITICAL_MIXTURE, _critical_source
+    phrase = _critical_source(source)
+    assert phrase.template == CRITICAL_LIGHT and phrase.values["elements"] == "S"
+    assert phrase.values["source"].values == {"formula": "C10H14S", "density": "1.1"}
+    assert _critical_source(composition_source(film_from_formula("C8H8", 1.05, 10 * WAVELENGTH_NM))).template == \
+        CRITICAL_COMPOSITION
     blend = film_mixture(film, film_from_formula("C72H14O2", 1.6, 10 * WAVELENGTH_NM), 0.5)  # (with a fullerene)
     assert blend.beta_assumed and blend.f1_as_z == ("S",) and "no f2 for S" in blend.detail
+    phrase = _critical_source(composition_source(blend))
+    assert phrase.template == CRITICAL_LIGHT and phrase.values["source"].template == CRITICAL_MIXTURE
     plain = film_from_formula("C8H8", 1.05, 10 * WAVELENGTH_NM)
     assert not plain.beta_assumed and plain.f1_as_z == () and "f1_as_atomic_number" not in plain.record()
 

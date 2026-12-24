@@ -498,6 +498,7 @@ class IndexingPanel(QDialog, IndexingView, CrystalOrientationMixin, CellRefineme
             return  # (the frame was analysed again meanwhile: not its pole figure)
         self.model.last_pole = result
         self._displayed_pole, self._pole_source = result, source
+        self._forget_written()  # (a new fit: the files written were of the one before)
         self._show_chosen_direction(result)
         if not self._crystal_mode():
             self._show_pole(result)
@@ -509,10 +510,18 @@ class IndexingPanel(QDialog, IndexingView, CrystalOrientationMixin, CellRefineme
                 or self._pole_source() is self._page.view_model.state.analysis:
             return
         self.model.last_pole = self._displayed_pole = self._pole_source = None
+        self._forget_written()
         if not self._crystal_mode():
             self.pole_plot.set_title("")
             self.pole_plot.set_curves([])
             self.result_label.setText(tr(POLE_STALE))
+
+    def _forget_written(self) -> None:
+        """The files written of a pole figure no longer shown: their line goes with it ("Wrote …0.200…" stayed
+        under the pole figure of another frame)."""
+        if getattr(self, "_wrote_text", None) and self.status_label.text() == self._wrote_text:
+            self.status_label.clear()
+        self._wrote_text = None
 
     def _show_pole(self, result) -> None:
         self.pole_plot.set_labels("χ (°)", tr("N(χ) ∝ crystallites per degree"))
@@ -567,7 +576,8 @@ class IndexingPanel(QDialog, IndexingView, CrystalOrientationMixin, CellRefineme
             written = write_pole_export(Path(path), analysis, result, indexing)
         show_toast(self, trf("Wrote {name} and its record", name=written[0].name), level="ok",
                    action=(tr("Open Folder"), lambda: _open_folder(written[0].parent)))
-        self.status_label.setText(trf("Wrote {files}.", files=", ".join(str(item) for item in written)))
+        self._wrote_text = trf("Wrote {files}.", files=", ".join(str(item) for item in written))
+        self.status_label.setText(self._wrote_text)
 
 
 def _color(name: str):

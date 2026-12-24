@@ -3,10 +3,11 @@
 After the full-ring search, the automatic analysis searches the in-plane and the out-of-plane sector curves too and
 adds the significant peaks there that no peak of the full-ring I(q) matches: a reflection that lies in one direction
 of a textured film is diluted in the average over the ring, and on a broad halo it is a shoulder there. They join the
-phase assignment, the sector comparison and the sizes, with their q, FWHM and size from the sector curve. They are
-not analysed as rings: the broader peak under such a ring is isotropic, and the part of it the ring's background
-leaves in I(χ) is taken for crystallites at random (on a synthetic edge-on polymer film the random share of (010)
-came out at more than twice the true one).
+phase assignment, the sector comparison and the sizes, with their q, FWHM and size from the sector curve, and are
+analysed as rings. The background under such a ring is the shape of the broad peak it lies on (``ring_background``,
+*A ring on a broad peak*): a straight background beside the window leaves part of the isotropic halo in I(χ), taken
+for crystallites at random (on a synthetic edge-on polymer film the random share of (010) came out at more than
+twice the true one).
 """
 
 from __future__ import annotations
@@ -22,9 +23,8 @@ SECTOR_PEAK = "q = {q} Å⁻¹ (d = {d} Å) on the {sector} sector"
 SECTOR_ALSO = ", also on the {other} one"
 SECTOR_WHY = ("the in-plane and out-of-plane sector curves were searched too: a peak of {snr:g}σ or more there that "
               "no peak of the full-ring I(q) matches in position and width is added, with its q, FWHM and size from "
-              "that sector (in the average over the ring it is diluted, or lies under a broader peak). It is not "
-              "analysed as a ring: what the background leaves of the broader peak under it would count as "
-              "crystallites at random")
+              "that sector (in the average over the ring it is diluted, or lies under a broader peak), and analysed "
+              "as a ring, with the shape of the broader peak under it as its background")
 
 
 class SectorPeakStepsMixin:

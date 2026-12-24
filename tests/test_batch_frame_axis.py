@@ -57,6 +57,31 @@ def test_a_frame_outside_the_map_leaves_its_cell_blank_and_the_trend_on_frame_nu
     assert writer.columns == ["frame", "frame number", "f measured"]
 
 
+def test_a_depth_scan_without_a_map_axis_is_drawn_against_the_incidence_angle() -> None:
+    from src.gimap.features.analyze.application.batch_fit import INCIDENCE_COLUMN, incidence_axis
+
+    def table_of(angles):
+        table = FitTable("orientation")
+        for number, _angle in enumerate(angles, 1):
+            table.add({"frame": f"f{number}", "f measured": 0.1 * number, "note": ""}, number, (f"/d/f{number}.tif", 0))
+        return table, {frame_key(f"/d/f{n}.tif", 0): angle for n, angle in enumerate(angles, 1)}
+
+    table, incidence = table_of((0.08, 0.10, 0.15, 0.30))
+    table.axis = incidence_axis(table, incidence)
+    writer = _Writer()
+    table.write(writer, Path("t.csv"), [])
+    assert table.x_label() == INCIDENCE_COLUMN and list(table.trend_x()) == [0.08, 0.10, 0.15, 0.30]
+    assert writer.columns[:3] == ["frame", "frame number", INCIDENCE_COLUMN]
+    assert any(line.startswith(f"{INCIDENCE_COLUMN}: the incidence angle of each frame") for line in writer.lines)
+    assert not any("Series map" in line for line in writer.lines)
+    for angles in ((0.1, 0.1, 0.1), (0.1, 0.2), (0.1, 0.3, 0.1, 0.3), (0.1, 0.2, 0.3, 0.3, 0.15)):
+        table, incidence = table_of(angles)  # one angle, two, switching back and forth: frames stay the x
+        assert incidence_axis(table, incidence) is None
+    table, incidence = table_of((0.1, 0.2, 0.3))
+    incidence[frame_key("/d/f2.tif", 0)] = None  # (a frame without αi)
+    assert incidence_axis(table, incidence) is None
+
+
 def test_the_axis_of_a_map_names_the_quantity_on_it() -> None:
     built = {"name_axis": {"column": "Temperature (°C)", "unit": "°C", "named": 2, "rows": 2},
              "log": {"column": "T_sample", "unit": "K", "file": "run.fio", "matched": 2, "rows": 2}}

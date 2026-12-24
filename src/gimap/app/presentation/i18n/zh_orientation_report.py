@@ -23,10 +23,10 @@ ORIENTATION_REPORT_ZH = {
     "cut and background, so the shares were not checked against those.":
         "出射角下限和背景的其他 {refits} 种取法中，有 {failed} 种无法用两个取向拟合，因此份额未用这些取法核对。",
     "Either the film holds crystallites of both orientations, or two reflections of one texture lie in this ring "
-    "(Phases tells which). For the lamellar (h00) ring of a conjugated polymer, parallel is edge-on and perpendicular "
-    "face-on.":
-        "可能是薄膜里两种取向的晶粒都有，也可能是同一织构的两个衍射落在这个环里（物相可以分辨）。对共轭聚合物的层状 (h00) 环，"
-        "平行即 edge-on（侧立），垂直即 face-on（面朝上）。",
+    "(Phases tells which). For a conjugated polymer, parallel is edge-on and perpendicular face-on on the lamellar "
+    "(h00) ring, and the other way round on the π–π (010) ring.":
+        "可能是薄膜里两种取向的晶粒都有，也可能是同一织构的两个衍射落在这个环里（物相可以分辨）。对共轭聚合物，在层状 (h00) 环上"
+        "平行即 edge-on（侧立）、垂直即 face-on（面朝上），在 π–π (010) 环上正好相反。",
     "f stands without the pole fit. For the width, fit the ring in Phases ▸ Pole Figure with another model "
     "(Gaussian mosaic, Maier–Saupe), or Crystal orientation (from phase), which allows two populations.":
         "f 不依赖极图拟合。要得到宽度，请在“物相 ▸ 极图”中换一个模型（高斯镶嵌、Maier–Saupe）拟合这个环，"
